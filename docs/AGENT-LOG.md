@@ -78,6 +78,24 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-23 — Pushed Sales record Delete / Archive to main → Liara
+
+**Agent:** Claude Opus 5.5 via Claude Code
+**Trigger:** Owner: "Push to main to trigger deploy to liara."
+
+**Actions outside the repo**
+- `git push origin HEAD:main` from `feat/erp-sales-module` (fast-forward `f91f5ed..1ca84ef`, 7 commits; only new migration `20261123100000_sales_record_remove`). Also pushed `feat/erp-sales-module` to origin (backup).
+- GitHub Actions run 45234895836: audit, lint, unit, deploy tests, package, deploy (2m12s) all green. `https://bjeng.app/api/health` 200.
+
+**Verification**
+- Pre-push: `scripts/audit-gate.mjs` ok (it notes GHSA-fc5q-39xc-vjpf is no longer reported — can be removed from `IGNORED`). No signed-in check on bjeng.app.
+
+**For the next agent**
+- Owner removes live test records 1 and 2 via record page › Delete / Archive.
+- This log entry is committed on the branch only (not pushed).
+
+---
+
 ## 2026-11-23 — Merged origin/main into the Sales branch; :3501 runs it with Delete / Archive
 
 **Agent:** Claude Opus 5.5 via Claude Code
