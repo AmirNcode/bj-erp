@@ -70,6 +70,8 @@ active_worktree() {
 # Compose override = the stack's compose.yml with the app build context swapped to the worktree.
 write_override() {
   local wt="$1"
+  # sed pattern + replacement: refuse paths that could break or inject into the expression.
+  case "$wt$MAIN" in *[!A-Za-z0-9._/-]*) die "unsupported characters in path $wt (letters, digits, . _ - / only)" ;; esac
   [ -f "$STACK/compose.yml" ] || die "missing $STACK/compose.yml"
   sed "s#context: $MAIN\$#context: $wt#" "$STACK/compose.yml" > "$STACK/compose-active.yml"
   grep -q "context: $wt\$" "$STACK/compose-active.yml" || die "could not set the build context in compose-active.yml"
@@ -77,17 +79,19 @@ write_override() {
 
 compose() {
   local wt; wt=$(active_worktree)
-  [ -f "$STACK/compose-active.yml" ] || write_override "$wt"
+  # Regenerate every time so a later edit of compose.yml (ports, volumes) is never lost.
+  write_override "$wt"
   (cd "$wt" && docker compose -p "$PROJECT" --env-file "$STACK/.env" \
     -f deploy/docker-compose.yml -f "$STACK/compose-active.yml" "$@")
 }
 
 health() {
-  local i code
-  for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  local tries="${1:-12}" i=0 code
+  while [ "$i" -lt "$tries" ]; do
+    i=$((i + 1))
     code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:$PORT/api/health" || true)
     [ "$code" = 200 ] && { printf '200'; return 0; }
-    sleep 5
+    [ "$i" -lt "$tries" ] && sleep 5
   done
   printf '%s' "${code:-none}"; return 1
 }
@@ -120,7 +124,7 @@ cmd_status() {
   branch=$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')
   say "worktree: $wt ($branch @ $(git -C "$wt" rev-parse --short HEAD 2>/dev/null))"
   app_created=$(docker inspect -f '{{.Created}}' "$PROJECT-app-1" 2>/dev/null | cut -c1-16)
-  say "app:      ${app_created:-not running}   health: $(health || true)"
+  say "app:      ${app_created:-not running}   health: $(health 1 || true)"
   need_db
   safety_line
   say "ledger (newest 3):"
@@ -201,6 +205,9 @@ cmd_clone() {
   valid_name "$name" name; need_db
   pgexec -qc "set client_min_messages = warning" -c "drop database if exists \"x_$name\"" -c "create database \"x_$name\"" >/dev/null || die "could not create x_$name"
   errs=$(docker exec "$DB" sh -c "pg_dump -U supabase_admin -Fc -d postgres | pg_restore -U supabase_admin -d x_$name --no-owner 2>&1 | grep -c '^pg_restore: error'" || true)
+  # The container shell has no pipefail: a failed pg_dump would still look "ready". Check the copy.
+  [ "$(pg -d "x_$name" -tAc "select to_regclass('public.profiles') is not null" 2>/dev/null | tr -d '[:space:]')" = t ] \
+    || die "x_$name is empty or incomplete after restore (pg_dump/pg_restore failed; drop it: scripts/local-stack.sh drop $name)"
   say "clone:    x_$name ready (${errs:-0} restore errors; a few pg_cron/graphql ones are expected)"
 }
 
