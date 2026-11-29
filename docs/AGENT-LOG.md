@@ -78,6 +78,10 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-29 — PR #40 merged and deployed (Claude)
+
+Owner asked to merge (no review, no `:3501` test). Merged as `c80319d`; Liara run 46295215152: build ✓, deploy ✓; `https://bjeng.app/api/health` 200. Worktree `../bj-fieldtable` and branch `feat/sales-fields-table` kept (no `cleanup` asked).
+
 ## 2026-11-29 — Sales Settings › Extra fields: table style + sortable headers (Claude)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/sales-fields-table` (worktree `../bj-fieldtable`, from local `main` @ `62f36ad`). Tier: Small (one file, no migration). `/wrap-up merge no-review`.
