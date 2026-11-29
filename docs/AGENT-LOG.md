@@ -78,6 +78,39 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-29 — Sales: List values back to one per line; Products list + add/edit page redo (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/sales-list-fields` (worktree `../bj-fields`), merged `origin/main` (ff to `8613bed`) first. Tier: Small (no migration, no permission change).
+**Trigger:** Owner: List values one per line again (corrects the entry below); Settings › Item columns is redundant with the product page; Products table styled like Customers/Records; Add product opens its own page; product columns table gets Type and an "Add column" row.
+
+- `lib/sales/fieldOptions.ts`: `parseFieldOptions(text, 'line' | 'comma')`. Settings › Extra fields List values = Textarea, one per line (commas stay inside a value). Settings › Extra fields shows Record fields only (`SettingsView.tsx`); `fieldsIntro` says item columns are made on product pages.
+- `ProductsList.tsx`: Customers style — primary Add product (top end, link to `/sales/products/new`), search, `SortTh` headers, `TD` cells, clickable rows, phone cards. Intro text and the New product dialog are gone.
+- New `products/new/page.tsx` (404 without `caps.settings`); `ProductEditor` takes `product: Product | null`; a new product starts with Size, Rating, Qty, Unit. Columns table: Column · Type · Default value. "Add column" adds an empty row: a name matching a built-in or an active item column (either language, case/space-insensitive) reuses it; any other name + type becomes a new item column on Save. New List column: one comma-separated input, first value = default. Pure logic `lib/sales/productColumns.ts` (+ `tests/unit/sales-product-columns.test.ts`).
+- `lib/actions/sales.ts › saveSalesProductWithColumns`: creates each new column (`app_sales_save_field`), maps ids → keys via one `app_sales_bootstrap`, then `app_sales_save_product` with `new:<i>` replaced. Not atomic: a product save that fails after columns were made leaves those columns in the library (no UI to delete them).
+- `[id]/page.tsx` keys the editor on the whole product JSON so a save resets it to what was stored.
+- e2e `sales-products.spec.ts` updated for the new page (not run).
+
+**Actions outside the repo**
+- `:3501`: `scripts/local-stack.sh deploy productpage` (pre-dump, 0 migrations, rebuilt, health 200, build cache pruned 81 % → 68 %).
+
+**Verification**
+- `tsc`, eslint (touched files), `npm run test:unit` 1735 pass. UI checked on a temporary `zz-products` page (dev :3000, fake data, en + fa): list, new page, Add column rows, existing-column match, List input; no console errors. Page deleted.
+- **Not verified:** a real save (new columns + product) against the DB — minting an admin session for `:3501` was refused by the permission classifier; e2e not run.
+
+**For the next agent**
+- Item column labels can no longer be renamed or retired anywhere (Settings section removed); the new column gets the typed name in both languages.
+
+## 2026-11-28 — Sales extra fields: List type with comma values + CSV record fields on `:3501` (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** new worktree `../bj-fields`, `feat/sales-list-fields` from `main` @ `7495d03` (uncommitted).
+**Trigger:** Owner: build Record fields from `erp-module/files/Inquiries Columns.csv`; Add field Type gets a list whose values are typed comma-separated; what is "Item columns".
+
+- The `select` type already existed ("Choice from a list", one value per line). Renamed to **List** / «فهرست»; the values box is now one line, comma-separated (Latin `,`, Persian `،` or line break), deduped case-insensitively, cut at 80 chars (`lib/sales/fieldOptions.ts`, test `tests/unit/sales-field-options.test.ts`); Save disabled for a List with no values. `SettingsView.tsx` `FieldDialog`, `settings.options*` messages. No SQL change.
+- Owner chose: extra fields only for CSV columns with no built-in home (prices and bonds stay built-in: extra fields are visible to every Sales user). Mapping: in charge, record, company, gov/contractor, received date, request no, location, goods title, commercial offer date + revision, total price, currency, bond block, result, winner, contract start, duration, down payment → built-ins.
+- `:3501`: `use ../bj-fields`, `deploy listfields` (dump, 0 migrations, rebuilt, health 200; old dumps pruned to 5). 13 fields added as admin via `app_sales_save_field` (psql with admin JWT claims): Inquiry Type (List: Tender, RFQ, Budget, EOI; in list), Client Ref No (in list), Project Title, Technical Offer Date, Technical Offer Revision, Contract Received Date, Our Contract Sign Date, Client Signed Contract Received Date, Agreed Start Date, Drawing and Technical Docs Approval Date, ITP Approval Date, Project End Date, Our Delay Days. Existing inquiry-import fields `x_inq_*` left as they are (`x_inq_type` overlaps Inquiry Type).
+- The screenshot's fields (Company, Inquiry Date, Tender/RFQ/Budget/EOI, Client Ref No) are not on `:3501` — likely live. On live, after deploy: retire Company + Inquiry Date + the text Tender/RFQ/Budget/EOI, then add the set above (type cannot change after creation).
+- Verified: `tsc`, eslint, `npm run test:unit` 1728 pass. **Not checked in the browser** (local admin password ≠ Liara file; magic-link sign-in refused by the permission classifier).
+
 ## 2026-11-28 — Agent pipeline tooling merged and deployed (Claude)
 
 PR #38 merged (`3c3a462`; review fixes `28e3e71`). Liara run 46207338118: build ✓, deploy ✓ (no app or migration change); `https://bjeng.app/api/health` 200. Worktree `../bj-pipeline` and branch `chore/agent-pipeline` left in place.

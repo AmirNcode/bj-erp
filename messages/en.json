@@ -2815,7 +2815,7 @@
       "text": "Text",
       "number": "Number",
       "date": "Date",
-      "select": "Choice from a list",
+      "select": "List",
       "yes_no": "Yes / No"
     },
     "field": {
@@ -3170,7 +3170,7 @@
       "stageDialogHint": "Names are shown in the language of the reader.",
       "labelFa": "Name (Farsi)",
       "labelEn": "Name (English)",
-      "fieldsIntro": "Extra columns for records and for item rows. Values are kept when a field is retired.",
+      "fieldsIntro": "Extra columns for records. Values are kept when a field is retired. Item columns are made on each product's page.",
       "fieldsOf": {
         "rfp": "Record fields",
         "item": "Item columns"
@@ -3181,7 +3181,7 @@
       "fieldName": "Field",
       "fieldType": "Type",
       "typeFixed": "The type cannot change after creation.",
-      "options": "Choices",
+      "options": "Values",
       "optionsHint": "One per line.",
       "showInList": "Show in the records list",
       "fieldActive": "In use",
@@ -3467,9 +3467,7 @@
       "label": "Filters"
     },
     "products": {
-      "intro": "The product families your company sells. Picking one on an item row fills that row's empty cells with the product's default values; rows already saved are never changed when a product is edited.",
       "add": "Add product",
-      "addHint": "Name it in both languages. Add its columns and defaults on the next page.",
       "empty": "No products yet.",
       "code": "Code",
       "codeHint": "Optional, unique, e.g. GV",
@@ -3491,14 +3489,23 @@
       "column": "Column",
       "default": "Default value",
       "removeColumn": "Remove column {name}",
-      "addColumn": "Add a column",
-      "addColumnButton": "Add",
-      "newColumn": "New column",
-      "newColumnHint": "A new column joins the company's item column library and can be used on other products and records. Do not put prices in it: everyone who sees items sees it. Choice lists are set in Settings.",
+      "addColumn": "Add column",
       "delete": "Delete product",
       "deleteTitle": "Delete this product?",
       "deleteBody": "Only a product that no item uses can be deleted. Deactivate it instead to hide it from the picker.",
-      "usedHint": "{count, plural, one {# item row uses this product.} other {# item rows use this product.}}"
+      "usedHint": "{count, plural, one {# item row uses this product.} other {# item rows use this product.}}",
+      "search": "Search products",
+      "newTitle": "New product",
+      "type": "Type",
+      "columnName": "Column name",
+      "existingColumn": "Uses the existing column",
+      "listPlaceholder": "Values, comma-separated; the first is the default",
+      "problem": {
+        "name": "Name the column.",
+        "values": "Type at least one value.",
+        "duplicate": "This column is already in the table."
+      },
+      "newColumnsHint": "Add column opens an empty row: a name that matches an existing column reuses it; any other name becomes a new item column that other products and records can use. Do not put prices in it: everyone who sees items sees it."
     },
     "files": {
       "hint": "Any file type, up to 50 MB each. Everyone who can see this record can download its files.",

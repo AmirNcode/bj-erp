@@ -1,83 +1,141 @@
 'use client';
 
 /**
- * FR-94 (CEO feedback §5): one product — its names, code and the ordered item columns it uses,
- * each with an optional default. Defaults are COPIED onto an item row when the product is picked
- * there (only into empty cells); editing a product never touches rows already saved.
+ * FR-94 (CEO feedback §5): one product, new (`product` null, /sales/products/new) or existing —
+ * its names, code and the ordered item columns it uses, each with its type and an optional
+ * default. "Add column" opens an empty row: a name that matches an existing column reuses it,
+ * any other name becomes a new item column on Save (lib/sales/productColumns.ts). Defaults are
+ * COPIED onto an item row when the product is picked there (only into empty cells); editing a
+ * product never touches rows already saved.
  */
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ArrowDown, ArrowUp, ChevronLeft, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { deleteSalesProduct, saveSalesField, saveSalesProduct } from '@/lib/actions/sales';
-import { BUILTIN_COLUMNS, isBuiltinColumn } from '@/lib/sales/tree';
+import { deleteSalesProduct, saveSalesProductWithColumns } from '@/lib/actions/sales';
+import { isBuiltinColumn } from '@/lib/sales/tree';
+import {
+  PRODUCT_BUILTINS, buildProductSave, knownColumns, matchColumn, rowProblems,
+  type KnownColumn, type ProductDefault, type ProductRow,
+} from '@/lib/sales/productColumns';
 import type { Bootstrap, CustomValues, FieldType, Product } from '@/lib/sales/types';
-import { ConfirmDialog, CustomFieldInput, Field, NumberInput, Select, useRun, useSalesFormat } from './parts';
+import { ConfirmDialog, CustomFieldInput, DateInput, Field, NumberInput, Select, useRun, useSalesFormat } from './parts';
+import { TD, TH } from './SortTh';
+import { cn } from '@/lib/utils';
 
-type Row = Product['fields'][number];
-/** The product's own columns are the built-ins a product can default (not the item "type"). */
-const PRODUCT_BUILTINS = BUILTIN_COLUMNS.filter((k) => k !== 'product_type');
+const FIELD_TYPES: FieldType[] = ['text', 'number', 'date', 'select', 'yes_no'];
+let uidSeq = 0;
+const uid = () => `r${++uidSeq}`;
 
-export function ProductEditor({ product, boot }: { product: Product; boot: Bootstrap }) {
+const startRows = (product: Product | null): ProductRow[] =>
+  product
+    ? product.fields.map((r) => ({ uid: uid(), kind: 'old', field: r.field, default: r.default }))
+    : PRODUCT_BUILTINS.map((k) => ({ uid: uid(), kind: 'old', field: k, default: null }));
+
+export function ProductEditor({ product, boot }: { product: Product | null; boot: Bootstrap }) {
   const t = useTranslations('sales');
   const f = useSalesFormat();
   const router = useRouter();
   const { run, pending } = useRun();
   const can = boot.caps.settings;
   const library = boot.fields.filter((d) => d.entity === 'item');
-  const [nameFa, setNameFa] = useState(product.name_fa);
-  const [nameEn, setNameEn] = useState(product.name_en);
-  const [code, setCode] = useState(product.code ?? '');
-  const [active, setActive] = useState(product.active);
-  const [rows, setRows] = useState<Row[]>(product.fields);
+  const [nameFa, setNameFa] = useState(product?.name_fa ?? '');
+  const [nameEn, setNameEn] = useState(product?.name_en ?? '');
+  const [code, setCode] = useState(product?.code ?? '');
+  const [active, setActive] = useState(product?.active ?? true);
+  const [initial] = useState(() => startRows(product));
+  const [rows, setRows] = useState<ProductRow[]>(initial);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [newColumn, setNewColumn] = useState(false);
+  const [saving, setSaving] = useState(false);
 
+  const known = useMemo(() => knownColumns(library, (k) => [t(`items.col.${k}`), k]), [library, t]);
+  const problems = rowProblems(rows, known);
   const def = (key: string) => library.find((d) => d.key === key);
   const label = (key: string) => (isBuiltinColumn(key) ? t(`items.col.${key}`) : def(key) ? f.fieldLabel(def(key)!) : key);
-  const available = [
-    ...PRODUCT_BUILTINS.filter((k) => !rows.some((r) => r.field === k)).map((k) => ({ key: String(k), label: t(`items.col.${k}`) })),
-    ...library.filter((d) => d.active && !rows.some((r) => r.field === d.key)).map((d) => ({ key: d.key, label: f.fieldLabel(d) })),
-  ];
-  const [pick, setPick] = useState('');
-  const setDefault = (field: string, value: Row['default']) =>
-    setRows((prev) => prev.map((r) => (r.field === field ? { ...r, default: value } : r)));
+  const typeOf = (key: string): FieldType | null =>
+    isBuiltinColumn(key) ? (key === 'qty' ? 'number' : 'text') : def(key)?.type ?? null;
+
+  const patch = (u: string, change: Partial<Extract<ProductRow, { kind: 'new' }>> & { default?: ProductDefault }) =>
+    setRows((prev) => prev.map((r) => (r.uid !== u ? r : { ...r, ...change } as ProductRow)));
   const move = (i: number, by: number) => setRows((prev) => {
     const next = [...prev];
     [next[i], next[i + by]] = [next[i + by], next[i]];
     return next;
   });
-  const dirty = nameFa !== product.name_fa || nameEn !== product.name_en || code !== (product.code ?? '')
-    || active !== product.active || JSON.stringify(rows) !== JSON.stringify(product.fields);
+  const addRow = () => setRows((prev) => [...prev, { uid: uid(), kind: 'new', name: '', type: 'text', value: null, list: '' }]);
 
-  const save = () => run(() => saveSalesProduct(product.id, {
-    code: code.trim() || null, name_fa: nameFa, name_en: nameEn, active,
-    fields: rows.map((r) => ({ field: r.field, default: r.default })),
-  }));
+  const strip = (rs: ProductRow[]) => JSON.stringify(rs.map((r) => ({ ...r, uid: '' })));
+  const dirty = !product || nameFa !== product.name_fa || nameEn !== product.name_en || code !== (product.code ?? '')
+    || active !== product.active || strip(rows) !== strip(initial);
+  const valid = !!(nameFa.trim() || nameEn.trim()) && problems.size === 0;
 
-  const editor = (r: Row) => {
-    if (r.field === 'qty') {
-      return <NumberInput value={typeof r.default === 'number' ? r.default : null} ariaLabel={label(r.field)} className="w-28"
-        disabled={!can} onChange={(v) => setDefault(r.field, v)} />;
+  async function save() {
+    const { fields, columns } = buildProductSave(rows, known);
+    setSaving(true);
+    try {
+      const body = { code: code.trim() || null, name_fa: nameFa, name_en: nameEn, active, fields };
+      if (!product) {
+        const out = await saveSalesProductWithColumns(null, body, columns);
+        if (!out.ok) { toast.error(out.error); return; }
+        router.push(`/${f.locale}/sales/products/${out.id}`);
+        return;
+      }
+      await run(() => saveSalesProductWithColumns(product.id, body, columns));
+    } finally {
+      setSaving(false);
     }
-    if (isBuiltinColumn(r.field)) {
-      return <Input value={typeof r.default === 'string' ? r.default : ''} maxLength={r.field === 'unit' ? 40 : 200} aria-label={label(r.field)}
-        disabled={!can} className="min-w-40" onChange={(e) => setDefault(r.field, e.target.value || null)} />;
+  }
+
+  /** Default editor of a column that already exists (built-in or library). */
+  const keyEditor = (key: string, value: ProductDefault, onChange: (v: ProductDefault) => void) => {
+    if (key === 'qty') {
+      return <NumberInput value={typeof value === 'number' ? value : null} ariaLabel={label(key)} className="w-28" disabled={!can} onChange={onChange} />;
     }
-    const d = def(r.field);
-    if (!d) return <span className="text-muted-foreground">{r.default === null ? '—' : String(r.default)}</span>;
+    if (isBuiltinColumn(key)) {
+      return <Input value={typeof value === 'string' ? value : ''} maxLength={key === 'unit' ? 40 : 200} aria-label={label(key)}
+        disabled={!can} className="min-w-40" onChange={(e) => onChange(e.target.value || null)} />;
+    }
+    const d = def(key);
+    if (!d || !can) return <span className="text-muted-foreground">{value === null || value === '' ? '—' : d ? f.custom(d, value as CustomValues[string]) : String(value)}</span>;
+    return <div className="min-w-40"><CustomFieldInput def={d} value={(value ?? undefined) as CustomValues[string] | undefined} onChange={onChange} /></div>;
+  };
+
+  /** Default editor of a column typed on this page and not yet created. */
+  const newEditor = (r: Extract<ProductRow, { kind: 'new' }>) => {
+    const set = (v: ProductDefault) => patch(r.uid, { value: v });
+    switch (r.type) {
+      case 'number': return <NumberInput value={typeof r.value === 'number' ? r.value : null} className="w-28" onChange={set} ariaLabel={t('products.default')} />;
+      case 'date': return <div className="w-44"><DateInput value={typeof r.value === 'string' && r.value ? r.value : null} onChange={set} /></div>;
+      case 'yes_no': return (
+        <Select value={r.value === true ? 'yes' : r.value === false ? 'no' : ''} onChange={(v) => set(v === '' ? null : v === 'yes')} ariaLabel={t('products.default')} className="w-32">
+          <option value="">—</option><option value="yes">{t('yes')}</option><option value="no">{t('no')}</option>
+        </Select>
+      );
+      case 'select': return <Input value={r.list} className="min-w-40" placeholder={t('products.listPlaceholder')} aria-label={t('products.default')}
+        onChange={(e) => patch(r.uid, { list: e.target.value })} data-testid="sales-product-col-list" />;
+      default: return <Input value={typeof r.value === 'string' ? r.value : ''} maxLength={200} className="min-w-40" aria-label={t('products.default')}
+        onChange={(e) => set(e.target.value || null)} />;
+    }
+  };
+
+  const nameCell = (r: Extract<ProductRow, { kind: 'new' }>, m: KnownColumn | null) => {
+    const problem = problems.get(r.uid);
     return (
-      <div className="min-w-40">
-        <CustomFieldInput def={d} value={(r.default ?? undefined) as CustomValues[string] | undefined} onChange={(v) => setDefault(r.field, v)} />
+      <div className="flex min-w-44 flex-col gap-1">
+        <Input value={r.name} maxLength={80} autoFocus placeholder={t('products.columnName')} aria-label={t('products.columnName')} aria-invalid={problem && problem !== 'name' ? true : undefined}
+          onChange={(e) => patch(r.uid, { name: e.target.value })} data-testid="sales-product-col-name" />
+        {problem && (problem !== 'name' || r.name !== '') ? <span className="text-xs text-destructive">{t(`products.problem.${problem}`)}</span>
+          : m ? <span className="text-xs text-muted-foreground">{t('products.existingColumn')}</span> : null}
       </div>
     );
   };
+
+  const title = product ? (f.locale === 'fa' ? product.name_fa : product.name_en) || product.name_fa || product.name_en : t('products.newTitle');
 
   return (
     <div className="flex flex-col gap-6" data-testid="sales-product">
@@ -85,14 +143,14 @@ export function ProductEditor({ product, boot }: { product: Product; boot: Boots
         <Link href={`/${f.locale}/sales/products`} className="inline-flex w-fit items-center gap-1 text-sm text-primary">
           <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true" /> {t('products.back')}
         </Link>
-        <h2 className="text-lg font-bold"><bdi>{(f.locale === 'fa' ? product.name_fa : product.name_en) || product.name_fa}</bdi></h2>
+        <h2 className="text-lg font-bold"><bdi>{title}</bdi></h2>
         {!can ? <p className="text-sm text-muted-foreground">{t('products.readOnly')}</p> : null}
       </div>
 
       <div className="grid max-w-3xl gap-3 sm:grid-cols-2">
         <Field label={t('products.nameFa')}><Input maxLength={80} value={nameFa} disabled={!can} onChange={(e) => setNameFa(e.target.value)} data-testid="sales-product-name-fa" /></Field>
         <Field label={t('products.nameEn')}><Input dir="ltr" maxLength={80} value={nameEn} disabled={!can} onChange={(e) => setNameEn(e.target.value)} data-testid="sales-product-name-en" /></Field>
-        <Field label={t('products.code')} hint={t('products.codeHint')}><Input dir="ltr" maxLength={40} value={code} disabled={!can} onChange={(e) => setCode(e.target.value)} /></Field>
+        <Field label={t('products.code')} hint={t('products.codeHint')}><Input dir="ltr" maxLength={40} value={code} disabled={!can} onChange={(e) => setCode(e.target.value)} data-testid="sales-product-code" /></Field>
         <label className="flex items-center gap-2 self-end pb-2 text-sm">
           <input type="checkbox" className="size-4" checked={active} disabled={!can} onChange={(e) => setActive(e.target.checked)} />
           {t('products.activeHint')}
@@ -103,6 +161,7 @@ export function ProductEditor({ product, boot }: { product: Product; boot: Boots
         <div>
           <h3 className="text-sm font-semibold">{t('products.columnsTitle')}</h3>
           <p className="max-w-3xl text-sm text-muted-foreground">{t('products.columnsHint')}</p>
+          {can ? <p className="max-w-3xl text-sm text-muted-foreground">{t('products.newColumnsHint')}</p> : null}
         </div>
         {rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('products.noColumns')}</p>
@@ -111,52 +170,57 @@ export function ProductEditor({ product, boot }: { product: Product; boot: Boots
             <table className="data-table w-full text-sm" data-testid="sales-product-columns">
               <thead>
                 <tr>
-                  {can ? <th /> : null}
-                  <th className="text-start">{t('products.column')}</th>
-                  <th className="text-start">{t('products.default')}</th>
-                  {can ? <th /> : null}
+                  {can ? <th className={cn(TH, 'w-0')}><span className="sr-only">{t('settings.moveUp')}</span></th> : null}
+                  <th className={cn(TH, 'text-start')}>{t('products.column')}</th>
+                  <th className={cn(TH, 'text-start')}>{t('products.type')}</th>
+                  <th className={cn(TH, 'text-start')}>{t('products.default')}</th>
+                  {can ? <th className={cn(TH, 'w-0')}><span className="sr-only">{t('products.removeColumn', { name: '' })}</span></th> : null}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {rows.map((r, i) => (
-                  <tr key={r.field} data-testid={`sales-product-col-${r.field}`}>
-                    {can ? (
-                      <td className="whitespace-nowrap">
-                        <Button size="icon-sm" variant="ghost" disabled={i === 0} aria-label={t('settings.moveUp')} onClick={() => move(i, -1)}><ArrowUp /></Button>
-                        <Button size="icon-sm" variant="ghost" disabled={i === rows.length - 1} aria-label={t('settings.moveDown')} onClick={() => move(i, 1)}><ArrowDown /></Button>
+                {rows.map((r, i) => {
+                  const m = r.kind === 'new' ? matchColumn(r.name, known) : null;
+                  const key = r.kind === 'old' ? r.field : m?.key ?? null;
+                  const type = key ? typeOf(key) : r.kind === 'new' ? r.type : null;
+                  const name = r.kind === 'old' ? label(r.field) : r.name.trim() || t('products.column');
+                  return (
+                    <tr key={r.uid} data-testid={r.kind === 'old' ? `sales-product-col-${r.field}` : 'sales-product-col-new'}>
+                      {can ? (
+                        <td className={cn(TD, 'w-0')}>
+                          <Button size="icon-sm" variant="ghost" disabled={i === 0} aria-label={t('settings.moveUp')} onClick={() => move(i, -1)}><ArrowUp /></Button>
+                          <Button size="icon-sm" variant="ghost" disabled={i === rows.length - 1} aria-label={t('settings.moveDown')} onClick={() => move(i, 1)}><ArrowDown /></Button>
+                        </td>
+                      ) : null}
+                      <td className={cn(TD, 'font-medium')}>{r.kind === 'old' ? label(r.field) : nameCell(r, m)}</td>
+                      <td className={TD}>
+                        {r.kind === 'new' && !m ? (
+                          <Select value={r.type} onChange={(v) => patch(r.uid, { type: v as FieldType, value: null, list: '' })} ariaLabel={t('products.type')} className="w-36" testId="sales-product-col-type">
+                            {FIELD_TYPES.map((k) => <option key={k} value={k}>{t(`fieldType.${k}`)}</option>)}
+                          </Select>
+                        ) : type ? t(`fieldType.${type}`) : <span className="text-muted-foreground">—</span>}
                       </td>
-                    ) : null}
-                    <td className="font-medium">{label(r.field)}</td>
-                    <td>{editor(r)}</td>
-                    {can ? (
-                      <td className="text-end">
-                        <Button size="icon-sm" variant="ghost" className="text-destructive" aria-label={t('products.removeColumn', { name: label(r.field) })}
-                          onClick={() => setRows((prev) => prev.filter((x) => x.field !== r.field))}><X /></Button>
+                      <td className={TD}>
+                        {r.kind === 'old' ? keyEditor(r.field, r.default, (v) => patch(r.uid, { default: v }))
+                          : m ? keyEditor(m.key, r.value, (v) => patch(r.uid, { value: v }))
+                          : newEditor(r)}
                       </td>
-                    ) : null}
-                  </tr>
-                ))}
+                      {can ? (
+                        <td className={cn(TD, 'w-0 text-end')}>
+                          <Button size="icon-sm" variant="ghost" className="text-destructive" aria-label={t('products.removeColumn', { name })}
+                            onClick={() => setRows((prev) => prev.filter((x) => x.uid !== r.uid))}><X /></Button>
+                        </td>
+                      ) : null}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
         {can ? (
-          <div className="flex flex-wrap items-end gap-2">
-            {available.length > 0 ? (
-              <>
-                <Field label={t('products.addColumn')} className="w-60">
-                  <Select value={pick} onChange={setPick} testId="sales-product-pick-column">
-                    <option value="">—</option>
-                    {available.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}
-                  </Select>
-                </Field>
-                <Button variant="outline" disabled={!pick} onClick={() => { setRows((prev) => [...prev, { field: pick, default: null }]); setPick(''); }} data-testid="sales-product-add-column">
-                  <Plus aria-hidden="true" /> {t('products.addColumnButton')}
-                </Button>
-              </>
-            ) : null}
-            <Button variant="ghost" onClick={() => setNewColumn(true)} data-testid="sales-product-new-column">
-              <Plus aria-hidden="true" /> {t('products.newColumn')}
+          <div>
+            <Button variant="outline" size="sm" onClick={addRow} data-testid="sales-product-add-column">
+              <Plus aria-hidden="true" /> {t('products.addColumn')}
             </Button>
           </div>
         ) : null}
@@ -164,15 +228,21 @@ export function ProductEditor({ product, boot }: { product: Product; boot: Boots
 
       {can ? (
         <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-          <Button pending={pending} disabled={pending || !dirty || !(nameFa.trim() || nameEn.trim())} onClick={() => void save()} data-testid="sales-product-save">{t('save')}</Button>
-          <Button pending={pending} variant="outline" className="text-destructive sm:ms-auto" disabled={pending} onClick={() => setConfirmDelete(true)} data-testid="sales-product-delete">
-            {t('products.delete')}
+          <Button pending={saving || pending} disabled={saving || pending || !dirty || !valid} onClick={() => void save()} data-testid="sales-product-save">
+            {product ? t('save') : t('products.create')}
           </Button>
+          {product ? (
+            <Button variant="outline" className="text-destructive sm:ms-auto" disabled={saving || pending} onClick={() => setConfirmDelete(true)} data-testid="sales-product-delete">
+              {t('products.delete')}
+            </Button>
+          ) : (
+            <Button asChild variant="outline"><Link href={`/${f.locale}/sales/products`}>{t('cancel')}</Link></Button>
+          )}
         </div>
       ) : null}
-      {product.used_count > 0 ? <p className="text-xs text-muted-foreground">{t('products.usedHint', { count: product.used_count })}</p> : null}
+      {product && product.used_count > 0 ? <p className="text-xs text-muted-foreground">{t('products.usedHint', { count: product.used_count })}</p> : null}
 
-      {confirmDelete ? (
+      {product && confirmDelete ? (
         <ConfirmDialog title={t('products.deleteTitle')} body={t('products.deleteBody')} confirmLabel={t('products.delete')} cancelLabel={t('cancel')} pending={pending}
           onClose={() => setConfirmDelete(false)}
           onConfirm={() => void deleteSalesProduct(product.id).then((out) => {
@@ -180,53 +250,6 @@ export function ProductEditor({ product, boot }: { product: Product; boot: Boots
             router.push(`/${f.locale}/sales/products`);
           })} />
       ) : null}
-      {newColumn ? <NewColumnDialog pending={pending} onClose={() => setNewColumn(false)}
-        onCreate={(fa, en, type) => run(() => saveSalesField(null, { entity: 'item', label_fa: fa, label_en: en, type }), () => setNewColumn(false))} /> : null}
     </div>
-  );
-}
-
-/** A new item column joins the company's library (same rules as Add column on an item table). */
-function NewColumnDialog({ pending, onClose, onCreate }: {
-  pending: boolean; onClose: () => void; onCreate: (fa: string, en: string, type: FieldType) => Promise<boolean>;
-}) {
-  const t = useTranslations('sales');
-  const [fa, setFa] = useState('');
-  const [en, setEn] = useState('');
-  const [type, setType] = useState<FieldType>('text');
-  return (
-    <DialogShell title={t('products.newColumn')} body={t('products.newColumnHint')} onClose={onClose}
-      action={<Button pending={pending} disabled={pending || !(fa.trim() || en.trim())} onClick={() => void onCreate(fa.trim(), en.trim(), type)} data-testid="sales-product-column-create">{t('items.createColumn')}</Button>}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t('settings.labelFa')}><Input maxLength={80} value={fa} onChange={(e) => setFa(e.target.value)} data-testid="sales-product-column-fa" /></Field>
-        <Field label={t('settings.labelEn')}><Input dir="ltr" maxLength={80} value={en} onChange={(e) => setEn(e.target.value)} /></Field>
-        <Field label={t('settings.fieldType')}>
-          <Select value={type} onChange={(v) => setType(v as FieldType)}>
-            {(['text', 'number', 'date', 'yes_no'] as const).map((k) => <option key={k} value={k}>{t(`fieldType.${k}`)}</option>)}
-          </Select>
-        </Field>
-      </div>
-    </DialogShell>
-  );
-}
-
-function DialogShell({ title, body, children, action, onClose }: {
-  title: string; body: string; children: React.ReactNode; action: React.ReactNode; onClose: () => void;
-}) {
-  const t = useTranslations('sales');
-  return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{body}</DialogDescription>
-        </DialogHeader>
-        {children}
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>{t('close')}</Button>
-          {action}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

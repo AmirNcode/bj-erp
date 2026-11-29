@@ -624,6 +624,47 @@ export async function saveSalesProduct(id: string | null, patch: Patch): Promise
   return { ok: true, id: data as string };
 }
 
+/** A column typed into a product's table: `field` in the product patch is `new:<index>` into this list. */
+export type NewProductColumn = { label_fa: string; label_en: string; type: string; options?: string[] };
+
+/**
+ * Save a product together with the item columns first typed on its page: each new column joins
+ * the company's item column library (`app_sales_save_field`), then the product is saved with the
+ * new keys in place of their `new:<index>` placeholders. `id` null creates the product.
+ */
+export async function saveSalesProductWithColumns(
+  id: string | null, patch: Patch & { fields: { field: string; default: unknown }[] }, columns: NewProductColumn[],
+): Promise<Write> {
+  const c = await requireCaller();
+  if (!c.ok) return c;
+  const keys: string[] = [];
+  if (columns.length > 0) {
+    const made: string[] = [];
+    for (const col of columns) {
+      const r = await c.supabase.rpc('app_sales_save_field', { p_id: null, p: json({ entity: 'item', ...col }) });
+      if (r.error) return dbErr(r.error.message);
+      made.push(r.data as string);
+    }
+    const boot = await c.supabase.rpc('app_sales_bootstrap');
+    if (boot.error) return dbErr(boot.error.message);
+    const defs = (boot.data as unknown as Bootstrap).fields;
+    for (const fid of made) {
+      const key = defs.find((d) => d.id === fid)?.key;
+      if (!key) return dbErr('sales: not found');
+      keys.push(key);
+    }
+  }
+  const fields = patch.fields.map((f) => {
+    const m = /^new:(\d+)$/.exec(f.field);
+    return m ? { ...f, field: keys[Number(m[1])] } : f;
+  });
+  if (fields.some((f) => !f.field)) return dbErr('sales: invalid input');
+  const { data, error } = await c.supabase.rpc('app_sales_save_product', { p_id: id, p: json({ ...patch, fields }) });
+  if (error) return dbErr(error.message);
+  invalidateAppCache();
+  return { ok: true, id: data as string };
+}
+
 export async function deleteSalesProduct(id: string): Promise<Write> {
   const c = await requireCaller();
   if (!c.ok) return c;

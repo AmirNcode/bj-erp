@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { formatFieldOptions, parseFieldOptions } from '@/lib/sales/fieldOptions';
 import { deleteSalesCurrency, orderSalesStages, saveSalesCurrency, saveSalesField, saveSalesSettings, saveSalesStage } from '@/lib/actions/sales';
 import { tabClass, tabListClass } from '@/lib/ui/tabs';
 import type { Bootstrap, Currency, RecordNumbers, FieldDef, FieldType, Flow, Stage, StageKind } from '@/lib/sales/types';
@@ -208,7 +209,8 @@ function FieldsEditor({ boot }: { boot: Bootstrap }) {
   return (
     <div className="flex flex-col gap-8">
       <p className="max-w-3xl text-sm text-muted-foreground">{t('settings.fieldsIntro')}</p>
-      {(['rfp', 'item'] as const).map((entity) => {
+      {/* Item columns are made on each product's page (Products tab), not here. */}
+      {(['rfp'] as const).map((entity) => {
         const defs = boot.fields.filter((d) => d.entity === entity);
         return (
           <section key={entity} className="flex flex-col gap-3">
@@ -256,7 +258,8 @@ function FieldDialog({ entity, def, onClose }: { entity: 'rfp' | 'item'; def: Fi
   const [labelFa, setLabelFa] = useState(def?.label_fa ?? '');
   const [labelEn, setLabelEn] = useState(def?.label_en ?? '');
   const [type, setType] = useState<FieldType>(def?.type ?? 'text');
-  const [options, setOptions] = useState((def?.options ?? []).join('\n'));
+  const [options, setOptions] = useState(formatFieldOptions(def?.options ?? []));
+  const optionList = parseFieldOptions(options);
   const [showInList, setShowInList] = useState(def?.show_in_list ?? false);
   const [active, setActive] = useState(def?.active ?? true);
   return (
@@ -276,7 +279,7 @@ function FieldDialog({ entity, def, onClose }: { entity: 'rfp' | 'item'; def: Fi
           </Field>
           {type === 'select' ? (
             <Field label={t('settings.options')} hint={t('settings.optionsHint')} className="sm:col-span-2">
-              <Textarea rows={4} value={options} onChange={(e) => setOptions(e.target.value)} />
+              <Textarea rows={4} value={options} onChange={(e) => setOptions(e.target.value)} data-testid="sales-field-options" />
             </Field>
           ) : null}
           {entity === 'rfp' ? (
@@ -293,10 +296,10 @@ function FieldDialog({ entity, def, onClose }: { entity: 'rfp' | 'item'; def: Fi
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={pending}>{t('cancel')}</Button>
-          <Button disabled={pending || !(labelFa.trim() || labelEn.trim())} data-testid="sales-field-save"
+          <Button disabled={pending || !(labelFa.trim() || labelEn.trim()) || (type === 'select' && optionList.length === 0)} data-testid="sales-field-save"
             onClick={() => void run(() => saveSalesField(def?.id ?? null, {
               entity, label_fa: labelFa, label_en: labelEn, type, show_in_list: showInList, active,
-              options: options.split('\n').map((o) => o.trim()).filter(Boolean),
+              options: optionList,
             }), onClose)}>
             {t('save')}
           </Button>
