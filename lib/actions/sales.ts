@@ -639,19 +639,34 @@ export async function saveSalesProductWithColumns(
   if (!c.ok) return c;
   const keys: string[] = [];
   if (columns.length > 0) {
-    const made: string[] = [];
-    for (const col of columns) {
+    const load = async () => {
+      const boot = await c.supabase.rpc('app_sales_bootstrap');
+      return boot.error ? null : (boot.data as unknown as Bootstrap).fields.filter((d) => d.entity === 'item' && d.active);
+    };
+    // A column already in the library under this name (e.g. made by an earlier save whose product
+    // step failed) is reused, so retrying a failed save never makes a second column.
+    const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+    const before = await load();
+    if (!before) return dbErr('sales: not found');
+    const made: { i: number; id: string }[] = [];
+    for (const [i, col] of columns.entries()) {
+      const same = before.find((d) => d.type === col.type
+        && [d.label_fa, d.label_en].some((n) => norm(n) === norm(col.label_fa) || norm(n) === norm(col.label_en))
+        && (col.options ?? []).every((o) => d.options.includes(o)));
+      if (same) { keys[i] = same.key; continue; }
       const r = await c.supabase.rpc('app_sales_save_field', { p_id: null, p: json({ entity: 'item', ...col }) });
       if (r.error) return dbErr(r.error.message);
-      made.push(r.data as string);
+      made.push({ i, id: r.data as string });
     }
-    const boot = await c.supabase.rpc('app_sales_bootstrap');
-    if (boot.error) return dbErr(boot.error.message);
-    const defs = (boot.data as unknown as Bootstrap).fields;
-    for (const fid of made) {
-      const key = defs.find((d) => d.id === fid)?.key;
-      if (!key) return dbErr('sales: not found');
-      keys.push(key);
+    if (made.length > 0) {
+      invalidateAppCache(); // the new columns stay even if the product step below fails
+      const defs = await load();
+      if (!defs) return dbErr('sales: not found');
+      for (const { i, id: fid } of made) {
+        const key = defs.find((d) => d.id === fid)?.key;
+        if (!key) return dbErr('sales: not found');
+        keys[i] = key;
+      }
     }
   }
   const fields = patch.fields.map((f) => {

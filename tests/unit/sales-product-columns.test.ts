@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildProductSave, knownColumns, matchColumn, rowProblems, type ProductRow } from '@/lib/sales/productColumns';
+import { buildProductSave, fitDefault, knownColumns, matchColumn, rowProblems, type ProductRow } from '@/lib/sales/productColumns';
 import type { FieldDef } from '@/lib/sales/types';
 
 const lib: FieldDef[] = [
@@ -66,5 +66,21 @@ describe('buildProductSave', () => {
         { label_fa: 'Coating type', label_en: 'Coating type', type: 'text', options: [] },
       ],
     });
+  });
+});
+
+describe('fitDefault (a value typed before the name matched)', () => {
+  it('drops a value of the wrong type for the matched column', () => {
+    const qty = matchColumn('Qty', known)!;
+    const size = matchColumn('Size', known)!;
+    const material = matchColumn('Material', known)!;
+    expect(fitDefault('Epoxy', qty)).toBeNull();
+    expect(fitDefault(4, qty)).toBe(4);
+    expect(fitDefault(5, size)).toBeNull();
+    expect(fitDefault('SS', material)).toBe('SS');
+    expect(fitDefault('Brass', material)).toBeNull();
+  });
+  it('is applied by buildProductSave', () => {
+    expect(buildProductSave([row({ name: 'qty', value: 'Epoxy' })], known).fields).toEqual([{ field: 'qty', default: null }]);
   });
 });
