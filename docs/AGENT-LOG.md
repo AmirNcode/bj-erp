@@ -78,6 +78,10 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-28 — Agent pipeline tooling merged and deployed (Claude)
+
+PR #38 merged (`3c3a462`; review fixes `28e3e71`). Liara run 46207338118: build ✓, deploy ✓ (no app or migration change); `https://bjeng.app/api/health` 200. Worktree `../bj-pipeline` and branch `chore/agent-pipeline` left in place.
+
 ## 2026-11-28 — Agent pipeline tooling: `scripts/local-stack.sh`, four subagents, `/wrap-up` (Claude)
 
 **Agent:** Claude Opus 5.5 via Claude Code
