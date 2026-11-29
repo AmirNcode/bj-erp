@@ -78,6 +78,21 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-29 — Sales Settings: Stages, Currencies, Customer lists tables restyled (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/sales-fields-table` (worktree `../bj-fieldtable`, fast-forwarded to `main` @ `021d580`). Tier: Small.
+**Trigger:** Owner: restyle Stages and Currencies like the Extra fields table (PR #40), then Customer lists too; push to main + update `:3501`.
+
+- `SettingsView.tsx`: Stages + Currencies cells use `TH` / `TD`, full width (Currencies dropped `max-w-4xl`), shared `RowName` (blue name button) + `Dash`; row click opens the edit dialog (Currencies only when `caps.settings`); arrows and the Active checkbox `stopPropagation`; Edit columns removed; Required count and Decimals right-aligned `tabular-nums`. Stage rows got test id `sales-stage-row-<id>`.
+- `CustomerListsEditor.tsx`: the three copied tables became one `ListTable` (order column first when the list has ordering, blue Farsi name, English name, Hide/Show `outline` button at the end); sections dropped `max-w-4xl`. Table test ids `sales-lists-<kind>`; row ids unchanged.
+- e2e `sales-products.spec.ts` clicks a currency row to open it: still works (row click now opens the dialog).
+
+**Actions outside the repo**
+- `:3501`: `scripts/local-stack.sh use ../bj-fieldtable` + `deploy settingstables` (pre-dump, 0 migrations, health 200, build cache pruned 84 % → 71 %).
+
+**Verification**
+- `tsc`, eslint (both files), `npm run test:unit` 1737 pass. Stages + Currencies checked on a temporary fake-data page (en): look, row click opens Edit stage / Edit currency. **Customer lists not checked in a browser** (loads by server action; no agent sign-in on `:3501`).
+
 ## 2026-11-29 — PR #40 merged and deployed (Claude)
 
 Owner asked to merge (no review, no `:3501` test). Merged as `c80319d`; Liara run 46295215152: build ✓, deploy ✓; `https://bjeng.app/api/health` 200. Worktree `../bj-fieldtable` and branch `feat/sales-fields-table` kept (no `cleanup` asked).

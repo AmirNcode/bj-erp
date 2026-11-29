@@ -13,6 +13,8 @@ import { getCustomerLists, saveContactTitle, saveSalesCategory, saveSalesCity } 
 import type { Bootstrap, City, ContactTitle, ContractorCategory, CustomerLists } from '@/lib/sales/types';
 import { useViewAs } from '../../_components/ViewAsContext';
 import { Field, Select, Tag } from './parts';
+import { TD, TH } from './SortTh';
+import { cn } from '@/lib/utils';
 
 type Edit =
   | { kind: 'category'; item: ContractorCategory | null }
@@ -89,20 +91,11 @@ export function CustomerListsEditor({ boot }: { boot: Bootstrap }) {
     });
   };
 
-  const headerRow = (
-    <tr>
-      <th className="text-start">{t('customerLists.nameFa')}</th>
-      <th className="text-start">{t('customerLists.nameEn')}</th>
-      <th />
-      {can ? <th /> : null}
-    </tr>
-  );
-
   return (
     <div className="flex flex-col gap-8" data-testid="sales-customer-lists">
       <p className="max-w-3xl text-sm text-muted-foreground">{t('customerLists.intro')}</p>
 
-      <section className="flex max-w-4xl flex-col gap-3">
+      <section className="flex flex-col gap-3">
         <h3 className="text-base font-semibold">{t('customerLists.categories')}</h3>
         {can ? (
           <div>
@@ -112,35 +105,14 @@ export function CustomerListsEditor({ boot }: { boot: Bootstrap }) {
           </div>
         ) : null}
         {categories.length === 0 ? <p className="text-sm text-muted-foreground">{t('customerLists.empty')}</p> : (
-          <div className="overflow-x-auto border-b border-border">
-            <table className="data-table w-full text-sm">
-              <thead>{headerRow}</thead>
-              <tbody className="divide-y divide-border">
-                {categories.map((c, i) => (
-                  <tr key={c.id} className={c.active ? undefined : 'text-muted-foreground'} data-testid={`sales-lists-category-row-${i}`}>
-                    <td>{c.name_fa}</td>
-                    <td dir="ltr" className="text-start">{c.name_en ?? '—'}</td>
-                    <td>{c.active ? null : <Tag>{t('customerLists.hidden')}</Tag>}</td>
-                    {can ? (
-                      <td className="whitespace-nowrap text-end">
-                        <Button size="icon-sm" variant="ghost" disabled={busy || i === 0} aria-label={t('customerLists.moveUp')} onClick={() => void moveCategory(i, -1)}><ArrowUp /></Button>
-                        <Button size="icon-sm" variant="ghost" disabled={busy || i === categories.length - 1} aria-label={t('customerLists.moveDown')} onClick={() => void moveCategory(i, 1)}><ArrowDown /></Button>
-                        <Button size="xs" variant="ghost" disabled={busy} onClick={() => setEditing({ kind: 'category', item: c })}>{t('customerLists.edit')}</Button>
-                        <Button size="xs" variant="ghost" disabled={busy}
-                          onClick={() => void run(() => saveSalesCategory({ id: c.id, name_fa: c.name_fa, name_en: c.name_en, active: !c.active }))}>
-                          {c.active ? t('customerLists.hide') : t('customerLists.show')}
-                        </Button>
-                      </td>
-                    ) : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ListTable kind="category" rows={categories} can={can} busy={busy}
+          onEdit={(item) => setEditing({ kind: 'category', item })}
+          onMove={(i, by) => void moveCategory(i, by)}
+          onToggle={(c) => void run(() => saveSalesCategory({ id: c.id, name_fa: c.name_fa, name_en: c.name_en, active: !c.active }))} />
         )}
       </section>
 
-      <section className="flex max-w-4xl flex-col gap-3">
+      <section className="flex flex-col gap-3">
         <h3 className="text-base font-semibold">{t('customerLists.cities')}</h3>
         <div className="flex flex-wrap items-end gap-3">
           <Field label={t('customerLists.province')} className="w-64">
@@ -156,33 +128,13 @@ export function CustomerListsEditor({ boot }: { boot: Bootstrap }) {
         </div>
         <p className="text-sm text-muted-foreground">{t('customerLists.count', { count: cities.length })}</p>
         {cities.length === 0 ? <p className="text-sm text-muted-foreground">{t('customerLists.empty')}</p> : (
-          <div className="overflow-x-auto border-b border-border">
-            <table className="data-table w-full text-sm">
-              <thead>{headerRow}</thead>
-              <tbody className="divide-y divide-border">
-                {cities.map((c, i) => (
-                  <tr key={c.id} className={c.active ? undefined : 'text-muted-foreground'} data-testid={`sales-lists-city-row-${i}`}>
-                    <td>{c.name_fa}</td>
-                    <td dir="ltr" className="text-start">{c.name_en ?? '—'}</td>
-                    <td>{c.active ? null : <Tag>{t('customerLists.hidden')}</Tag>}</td>
-                    {can ? (
-                      <td className="whitespace-nowrap text-end">
-                        <Button size="xs" variant="ghost" disabled={busy} onClick={() => setEditing({ kind: 'city', item: c })}>{t('customerLists.edit')}</Button>
-                        <Button size="xs" variant="ghost" disabled={busy}
-                          onClick={() => void run(() => saveSalesCity({ id: c.id, name_fa: c.name_fa, name_en: c.name_en, active: !c.active }))}>
-                          {c.active ? t('customerLists.hide') : t('customerLists.show')}
-                        </Button>
-                      </td>
-                    ) : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ListTable kind="city" rows={cities} can={can} busy={busy}
+          onEdit={(item) => setEditing({ kind: 'city', item })}
+          onToggle={(c) => void run(() => saveSalesCity({ id: c.id, name_fa: c.name_fa, name_en: c.name_en, active: !c.active }))} />
         )}
       </section>
 
-      <section className="flex max-w-4xl flex-col gap-3">
+      <section className="flex flex-col gap-3">
         <h3 className="text-base font-semibold">{t('customerLists.titles')}</h3>
         {can ? (
           <div>
@@ -192,31 +144,10 @@ export function CustomerListsEditor({ boot }: { boot: Bootstrap }) {
           </div>
         ) : null}
         {titles.length === 0 ? <p className="text-sm text-muted-foreground">{t('customerLists.empty')}</p> : (
-          <div className="overflow-x-auto border-b border-border">
-            <table className="data-table w-full text-sm">
-              <thead>{headerRow}</thead>
-              <tbody className="divide-y divide-border">
-                {titles.map((c, i) => (
-                  <tr key={c.id} className={c.active ? undefined : 'text-muted-foreground'} data-testid={`sales-lists-title-row-${i}`}>
-                    <td>{c.name_fa}</td>
-                    <td dir="ltr" className="text-start">{c.name_en ?? '—'}</td>
-                    <td>{c.active ? null : <Tag>{t('customerLists.hidden')}</Tag>}</td>
-                    {can ? (
-                      <td className="whitespace-nowrap text-end">
-                        <Button size="icon-sm" variant="ghost" disabled={busy || i === 0} aria-label={t('customerLists.moveUp')} onClick={() => void moveTitle(i, -1)}><ArrowUp /></Button>
-                        <Button size="icon-sm" variant="ghost" disabled={busy || i === titles.length - 1} aria-label={t('customerLists.moveDown')} onClick={() => void moveTitle(i, 1)}><ArrowDown /></Button>
-                        <Button size="xs" variant="ghost" disabled={busy} onClick={() => setEditing({ kind: 'title', item: c })}>{t('customerLists.edit')}</Button>
-                        <Button size="xs" variant="ghost" disabled={busy}
-                          onClick={() => void run(() => saveContactTitle({ id: c.id, name_fa: c.name_fa, active: !c.active }))}>
-                          {c.active ? t('customerLists.hide') : t('customerLists.show')}
-                        </Button>
-                      </td>
-                    ) : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ListTable kind="title" rows={titles} can={can} busy={busy}
+          onEdit={(item) => setEditing({ kind: 'title', item })}
+          onMove={(i, by) => void moveTitle(i, by)}
+          onToggle={(c) => void run(() => saveContactTitle({ id: c.id, name_fa: c.name_fa, active: !c.active }))} />
         )}
       </section>
 
@@ -242,6 +173,60 @@ export function CustomerListsEditor({ boot }: { boot: Bootstrap }) {
             }))).then((ok) => { if (ok) setEditing(null); })}
         />
       ) : null}
+    </div>
+  );
+}
+
+type ListRow = { id: string; name_fa: string; name_en: string | null; active: boolean };
+
+/** One customer list in the Sales table style: blue name and row click open the edit dialog. */
+function ListTable<R extends ListRow>({ kind, rows, can, busy, onEdit, onMove, onToggle }: {
+  kind: 'category' | 'city' | 'title'; rows: R[]; can: boolean; busy: boolean;
+  onEdit: (item: R) => void; onMove?: (index: number, by: number) => void; onToggle: (item: R) => void;
+}) {
+  const t = useTranslations('sales');
+  const stop = (e: React.MouseEvent) => e.stopPropagation();
+  return (
+    <div className="overflow-x-auto border-b border-border">
+      <table className="data-table w-full text-sm" data-testid={`sales-lists-${kind}`}>
+        <thead>
+          <tr>
+            {can && onMove ? <th className={cn(TH, 'w-0 text-start')}>{t('settings.order')}</th> : null}
+            <th className={cn(TH, 'text-start')}>{t('customerLists.nameFa')}</th>
+            <th className={cn(TH, 'text-start')}>{t('customerLists.nameEn')}</th>
+            {can ? <th className={cn(TH, 'w-0')}><span className="sr-only">{t('customerLists.hide')}</span></th> : null}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {rows.map((c, i) => (
+            <tr key={c.id} className={cn(can && 'cursor-pointer', !c.active && 'text-muted-foreground')}
+              onClick={can ? () => onEdit(c) : undefined} data-testid={`sales-lists-${kind}-row-${i}`}>
+              {can && onMove ? (
+                <td className={cn(TD, 'py-1')} onClick={stop}>
+                  <Button size="icon-sm" variant="ghost" disabled={busy || i === 0} aria-label={t('customerLists.moveUp')} onClick={() => onMove(i, -1)}><ArrowUp /></Button>
+                  <Button size="icon-sm" variant="ghost" disabled={busy || i === rows.length - 1} aria-label={t('customerLists.moveDown')} onClick={() => onMove(i, 1)}><ArrowDown /></Button>
+                </td>
+              ) : null}
+              <td className={TD}>
+                {can ? (
+                  <button type="button" className={cn('font-semibold', c.active && 'text-primary')} onClick={(e) => { stop(e); onEdit(c); }}>
+                    <bdi>{c.name_fa}</bdi>
+                  </button>
+                ) : <span className="font-semibold"><bdi>{c.name_fa}</bdi></span>}
+                {c.active ? null : <> <Tag>{t('customerLists.hidden')}</Tag></>}
+              </td>
+              <td className={TD} dir="ltr">{c.name_en ?? <span className="text-muted-foreground">—</span>}</td>
+              {can ? (
+                <td className={cn(TD, 'py-1 text-end')} onClick={stop}>
+                  <Button size="xs" variant="outline" disabled={busy} onClick={() => onToggle(c)}>
+                    {c.active ? t('customerLists.hide') : t('customerLists.show')}
+                  </Button>
+                </td>
+              ) : null}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -20,8 +20,20 @@ import type { Bootstrap, Currency, RecordNumbers, FieldDef, FieldType, Flow, Sta
 import { ConfirmDialog, Field, NumberInput, Select, Tag, useRun, useSalesFormat } from './parts';
 import { ImportPanel } from './ImportPanel';
 import { CustomerListsEditor } from './CustomerListsEditor';
-import { SortTh, TD } from './SortTh';
+import { SortTh, TD, TH } from './SortTh';
 import { cn } from '@/lib/utils';
+
+/** A settings row's name: blue, opens the row's edit dialog (the whole row does too). */
+function RowName({ text, active, onOpen }: { text: string; active: boolean; onOpen: () => void }) {
+  return (
+    <button type="button" className={cn('font-semibold', active && 'text-primary')}
+      onClick={(e) => { e.stopPropagation(); onOpen(); }}>
+      <bdi>{text}</bdi>
+    </button>
+  );
+}
+
+const Dash = () => <span className="text-muted-foreground">—</span>;
 
 type Section = 'stages' | 'fields' | 'currencies' | 'customerLists' | 'general' | 'import';
 
@@ -81,28 +93,30 @@ function StagesEditor({ boot }: { boot: Bootstrap }) {
               <table className="data-table w-full text-sm">
                 <thead>
                   <tr>
-                    <th className="text-start">{t('settings.order')}</th>
-                    <th className="text-start">{t('settings.stageName')}</th>
-                    <th className="text-start">{t('settings.stageKind')}</th>
-                    <th className="text-start">{t('settings.stageAction')}</th>
-                    <th className="text-start">{t('settings.ownerRole')}</th>
-                    <th className="text-start">{t('settings.required')}</th>
-                    <th />
+                    <th className={cn(TH, 'w-0 text-start')}>{t('settings.order')}</th>
+                    <th className={cn(TH, 'text-start')}>{t('settings.stageName')}</th>
+                    <th className={cn(TH, 'text-start')}>{t('settings.stageKind')}</th>
+                    <th className={cn(TH, 'text-start')}>{t('settings.stageAction')}</th>
+                    <th className={cn(TH, 'text-start')}>{t('settings.ownerRole')}</th>
+                    <th className={cn(TH, 'text-end tabular-nums')}>{t('settings.required')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {stages.map((s, i) => (
-                    <tr key={s.id} className={s.active ? 'whitespace-nowrap' : 'whitespace-nowrap text-muted-foreground'}>
-                      <td>
+                    <tr key={s.id} className={cn('cursor-pointer', !s.active && 'text-muted-foreground')}
+                      onClick={() => setEditing({ flow, stage: s })} data-testid={`sales-stage-row-${s.id}`}>
+                      <td className={cn(TD, 'py-1')} onClick={(e) => e.stopPropagation()}>
                         <Button size="icon-sm" variant="ghost" disabled={pending || i === 0} aria-label={t('settings.moveUp')} onClick={() => void move(i, -1)}><ArrowUp /></Button>
                         <Button size="icon-sm" variant="ghost" disabled={pending || i === stages.length - 1} aria-label={t('settings.moveDown')} onClick={() => void move(i, 1)}><ArrowDown /></Button>
                       </td>
-                      <td className="font-medium">{f.stageName(s)}{!s.active ? <> <Tag>{t('settings.retired')}</Tag></> : null}</td>
-                      <td>{t(`stageKind.${s.kind}`)}</td>
-                      <td>{s.action ? t(`stageAction.${s.action}`) : '—'}</td>
-                      <td>{roleName(s.owner_role_id)}</td>
-                      <td>{s.required.length ? f.number(s.required.length) : '—'}</td>
-                      <td className="text-end"><Button size="xs" variant="ghost" onClick={() => setEditing({ flow, stage: s })}>{t('action.edit')}</Button></td>
+                      <td className={TD}>
+                        <RowName text={f.stageName(s)} active={s.active} onOpen={() => setEditing({ flow, stage: s })} />
+                        {!s.active ? <> <Tag>{t('settings.retired')}</Tag></> : null}
+                      </td>
+                      <td className={TD}>{t(`stageKind.${s.kind}`)}</td>
+                      <td className={TD}>{s.action ? t(`stageAction.${s.action}`) : <Dash />}</td>
+                      <td className={TD}>{s.owner_role_id ? roleName(s.owner_role_id) : <Dash />}</td>
+                      <td className={cn(TD, 'text-end tabular-nums')}>{s.required.length ? f.number(s.required.length) : <Dash />}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -256,10 +270,7 @@ function FieldsEditor({ boot }: { boot: Bootstrap }) {
                       <tr key={d.id} className={cn('cursor-pointer', !d.active && 'text-muted-foreground')}
                         onClick={() => setEditing({ entity, def: d })} data-testid={`sales-field-${d.key}`}>
                         <td className={TD}>
-                          <button type="button" className={cn('font-semibold', d.active && 'text-primary')}
-                            onClick={(e) => { e.stopPropagation(); setEditing({ entity, def: d }); }}>
-                            <bdi>{f.fieldLabel(d)}</bdi>
-                          </button>
+                          <RowName text={f.fieldLabel(d)} active={d.active} onOpen={() => setEditing({ entity, def: d })} />
                           {!d.active ? <> <Tag>{t('settings.retired')}</Tag></> : null}
                         </td>
                         <td className={TD}>{t(`fieldType.${d.type}`)}</td>
@@ -368,41 +379,42 @@ function CurrenciesEditor({ boot }: { boot: Bootstrap }) {
           </Button>
         </div>
       ) : <p className="text-sm text-muted-foreground">{t('settings.currencies.readOnly')}</p>}
-      <div className="max-w-4xl overflow-x-auto border-b border-border">
+      <div className="overflow-x-auto border-b border-border">
         <table className="data-table w-full text-sm" data-testid="sales-currencies">
           <thead>
             <tr>
-              {can ? <th className="text-start">{t('settings.order')}</th> : null}
-              <th className="text-start">{t('settings.currencies.code')}</th>
-              <th className="text-start">{t('settings.currencies.nameFa')}</th>
-              <th className="text-start">{t('settings.currencies.nameEn')}</th>
-              <th className="text-start">{t('settings.currencies.symbol')}</th>
-              <th className="text-start">{t('settings.currencies.decimals')}</th>
-              <th className="text-start">{t('settings.currencies.active')}</th>
-              {can ? <th /> : null}
+              {can ? <th className={cn(TH, 'w-0 text-start')}>{t('settings.order')}</th> : null}
+              <th className={cn(TH, 'text-start')}>{t('settings.currencies.code')}</th>
+              <th className={cn(TH, 'text-start')}>{t('settings.currencies.nameFa')}</th>
+              <th className={cn(TH, 'text-start')}>{t('settings.currencies.nameEn')}</th>
+              <th className={cn(TH, 'text-start')}>{t('settings.currencies.symbol')}</th>
+              <th className={cn(TH, 'text-end tabular-nums')}>{t('settings.currencies.decimals')}</th>
+              <th className={cn(TH, 'text-start')}>{t('settings.currencies.active')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {list.map((c, i) => (
-              <tr key={c.code} className={c.active ? 'whitespace-nowrap' : 'whitespace-nowrap text-muted-foreground'} data-testid={`sales-currency-${c.code}`}>
+              <tr key={c.code} className={cn(can && 'cursor-pointer', !c.active && 'text-muted-foreground')}
+                onClick={can ? () => setEditing({ currency: c }) : undefined} data-testid={`sales-currency-${c.code}`}>
                 {can ? (
-                  <td>
+                  <td className={cn(TD, 'py-1')} onClick={(e) => e.stopPropagation()}>
                     <Button size="icon-sm" variant="ghost" disabled={pending || i === 0} aria-label={t('settings.moveUp')} onClick={() => void move(i, -1)}><ArrowUp /></Button>
                     <Button size="icon-sm" variant="ghost" disabled={pending || i === list.length - 1} aria-label={t('settings.moveDown')} onClick={() => void move(i, 1)}><ArrowDown /></Button>
                   </td>
                 ) : null}
-                <td className="font-medium" dir="ltr">{c.code}</td>
-                <td>{c.name_fa}</td>
-                <td dir="ltr">{c.name_en}</td>
-                <td>{c.symbol ?? '—'}</td>
-                <td>{f.number(c.decimals)}</td>
-                <td>
+                <td className={TD} dir="ltr">
+                  {can ? <RowName text={c.code} active={c.active} onOpen={() => setEditing({ currency: c })} /> : <span className="font-semibold">{c.code}</span>}
+                </td>
+                <td className={TD}>{c.name_fa}</td>
+                <td className={TD} dir="ltr">{c.name_en}</td>
+                <td className={TD}>{c.symbol ?? <Dash />}</td>
+                <td className={cn(TD, 'text-end tabular-nums')}>{f.number(c.decimals)}</td>
+                <td className={TD} onClick={can ? (e) => e.stopPropagation() : undefined}>
                   {can ? (
-                    <input type="checkbox" className="size-4" checked={c.active} disabled={pending} onChange={() => void toggle(c)}
+                    <input type="checkbox" className="size-4 align-middle" checked={c.active} disabled={pending} onChange={() => void toggle(c)}
                       aria-label={`${t('settings.currencies.active')}: ${c.code}`} />
                   ) : (c.active ? t('yes') : t('no'))}
                 </td>
-                {can ? <td className="text-end"><Button size="xs" variant="ghost" onClick={() => setEditing({ currency: c })}>{t('action.edit')}</Button></td> : null}
               </tr>
             ))}
           </tbody>
