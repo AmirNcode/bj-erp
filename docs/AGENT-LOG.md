@@ -78,6 +78,18 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-29 — Sales Settings › Extra fields: table style + sortable headers (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/sales-fields-table` (worktree `../bj-fieldtable`, from local `main` @ `62f36ad`). Tier: Small (one file, no migration). `/wrap-up merge no-review`.
+**Trigger:** Owner: the Record fields table doesn't match the project's table design; make Field / Type / Show in the records list sortable; merge to deploy. Earlier in the session (no code): owner asked how to turn a Text field into a List — answer: type is fixed in `app_sales_save_field` (only set on insert); owner chose retire the old field + add a new List field rather than build an in-place conversion.
+
+- `SettingsView.tsx › FieldsEditor`: cells use `TD` / `SortTh` from `./SortTh` (the cells had no padding: `.data-table` adds none), wrapper drops `max-w-3xl`, name is a `text-primary` button, the whole row opens the edit dialog, Edit column removed. Sort is client-side; `null` sort = saved `position` order; ties fall back to `position`. Test ids `sales-fields-rfp`, `sales-field-<key>`, `sales-fsort-<name|type|list>`.
+- Not changed: Stages and Currencies tables in the same file have the same unpadded `<td>`s.
+
+**Verification**
+- `tsc --noEmit`, eslint (file), `npm run test:unit` 1737 pass. UI checked on a temporary `app/[locale]/zz-fields` page (fake data, dev `:3007` from a temporary `.claude/launch.json` entry; both removed): en + fa, sort by each header both ways, row click opens Edit field, no console errors.
+- Not run: e2e (none cover this table); `:3501` not updated (owner asked to merge straight away).
+
 ## 2026-11-29 — Repo cleanup: merged branches and worktree removed (Claude)
 
 **Agent:** Claude Opus 5.5 via Claude Code
