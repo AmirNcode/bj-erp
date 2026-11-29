@@ -20,6 +20,8 @@ import type { Bootstrap, Currency, RecordNumbers, FieldDef, FieldType, Flow, Sta
 import { ConfirmDialog, Field, NumberInput, Select, Tag, useRun, useSalesFormat } from './parts';
 import { ImportPanel } from './ImportPanel';
 import { CustomerListsEditor } from './CustomerListsEditor';
+import { SortTh, TD } from './SortTh';
+import { cn } from '@/lib/utils';
 
 type Section = 'stages' | 'fields' | 'currencies' | 'customerLists' | 'general' | 'import';
 
@@ -201,11 +203,30 @@ function StageDialog({ boot, flow, stage, onClose }: { boot: Bootstrap; flow: Fl
 // ───────────────────────────────────────────────────────────── extra fields
 
 const FIELD_TYPES: FieldType[] = ['text', 'number', 'date', 'select', 'yes_no'];
+type FieldSortKey = 'name' | 'type' | 'list';
 
 function FieldsEditor({ boot }: { boot: Bootstrap }) {
   const t = useTranslations('sales');
   const f = useSalesFormat();
   const [editing, setEditing] = useState<{ entity: 'rfp' | 'item'; def: FieldDef | null } | null>(null);
+  // No sort picked = the fields' saved order (position).
+  const [sort, setSort] = useState<{ key: FieldSortKey; dir: 'asc' | 'desc' } | null>(null);
+  const sortFields = (defs: FieldDef[]) => {
+    if (!sort) return defs;
+    const value = (d: FieldDef): string | number =>
+      sort.key === 'type' ? t(`fieldType.${d.type}`) : sort.key === 'list' ? (d.show_in_list ? 0 : 1) : f.fieldLabel(d);
+    const sign = sort.dir === 'asc' ? 1 : -1;
+    return [...defs].sort((a, b) => {
+      const x = value(a); const y = value(b);
+      const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), f.locale);
+      return c * sign || a.position - b.position;
+    });
+  };
+  const head = (key: FieldSortKey, text: string) => (
+    <SortTh label={text} active={sort?.key === key} dir={sort?.dir}
+      onClick={() => setSort({ key, dir: sort?.key === key && sort.dir === 'asc' ? 'desc' : 'asc' })}
+      testId={`sales-fsort-${key}`} />
+  );
   return (
     <div className="flex flex-col gap-8">
       <p className="max-w-3xl text-sm text-muted-foreground">{t('settings.fieldsIntro')}</p>
@@ -221,23 +242,28 @@ function FieldsEditor({ boot }: { boot: Bootstrap }) {
               </Button>
             </div>
             {defs.length === 0 ? <p className="py-3 text-sm text-muted-foreground">{t('settings.noFields')}</p> : (
-              <div className="max-w-3xl overflow-x-auto border-b border-border">
-                <table className="data-table w-full text-sm">
+              <div className="overflow-x-auto border-b border-border">
+                <table className="data-table w-full text-sm" data-testid={`sales-fields-${entity}`}>
                   <thead>
                     <tr>
-                      <th className="text-start">{t('settings.fieldName')}</th>
-                      <th className="text-start">{t('settings.fieldType')}</th>
-                      {entity === 'rfp' ? <th className="text-start">{t('settings.showInList')}</th> : null}
-                      <th />
+                      {head('name', t('settings.fieldName'))}
+                      {head('type', t('settings.fieldType'))}
+                      {entity === 'rfp' ? head('list', t('settings.showInList')) : null}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {defs.map((d) => (
-                      <tr key={d.id} className={d.active ? 'whitespace-nowrap' : 'whitespace-nowrap text-muted-foreground'}>
-                        <td className="font-medium">{f.fieldLabel(d)}{!d.active ? <> <Tag>{t('settings.retired')}</Tag></> : null}</td>
-                        <td>{t(`fieldType.${d.type}`)}</td>
-                        {entity === 'rfp' ? <td>{d.show_in_list ? t('yes') : t('no')}</td> : null}
-                        <td className="text-end"><Button size="xs" variant="ghost" onClick={() => setEditing({ entity, def: d })}>{t('action.edit')}</Button></td>
+                    {sortFields(defs).map((d) => (
+                      <tr key={d.id} className={cn('cursor-pointer', !d.active && 'text-muted-foreground')}
+                        onClick={() => setEditing({ entity, def: d })} data-testid={`sales-field-${d.key}`}>
+                        <td className={TD}>
+                          <button type="button" className={cn('font-semibold', d.active && 'text-primary')}
+                            onClick={(e) => { e.stopPropagation(); setEditing({ entity, def: d }); }}>
+                            <bdi>{f.fieldLabel(d)}</bdi>
+                          </button>
+                          {!d.active ? <> <Tag>{t('settings.retired')}</Tag></> : null}
+                        </td>
+                        <td className={TD}>{t(`fieldType.${d.type}`)}</td>
+                        {entity === 'rfp' ? <td className={TD}>{d.show_in_list ? t('yes') : t('no')}</td> : null}
                       </tr>
                     ))}
                   </tbody>
