@@ -9,6 +9,12 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP › Sales List fields + Products page — 2026-11-29, branch `feat/sales-list-fields`
+- Extra field type "Choice from a list" is now called **List**; its values are still typed one per line, and a List with no values cannot be saved.
+- Settings › Extra fields shows Record fields only; item columns are made on product pages.
+- **Products** list looks like Customers: search, sortable headers, clickable rows, cards on phones.
+- **Add product** opens its own page, pre-filled with Size, Rating, Qty and Unit. The columns table shows each column's **Type**; **Add column** adds an empty row where you type a name, pick a type and a default. A name that matches an existing column reuses it. A new List column takes its values comma-separated on one line; the first is the default.
+
 ### ERP › Sales change history + customer phone book (FR-99) — 2026-11-27, branch `feat/sales-customer-phonebook`
 - **Every Sales change is recorded** — who, when, and what changed (old → new) — for records, customers, products, Settings, Name matching and imports. Nobody can edit or delete the log.
 - **History** tab on every customer and product page; **Sales › Activity** lists every change with filters (person, dates, type) for holders of the new permission **Sales: activity log**. Private customer details show as "Private details changed" to people without customer rights.

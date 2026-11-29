@@ -27,13 +27,12 @@ test('sales products: Size default fills the item row; a new currency reaches th
     await pa.getByTestId('sales-product-add').click();
     await pa.getByTestId('sales-product-name-en').fill(productName);
     await pa.getByTestId('sales-product-name-fa').fill(productName);
-    await pa.getByTestId('sales-product-create').click();
-    await expect(pa).toHaveURL(/\/sales\/products\/[0-9a-f-]{36}/, { timeout: 30_000 });
-    await pa.getByTestId('sales-product-pick-column').selectOption('size');
-    await pa.getByTestId('sales-product-add-column').click();
+    // The new-product page starts with Size, Rating, Qty and Unit.
+    await expect(pa).toHaveURL(/\/sales\/products\/new/);
     await pa.getByTestId('sales-product-col-size').locator('input').fill('DN50');
     await pa.getByTestId('sales-product-save').click();
-    await expect(pa.getByTestId('sales-product-save')).toBeDisabled({ timeout: 20_000 });
+    await expect(pa).toHaveURL(/\/sales\/products\/[0-9a-f-]{36}/, { timeout: 30_000 });
+    await expect(pa.getByTestId('sales-product-col-size').locator('input')).toHaveValue('DN50');
     const productUrl = pa.url();
 
     // Currency: add Toman, it appears in the record currency picker.

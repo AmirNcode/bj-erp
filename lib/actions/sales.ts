@@ -624,6 +624,62 @@ export async function saveSalesProduct(id: string | null, patch: Patch): Promise
   return { ok: true, id: data as string };
 }
 
+/** A column typed into a product's table: `field` in the product patch is `new:<index>` into this list. */
+export type NewProductColumn = { label_fa: string; label_en: string; type: string; options?: string[] };
+
+/**
+ * Save a product together with the item columns first typed on its page: each new column joins
+ * the company's item column library (`app_sales_save_field`), then the product is saved with the
+ * new keys in place of their `new:<index>` placeholders. `id` null creates the product.
+ */
+export async function saveSalesProductWithColumns(
+  id: string | null, patch: Patch & { fields: { field: string; default: unknown }[] }, columns: NewProductColumn[],
+): Promise<Write> {
+  const c = await requireCaller();
+  if (!c.ok) return c;
+  const keys: string[] = [];
+  if (columns.length > 0) {
+    const load = async () => {
+      const boot = await c.supabase.rpc('app_sales_bootstrap');
+      return boot.error ? null : (boot.data as unknown as Bootstrap).fields.filter((d) => d.entity === 'item' && d.active);
+    };
+    // A column already in the library under this name (e.g. made by an earlier save whose product
+    // step failed) is reused, so retrying a failed save never makes a second column.
+    const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+    const before = await load();
+    if (!before) return dbErr('sales: not found');
+    const made: { i: number; id: string }[] = [];
+    for (const [i, col] of columns.entries()) {
+      const same = before.find((d) => d.type === col.type
+        && [d.label_fa, d.label_en].some((n) => norm(n) === norm(col.label_fa) || norm(n) === norm(col.label_en))
+        && (col.options ?? []).every((o) => d.options.includes(o)));
+      if (same) { keys[i] = same.key; continue; }
+      const r = await c.supabase.rpc('app_sales_save_field', { p_id: null, p: json({ entity: 'item', ...col }) });
+      if (r.error) return dbErr(r.error.message);
+      made.push({ i, id: r.data as string });
+    }
+    if (made.length > 0) {
+      invalidateAppCache(); // the new columns stay even if the product step below fails
+      const defs = await load();
+      if (!defs) return dbErr('sales: not found');
+      for (const { i, id: fid } of made) {
+        const key = defs.find((d) => d.id === fid)?.key;
+        if (!key) return dbErr('sales: not found');
+        keys[i] = key;
+      }
+    }
+  }
+  const fields = patch.fields.map((f) => {
+    const m = /^new:(\d+)$/.exec(f.field);
+    return m ? { ...f, field: keys[Number(m[1])] } : f;
+  });
+  if (fields.some((f) => !f.field)) return dbErr('sales: invalid input');
+  const { data, error } = await c.supabase.rpc('app_sales_save_product', { p_id: id, p: json({ ...patch, fields }) });
+  if (error) return dbErr(error.message);
+  invalidateAppCache();
+  return { ok: true, id: data as string };
+}
+
 export async function deleteSalesProduct(id: string): Promise<Write> {
   const c = await requireCaller();
   if (!c.ok) return c;

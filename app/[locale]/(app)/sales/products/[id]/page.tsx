@@ -23,7 +23,8 @@ export default async function SalesProductPage({ params }: Props) {
   if (!product) notFound();
   return (
     <div className="flex flex-col gap-8">
-      <ProductEditor key={product.id} product={product} boot={boot} />
+      {/* Keyed on the saved product: a save re-renders the page and resets the editor to what was stored. */}
+      <ProductEditor key={JSON.stringify(product)} product={product} boot={boot} />
       <section className="flex max-w-3xl flex-col gap-3" data-testid="sales-product-history">
         <h3 className="text-sm font-semibold">{t('history.title')}</h3>
         {history.ok ? <HistoryList rows={history.data} entityKind="product" /> : <p role="alert" className="text-sm text-destructive">{history.error}</p>}
