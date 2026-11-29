@@ -78,6 +78,31 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-29 — Repo cleanup: merged branches and worktree removed (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code
+**Branch / HEAD at start:** main @ b3b6606
+**Trigger:** Owner ran `/repo-cleanup`: keep branches ahead of main with no merged PR; delete remote branches only if their PR is merged; don't push main.
+
+**What changed**
+- `CLAUDE.md` status line and the "Sales branch works in worktree" gotcha: dropped worktrees `../bj-sales` / `../bj-cust` (already gone).
+
+**Actions outside the repo**
+- Worktree `../bj-fields` removed. `git worktree remove` stopped half-way ("Directory not empty"), leaving only an older AGENT-LOG copy and build output (`node_modules`, `.next`), so the folder was `rm -rf`'d.
+- Local branches deleted (16): `claude/absence-watchers`, `claude/admin-panel`, `claude/sms-log-history`, `claude/approved-trip-corrections`, `claude/employee-name-fields`, `claude/profile-photos-spec`, `claude/view-as`, `codex/approvals-finance-layout`, `codex/annual-leave-borrowing`, `codex/tabbed-form-sizing`, `codex/employee-edit-tabs`, `feat/form-signature-boxes`, `feat/profile-tabs`, `feat/sales-list-fields`, `perf/caddy-keepalive`, `pr34-review-tmp`. Squash-merged ones (PR tip older than merge) used `-D`; `claude/view-as` and `pr34-review-tmp` were 0 ahead of main.
+- Remote branches deleted (12, all PRs merged): `chore/agent-pipeline` #38, `claude/ui-readability-layout` #32, `codex/annual-leave-borrowing` #31, `codex/employee-edit-tabs` #29, `codex/tabbed-form-sizing` #30, `feat/profile-tabs` #27, `feat/sales-customer-form-feedback` #36, `feat/sales-customer-phonebook` #37, `feat/sales-customer-registry` #35, `feat/sales-list-fields` #39, `feat/speed-feedback` #34, `perf/caddy-keepalive` #33.
+- `scripts/local-stack.sh use main`: `:3501` pointed at the removed `../bj-fields`; now at the main checkout (same code; no rebuild run).
+
+**Verification**
+- `git worktree list` = main checkout only; `git branch -a` lists only main + the kept branches.
+
+**State left behind**
+- Kept (ahead of main, no merged PR): `feat/erp-sales-module` (local + remote; 1 docs commit `97d38f2`, log of a Sales delete/archive deploy), `worktree-agent-a7b4241771dd09db8` (wip, 31 files), `worktree-agent-ae612bed8c3c4f74b` (wip, 6 files).
+- `.claude/commands/start.md` left untracked.
+- This docs commit is `[skip ci]` and not pushed (owner pushes).
+
+---
+
 ## 2026-11-29 — PR #39 merged and deployed (Claude)
 
 Owner tested on `:3501`, said merge. Review fixes `a76e1a2`; TASKS note `390d550` (item-column rename / retire / values: later, owner's call). Merged as `a284c45`; Liara run 46230139219: build ✓, deploy ✓; `https://bjeng.app/api/health` 200. Worktree `../bj-fields`, branch `feat/sales-list-fields` left in place; `:3501` still on that worktree (same code as `main`).
