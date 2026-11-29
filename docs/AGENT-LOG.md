@@ -78,6 +78,31 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-28 — Agent pipeline tooling: `scripts/local-stack.sh`, four subagents, `/wrap-up` (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code
+**Branch / HEAD at start:** new worktree `../bj-pipeline`, branch `chore/agent-pipeline` from `main` @ `81548b9`
+**Trigger:** Owner asked for a review of recent bj / IndustrialSupply sessions and to turn the repeated steps into a reusable script, agents and a wrap-up skill.
+
+**What changed**
+- `scripts/local-stack.sh` (new): `status` · `use <worktree|main>` · `dump` · `migrate` · `build` · `deploy <label>` · `clone|drop <name>` · `sqltest <db> <files>` · `psql [db]` · `prune` for the `:3501` stack. Reuses `deploy/lib/migrations.sh` (`bj_apply_migrations`, View as hook). Keeps the newest 5 `pre-*.dump` (owner's choice); prunes the build cache at ≥ 80 % VM disk; refuses `sqltest` on db `postgres`; logs to `.bj-deploy/approvals-finance/logs/`. Generates `.bj-deploy/approvals-finance/compose-active.yml` + `active-worktree` (replaces per-branch `compose-cust` / `compose-sales` wrappers; the old ones still work).
+- `.claude/agents/` (new): `spec-builder-check`, `plan-reviewer`, `task-implementer` (Sonnet), `pr-reviewer` (never merges).
+- `CLAUDE.md`: the stale "`:3501` runs two ways" gotcha replaced by one line on `scripts/local-stack.sh`; one working-agreement line on the agents and `/wrap-up`.
+
+**Actions outside the repo**
+- `:3501`: `deploy pipetest` from `main` (dump, 0 migrations, View as hook sync, rest restart, app rebuilt from `81548b9`, health 200, builder cache pruned: VM disk 83 % → 66 %). Test dump deleted. `use ../bj-sales` then `use main` (stack points at `main`). Clone `x_pipetest` created and dropped.
+- `~/.claude/skills/wrap-up/SKILL.md` (global skill, all repos) and two bj memory notes updated.
+
+**Verification**
+- `sqltest x_pipetest tests/sql/sales-history.sql tests/sql/sales-customer-phonebook.sql` → 83 and 86 pass; a `1/0` file → `FAIL … division by zero`, exit 1; `sqltest postgres …` refused; bad label refused.
+- The four agents were not run (headless `claude -p` login expired); first real use is their test.
+
+**State left behind**
+- Committed on `chore/agent-pipeline`, PR opened by `/wrap-up merge`.
+
+**For the next agent**
+- `dump`/`deploy` with the default keep-5 will delete the 4 oldest `pre-*.dump` files on first run.
+
 ## 2026-11-27 — FR-99 merged and deployed to Liara (Claude)
 
 Owner tested on `:3501` and said "Tested, merge it". PR #37 merged (`966074d`, also carried `bca387d` audit-gate cleanup). Liara run 46079993071: build ✓, deploy ✓ (migrations `20261127100000`, `110000`, `120000`, `130000` on the live DB); `https://bjeng.app/api/health` 200. Not checked signed in on Liara. Open: admin grants **Sales: activity log** to the CEO role on Liara; worktree `../bj-cust` + `.bj-deploy/approvals-finance/compose-cust{,.yml}` still exist (`:3501` runs the branch, which equals `main` now).
