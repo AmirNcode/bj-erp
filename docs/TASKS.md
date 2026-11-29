@@ -3,6 +3,12 @@
 Open work only. Finished work lives in `docs/CHANGELOG.md` and git history, so delete an item when
 it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ blocked.
 
+## Sales List fields + Products page (2026-11-29, PR #39)
+
+- [ ] **Come back later (owner, 2026-11-29): a place to manage item columns.** Settings › Extra fields no longer lists item columns, so nothing can rename an item column, retire / reactivate it, or add values to an existing item List. A retired column that still holds a default on a product makes every save of that product fail. Owner's choice for now: leave it; when picked up, likely on the product page's columns table.
+- [ ] e2e `tests/e2e/sales-products.spec.ts` updated for the new-product page but not run.
+- [ ] A product save that fails after its new columns were made leaves those columns in the library (a retry reuses them; not atomic).
+
 ## FR-99 Sales change history + phone book (2026-11-27, branch `feat/sales-customer-phonebook`)
 
 - [ ] Owner / CEO check on `:3501`, then merge on the owner's OK.
