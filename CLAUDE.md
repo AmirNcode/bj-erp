@@ -255,7 +255,10 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
   what, why, what was run against the live server, and what was left half-done. Log
   dead ends and abandoned attempts too. Multiple agents work on this repo and git alone does
   not carry the reasoning or the out-of-repo actions.
-- **Plan before code.** Design → spec → plan → implement, with user review gates.
+- **Plan before code, sized to the task** (pick the tier yourself; anything touching migrations, RLS, permissions, prices or private customer data goes up one tier):
+  - **Small** (a few files, no migration, no permission change — copy, layout, a hidden column): no spec or plan, no brainstorming; the lead edits directly, then `/wrap-up` (add `no-review` unless it touches auth, prices or private data).
+  - **Medium** (one feature, at most one migration): short plan in `docs/plans/` (no spec), owner approves it; the lead or 1–2 `task-implementer`s build; `/wrap-up` with review.
+  - **Large** (new module or screen set, several migrations, permission changes): design → spec → `spec-builder-check` → plan → `plan-reviewer` → `task-implementer`s → `/wrap-up`, with owner gates at spec and plan.
 - **Subagents live in `.claude/agents/`:** `spec-builder-check` (spec → open questions), `plan-reviewer` (fixes the plan in place, no amendment lists), `task-implementer` (Sonnet, one task, test-first, commits), `pr-reviewer` (fixes + pushes, never merges). Pass paths and task numbers only; their rules are in the definitions. The lead writes shared files (`messages/*.json`, `lib/*/types.ts`) before fanning out and reviews each implementer's diff. Close a session with `/wrap-up` (stops before merge unless told `merge`).
 - **Commit only when user asks.**
 - Keep `docs/CHANGELOG.md` (what shipped) and `docs/TASKS.md` (what's next) current as work
