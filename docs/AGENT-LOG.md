@@ -78,6 +78,10 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-29 — PR #41 merged and deployed (Claude)
+
+Owner asked to push to main + update `:3501`. Merged as `7bf2d48`; Liara run 46296602697: build ✓, deploy ✓; `https://bjeng.app/api/health` 200. `:3501` already runs the same code from worktree `../bj-fieldtable` (`feat/sales-fields-table`, kept; no cleanup asked).
+
 ## 2026-11-29 — Sales Settings: Stages, Currencies, Customer lists tables restyled (Claude)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/sales-fields-table` (worktree `../bj-fieldtable`, fast-forwarded to `main` @ `021d580`). Tier: Small.
