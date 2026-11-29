@@ -12,6 +12,7 @@ was deployed; semantic versioning starts at the first tag.
 ### ERP › Sales Settings › Extra fields table — 2026-11-29, branch `feat/sales-fields-table`
 - The Record fields table follows the app's table style: padded cells, full width, the field name as a blue link, and a click anywhere on the row opens the field (the separate Edit button is gone).
 - **Field**, **Type** and **Show in the records list** headers sort the table; until one is clicked, fields keep their saved order.
+- Same table style for **Stages**, **Currencies** and the three **Customer lists** tables (categories, cities, contact titles): padded cells, full width, blue name, row click opens Edit; the order arrows move to the first column; Customer lists keep a Hide / Show button at the row end.
 
 ### ERP › Sales List fields + Products page — 2026-11-29, branch `feat/sales-list-fields`
 - Extra field type "Choice from a list" is now called **List**; its values are still typed one per line, and a List with no values cannot be saved.
