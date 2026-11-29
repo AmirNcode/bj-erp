@@ -78,6 +78,10 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-29 — PR #39 merged and deployed (Claude)
+
+Owner tested on `:3501`, said merge. Review fixes `a76e1a2`; TASKS note `390d550` (item-column rename / retire / values: later, owner's call). Merged as `a284c45`; Liara run 46230139219: build ✓, deploy ✓; `https://bjeng.app/api/health` 200. Worktree `../bj-fields`, branch `feat/sales-list-fields` left in place; `:3501` still on that worktree (same code as `main`).
+
 ## 2026-11-29 — Sales: List values back to one per line; Products list + add/edit page redo (Claude)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/sales-list-fields` (worktree `../bj-fields`), merged `origin/main` (ff to `8613bed`) first. Tier: Small (no migration, no permission change).
