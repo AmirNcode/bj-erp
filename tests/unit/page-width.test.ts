@@ -7,7 +7,7 @@ const APP = 'app/[locale]/(app)/';
 
 describe('page frame', () => {
   // Each wide page's loading skeleton is wide too, so the frame doesn't jump when data arrives.
-  it('data-wide is only on Employees list, Sales records list and Finance (+ their loading skeletons)', () => {
+  it('data-wide is only on Employees list, Sales records list, Sales Settings › Fields tab and Finance (+ their loading skeletons)', () => {
     const out = execSync(`grep -rl "data-wide" app components || true`, { encoding: 'utf8' })
       .split('\n').filter(Boolean).sort();
     expect(out).toEqual([
@@ -17,6 +17,8 @@ describe('page frame', () => {
       APP + 'manage/employees/(list)/page.tsx',
       APP + 'sales/(records)/loading.tsx',
       APP + 'sales/(records)/page.tsx',
+      // Fields tab only (set per tab in SettingsView); Settings has no wide skeleton.
+      APP + 'sales/_components/SettingsView.tsx',
     ].sort());
   });
 

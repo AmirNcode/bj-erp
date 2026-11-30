@@ -78,6 +78,15 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-30 — FR-100 follow-up: Record fields table fits the page (Claude)
+
+**Agent:** Claude Opus 5.5 · **Branch:** `feat/sales-fields-bulk` (uncommitted).
+**Trigger:** Owner screenshot: slight horizontal scroll on Settings › Fields; asked for narrower columns, wrapping text, and a slightly wider page.
+- `RecordFieldsTable.tsx`: `table-fixed` + `<colgroup>` widths (22/20/11/25/12/10 %), cells wrap (local `CELL`, no `whitespace-nowrap`), headers wrap (`!whitespace-normal`, needed over the unlayered `.data-table thead th` nowrap rule). Edit mode: names and Values are a one-row auto-growing `Textarea` (`WrapField`, Enter adds no line).
+- `SettingsView.tsx`: `data-wide` on the Fields tab only; DESIGN.md + CLAUDE.md data-wide lists updated.
+- Checked on a temporary `zz-fields` page (deleted) at 1340px, en + fa, view + edit: table `scrollWidth == clientWidth`. Not checked signed in.
+- :3501: `local-stack.sh deploy fields-table-wrap` (pre-dump `pre-fields-table-wrap-20261130-171920.dump`, 0 migrations) then `build`; health 200.
+
 ## 2026-11-30 — FR-100 built: record fields table editing + Excel import/export (Claude)
 
 **Agent:** Claude Opus 5.5 (lead) + 5 Sonnet `task-implementer`s · **Branch:** `feat/sales-fields-bulk` (worktree `../bj-fields`). Tier: Large; owner approved spec and plan.

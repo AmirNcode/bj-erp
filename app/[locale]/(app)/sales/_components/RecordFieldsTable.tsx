@@ -6,13 +6,13 @@
  * (`saveSalesFields`: all or nothing, errors come back per row).
  */
 
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { saveSalesFields } from '@/lib/actions/sales';
 import { BUILTIN_RECORD_FIELDS } from '@/lib/sales/builtinFields';
 import { changedRows, draftFromDef, emptyDraft, isBlank, type DraftRow } from '@/lib/sales/fieldEdit';
@@ -22,11 +22,16 @@ import { cn } from '@/lib/utils';
 import { useViewAs } from '../../_components/ViewAsContext';
 import { FieldsIo } from './FieldsIo';
 import { ConfirmDialog, Select, Tag, useSalesFormat } from './parts';
-import { SortTh, TD, TH } from './SortTh';
+import { SortTh, TH } from './SortTh';
 
 const FIELD_TYPES: FieldType[] = ['text', 'number', 'date', 'select', 'yes_no'];
 type SortKey = 'fa' | 'en' | 'type' | 'values' | 'list' | 'active';
 const COLS = 6;
+// Fixed widths (table-fixed) keep the table inside the page; long names and values wrap.
+const COL_W = ['22%', '20%', '11%', '25%', '12%', '10%'];
+const CELL = 'px-3 py-2.5 break-words';
+// The global .data-table header rule is nowrap and unlayered, so the override needs !important.
+const HEAD = 'text-start align-bottom !whitespace-normal';
 
 type ViewRow = {
   id: string; testId: string; fa: string; en: string; type: FieldType; values: string;
@@ -34,6 +39,17 @@ type ViewRow = {
 };
 
 const Dash = () => <span className="text-muted-foreground">—</span>;
+
+/** A one-line text box that wraps and grows instead of cutting long names / values off. Enter adds no line. */
+function WrapField({ value, onValue, ...rest }: Omit<ComponentProps<'textarea'>, 'onChange' | 'rows'> & {
+  value: string; onValue: (v: string) => void;
+}) {
+  return (
+    <Textarea rows={1} className="min-h-0 resize-none px-2.5 py-1.5" value={value} {...rest}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+      onChange={(e) => onValue(e.target.value.replace(/\s*\n\s*/g, ' '))} />
+  );
+}
 
 export function RecordFieldsTable({ boot, labels, onDirtyChange }: {
   boot: Bootstrap; labels: FieldIoLabels; onDirtyChange?: (dirty: boolean) => void;
@@ -137,7 +153,7 @@ export function RecordFieldsTable({ boot, labels, onDirtyChange }: {
   const head = (key: SortKey, text: string) => (
     <SortTh label={text} active={sort?.key === key} dir={sort?.dir}
       onClick={() => setSort({ key, dir: sort?.key === key && sort.dir === 'asc' ? 'desc' : 'asc' })}
-      testId={`sales-fsort-${key}`} />
+      className={HEAD} testId={`sales-fsort-${key}`} />
   );
 
   const bar = (which: 'top' | 'bottom') => (
@@ -177,17 +193,18 @@ export function RecordFieldsTable({ boot, labels, onDirtyChange }: {
           </>
         ) : null}
         <div className="overflow-x-auto border-b border-border">
-          <table className="data-table w-full text-sm" data-testid="sales-fields-rfp">
+          <table className="data-table w-full table-fixed text-sm" data-testid="sales-fields-rfp">
+            <colgroup>{COL_W.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
             <thead>
               <tr>
                 {editing ? (
                   <>
-                    <th className={cn(TH, 'text-start')}>{t('settings.labelFa')}</th>
-                    <th className={cn(TH, 'text-start')}>{t('settings.labelEn')}</th>
-                    <th className={cn(TH, 'text-start')}>{t('settings.fieldType')}</th>
-                    <th className={cn(TH, 'text-start')}>{t('settings.options')}</th>
-                    <th className={cn(TH, 'text-start')}>{t('settings.showInList')}</th>
-                    <th className={cn(TH, 'text-start')}>{t('settings.active')}</th>
+                    <th className={cn(TH, HEAD)}>{t('settings.labelFa')}</th>
+                    <th className={cn(TH, HEAD)}>{t('settings.labelEn')}</th>
+                    <th className={cn(TH, HEAD)}>{t('settings.fieldType')}</th>
+                    <th className={cn(TH, HEAD)}>{t('settings.options')}</th>
+                    <th className={cn(TH, HEAD)}>{t('settings.showInList')}</th>
+                    <th className={cn(TH, HEAD)}>{t('settings.active')}</th>
                   </>
                 ) : (
                   <>
@@ -206,12 +223,12 @@ export function RecordFieldsTable({ boot, labels, onDirtyChange }: {
                 <>
                   {rows.filter((r) => r.builtin).map((r) => (
                     <tr key={r.id} className="text-muted-foreground" data-testid={r.testId}>
-                      <td className={TD}><bdi>{r.fa}</bdi> <Tag>{t('settings.builtIn')}</Tag></td>
-                      <td className={TD} dir="ltr">{r.en}</td>
-                      <td className={TD}>{t(`fieldType.${r.type}`)}</td>
-                      <td className={TD}><Dash /></td>
-                      <td className={TD}>{r.list ? t('yes') : t('no')}</td>
-                      <td className={TD}><input type="checkbox" className="size-4" checked disabled readOnly aria-label={t('settings.active')} /></td>
+                      <td className={CELL}><bdi>{r.fa}</bdi> <Tag>{t('settings.builtIn')}</Tag></td>
+                      <td className={CELL} dir="ltr">{r.en}</td>
+                      <td className={CELL}>{t(`fieldType.${r.type}`)}</td>
+                      <td className={CELL}><Dash /></td>
+                      <td className={CELL}>{r.list ? t('yes') : t('no')}</td>
+                      <td className={CELL}><input type="checkbox" className="size-4" checked disabled readOnly aria-label={t('settings.active')} /></td>
                     </tr>
                   ))}
                   {drafts.map((d, n) => {
@@ -222,32 +239,32 @@ export function RecordFieldsTable({ boot, labels, onDirtyChange }: {
                       <Fragment key={d.tempId}>
                         <tr className={cn(err && 'outline outline-1 outline-destructive')}
                           data-testid={isNew ? `sales-field-new-${n}` : `sales-field-${d.key}`}>
-                          <td className={TD}>
-                            <Input maxLength={80} value={d.label_fa} onChange={(e) => patch(n, { label_fa: e.target.value })}
+                          <td className={CELL}>
+                            <WrapField maxLength={80} value={d.label_fa} onValue={(v) => patch(n, { label_fa: v })}
                               aria-label={t('settings.labelFa')} data-testid={`sales-field-input-label_fa-${n}`} />
                           </td>
-                          <td className={TD}>
-                            <Input dir="ltr" maxLength={80} value={d.label_en} onChange={(e) => patch(n, { label_en: e.target.value })}
+                          <td className={CELL}>
+                            <WrapField dir="ltr" maxLength={80} value={d.label_en} onValue={(v) => patch(n, { label_en: v })}
                               aria-label={t('settings.labelEn')} data-testid={`sales-field-input-label_en-${n}`} />
                           </td>
-                          <td className={TD}>
-                            <Select value={d.type} onChange={(v) => patch(n, { type: v as FieldType })} disabled={d.used}
+                          <td className={CELL}>
+                            <Select className="w-full" value={d.type} onChange={(v) => patch(n, { type: v as FieldType })} disabled={d.used}
                               ariaLabel={t('settings.fieldType')} testId={`sales-field-input-type-${n}`}>
                               {FIELD_TYPES.map((k) => <option key={k} value={k}>{t(`fieldType.${k}`)}</option>)}
                             </Select>
                             {d.used ? <span className="mt-1 block text-xs text-muted-foreground">{t('settings.usedHint')}</span> : null}
                           </td>
-                          <td className={TD}>
+                          <td className={CELL}>
                             {d.type === 'select' ? (
-                              <Input value={d.values} placeholder={t('settings.valuesHint')} onChange={(e) => patch(n, { values: e.target.value })}
+                              <WrapField value={d.values} placeholder={t('settings.valuesHint')} onValue={(v) => patch(n, { values: v })}
                                 aria-label={t('settings.options')} data-testid={`sales-field-input-values-${n}`} />
                             ) : <Dash />}
                           </td>
-                          <td className={TD}>
+                          <td className={CELL}>
                             <input type="checkbox" className="size-4" checked={d.show_in_list} aria-label={t('settings.showInList')}
                               onChange={(e) => patch(n, { show_in_list: e.target.checked })} data-testid={`sales-field-input-list-${n}`} />
                           </td>
-                          <td className={TD}>
+                          <td className={CELL}>
                             <span className="inline-flex items-center gap-3">
                               <input type="checkbox" className="size-4" checked={d.active} aria-label={t('settings.active')}
                                 onChange={(e) => patch(n, { active: e.target.checked })} data-testid={`sales-field-input-active-${n}`} />
@@ -273,15 +290,15 @@ export function RecordFieldsTable({ boot, labels, onDirtyChange }: {
                 </>
               ) : sorted.map((r) => (
                 <tr key={r.id} className={cn(!r.active && 'text-muted-foreground')} data-testid={r.testId}>
-                  <td className={TD}>
+                  <td className={CELL}>
                     <span className="font-semibold"><bdi>{r.fa}</bdi></span>
                     {r.builtin ? <> <Tag>{t('settings.builtIn')}</Tag></> : null}
                   </td>
-                  <td className={TD} dir="ltr">{r.en || <Dash />}</td>
-                  <td className={TD}>{t(`fieldType.${r.type}`)}</td>
-                  <td className={TD}>{r.values ? <bdi>{r.values}</bdi> : <Dash />}</td>
-                  <td className={TD}>{r.list ? t('yes') : t('no')}</td>
-                  <td className={TD}><input type="checkbox" className="size-4" checked={r.active} disabled readOnly aria-label={t('settings.active')} /></td>
+                  <td className={CELL} dir="ltr">{r.en || <Dash />}</td>
+                  <td className={CELL}>{t(`fieldType.${r.type}`)}</td>
+                  <td className={CELL}>{r.values ? <bdi>{r.values}</bdi> : <Dash />}</td>
+                  <td className={CELL}>{r.list ? t('yes') : t('no')}</td>
+                  <td className={CELL}><input type="checkbox" className="size-4" checked={r.active} disabled readOnly aria-label={t('settings.active')} /></td>
                 </tr>
               ))}
             </tbody>

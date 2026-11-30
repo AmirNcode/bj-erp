@@ -51,7 +51,8 @@ export function SettingsView({ boot, numbers, labels }: { boot: Bootstrap; numbe
   };
   const keys = (all ? ['stages', 'fields', 'currencies', 'customerLists', 'general', 'import'] : ['fields']) as Section[];
   return (
-    <div className="flex flex-col gap-5" data-testid="sales-settings">
+    // data-wide on the Fields tab: its six-column table needs more than the 1280px column (DESIGN.md).
+    <div className="flex flex-col gap-5" data-testid="sales-settings" data-wide={section === 'fields' ? '' : undefined}>
       <nav className={tabListClass} aria-label={t('label')}>
         {keys.map((key) => (
           <button key={key} type="button" className={tabClass(section === key)} aria-current={section === key ? 'page' : undefined}
