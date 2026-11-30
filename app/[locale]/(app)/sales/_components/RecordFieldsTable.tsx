@@ -193,7 +193,8 @@ export function RecordFieldsTable({ boot, labels, onDirtyChange }: {
           </>
         ) : null}
         <div className="overflow-x-auto border-b border-border">
-          <table className="data-table w-full table-fixed text-sm" data-testid="sales-fields-rfp">
+          {/* Edit mode keeps its inputs usable on a phone: the table gets a floor width and scrolls sideways (spec §7). */}
+          <table className={cn('data-table w-full table-fixed text-sm', editing && 'min-w-[48rem]')} data-testid="sales-fields-rfp">
             <colgroup>{COL_W.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
             <thead>
               <tr>

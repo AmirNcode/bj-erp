@@ -40,6 +40,7 @@ type Section = 'stages' | 'fields' | 'currencies' | 'customerLists' | 'general' 
 
 export function SettingsView({ boot, numbers, labels }: { boot: Bootstrap; numbers: RecordNumbers; labels: FieldIoLabels }) {
   const t = useTranslations('sales.settings');
+  const tSales = useTranslations('sales');
   // `sales_fields` / `sales_fields_io` holders without `sales_settings` see only the Record fields section.
   const all = boot.caps.settings;
   const [section, setSection] = useState<Section>(all ? 'stages' : 'fields');
@@ -62,7 +63,7 @@ export function SettingsView({ boot, numbers, labels }: { boot: Bootstrap; numbe
         ))}
       </nav>
       {pendingSection ? (
-        <ConfirmDialog title={t('discardTitle')} body={t('unsaved')} confirmLabel={t('discard')} cancelLabel={t('cancel')}
+        <ConfirmDialog title={t('discardTitle')} body={t('unsaved')} confirmLabel={t('discard')} cancelLabel={tSales('cancel')}
           onConfirm={() => { setFieldsDirty(false); setSection(pendingSection); setPendingSection(null); }}
           onClose={() => setPendingSection(null)} />
       ) : null}

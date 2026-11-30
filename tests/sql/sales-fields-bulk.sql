@@ -170,6 +170,15 @@ select pg_temp.expect('a bad type fails',
 select pg_temp.expect('an unknown id fails',
   pg_temp.sf('fld',format('[{"id":"%s","label_en":"Ghost"}]',gen_random_uuid()))::jsonb::text,
   '{"ok": false, "errors": [{"code": "not_found", "index": 0}]}');
+insert into public.sales_field_defs(company_id,entity,key,label_fa,label_en,type,position) values
+  (pg_temp.fx('company'),'rfp','x_swap_a','SwapA','SwapA','text',106),
+  (pg_temp.fx('company'),'rfp','x_swap_b','SwapB','SwapB','text',107);
+select pg_temp.expect('two fields swap names in one batch',
+  (pg_temp.sf('fld',format('[{"id":"%s","label_en":"SwapB","label_fa":"SwapB"},{"id":"%s","label_en":"SwapA","label_fa":"SwapA"}]',
+    pg_temp.fid('x_swap_a'),pg_temp.fid('x_swap_b')))::jsonb)->>'ok','true');
+select pg_temp.expect('the swap was stored',
+  (select string_agg(key||'='||label_en,',' order by key) from public.sales_field_defs
+    where company_id=pg_temp.fx('company') and key in ('x_swap_a','x_swap_b')),'x_swap_a=SwapB,x_swap_b=SwapA');
 
 -- ================================================================ type rule
 insert into public.sales_field_defs(company_id,entity,key,label_fa,label_en,type,position) values
