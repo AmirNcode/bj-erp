@@ -100,15 +100,15 @@ begin
 end; $$;
 
 -- ============================================================ catalog and seed
-select pg_temp.expect('catalog: 38 keys',(select count(*)::text from private.permission_keys()),'38');
+select pg_temp.expect('catalog: 40 keys',(select count(*)::text from private.permission_keys()),'40');
 select pg_temp.assert('shapes: sales RE, decide and settings edit-only, reports read-only',
   private.permission_allows('sales','read') and private.permission_allows('sales','edit')
   and private.permission_allows('sales_prices','read') and private.permission_allows('project_items','edit')
   and private.permission_allows('sales_decide','edit') and not private.permission_allows('sales_decide','read')
   and private.permission_allows('sales_settings','edit') and not private.permission_allows('sales_settings','read')
   and private.permission_allows('sales_reports','read') and not private.permission_allows('sales_reports','edit'));
-select pg_temp.expect('eight keys depend on sales (FR-98: + sales_customers; FR-99: + sales_activity)',
-  (select count(*)::text from private.permission_deps() where needs='sales' and key_level='read'),'8');
+select pg_temp.expect('nine keys depend on sales (FR-98: + sales_customers; FR-99: + sales_activity; FR-100: + sales_fields)',
+  (select count(*)::text from private.permission_deps() where needs='sales' and key_level='read'),'9');
 select pg_temp.expect('no preset or system role holds a new key',
   (select count(*)::text from public.role_permissions rp join public.roles r on r.id=rp.role_id
     where r.kind<>'custom' and (rp.permission like 'sales%' or rp.permission='project_items')),'0');
@@ -322,6 +322,9 @@ select pg_temp.expect('next number must be above the highest',
 -- ============================================================ ledger import
 create temp table sl_imp(k text primary key,j jsonb);
 grant select on sl_imp to authenticated;
+-- FR-100 D15: the ledger import no longer creates fields, so the "Region" field exists first.
+insert into public.sales_field_defs (company_id, entity, key, label_fa, label_en, type, position)
+  values (pg_temp.fx('company'), 'rfp', 'x_region', 'Region', 'Region', 'text', 1);
 insert into sl_imp values('first',pg_temp.as_json('ceo',$q$select public.app_sales_import('B1.xlsx','[
   {"rec":8030,"buyer":"Hafari Shomal","client":"NISOC","kind":"government","customer_ref":"HNE 1","description":"Manual valve",
    "total_value":551858,"currency":"EUR","status":"Finish","in_charge":"Mostafa J","delivery_date":"2020-01-01","contract_start":"2019-01-01",

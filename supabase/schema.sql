@@ -2703,7 +2703,8 @@ CREATE FUNCTION private.permission_allows(p_key text, p_level text) RETURNS bool
     when p_key in ('people_create','reset_employee_password','role_manager','role_assign','leave_accrual',
       'personal_info_own','annual_leave_borrow','special_leave','approval_delegate','travel_booking',
       'edit_leave_daily','edit_leave_hourly','edit_errand_daily','edit_errand_hourly',
-      'edit_requests_own','sales_decide','sales_settings','sales_customers','sales_customers_import') then p_level = 'edit'
+      'edit_requests_own','sales_decide','sales_settings','sales_fields','sales_fields_io',
+      'sales_customers','sales_customers_import') then p_level = 'edit'
     when p_key in ('calendar','reports','finance','finance_forms','sales_reports','sales_activity') then p_level = 'read'
     when p_key in ('people','personal_info','clearance','departments','leave_balances',
       'leave_requests','approval_steps','work_settings','holidays',
@@ -2737,7 +2738,8 @@ CREATE FUNCTION private.permission_deps() RETURNS TABLE(key text, key_level text
     ('sales_prices','read','sales'), ('sales_bonds','read','sales'), ('sales_decide','read','sales'),
     ('sales_reports','read','sales'), ('sales_settings','read','sales'), ('project_items','read','sales'),
     ('sales_customers','read','sales'), ('sales_customers_import','read','sales_customers'),
-    ('sales_activity','read','sales');
+    ('sales_activity','read','sales'),
+    ('sales_fields','read','sales'), ('sales_fields_io','read','sales_fields');
 $$;
 
 
@@ -2754,8 +2756,8 @@ CREATE FUNCTION private.permission_keys() RETURNS SETOF text
     'annual_leave_borrow','special_leave','leave_requests','calendar','reports','approval_steps','approval_delegate',
     'work_settings','holidays','finance','finance_forms','travel_booking',
     'edit_leave_daily','edit_leave_hourly','edit_errand_daily','edit_errand_hourly','edit_requests_own',
-    'sales','sales_prices','sales_bonds','sales_decide','sales_reports','sales_settings','project_items',
-    'sales_customers','sales_customers_import','sales_activity']);
+    'sales','sales_prices','sales_bonds','sales_decide','sales_reports','sales_settings','sales_fields','sales_fields_io',
+    'project_items','sales_customers','sales_customers_import','sales_activity']);
 $$;
 
 
@@ -4698,6 +4700,113 @@ begin
   -- FR-99: key-person titles, only while the company has none.
   perform private.sales_seed_contact_titles(p_company);
 end $_$;
+
+
+--
+-- Name: sales_field_apply(uuid, uuid, jsonb, text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.sales_field_apply(p_company uuid, p_id uuid, p jsonb, p_via text DEFAULT NULL::text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_company uuid := p_company;
+  d public.sales_field_defs; v_id uuid := p_id; v_key text; v_try integer := 0;
+  v_before jsonb := '{}'; v_after jsonb; v_changes jsonb;
+begin
+  if p_id is null then
+    d.entity := p->>'entity'; d.type := coalesce(p->>'type', 'text'); d.options := '{}';
+    d.show_in_list := false; d.active := true;
+    if d.entity is null or d.entity not in ('rfp', 'item') then
+      raise exception 'sales: invalid input' using errcode = '22023';
+    end if;
+  else
+    select * into d from public.sales_field_defs where id = p_id and company_id = v_company for update;
+    if not found then raise exception 'sales: not found' using errcode = 'P0002'; end if;
+    v_before := to_jsonb(d) - array['company_id', 'id'];
+  end if;
+  if p ? 'label_fa' then d.label_fa := left(btrim(coalesce(p->>'label_fa', '')), 80); end if;
+  if p ? 'label_en' then d.label_en := left(btrim(coalesce(p->>'label_en', '')), 80); end if;
+  if p_id is null and p ? 'type' then d.type := p->>'type'; end if;
+  -- FR-100: a record field's type may change until a record holds a value (item columns keep their type).
+  if p_id is not null and p ? 'type' and d.entity = 'rfp' and p->>'type' is distinct from d.type then
+    if private.sales_field_used(v_company, d.key) then
+      raise exception 'sales: type in use' using errcode = '22023';
+    end if;
+    d.type := p->>'type';
+  end if;
+  if p ? 'options' and jsonb_typeof(p->'options') = 'array' then
+    d.options := coalesce((select array_agg(left(btrim(o), 80)) from jsonb_array_elements_text(p->'options') o
+                            where btrim(o) <> ''), '{}');
+  end if;
+  if d.type is distinct from 'select' then d.options := '{}'; end if;
+  if p ? 'show_in_list' then d.show_in_list := coalesce((p->>'show_in_list')::boolean, false); end if;
+  if p ? 'active' then d.active := coalesce((p->>'active')::boolean, true); end if;
+  if p ? 'position' then d.position := coalesce(private.sales_num(p->>'position')::integer, 0); end if;
+  d.label_fa := coalesce(nullif(d.label_fa, ''), nullif(d.label_en, ''));
+  d.label_en := coalesce(nullif(d.label_en, ''), d.label_fa);
+  if d.label_fa is null or d.type not in ('text', 'number', 'date', 'select', 'yes_no') then
+    raise exception 'sales: invalid input' using errcode = '22023';
+  end if;
+  if p_id is null then
+    select coalesce(max(position), 0) + 1 into d.position from public.sales_field_defs
+     where company_id = v_company and entity = d.entity;
+    -- The key is made here and never changes: x_ + the English label, made unique.
+    v_key := left(btrim(regexp_replace(lower(d.label_en), '[^a-z0-9]+', '_', 'g'), '_'), 30);
+    if v_key = '' then v_key := substr(md5(d.label_fa || clock_timestamp()::text), 1, 8); end if;
+    d.key := 'x_' || v_key;
+    while exists (select 1 from public.sales_field_defs
+                   where company_id = v_company and entity = d.entity and key = d.key) loop
+      v_try := v_try + 1;
+      d.key := 'x_' || left(v_key, 26) || '_' || v_try;
+    end loop;
+    insert into public.sales_field_defs (company_id, entity, key, label_fa, label_en, type, options,
+                                         position, show_in_list, active)
+      values (v_company, d.entity, d.key, d.label_fa, d.label_en, d.type, d.options, d.position,
+              d.show_in_list, d.active) returning id into v_id;
+  else
+    update public.sales_field_defs set label_fa = d.label_fa, label_en = d.label_en, type = d.type,
+      options = d.options, position = d.position, show_in_list = d.show_in_list, active = d.active
+     where id = p_id;
+  end if;
+  select to_jsonb(x) - array['company_id', 'id'] into v_after from public.sales_field_defs x where x.id = v_id;
+  v_changes := private.sales_diff(v_before, v_after);
+  if p_id is null or v_changes <> '[]'::jsonb then
+    perform private.sales_log(v_company, 'settings', v_id, d.label_fa, 'field',
+      jsonb_build_object('op', private.sales_list_op(p_id is null, v_before, v_after), 'name', d.label_fa,
+                         'name_en', d.label_en, 'entity', d.entity, 'key', v_after->>'key', 'changes', v_changes)
+      || case when p_via is not null then jsonb_build_object('via', p_via) else '{}'::jsonb end);
+  end if;
+  return v_id;
+exception when check_violation or not_null_violation or invalid_text_representation
+          or string_data_right_truncation then
+  raise exception 'sales: invalid input' using errcode = '22023';
+end $$;
+
+
+--
+-- Name: sales_field_lock(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.sales_field_lock(p_company uuid) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select pg_advisory_xact_lock(hashtext('sales-fields:' || p_company::text));
+$$;
+
+
+--
+-- Name: sales_field_used(uuid, text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.sales_field_used(p_company uuid, p_key text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select exists (select 1 from public.sales_rfps
+                  where company_id = p_company and custom ? p_key and nullif(btrim(custom->>p_key), '') is not null);
+$$;
 
 
 --
@@ -10768,7 +10877,13 @@ CREATE FUNCTION public.app_sales_bootstrap() RETURNS jsonb
     SET search_path TO ''
     AS $$
 declare v_company uuid := private.sales_company();
+  -- FR-100: keys some record holds a value for, deleted records included (same rule as sales_field_used);
+  -- one scan here, not one per field.
+  v_used text[];
 begin
+  select coalesce(array_agg(distinct e.key), '{}') into v_used
+    from public.sales_rfps r, jsonb_each_text(r.custom) e
+   where r.company_id = v_company and nullif(btrim(e.value), '') is not null;
   return jsonb_build_object(
     'caps', jsonb_build_object(
       'edit', private.sales_can('sales', 'edit'),
@@ -10784,14 +10899,18 @@ begin
       'remove_records', private.sales_is_admin(),
       'customers', private.sales_can('sales_customers', 'edit'),
       'customers_import', private.sales_can('sales_customers_import', 'edit'),
-      'activity', private.sales_can('sales_activity', 'read')),
+      'activity', private.sales_can('sales_activity', 'read'),
+      'fields', private.sales_can('sales_fields', 'edit'),
+      'fields_io', private.sales_can('sales_fields_io', 'edit')),
     'me', auth.uid(),
     'flows', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'kind', f.kind,
                 'name_fa', f.name_fa, 'name_en', f.name_en) order by f.kind), '[]'::jsonb)
                 from public.sales_flows f where f.company_id = v_company),
     'stages', (select coalesce(jsonb_agg((to_jsonb(s) - 'company_id') order by s.flow_id, s.position), '[]'::jsonb)
                  from public.sales_stages s where s.company_id = v_company),
-    'fields', (select coalesce(jsonb_agg((to_jsonb(d) - 'company_id') order by d.entity, d.position, d.label_en), '[]'::jsonb)
+    'fields', (select coalesce(jsonb_agg((to_jsonb(d) - 'company_id')
+                    || case when d.entity = 'rfp' then jsonb_build_object('used', d.key = any (v_used)) else '{}'::jsonb end
+                    order by d.entity, d.position, d.label_en), '[]'::jsonb)
                  from public.sales_field_defs d where d.company_id = v_company),
     'customers', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'name_en', c.name_en, 'kind', c.kind,
                     'incomplete', cardinality(c.missing) > 0)
@@ -11619,31 +11738,18 @@ begin
   -- FR-99: customers this import creates log their source (private.sales_customer reads it).
   perform set_config('bj.sales_source', 'ledger_import:' || v_batch::text, true);
 
-  -- Extra columns the importer asked to keep: one text field per header.
+  -- Extra columns the importer asked to keep (FR-100 D15): each goes into an ACTIVE record field whose
+  -- English or Farsi name matches the header; a column with no such field is dropped (fields are made in
+  -- Settings › Fields, never by an import).
   for v_header in select btrim(h) from jsonb_array_elements_text(coalesce(p_fields, '[]')) h loop
     continue when v_header = '' or v_map ? v_header;
+    v_key := null;
     select key into v_key from public.sales_field_defs
-     where company_id = v_company and entity = 'rfp' and private.sales_name_key(label_en) = private.sales_name_key(v_header);
-    if v_key is null then
-      v_key := left(btrim(regexp_replace(lower(v_header), '[^a-z0-9]+', '_', 'g'), '_'), 30);
-      if v_key = '' then v_key := substr(md5(v_header), 1, 8); end if;
-      v_name := 'x_' || v_key; v_try := 0;
-      while exists (select 1 from public.sales_field_defs
-                     where company_id = v_company and entity = 'rfp' and key = v_name) loop
-        v_try := v_try + 1; v_name := 'x_' || left(v_key, 26) || '_' || v_try;
-      end loop;
-      insert into public.sales_field_defs (company_id, entity, key, label_fa, label_en, type, position)
-        values (v_company, 'rfp', v_name, left(v_header, 80), left(v_header, 80), 'text',
-                (select coalesce(max(position), 0) + 1 from public.sales_field_defs
-                  where company_id = v_company and entity = 'rfp'))
-        returning id into v_fid;
-      -- FR-99 review: a record field the file's extra column creates is a Settings change (like the
-      -- categories / cities a customer import creates).
-      perform private.sales_log(v_company, 'settings', v_fid, left(v_header, 80), 'field',
-        jsonb_build_object('op', 'created', 'source', 'import', 'name', left(v_header, 80),
-                           'name_en', left(v_header, 80), 'entity', 'rfp', 'key', v_name, 'batch_id', v_batch));
-      v_key := v_name;
-    end if;
+     where company_id = v_company and entity = 'rfp' and active
+       and (private.sales_name_key(label_en) = private.sales_name_key(v_header)
+            or private.sales_name_key(label_fa) = private.sales_name_key(v_header))
+     order by position, key limit 1;
+    continue when v_key is null;
     v_map := v_map || jsonb_build_object(v_header, v_key);
   end loop;
 
@@ -13390,68 +13496,154 @@ CREATE FUNCTION public.app_sales_save_field(p_id uuid, p jsonb) RETURNS uuid
     SET search_path TO ''
     AS $$
 declare v_company uuid := private.sales_company();
-  d public.sales_field_defs; v_id uuid := p_id; v_key text; v_try integer := 0;
-  v_before jsonb := '{}'; v_after jsonb; v_changes jsonb;
+  v_entity text;
 begin
+  perform private.sales_field_lock(v_company);
   if p_id is null then
-    d.entity := p->>'entity'; d.type := coalesce(p->>'type', 'text'); d.options := '{}';
-    d.show_in_list := false; d.active := true;
-    if d.entity is null or d.entity not in ('rfp', 'item') then
-      raise exception 'sales: invalid input' using errcode = '22023';
-    end if;
+    v_entity := p->>'entity';
   else
-    select * into d from public.sales_field_defs where id = p_id and company_id = v_company for update;
+    select entity into v_entity from public.sales_field_defs where id = p_id and company_id = v_company;
     if not found then raise exception 'sales: not found' using errcode = 'P0002'; end if;
-    v_before := to_jsonb(d) - array['company_id', 'id'];
   end if;
-  if not (private.sales_can('sales_settings')
-          or (d.entity = 'item' and private.sales_can('project_items'))) then
+  if v_entity = 'rfp' then
+    if not private.sales_can('sales_fields') then
+      raise exception 'sales: not allowed' using errcode = '42501';
+    end if;
+  elsif v_entity = 'item' then
+    if not (private.sales_can('sales_settings') or private.sales_can('project_items')) then
+      raise exception 'sales: not allowed' using errcode = '42501';
+    end if;
+  end if;  -- a new row with a missing / unknown entity fails in the helper as invalid input
+  return private.sales_field_apply(v_company, p_id, p);
+end $$;
+
+
+--
+-- Name: app_sales_save_fields(jsonb, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_sales_save_fields(p_rows jsonb, p_import boolean DEFAULT false) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_company uuid := private.sales_company();
+  v_n integer; v_i integer; v_el jsonb; v_row jsonb; v_id uuid; v_ids uuid[] := '{}';
+  d public.sales_field_defs; v_found boolean;
+  v_rows jsonb[] := '{}'; v_merged jsonb[] := '{}'; v_all jsonb := '[]'; v_errors jsonb := '[]';
+  v_fa text; v_en text; v_type text; v_opts text[]; v_active boolean; v_need boolean; v_ref text; v_bad boolean;
+  v_added integer := 0; v_updated integer := 0; v_unchanged integer := 0;
+  v_before jsonb; v_after jsonb; v_via text := case when p_import then 'import' else 'table' end;
+  v_keys text[] := array['label_fa', 'label_en', 'type', 'options', 'show_in_list', 'active'];
+begin
+  if not (private.sales_can('sales_fields') and (not p_import or private.sales_can('sales_fields_io'))) then
     raise exception 'sales: not allowed' using errcode = '42501';
   end if;
-  if p ? 'label_fa' then d.label_fa := left(btrim(coalesce(p->>'label_fa', '')), 80); end if;
-  if p ? 'label_en' then d.label_en := left(btrim(coalesce(p->>'label_en', '')), 80); end if;
-  if p_id is null and p ? 'type' then d.type := p->>'type'; end if;
-  if p ? 'options' and jsonb_typeof(p->'options') = 'array' then
-    d.options := coalesce((select array_agg(left(btrim(o), 80)) from jsonb_array_elements_text(p->'options') o
-                            where btrim(o) <> ''), '{}');
-  end if;
-  if p ? 'show_in_list' then d.show_in_list := coalesce((p->>'show_in_list')::boolean, false); end if;
-  if p ? 'active' then d.active := coalesce((p->>'active')::boolean, true); end if;
-  if p ? 'position' then d.position := coalesce(private.sales_num(p->>'position')::integer, 0); end if;
-  d.label_fa := coalesce(nullif(d.label_fa, ''), nullif(d.label_en, ''));
-  d.label_en := coalesce(nullif(d.label_en, ''), d.label_fa);
-  if d.label_fa is null or d.type not in ('text', 'number', 'date', 'select', 'yes_no') then
+  if p_rows is null or jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 500 then
     raise exception 'sales: invalid input' using errcode = '22023';
   end if;
-  if p_id is null then
-    select coalesce(max(position), 0) + 1 into d.position from public.sales_field_defs
-     where company_id = v_company and entity = d.entity;
-    -- The key is made here and never changes: x_ + the English label, made unique.
-    v_key := left(btrim(regexp_replace(lower(d.label_en), '[^a-z0-9]+', '_', 'g'), '_'), 30);
-    if v_key = '' then v_key := substr(md5(d.label_fa || clock_timestamp()::text), 1, 8); end if;
-    d.key := 'x_' || v_key;
-    while exists (select 1 from public.sales_field_defs
-                   where company_id = v_company and entity = d.entity and key = d.key) loop
-      v_try := v_try + 1;
-      d.key := 'x_' || left(v_key, 26) || '_' || v_try;
-    end loop;
-    insert into public.sales_field_defs (company_id, entity, key, label_fa, label_en, type, options,
-                                         position, show_in_list, active)
-      values (v_company, d.entity, d.key, d.label_fa, d.label_en, d.type, d.options, d.position,
-              d.show_in_list, d.active) returning id into v_id;
-  else
-    update public.sales_field_defs set label_fa = d.label_fa, label_en = d.label_en, options = d.options,
-      position = d.position, show_in_list = d.show_in_list, active = d.active where id = p_id;
+  perform private.sales_field_lock(v_company);
+  v_n := jsonb_array_length(p_rows);
+
+  -- Shape: every element an object; an id appears once.
+  for v_i in 0 .. v_n - 1 loop
+    v_el := p_rows->v_i;
+    if jsonb_typeof(v_el) <> 'object' then raise exception 'sales: invalid input' using errcode = '22023'; end if;
+    v_id := nullif(v_el->>'id', '')::uuid;
+    if v_id is not null then
+      if v_id = any (v_ids) then raise exception 'sales: invalid input' using errcode = '22023'; end if;
+      v_ids := v_ids || v_id;
+    end if;
+  end loop;
+
+  -- Validate every row before writing anything. v_all = every record field with this batch applied.
+  for v_i in 0 .. v_n - 1 loop
+    v_el := p_rows->v_i;
+    v_id := nullif(v_el->>'id', '')::uuid;
+    -- Only these keys count (no entity, key or position from a caller); a JSON null means "not sent".
+    v_row := coalesce((select jsonb_object_agg(k, v_el->k) from unnest(v_keys) k
+                        where v_el ? k and jsonb_typeof(v_el->k) <> 'null'), '{}');
+    v_rows := v_rows || v_row;
+    d := null; v_found := false;
+    if v_id is not null then
+      select * into d from public.sales_field_defs where id = v_id and company_id = v_company and entity = 'rfp';
+      v_found := found;
+      if not v_found then
+        v_errors := v_errors || jsonb_build_object('index', v_i, 'code', 'not_found');
+        v_merged := v_merged || jsonb_build_object('skip', true);
+        continue;
+      end if;
+    end if;
+    v_ref := coalesce(v_id::text, 'new:' || v_i);
+    v_fa := case when v_row ? 'label_fa' then left(btrim(v_row->>'label_fa'), 80) when v_found then d.label_fa end;
+    v_en := case when v_row ? 'label_en' then left(btrim(v_row->>'label_en'), 80) when v_found then d.label_en end;
+    v_fa := coalesce(nullif(v_fa, ''), nullif(v_en, ''));
+    v_en := coalesce(nullif(v_en, ''), v_fa);
+    v_type := case when v_row ? 'type' then v_row->>'type' when v_found then d.type else 'text' end;
+    v_opts := case when v_row ? 'options' and jsonb_typeof(v_row->'options') = 'array'
+                   then coalesce((select array_agg(left(btrim(o), 80)) from jsonb_array_elements_text(v_row->'options') o
+                                   where btrim(o) <> ''), '{}')
+                   when v_found then d.options else '{}' end;
+    v_active := case when v_row ? 'active' then (v_row->>'active')::boolean when v_found then d.active else true end;
+    v_bad := false;
+    if v_fa is null then
+      v_errors := v_errors || jsonb_build_object('index', v_i, 'code', 'name_required'); v_bad := true;
+    end if;
+    if v_type not in ('text', 'number', 'date', 'select', 'yes_no') then
+      v_errors := v_errors || jsonb_build_object('index', v_i, 'code', 'type_invalid');
+    else
+      if v_type = 'select' and cardinality(v_opts) = 0 then
+        v_errors := v_errors || jsonb_build_object('index', v_i, 'code', 'values_required');
+      end if;
+      if v_found and v_row ? 'type' and v_type is distinct from d.type
+         and private.sales_field_used(v_company, d.key) then
+        v_errors := v_errors || jsonb_build_object('index', v_i, 'code', 'type_in_use');
+      end if;
+    end if;
+    -- The name check runs only when this row changes a name (or is new / switched on): existing
+    -- duplicates never block a row that leaves its names alone.
+    v_need := not v_bad and v_active and (not v_found or v_fa is distinct from d.label_fa
+              or v_en is distinct from d.label_en or (v_row ? 'active' and v_active and not d.active));
+    v_merged := v_merged || jsonb_build_object('skip', false, 'ref', v_ref, 'fa', v_fa, 'en', v_en,
+                                               'active', v_active, 'need', v_need);
+    v_all := v_all || jsonb_build_object('ref', v_ref, 'fa', v_fa, 'en', v_en, 'active', v_active);
+  end loop;
+
+  -- The stored fields this batch does not touch.
+  v_all := v_all || coalesce((select jsonb_agg(jsonb_build_object('ref', f.id::text, 'fa', f.label_fa,
+                                     'en', f.label_en, 'active', f.active))
+                                from public.sales_field_defs f
+                               where f.company_id = v_company and f.entity = 'rfp' and f.id <> all (v_ids)), '[]');
+
+  for v_i in 0 .. v_n - 1 loop
+    continue when (v_merged[v_i + 1]->>'skip')::boolean or not (v_merged[v_i + 1]->>'need')::boolean;
+    if exists (select 1 from jsonb_array_elements(v_all) o
+                where o->>'ref' <> v_merged[v_i + 1]->>'ref' and (o->>'active')::boolean
+                  and (private.sales_name_key(v_merged[v_i + 1]->>'fa') in (private.sales_name_key(o->>'fa'), private.sales_name_key(o->>'en'))
+                       or private.sales_name_key(v_merged[v_i + 1]->>'en') in (private.sales_name_key(o->>'fa'), private.sales_name_key(o->>'en')))) then
+      v_errors := v_errors || jsonb_build_object('index', v_i, 'code', 'name_taken');
+    end if;
+  end loop;
+
+  if jsonb_array_length(v_errors) > 0 then
+    return jsonb_build_object('ok', false, 'errors',
+      (select jsonb_agg(e order by (e->>'index')::integer, o) from jsonb_array_elements(v_errors) with ordinality t(e, o)));
   end if;
-  select to_jsonb(x) - array['company_id', 'id'] into v_after from public.sales_field_defs x where x.id = v_id;
-  v_changes := private.sales_diff(v_before, v_after);
-  if p_id is null or v_changes <> '[]'::jsonb then
-    perform private.sales_log(v_company, 'settings', v_id, d.label_fa, 'field',
-      jsonb_build_object('op', private.sales_list_op(p_id is null, v_before, v_after), 'name', d.label_fa,
-                         'name_en', d.label_en, 'entity', d.entity, 'key', v_after->>'key', 'changes', v_changes));
-  end if;
-  return v_id;
-exception when invalid_text_representation then
+
+  for v_i in 0 .. v_n - 1 loop
+    v_id := nullif((p_rows->v_i)->>'id', '')::uuid;
+    if v_id is null then
+      perform private.sales_field_apply(v_company, null, v_rows[v_i + 1] || '{"entity":"rfp"}', v_via);
+      v_added := v_added + 1;
+    else
+      select to_jsonb(f) - 'company_id' into v_before from public.sales_field_defs f where f.id = v_id;
+      perform private.sales_field_apply(v_company, v_id, v_rows[v_i + 1], v_via);
+      select to_jsonb(f) - 'company_id' into v_after from public.sales_field_defs f where f.id = v_id;
+      if v_before = v_after then v_unchanged := v_unchanged + 1; else v_updated := v_updated + 1; end if;
+    end if;
+  end loop;
+  return jsonb_build_object('ok', true, 'added', v_added, 'updated', v_updated, 'unchanged', v_unchanged);
+exception when check_violation or not_null_violation or invalid_text_representation
+          or string_data_right_truncation then
   raise exception 'sales: invalid input' using errcode = '22023';
 end $$;
 
@@ -23873,6 +24065,27 @@ REVOKE ALL ON FUNCTION private.sales_date(p text) FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION sales_field_apply(p_company uuid, p_id uuid, p jsonb, p_via text); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.sales_field_apply(p_company uuid, p_id uuid, p jsonb, p_via text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION sales_field_lock(p_company uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.sales_field_lock(p_company uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION sales_field_used(p_company uuid, p_key text); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.sales_field_used(p_company uuid, p_key text) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION sales_file_ids(); Type: ACL; Schema: private; Owner: -
 --
 
@@ -25709,6 +25922,16 @@ REVOKE ALL ON FUNCTION public.app_sales_save_field(p_id uuid, p jsonb) FROM PUBL
 GRANT ALL ON FUNCTION public.app_sales_save_field(p_id uuid, p jsonb) TO postgres;
 GRANT ALL ON FUNCTION public.app_sales_save_field(p_id uuid, p jsonb) TO authenticated;
 GRANT ALL ON FUNCTION public.app_sales_save_field(p_id uuid, p jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION app_sales_save_fields(p_rows jsonb, p_import boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_sales_save_fields(p_rows jsonb, p_import boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_sales_save_fields(p_rows jsonb, p_import boolean) TO postgres;
+GRANT ALL ON FUNCTION public.app_sales_save_fields(p_rows jsonb, p_import boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.app_sales_save_fields(p_rows jsonb, p_import boolean) TO service_role;
 
 
 --

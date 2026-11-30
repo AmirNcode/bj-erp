@@ -145,7 +145,7 @@ select pg_temp.expect('personal_info_own is on no preset of any company',
 select pg_temp.expect('catalog: 26 keys (FR-75 dropped absences; FR-91 added five edit keys; passwords remain admin-only) incl. finance, personal_info_own, special_leave',
   (select count(*)::text || ':' || count(*) filter (where k in ('absences','finance','personal_info_own','special_leave'))::text
      from private.permission_keys() k),
-  '38:3');
+  '40:3');
 select pg_temp.expect('catalog shape: special_leave is edit-only (an action)',
   (select coalesce(private.permission_allows('special_leave','edit'), false)::text
        || coalesce(private.permission_allows('special_leave','read'), false)::text), 'truefalse');
