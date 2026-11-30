@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { BUILTIN_RECORD_FIELDS } from '@/lib/sales/builtinFields';
 import { formatFieldOptions, parseFieldOptions } from '@/lib/sales/fieldOptions';
 import { deleteSalesCurrency, orderSalesStages, saveSalesCurrency, saveSalesField, saveSalesSettings, saveSalesStage } from '@/lib/actions/sales';
 import { tabClass, tabListClass } from '@/lib/ui/tabs';
@@ -214,76 +215,82 @@ function StageDialog({ boot, flow, stage, onClose }: { boot: Bootstrap; flow: Fl
   );
 }
 
-// ───────────────────────────────────────────────────────────── extra fields
+// ───────────────────────────────────────────────────────────── fields
 
 const FIELD_TYPES: FieldType[] = ['text', 'number', 'date', 'select', 'yes_no'];
 type FieldSortKey = 'name' | 'type' | 'list';
+
+/** One row of the Fields table: a built-in record field (fixed) or a company field (`def`). */
+type FieldRow = { id: string; label: string; type: FieldType; list: boolean; active: boolean; order: number; def: FieldDef | null };
 
 function FieldsEditor({ boot }: { boot: Bootstrap }) {
   const t = useTranslations('sales');
   const f = useSalesFormat();
   const [editing, setEditing] = useState<{ entity: 'rfp' | 'item'; def: FieldDef | null } | null>(null);
-  // No sort picked = the fields' saved order (position).
+  // No sort picked = built-in fields in record order, then the company's fields in saved order.
   const [sort, setSort] = useState<{ key: FieldSortKey; dir: 'asc' | 'desc' } | null>(null);
-  const sortFields = (defs: FieldDef[]) => {
-    if (!sort) return defs;
-    const value = (d: FieldDef): string | number =>
-      sort.key === 'type' ? t(`fieldType.${d.type}`) : sort.key === 'list' ? (d.show_in_list ? 0 : 1) : f.fieldLabel(d);
+  const rows: FieldRow[] = [
+    ...BUILTIN_RECORD_FIELDS.map((b, i) => ({ id: `builtin-${b.key}`, label: t(`field.${b.key}`), type: b.type, list: b.list, active: true, order: i, def: null })),
+    ...boot.fields.filter((d) => d.entity === 'rfp').sort((a, b) => a.position - b.position)
+      .map((d, i) => ({ id: d.key, label: f.fieldLabel(d), type: d.type, list: d.show_in_list, active: d.active, order: BUILTIN_RECORD_FIELDS.length + i, def: d })),
+  ];
+  const sorted = (() => {
+    if (!sort) return rows;
+    const value = (r: FieldRow): string | number =>
+      sort.key === 'type' ? t(`fieldType.${r.type}`) : sort.key === 'list' ? (r.list ? 0 : 1) : r.label;
     const sign = sort.dir === 'asc' ? 1 : -1;
-    return [...defs].sort((a, b) => {
+    return [...rows].sort((a, b) => {
       const x = value(a); const y = value(b);
       const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), f.locale);
-      return c * sign || a.position - b.position;
+      return c * sign || a.order - b.order;
     });
-  };
+  })();
   const head = (key: FieldSortKey, text: string) => (
     <SortTh label={text} active={sort?.key === key} dir={sort?.dir}
       onClick={() => setSort({ key, dir: sort?.key === key && sort.dir === 'asc' ? 'desc' : 'asc' })}
       testId={`sales-fsort-${key}`} />
   );
+  const open = (def: FieldDef) => setEditing({ entity: 'rfp', def });
   return (
     <div className="flex flex-col gap-8">
       <p className="max-w-3xl text-sm text-muted-foreground">{t('settings.fieldsIntro')}</p>
       {/* Item columns are made on each product's page (Products tab), not here. */}
-      {(['rfp'] as const).map((entity) => {
-        const defs = boot.fields.filter((d) => d.entity === entity);
-        return (
-          <section key={entity} className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold">{t(`settings.fieldsOf.${entity}`)}</h3>
-              <Button size="sm" variant="outline" onClick={() => setEditing({ entity, def: null })} data-testid={`sales-field-add-${entity}`}>
-                <Plus aria-hidden="true" /> {t('settings.addField')}
-              </Button>
-            </div>
-            {defs.length === 0 ? <p className="py-3 text-sm text-muted-foreground">{t('settings.noFields')}</p> : (
-              <div className="overflow-x-auto border-b border-border">
-                <table className="data-table w-full text-sm" data-testid={`sales-fields-${entity}`}>
-                  <thead>
-                    <tr>
-                      {head('name', t('settings.fieldName'))}
-                      {head('type', t('settings.fieldType'))}
-                      {entity === 'rfp' ? head('list', t('settings.showInList')) : null}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {sortFields(defs).map((d) => (
-                      <tr key={d.id} className={cn('cursor-pointer', !d.active && 'text-muted-foreground')}
-                        onClick={() => setEditing({ entity, def: d })} data-testid={`sales-field-${d.key}`}>
-                        <td className={TD}>
-                          <RowName text={f.fieldLabel(d)} active={d.active} onOpen={() => setEditing({ entity, def: d })} />
-                          {!d.active ? <> <Tag>{t('settings.retired')}</Tag></> : null}
-                        </td>
-                        <td className={TD}>{t(`fieldType.${d.type}`)}</td>
-                        {entity === 'rfp' ? <td className={TD}>{d.show_in_list ? t('yes') : t('no')}</td> : null}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        );
-      })}
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold">{t('settings.fieldsOf.rfp')}</h3>
+          <Button size="sm" variant="outline" onClick={() => setEditing({ entity: 'rfp', def: null })} data-testid="sales-field-add-rfp">
+            <Plus aria-hidden="true" /> {t('settings.addField')}
+          </Button>
+        </div>
+        <div className="overflow-x-auto border-b border-border">
+          <table className="data-table w-full text-sm" data-testid="sales-fields-rfp">
+            <thead>
+              <tr>
+                {head('name', t('settings.fieldName'))}
+                {head('type', t('settings.fieldType'))}
+                {head('list', t('settings.showInList'))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {sorted.map((r) => {
+                const def = r.def;
+                return (
+                  <tr key={r.id} className={cn(def && 'cursor-pointer', !r.active && 'text-muted-foreground')}
+                    onClick={def ? () => open(def) : undefined} data-testid={`sales-field-${r.id}`}>
+                    <td className={TD}>
+                      {def ? <RowName text={r.label} active={r.active} onOpen={() => open(def)} /> : <span className="font-semibold"><bdi>{r.label}</bdi></span>}
+                      {!def ? <> <Tag>{t('settings.builtIn')}</Tag></> : null}
+                      {!r.active ? <> <Tag>{t('settings.retired')}</Tag></> : null}
+                    </td>
+                    <td className={TD}>{t(`fieldType.${r.type}`)}</td>
+                    <td className={TD}>{r.list ? t('yes') : t('no')}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
       {editing ? <FieldDialog entity={editing.entity} def={editing.def} onClose={() => setEditing(null)} /> : null}
     </div>
   );

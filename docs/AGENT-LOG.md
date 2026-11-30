@@ -78,6 +78,28 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-30 — Sales Settings: "Extra fields" → "Fields", built-in record fields listed (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/sales-fields-table` (worktree `../bj-fieldtable`, fast-forwarded to `main` @ `d9ae912`). Tier: Small.
+**Trigger:** Owner: show every record field in Settings, rename the tab "Extra fields" to "Fields".
+
+- `lib/sales/builtinFields.ts` (new): 36 built-in record fields (key = `sales.field.<key>` label, type mapped to the custom field types, `list` = a records-list column; Value = `our_price` / `total_value`).
+- `SettingsView.tsx` `FieldsEditor`: one table — built-ins first (plain name + `Built-in` tag, not clickable), then the company's fields (blue, click opens Edit as before; test ids `sales-field-<key>` kept). Sort covers both. Empty-state branch dropped (built-ins always exist; `settings.noFields` string left unused).
+- `messages/{en,fa}.json`: `section.fields` Fields / فیلدها, new `fieldsIntro`, new `settings.builtIn` Built-in / ثابت.
+- `tests/unit/sales-builtin-fields.test.ts`: unique keys, every key labelled in en + fa.
+
+**Actions outside the repo**
+- none (`:3501` not updated). `.claude/launch.json` got a temporary `zz-fieldtable` entry for the preview, reverted.
+
+**Verification**
+- `tsc` clean, eslint (3 files) clean, `npm run test:unit` 1739 pass. Temporary fake-data page (`app/[locale]/zz-fields`, deleted): en + fa render, 40 rows, custom row opens Edit field.
+
+**State left behind**
+- Uncommitted in `../bj-fieldtable`. Not on `:3501`, not deployed.
+
+**For the next agent**
+- Live data has a custom field "Company" (Text) next to the built-in Company (= buyer); it now shows twice — owner may want to retire the custom one.
+
 ## 2026-11-29 — PR #41 merged and deployed (Claude)
 
 Owner asked to push to main + update `:3501`. Merged as `7bf2d48`; Liara run 46296602697: build ✓, deploy ✓; `https://bjeng.app/api/health` 200. `:3501` already runs the same code from worktree `../bj-fieldtable` (`feat/sales-fields-table`, kept; no cleanup asked).
