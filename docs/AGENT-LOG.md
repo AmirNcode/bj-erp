@@ -78,6 +78,13 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-30 — PR #43 review (FR-100) (Claude, pr-reviewer)
+
+**Agent:** Claude Opus 5.5 · **Branch:** `feat/sales-fields-bulk` (commit b531478).
+- Fixed: `SettingsView` section-switch confirm used missing key `sales.settings.cancel` (now `sales.cancel`); `tests/sql/fr55-roles-permissions.sql` admin token-hook count 37 → 39 (two new keys; a sixth place the catalog count shows up); Record fields edit mode gets `min-w-[48rem]` so phone inputs are usable (scrolls sideways, spec §7); `tests/sql/sales-fields-bulk.sql` + name-swap-in-one-batch case.
+- Verified on clone `x_pr43` of :3501 (migration already applied there): sales-fields-bulk 50, sales 98, sales-history 82, sales-customer-registry 110, request-edit 148 pass; fr55 fails only on live-data drift (roles 9 vs 8, hr preset), token-hook line now passes. tsc, lint, unit green. Clone dropped.
+- Left: ledger import writes raw text into matched number/date/List fields without a type check (old behaviour, more reachable now that Farsi headers match).
+
 ## 2026-11-30 — FR-100 follow-up: Record fields table fits the page (Claude)
 
 **Agent:** Claude Opus 5.5 · **Branch:** `feat/sales-fields-bulk` (uncommitted).
