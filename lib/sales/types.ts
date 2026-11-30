@@ -23,6 +23,10 @@ export type SalesCaps = {
   customers_import: boolean;
   /** FR-99: the Sales › Activity page (sales_activity). */
   activity: boolean;
+  /** FR-100: edit the Record fields table (sales_fields). */
+  fields: boolean;
+  /** FR-100: export / import record fields (sales_fields_io). */
+  fields_io: boolean;
 };
 
 export type FlowKind = 'bid' | 'contract';
@@ -57,7 +61,14 @@ export type FieldDef = {
   position: number;
   show_in_list: boolean;
   active: boolean;
+  /** rfp only: some record, deleted ones included, holds a non-empty value; the type is then fixed (FR-100). */
+  used?: boolean;
 };
+
+export type FieldRowInput = { id: string | null; label_fa?: string; label_en?: string; type?: FieldType; options?: string[]; show_in_list?: boolean; active?: boolean };
+export type FieldSaveCode = 'name_required' | 'name_taken' | 'type_invalid' | 'values_required' | 'type_in_use' | 'not_found';
+export type FieldSaveError = { index: number; code: FieldSaveCode };
+export type FieldSaveResult = { ok: true; added: number; updated: number; unchanged: number } | { ok: false; errors: FieldSaveError[] };
 
 export type CustomerKind = 'government' | 'contractor' | 'private';
 /** A customer as bootstrap lists it (FR-98: English name, incomplete flag). */

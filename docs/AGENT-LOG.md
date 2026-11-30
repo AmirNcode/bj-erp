@@ -78,6 +78,19 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-30 — FR-100 spec: record fields table editing + bulk import/export (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/sales-fields-bulk` (new worktree `../bj-fields`, from `origin/main` @ `b19511c`). Tier: Large (migration + two permissions).
+**Trigger:** Owner: edit record fields in the table (Edit / Save / Discard, Active column, new rows at the bottom), Excel import/export, own role permissions.
+
+- `docs/specs/2026-11-30-sales-record-fields-bulk-design.md` written: owner decisions D1–D12 (chat 2026-11-30, incl. built-ins in the export but skipped on import, editing as its own permission), agent defaults D13–D14 after `spec-builder-check` (names one namespace, only active fields clash, existing duplicates never block; send changed cells only; fields-only users see just the Fields section).
+
+**Actions outside the repo** — none.
+**Verification** — `spec-builder-check` ran; its 5 questions answered in the spec. No code.
+**State left behind** — spec uncommitted in `../bj-fields`; waiting for the owner's spec approval, then plan → `plan-reviewer` → `task-implementer`s.
+
+**Update (same session):** owner approved the spec. Plan `docs/plans/2026-11-30-sales-record-fields-bulk.md` written, rewritten in place by `plan-reviewer` (shared files → Task 0; export/import = Task 3, table = Task 4; grant column is `permission`; advisory `private.sales_field_lock`). Owner then ruled on the ledger import: today ticked unknown columns **create** Text fields (`app_sales_import` p_fields loop) and Farsi headers are dropped silently (`lib/sales/ledger.ts` `headerKey` keeps a–z/0–9 only). Added D15: the ledger import never creates fields, fills only active fields matched by name, and lists the rest (plan Task 1 step 10, `ledger_no_create` test, `tests/sql/sales.sql` fixture now inserts `x_region` before its import; Task 3 `ImportPanel`). A unified ledger + inquiry import is FR-101 (decisions in `docs/TASKS.md`). Still uncommitted; plan awaiting owner approval.
+
 ## 2026-11-30 — PR #42 merged and deployed (Claude)
 
 Owner asked `/wrap-up merge no-review`. `:3501` updated first (`deploy fieldslist`, 0 migrations, health 200; not tested by the owner). Merged as `13d0ba7`; Liara run 46468936957: build ✓, deploy ✓; `https://bjeng.app/api/health` 200. Worktree `../bj-fieldtable` and branch kept (no `cleanup` asked).
