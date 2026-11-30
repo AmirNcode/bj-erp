@@ -415,6 +415,17 @@ Validation/release status stays in `docs/TASKS.md`.
   until its return-to-work day (hourly / same-day return: through that day); cancelled ones leave at
   once; a rejected one can be removed with **Remove** (`app_dismiss_home_request`; the Requests tab
   keeps it). *(2026-10-21; same spec; unreleased.)*
+- **FR-100** ☐ **ERP › Sales record fields: table editing + Excel import / export.** Settings ›
+  **Fields** lists every record field: 36 built-in (read-only) and the company's own. **Edit** turns
+  the table into edit mode: Farsi / English name, type (fixed once any record, deleted included, holds
+  a value), Values for List (comma-separated), Show in records list, **Active** (switch off, never
+  delete); new fields in the empty last row; Save / Discard above and below; all rows saved together or
+  none. **Export / Import** (Excel): built-ins included in the export, skipped on import; a row updates
+  the field with its key or name, a new name adds one, missing fields stay. Names are one namespace
+  across Farsi and English among active fields. New permissions **Sales: record fields — edit**
+  (`sales_fields`) and **— import / export** (`sales_fields_io`). The contract ledger import no longer
+  creates fields: an extra column fills an active field with the same name or is listed as not imported.
+  *(2026-11-30; spec `2026-11-30-sales-record-fields-bulk-design.md`; branch `feat/sales-fields-bulk`.)*
 - **FR-99** ☐ **ERP › Sales change history + customer phone book (CEO feedback on FR-98).**
   *History:* every Sales write is logged with who, when and what changed (old → new): records (as
   before, plus deadline done / reopened), customers (created — also from a record form or an import —,

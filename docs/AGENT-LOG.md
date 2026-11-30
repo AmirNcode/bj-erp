@@ -78,6 +78,36 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-30 — FR-100 built: record fields table editing + Excel import/export (Claude)
+
+**Agent:** Claude Opus 5.5 (lead) + 5 Sonnet `task-implementer`s · **Branch:** `feat/sales-fields-bulk` (worktree `../bj-fields`). Tier: Large; owner approved spec and plan.
+**Trigger:** Owner "Approve, build" on the FR-100 plan.
+
+- Task 0 (lead, `8b8d682`): shared types (`FieldDef.used`, caps `fields` / `fields_io`, `FieldRowInput`, `FieldSave*`), rpc type, all messages, spec + plan.
+- Task 1 (`1f590a5`): migration `20261130100000_sales_fields_bulk.sql` — keys `sales_fields` / `sales_fields_io` (catalog 40) + grant of `sales_fields` to `sales_settings` roles; `private.sales_field_lock / _used / _apply`; `app_sales_save_fields` (all-or-nothing, error codes); `app_sales_save_field` rfp gate → `sales_fields`; bootstrap caps + `used`; `app_sales_import` never creates fields (D15). New `tests/sql/sales-fields-bulk.sql`; catalog counts in five files; `sales.sql` / `sales-history.sql` fixtures adapted.
+- Task 2 (`d61a5f2`): `saveSalesFields`, `lib/sales/fieldEdit.ts`, `lib/sales/fieldImport.ts` (`fieldNameKey` = exact twin of `private.sales_name_key`, checked by the lead).
+- Task 3 (`9136abc`): `FieldsIo.tsx` (Export, Import dialog); `ImportPanel.tsx` auto-matches extra ledger columns to active fields, lists the rest.
+- Lead (`f092377`): `lib/sales/ledger.ts` `mapColumns` dropped headers with no Latin letters (Farsi) → now kept as extra columns; unit test added.
+- Task 4 (`8bef9e2`): `RecordFieldsTable.tsx` (view + edit mode), `SettingsView` / `settings/page.tsx` / `layout.tsx` access for `fields*` holders, server-built `FieldIoLabels`.
+- Task 5 + lead (`98769c1`): `tests/e2e/sales-record-fields.spec.ts`; unused field-dialog strings removed.
+
+**Actions outside the repo**
+- Clone `x_fields` on `bj-approvals-finance-db-1` for dry runs (created, used, dropped).
+- `:3501`: `scripts/local-stack.sh use ../bj-fields` + `deploy fields-bulk` → migration `20261130100000` applied to the `:3501` DB, health 200, build cache pruned 86 % → 73 %. That DB now has the FR-100 schema; going back to `main` there needs the pre-dump `pre-fields-bulk-20261130-161040.dump`.
+
+**Verification**
+- On the clone: `sales-fields-bulk.sql` 48 pass and every `tests/sql/sales*.sql` ok. `fr55-roles-permissions.sql` fails on live-data clones **before** the migration too ("eight roles seeded: got 9"), so its 40-key line was never reached; checked by hand that `permission_keys()` = 40.
+- Worktree: `tsc` clean, `npm run lint` clean, `npm run test:unit` 1759 pass, `npm run build` ok.
+- Browser (Task 4 agent, temporary fake page, en + fa): view, sort, Edit, new row, List values, remove, Discard confirm, Export download, Import preview (changed file 1 new / 1 updated; unchanged export 0 / 0 → Import disabled).
+- `:3501` DB: the CEO role (only `sales_settings` holder) now has `sales_fields`; 20 rfp fields, no active duplicate names, none `used`.
+- **Not verified:** signed-in Settings page on `:3501` (reading the test-account file was refused; no sign-in), the Save error display, and the e2e spec (never run).
+
+**State left behind**
+- All committed on `feat/sales-fields-bulk` (docs commit last), not pushed, no PR. `:3501` runs this branch.
+
+**For the next agent**
+- FR-101 (single record import on the Records page) decisions are in `docs/TASKS.md`.
+
 ## 2026-11-30 — FR-100 spec: record fields table editing + bulk import/export (Claude)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/sales-fields-bulk` (new worktree `../bj-fields`, from `origin/main` @ `b19511c`). Tier: Large (migration + two permissions).

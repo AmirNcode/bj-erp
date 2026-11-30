@@ -5,7 +5,8 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 
 ## FR-100 record fields table + import/export (2026-11-30, branch `feat/sales-fields-bulk`)
 
-- ◐ Spec `docs/specs/2026-11-30-sales-record-fields-bulk-design.md` (owner-approved) · plan `docs/plans/2026-11-30-sales-record-fields-bulk.md` (reviewed, awaiting owner approval).
+- ◐ Built on `feat/sales-fields-bulk` and running on `:3501`; owner to test, then `/wrap-up` (PR, review, merge).
+- ☐ Not yet verified: the Save error display (red row + reason) and the real Settings page signed in (agent could not sign in); the e2e `tests/e2e/sales-record-fields.spec.ts` has never run.
 
 ## FR-101 single record import (owner decisions 2026-11-30; after FR-100 merges)
 
