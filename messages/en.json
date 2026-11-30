@@ -3144,7 +3144,7 @@
       "label": "Settings sections",
       "section": {
         "stages": "Stages",
-        "fields": "Extra fields",
+        "fields": "Fields",
         "general": "General",
         "import": "Ledger import",
         "currencies": "Currencies",
@@ -3165,12 +3165,13 @@
       "requiredHint": "Fields that must have a value before a record moves forward out of this stage.",
       "stageActive": "In use",
       "retired": "Retired",
+      "builtIn": "Built-in",
       "moveUp": "Move up",
       "moveDown": "Move down",
       "stageDialogHint": "Names are shown in the language of the reader.",
       "labelFa": "Name (Farsi)",
       "labelEn": "Name (English)",
-      "fieldsIntro": "Extra columns for records. Values are kept when a field is retired. Item columns are made on each product's page.",
+      "fieldsIntro": "Every field a record has. Built-in fields are part of the app and cannot be changed; add the company's own fields here. Values are kept when a field is retired. Item columns are made on each product's page.",
       "fieldsOf": {
         "rfp": "Record fields",
         "item": "Item columns"

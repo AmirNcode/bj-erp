@@ -9,6 +9,9 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP › Sales Settings › Fields — 2026-11-30, branch `feat/sales-fields-table`
+- The **Extra fields** tab is now **Fields** and lists every record field: the 36 built-in ones (tagged **Built-in**, read-only, with their type and whether the records list shows them), then the company's own fields as before.
+
 ### ERP › Sales Settings › Extra fields table — 2026-11-29, branch `feat/sales-fields-table`
 - The Record fields table follows the app's table style: padded cells, full width, the field name as a blue link, and a click anywhere on the row opens the field (the separate Edit button is gone).
 - **Field**, **Type** and **Show in the records list** headers sort the table; until one is clicked, fields keep their saved order.
