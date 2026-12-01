@@ -9,6 +9,10 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP › Sales record fields import: files from another server — 2026-11-30
+- A Key that names no field here (e.g. a file exported from the test server) no longer fails the row: the row updates the field with the same name, or adds a new field.
+- Fields marked inactive in the file are listed before importing, with "Yes, import" / "No, skip". Skipping leaves new inactive fields out and keeps existing fields active (their other changes still apply).
+
 ### ERP › Sales record fields: table editing + Excel import / export (FR-100) — 2026-11-30, branch `feat/sales-fields-bulk`
 - **Edit** on Settings › Fields turns the Record fields table into an editable sheet: Farsi and English name, type, Values (List, comma-separated), Show in records list, **Active**. New fields are typed into the empty last row. **Save** / **Discard** sit above and below; all changes save together or none, and a row with a problem is outlined with the reason. The Add field button and the edit dialog are gone.
 - A field's type can change only while no record holds a value in it. Two active fields cannot share a name (Farsi and English counted together).

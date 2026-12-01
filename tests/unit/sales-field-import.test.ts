@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_RECORD_FIELDS } from '@/lib/sales/builtinFields';
 import {
-  exportRows, FIELD_COLUMNS, fieldNameKey, parseFieldSheet, type FieldColumn, type FieldIoLabels,
+  exportRows, FIELD_COLUMNS, fieldNameKey, inactiveWrites, parseFieldSheet, withoutInactive, type FieldColumn, type FieldIoLabels,
 } from '@/lib/sales/fieldImport';
 import type { Cell } from '@/lib/sales/xlsx';
 import type { FieldDef, FieldType } from '@/lib/sales/types';
@@ -60,9 +60,14 @@ describe('parseFieldSheet', () => {
     expect(r.items.map((i) => i.kind)).toEqual(['builtin', 'builtin']);
   });
 
-  it('unknown key', () => {
-    const r = parseFieldSheet(sheet(['key', 'label_en'], ['x_nope', 'A']), defs, labels);
-    expect(r.items[0]).toMatchObject({ kind: 'error', error: 'unknownKey' });
+  it('unknown key (file from another server) falls back to the name', () => {
+    const r = parseFieldSheet(
+      sheet(['key', 'label_fa', 'label_en'], ['x_nope', 'تازه', 'Fresh'], ['x_other', '', 'Field 1'], ['x_gone', '', '']),
+      defs, labels,
+    );
+    expect(r.items[0]).toMatchObject({ kind: 'new', input: { id: null, label_fa: 'تازه', label_en: 'Fresh' } });
+    expect(r.items[1]).toMatchObject({ kind: 'unchanged' });
+    expect(r.items[2]).toMatchObject({ kind: 'error', error: 'noName' });
   });
 
   it('name match prefers the active def; two active = ambiguous', () => {
@@ -111,5 +116,25 @@ describe('parseFieldSheet', () => {
   it('type names exist for every type', () => {
     const t: FieldType[] = ['text', 'number', 'date', 'select', 'yes_no'];
     expect(t.every((x) => labels.types.fa[x] && labels.types.en[x])).toBe(true);
+  });
+});
+
+describe('inactive rows (confirm before import)', () => {
+  const r = parseFieldSheet(
+    sheet(['key', 'label_en', 'active'],
+      ['', 'New on', 'Yes'], ['', 'New off', 'No'], ['x_1', 'Renamed', 'No'], ['x_2', '', 'No'], ['x_3', 'Back on', 'Yes']),
+    defs, labels,
+  );
+  const writes = r.items.filter((i) => i.kind === 'new' || i.kind === 'update');
+
+  it('lists new inactive fields and fields the file switches off', () => {
+    expect(inactiveWrites(writes).map((i) => i.row)).toEqual([3, 4, 5]);
+  });
+
+  it('skipping drops new inactive rows and only the switch-off of updates', () => {
+    const kept = withoutInactive(writes);
+    expect(kept.map((i) => i.row)).toEqual([2, 4, 6]);
+    expect(kept[1].input).toEqual({ id: '1', label_en: 'Renamed' });
+    expect(kept[2].input).toMatchObject({ id: '3', active: true });
   });
 });

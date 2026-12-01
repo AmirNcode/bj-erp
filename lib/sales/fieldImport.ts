@@ -26,7 +26,7 @@ const YES = new Set(['yes', 'بله', '1', 'true']);
 const NO = new Set(['no', 'خیر', '0', 'false']);
 
 export type FieldImportError =
-  | 'unknownKey' | 'ambiguous' | 'badType' | 'badYesNo' | 'noName' | 'duplicateInFile'
+  | 'ambiguous' | 'badType' | 'badYesNo' | 'noName' | 'duplicateInFile'
   | 'typeInUse' | 'valuesRequired' | 'noHeader' | 'tooManyRows';
 export type FieldImportItem = {
   row: number;
@@ -115,11 +115,10 @@ export function parseFieldSheet(
 
     if (readBool(get('builtin')) === true || BUILTIN_KEYS.has(key)) return { item: { row, kind: 'builtin' }, names: [] };
 
-    let def: FieldDef | undefined;
-    if (key) {
-      def = rfp.find((d) => d.key === key);
-      if (!def) return err('unknownKey');
-    } else {
+    // A key from another server (e.g. a file exported from the test stack) names no field
+    // here: fall back to the names, so the row updates a same-named field or adds a new one.
+    let def: FieldDef | undefined = key ? rfp.find((d) => d.key === key) : undefined;
+    if (!def) {
       if (!names.length) return err('noName');
       const hits = (active: boolean) =>
         rfp.filter((d) => d.active === active && [d.label_fa, d.label_en].some((n) => names.includes(fieldNameKey(n))));
@@ -197,4 +196,20 @@ export function parseFieldSheet(
   const items = parsed.map((p, i) => (dupe.has(i) ? ({ row: p.item.row, kind: 'error', error: 'duplicateInFile' } as FieldImportItem) : p.item));
   for (const it of items) counts[it.kind] += 1;
   return { items, counts };
+}
+
+/** Rows to write that leave a field inactive: new fields marked inactive, or fields the file switches off. */
+export function inactiveWrites(writes: FieldImportItem[]): FieldImportItem[] {
+  return writes.filter((i) => i.input?.active === false);
+}
+
+/** The writes without the inactive ones: a new inactive field is dropped, an update keeps its other changes. */
+export function withoutInactive(writes: FieldImportItem[]): FieldImportItem[] {
+  return writes.flatMap((i) => {
+    if (i.input?.active !== false) return [i];
+    if (i.kind === 'new') return [];
+    const rest: FieldRowInput = { ...i.input };
+    delete rest.active;
+    return Object.keys(rest).length > 1 ? [{ ...i, input: rest }] : [];
+  });
 }

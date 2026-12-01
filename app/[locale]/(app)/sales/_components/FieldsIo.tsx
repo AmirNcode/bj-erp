@@ -14,7 +14,9 @@ import { Download, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { saveSalesFields } from '@/lib/actions/sales';
-import { exportRows, parseFieldSheet, type FieldImportItem, type FieldIoLabels } from '@/lib/sales/fieldImport';
+import {
+  exportRows, inactiveWrites, parseFieldSheet, withoutInactive, type FieldImportItem, type FieldIoLabels,
+} from '@/lib/sales/fieldImport';
 import type { Bootstrap, FieldSaveCode } from '@/lib/sales/types';
 import { readXlsx, writeXlsx } from '@/lib/sales/xlsx';
 import { useViewAs } from '../../_components/ViewAsContext';
@@ -38,6 +40,8 @@ export function FieldsIo({ boot, labels }: { boot: Bootstrap; labels: FieldIoLab
   const [preview, setPreview] = useState<Preview | null>(null);
   const [saveErrors, setSaveErrors] = useState<RowProblem[]>([]);
   const [pending, setPending] = useState(false);
+  // Rows marked inactive in the file wait for the user's yes / no before anything is saved.
+  const [askInactive, setAskInactive] = useState(false);
 
   if (!boot.caps.fields_io) return null;
   const rfpDefs = boot.fields.filter((d) => d.entity === 'rfp');
@@ -58,6 +62,7 @@ export function FieldsIo({ boot, labels }: { boot: Bootstrap; labels: FieldIoLab
     setError(null);
     setPreview(null);
     setSaveErrors([]);
+    setAskInactive(false);
     if (input.current) input.current.value = '';
   }
 
@@ -88,10 +93,24 @@ export function FieldsIo({ boot, labels }: { boot: Bootstrap; labels: FieldIoLab
   const nothing = !!preview && writes.length === 0;
   const blocked = !preview || errorItems.length > 0 || nothing || viewing;
 
-  async function run() {
+  const inactive = inactiveWrites(writes);
+  const fieldName = (i: FieldImportItem) => {
+    const def = i.input?.id ? rfpDefs.find((d) => d.id === i.input!.id) : undefined;
+    const fa = i.input?.label_fa ?? def?.label_fa ?? '';
+    const en = i.input?.label_en ?? def?.label_en ?? '';
+    return (lang === 'fa' ? fa || en : en || fa) || String(i.row);
+  };
+
+  function start() {
     if (!preview || blocked) return;
-    const inputs = writes.map((i) => i.input!);
-    const rowOf = writes.map((i) => i.row);
+    if (inactive.length > 0) return setAskInactive(true);
+    void run(writes);
+  }
+
+  async function run(rows: FieldImportItem[]) {
+    if (rows.length === 0) return close();
+    const inputs = rows.map((i) => i.input!);
+    const rowOf = rows.map((i) => i.row);
     setPending(true);
     setSaveErrors([]);
     try {
@@ -107,7 +126,9 @@ export function FieldsIo({ boot, labels }: { boot: Bootstrap; labels: FieldIoLab
       close();
       router.refresh();
     } finally {
+      // The confirm panel stays up while saving, so the pressed Yes / No button shows the spinner.
       setPending(false);
+      setAskInactive(false);
     }
   }
 
@@ -163,10 +184,28 @@ export function FieldsIo({ boot, labels }: { boot: Bootstrap; labels: FieldIoLab
                   {nothing && errorItems.length === 0 ? <p className="text-sm text-muted-foreground">{t('fieldsIo.nothing')}</p> : null}
                 </>
               ) : null}
+              {askInactive ? (
+                <div role="alertdialog" aria-labelledby="sales-fields-inactive-q" className="space-y-3 border border-amber-300 bg-amber-50 p-3" data-testid="sales-fields-import-inactive">
+                  <p id="sales-fields-inactive-q" className="text-sm font-medium">{t('fieldsIo.inactive.question', { n: inactive.length })}</p>
+                  <ul className="list-disc space-y-0.5 ps-5 text-sm">
+                    {inactive.map((i) => <li key={i.row}>{fieldName(i)}</li>)}
+                  </ul>
+                  <div className="flex flex-wrap gap-2">
+                    <Button pending={pending} disabled={pending} onClick={() => void run(writes)} data-testid="sales-fields-import-inactive-yes">
+                      {t('fieldsIo.inactive.yes')}
+                    </Button>
+                    <Button variant="outline" pending={pending} disabled={pending} onClick={() => void run(withoutInactive(writes))} data-testid="sales-fields-import-inactive-no">
+                      {t('fieldsIo.inactive.no')}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
               <div className="flex gap-2">
-                <Button pending={pending} disabled={blocked || pending} onClick={() => void run()} data-testid="sales-fields-import-run">
-                  {t('fieldsIo.run')}
-                </Button>
+                {askInactive ? null : (
+                  <Button pending={pending} disabled={blocked || pending} onClick={start} data-testid="sales-fields-import-run">
+                    {t('fieldsIo.run')}
+                  </Button>
+                )}
                 <Button variant="outline" disabled={pending} onClick={close}>{tSales('cancel')}</Button>
               </div>
             </div>
