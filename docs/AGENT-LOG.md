@@ -78,6 +78,11 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-30 — PR #44 merged and deployed (Claude)
+
+- pr-reviewer: one minor fix `d8a3aa7` (inactive confirm stays up while saving so Yes / No spin). `:3501` deployed from the main checkout on `fix/sales-fields-import-keys` @ d8a3aa7 (label `fields-import-keys`, 0 migrations, health 200); `local-stack.sh` now points at `/Users/amir/Workspace/bj`.
+- Owner asked to merge in the request: `gh pr merge 44 --merge`; Deploy Liara run 46552930130 green (build + deploy); `https://bjeng.app/api/health` 200. Branch `fix/sales-fields-import-keys` kept.
+
 ## 2026-11-30 — Record fields import: unknown key falls back to name, inactive-field prompt (Claude)
 
 **Agent:** Claude Opus 5.5 · **Branch:** `fix/sales-fields-import-keys` (from `main` @ dc64097).
