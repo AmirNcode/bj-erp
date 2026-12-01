@@ -78,6 +78,15 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-30 — Record fields import: unknown key falls back to name, inactive-field prompt (Claude)
+
+**Agent:** Claude Opus 5.5 · **Branch:** `fix/sales-fields-import-keys` (from `main` @ dc64097).
+- Owner exported Record fields from `:3501` and imported on bjeng.app: 14 rows "No field has this key." Cause: `lib/sales/fieldImport.ts` `parseFieldSheet` errored `unknownKey` whenever the Key cell named no field here; fields created on the test stack have keys live never had.
+- Fix: unknown key → match by name (active first), else a new field (keys are generated server-side). Error `unknownKey` removed from the type and `messages/{fa,en}.json`. Test `tests/unit/sales-field-import.test.ts` rewritten (new / same-name update / no name).
+- Verified: unit 1764 pass; tsc clean outside stale `.next/types`; owner's file `erp-module/files/record-fields-2026-12-01.xlsx` parsed against an empty field list → 20 new, 36 built-in, 0 errors.
+- Owner then asked: prompt before importing inactive fields. `inactiveWrites` / `withoutInactive` in `fieldImport.ts` (new rows with Active = No, or updates switching a field off); `FieldsIo.tsx` shows an inline question with the field names on Import: "Yes, import" saves all, "No, skip" drops new inactive rows and only the switch-off of updates (other changes kept). Strings `sales.settings.fieldsIo.inactive.*` (fa + en, plural).
+- Verified: unit 1766 pass, lint clean; browser check on a temporary `app/[locale]/zz-fieldsio` page (fake boot, no login) with the owner's file: preview 20 new / 0 errors, Import shows "This field is marked as inactive… test" with both buttons. Saving not exercised in the browser (needs a login); temp page + `public/zz-test.xlsx` deleted.
+
 ## 2026-11-30 — PR #43 merged and deployed (Claude)
 
 - Owner: "Tested, merge it". `gh pr merge 43 --merge`; Deploy Liara run 46545152915 green (build 4m21s, deploy 3m19s, migration `20261130100000_sales_fields_bulk.sql` applied by the pipeline); `https://bjeng.app/api/health` 200.

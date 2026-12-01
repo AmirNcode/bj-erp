@@ -3238,6 +3238,11 @@
         "title": "Import record fields",
         "intro": "Use an exported file as the template. A row with a field's key or name updates that field; a new name adds a field. Fields missing from the file stay as they are. Built-in fields are skipped. An empty cell keeps the current value.",
         "choose": "Choose Excel file",
+        "inactive": {
+          "question": "{n, plural, one {This field is} other {These # fields are}} marked as inactive in the file. Do you still want to import {n, plural, one {it} other {them}}?",
+          "yes": "Yes, import",
+          "no": "No, skip"
+        },
         "col": {
           "key": "Key",
           "label_fa": "Farsi name",
@@ -3256,7 +3261,6 @@
           "error": "{n} with errors"
         },
         "err": {
-          "unknownKey": "No field has this key.",
           "ambiguous": "The names match two different fields.",
           "badType": "Unknown type.",
           "badYesNo": "Write Yes or No.",
