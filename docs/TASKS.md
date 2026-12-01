@@ -5,7 +5,7 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 
 ## FR-100 record fields table + import/export (2026-11-30, branch `feat/sales-fields-bulk`)
 
-- ◐ PR #43 open, reviewed, owner tested on `:3501`; waiting for the owner's merge.
+- ☑ Merged (PR #43) and live on Liara 2026-11-30.
 - ☐ Ledger import writes raw text into a matched Number / Date / List field with no type check (old behaviour, easier to hit now that Farsi headers match). FR-101 blocks bad values; fix there or sooner.
 - ☐ Leaving Settings › Fields with unsaved edits through an in-app link (not a Settings tab switch) is not guarded.
 - ☐ Not yet verified: the Save error display (red row + reason) and the real Settings page signed in (agent could not sign in); the e2e `tests/e2e/sales-record-fields.spec.ts` has never run.

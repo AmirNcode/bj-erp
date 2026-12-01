@@ -78,6 +78,11 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-11-30 — PR #43 merged and deployed (Claude)
+
+- Owner: "Tested, merge it". `gh pr merge 43 --merge`; Deploy Liara run 46545152915 green (build 4m21s, deploy 3m19s, migration `20261130100000_sales_fields_bulk.sql` applied by the pipeline); `https://bjeng.app/api/health` 200.
+- Worktree `../bj-fields` and branch `feat/sales-fields-bulk` kept (no cleanup asked); `:3501` still runs that branch (same code as main).
+
 ## 2026-11-30 — PR #43 review (FR-100) (Claude, pr-reviewer)
 
 **Agent:** Claude Opus 5.5 · **Branch:** `feat/sales-fields-bulk` (commit b531478).
