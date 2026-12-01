@@ -54,6 +54,11 @@ describe('header', () => {
     expect(out.ok && out.unknown).toEqual(['Region']);
     expect(out.ok && out.rows[0].custom).toEqual({ Region: 'South' });
   });
+  it('FR-100: a Farsi extra header is kept, not dropped', () => {
+    const out = parseLedger([[...LEDGER_HEADERS, 'منطقه'], [...row({ 0: 1, 1: 'A' }), 'جنوب']], CURRENCIES);
+    expect(out.ok && out.unknown).toEqual(['منطقه']);
+    expect(out.ok && out.rows[0].custom).toEqual({ 'منطقه': 'جنوب' });
+  });
 });
 
 describe('values as the sample ledger writes them', () => {

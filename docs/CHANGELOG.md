@@ -9,6 +9,14 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP › Sales record fields: table editing + Excel import / export (FR-100) — 2026-11-30, branch `feat/sales-fields-bulk`
+- **Edit** on Settings › Fields turns the Record fields table into an editable sheet: Farsi and English name, type, Values (List, comma-separated), Show in records list, **Active**. New fields are typed into the empty last row. **Save** / **Discard** sit above and below; all changes save together or none, and a row with a problem is outlined with the reason. The Add field button and the edit dialog are gone.
+- A field's type can change only while no record holds a value in it. Two active fields cannot share a name (Farsi and English counted together).
+- **Export** writes every record field to Excel, built-in ones included, so the file shows what exists and serves as the import template. **Import** adds and updates fields from that file (built-in rows skipped, missing fields untouched) after a preview of new / updated / unchanged / errors.
+- New role permissions **Sales: record fields — edit** and **Sales: record fields — import / export**. Roles that had Sales settings received the edit permission. Someone holding only these sees just the Fields section of Settings.
+- The contract ledger import **no longer creates fields**. An extra column fills the active field with the same Farsi or English name. Any other column is listed as not imported. Farsi column headers are no longer dropped.
+- The Fields tab uses the full page width and the table no longer scrolls sideways: fixed column widths, long names, values and headers wrap (in Edit mode too).
+
 ### ERP › Sales Settings › Fields — 2026-11-30, branch `feat/sales-fields-table`
 - The **Extra fields** tab is now **Fields** and lists every record field: the 36 built-in ones (tagged **Built-in**, read-only, with their type and whether the records list shows them), then the company's own fields as before.
 

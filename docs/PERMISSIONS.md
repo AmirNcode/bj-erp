@@ -950,6 +950,14 @@ phone, address, phone book) inside history bodies are stripped by the database
 `postgres`). Key-person titles are edited with `sales_settings` only (no create from pickers or the
 import).
 
+**Record fields (FR-100, 2026-11-30).** Two more Sales items (40 in the catalog), both edit-only:
+`sales_fields` (needs `sales`): the Record fields table's Edit mode, `app_sales_save_fields` and
+`app_sales_save_field` for `rfp` fields (item columns keep `sales_settings` / `project_items`);
+`sales_fields_io` (needs `sales_fields`): the Export / Import buttons and `app_sales_save_fields(…, true)`.
+The migration gave `sales_fields` to every role holding `sales_settings` (edit); `sales_fields_io` to
+nobody. Sales › Settings opens with `sales_settings` **or** either new key; holders of only the new keys
+see just the Fields section. The field list itself is sent to every Sales user (no secrets).
+
 **D4 applies.** Because the keys count in `private.can_act_on`, someone holding Sales permissions
 can be edited (or have a password reset) only by a caller holding at least the same — in practice
 the admin. Intended: nobody weaker may sign in as a Sales holder.

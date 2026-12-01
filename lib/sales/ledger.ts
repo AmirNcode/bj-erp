@@ -145,7 +145,8 @@ function mapColumns(header: Cell[]): Column[] {
   return header.map((cell): Column => {
     const label = String(cell ?? '').replace(/\s+/g, ' ').trim();
     const key = headerKey(cell);
-    if (!key) return { type: 'unknown', label: '' };
+    // A header with no Latin letters or digits (e.g. Farsi) is still an extra column (FR-100).
+    if (!key) return { type: 'unknown', label };
     if (NAMED[key]) return { type: 'field', field: NAMED[key], label };
     if (key === 'ofguarrentypbg' || key === 'ofguaranteepbg') {
       block = { kind: 'performance', seq: 1, label: 'PBG' };

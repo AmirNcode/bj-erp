@@ -1994,6 +1994,7 @@ export type Database = {
       app_project_set_columns: { Args: { p_rfp: string; p_columns: Json }; Returns: undefined }
       app_sales_set_item_price: { Args: { p_node: string; p_price: number | null }; Returns: undefined }
       app_sales_save_field: { Args: { p_id: string | null; p: Json }; Returns: string }
+      app_sales_save_fields: { Args: { p_rows: Json; p_import?: boolean }; Returns: Json }
       app_sales_save_stage: { Args: { p_id: string | null; p_flow: string | null; p: Json }; Returns: string }
       app_sales_order_stages: { Args: { p_flow: string; p_ids: string[] }; Returns: undefined }
       app_sales_save_currency: { Args: { p_code: string; p: Json }; Returns: undefined }

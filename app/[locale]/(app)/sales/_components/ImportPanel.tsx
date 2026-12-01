@@ -13,6 +13,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Download, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { importSalesLedger, removeSalesBatch } from '@/lib/actions/sales';
+import { fieldNameKey } from '@/lib/sales/fieldImport';
 import { inChargeNames, parseLedger, templateRows, type LedgerIssue, type LedgerRow } from '@/lib/sales/ledger';
 import type { Bootstrap, ImportBatch, ImportResult, RecordNumbers } from '@/lib/sales/types';
 import { tabClass, tabListClass } from '@/lib/ui/tabs';
@@ -24,7 +25,8 @@ type Parsed = {
   fileName: string;
   rows: LedgerRow[];
   issues: LedgerIssue[];
-  unknown: string[];
+  matched: { header: string; name: string }[];
+  unmatched: string[];
   missing: string[];
   names: string[];
 };
@@ -33,12 +35,12 @@ const norm = (s: string) => s.replace(/[يك‌]/g, (c) => (c === 'ي' ? 'ی' : 
 
 function LedgerImport({ boot, existingNumbers }: { boot: Bootstrap; existingNumbers: Set<number> }) {
   const t = useTranslations('sales');
+  const locale = useLocale();
   const f = useSalesFormat();
   const { run, pending } = useRun();
   const input = useRef<HTMLInputElement>(null);
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [keep, setKeep] = useState<string[]>([]);
   const [people, setPeople] = useState<Record<string, string | null>>({});
   const [result, setResult] = useState<ImportResult | null>(null);
 
@@ -72,8 +74,20 @@ function LedgerImport({ boot, existingNumbers }: { boot: Bootstrap; existingNumb
     if (!out || !out.ok) return setError(t('import.noHeader'));
     if (out.rows.length > 3000) return setError(t('import.tooManyRows', { max: 3000 }));
     const names = inChargeNames(out.rows);
-    setParsed({ fileName: file.name, rows: out.rows, issues: out.issues, unknown: out.unknown, missing: out.missing, names });
-    setKeep([]);
+    // FR-100: a header that names an active record field (Farsi or English) fills it; the rest is left out.
+    const byName = new Map<string, string>();
+    for (const d of boot.fields) {
+      if (d.entity !== 'rfp' || !d.active) continue;
+      const shown = locale === 'fa' ? d.label_fa || d.label_en : d.label_en || d.label_fa;
+      for (const n of [d.label_fa, d.label_en]) if (n && !byName.has(fieldNameKey(n))) byName.set(fieldNameKey(n), shown);
+    }
+    const matched: { header: string; name: string }[] = [];
+    const unmatched: string[] = [];
+    for (const header of out.unknown) {
+      const name = byName.get(fieldNameKey(header));
+      if (name) matched.push({ header, name }); else unmatched.push(header);
+    }
+    setParsed({ fileName: file.name, rows: out.rows, issues: out.issues, matched, unmatched, missing: out.missing, names });
     // Pre-match each in-charge name to an employee with exactly that name.
     setPeople(Object.fromEntries(names.map((name) => [name, boot.people.find((p) => norm(p.name) === norm(name))?.id ?? null])));
   }
@@ -88,7 +102,7 @@ function LedgerImport({ boot, existingNumbers }: { boot: Bootstrap; existingNumb
     if (!parsed) return;
     const map = Object.fromEntries(Object.entries(people).filter((e): e is [string, string] => !!e[1]));
     await run(async () => {
-      const out = await importSalesLedger(parsed.fileName, parsed.rows, keep, map);
+      const out = await importSalesLedger(parsed.fileName, parsed.rows, parsed.matched.map((m) => m.header), map);
       if (out.ok) setResult(out.data);
       return out;
     }, reset);
@@ -148,18 +162,23 @@ function LedgerImport({ boot, existingNumbers }: { boot: Bootstrap; existingNumb
             <p className="text-sm text-warning">{t('import.missing')}: <bdi dir="ltr">{parsed.missing.join(' · ')}</bdi></p>
           ) : null}
 
-          {parsed.unknown.length > 0 ? (
-            <fieldset className="flex flex-col gap-2">
-              <legend className="text-sm font-semibold">{t('import.unknownTitle')}</legend>
+          {parsed.matched.length > 0 ? (
+            <div className="flex flex-col gap-1" data-testid="sales-import-matched">
+              <h4 className="text-sm font-semibold">{t('import.matchedTitle')}</h4>
+              <ul className="text-sm">
+                {parsed.matched.map((m) => <li key={m.header}><bdi>{m.header}</bdi> → <bdi>{m.name}</bdi></li>)}
+              </ul>
+            </div>
+          ) : null}
+
+          {parsed.unmatched.length > 0 ? (
+            <div className="flex flex-col gap-1">
+              <h4 className="text-sm font-semibold">{t('import.unknownTitle')}</h4>
               <p className="text-xs text-muted-foreground">{t('import.unknownHint')}</p>
-              {parsed.unknown.map((header) => (
-                <label key={header} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" className="size-4" checked={keep.includes(header)}
-                    onChange={(e) => setKeep(e.target.checked ? [...keep, header] : keep.filter((h) => h !== header))} />
-                  <bdi>{header}</bdi>
-                </label>
-              ))}
-            </fieldset>
+              <ul className="text-sm text-warning" data-testid="sales-import-unmatched">
+                {parsed.unmatched.map((h) => <li key={h}><bdi>{h}</bdi></li>)}
+              </ul>
+            </div>
           ) : null}
 
           {parsed.names.length > 0 ? (

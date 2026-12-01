@@ -13,15 +13,15 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { BUILTIN_RECORD_FIELDS } from '@/lib/sales/builtinFields';
-import { formatFieldOptions, parseFieldOptions } from '@/lib/sales/fieldOptions';
-import { deleteSalesCurrency, orderSalesStages, saveSalesCurrency, saveSalesField, saveSalesSettings, saveSalesStage } from '@/lib/actions/sales';
+import { deleteSalesCurrency, orderSalesStages, saveSalesCurrency, saveSalesSettings, saveSalesStage } from '@/lib/actions/sales';
 import { tabClass, tabListClass } from '@/lib/ui/tabs';
-import type { Bootstrap, Currency, RecordNumbers, FieldDef, FieldType, Flow, Stage, StageKind } from '@/lib/sales/types';
+import type { Bootstrap, Currency, RecordNumbers, Flow, Stage, StageKind } from '@/lib/sales/types';
 import { ConfirmDialog, Field, NumberInput, Select, Tag, useRun, useSalesFormat } from './parts';
+import type { FieldIoLabels } from '@/lib/sales/fieldImport';
+import { RecordFieldsTable } from './RecordFieldsTable';
 import { ImportPanel } from './ImportPanel';
 import { CustomerListsEditor } from './CustomerListsEditor';
-import { SortTh, TD, TH } from './SortTh';
+import { TD, TH } from './SortTh';
 import { cn } from '@/lib/utils';
 
 /** A settings row's name: blue, opens the row's edit dialog (the whole row does too). */
@@ -38,21 +38,37 @@ const Dash = () => <span className="text-muted-foreground">—</span>;
 
 type Section = 'stages' | 'fields' | 'currencies' | 'customerLists' | 'general' | 'import';
 
-export function SettingsView({ boot, numbers }: { boot: Bootstrap; numbers: RecordNumbers }) {
+export function SettingsView({ boot, numbers, labels }: { boot: Bootstrap; numbers: RecordNumbers; labels: FieldIoLabels }) {
   const t = useTranslations('sales.settings');
-  const [section, setSection] = useState<Section>('stages');
+  const tSales = useTranslations('sales');
+  // `sales_fields` / `sales_fields_io` holders without `sales_settings` see only the Record fields section.
+  const all = boot.caps.settings;
+  const [section, setSection] = useState<Section>(all ? 'stages' : 'fields');
+  const [fieldsDirty, setFieldsDirty] = useState(false);
+  const [pendingSection, setPendingSection] = useState<Section | null>(null);
+  const pick = (key: Section) => {
+    if (key === section) return;
+    if (fieldsDirty) setPendingSection(key); else setSection(key);
+  };
+  const keys = (all ? ['stages', 'fields', 'currencies', 'customerLists', 'general', 'import'] : ['fields']) as Section[];
   return (
-    <div className="flex flex-col gap-5" data-testid="sales-settings">
+    // data-wide on the Fields tab: its six-column table needs more than the 1280px column (DESIGN.md).
+    <div className="flex flex-col gap-5" data-testid="sales-settings" data-wide={section === 'fields' ? '' : undefined}>
       <nav className={tabListClass} aria-label={t('label')}>
-        {(['stages', 'fields', 'currencies', 'customerLists', 'general', 'import'] as const).map((key) => (
+        {keys.map((key) => (
           <button key={key} type="button" className={tabClass(section === key)} aria-current={section === key ? 'page' : undefined}
-            onClick={() => setSection(key)} data-testid={`sales-settings-${key}`}>
+            onClick={() => pick(key)} data-testid={`sales-settings-${key}`}>
             {t(`section.${key}`)}
           </button>
         ))}
       </nav>
+      {pendingSection ? (
+        <ConfirmDialog title={t('discardTitle')} body={t('unsaved')} confirmLabel={t('discard')} cancelLabel={tSales('cancel')}
+          onConfirm={() => { setFieldsDirty(false); setSection(pendingSection); setPendingSection(null); }}
+          onClose={() => setPendingSection(null)} />
+      ) : null}
       {section === 'stages' ? <StagesEditor boot={boot} /> : null}
-      {section === 'fields' ? <FieldsEditor boot={boot} /> : null}
+      {section === 'fields' ? <RecordFieldsTable boot={boot} labels={labels} onDirtyChange={setFieldsDirty} /> : null}
       {section === 'currencies' ? <CurrenciesEditor boot={boot} /> : null}
       {section === 'customerLists' ? <CustomerListsEditor boot={boot} /> : null}
       {section === 'general' ? <GeneralSettings boot={boot} /> : null}
@@ -206,144 +222,6 @@ function StageDialog({ boot, flow, stage, onClose }: { boot: Bootstrap; flow: Fl
           <Button disabled={pending || !(nameFa.trim() || nameEn.trim())} data-testid="sales-stage-save"
             onClick={() => void run(() => saveSalesStage(stage?.id ?? null, flow.id, {
               name_fa: nameFa, name_en: nameEn, kind, action: action || '', owner_role_id: role || null, required, active,
-            }), onClose)}>
-            {t('save')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ───────────────────────────────────────────────────────────── fields
-
-const FIELD_TYPES: FieldType[] = ['text', 'number', 'date', 'select', 'yes_no'];
-type FieldSortKey = 'name' | 'type' | 'list';
-
-/** One row of the Fields table: a built-in record field (fixed) or a company field (`def`). */
-type FieldRow = { id: string; label: string; type: FieldType; list: boolean; active: boolean; order: number; def: FieldDef | null };
-
-function FieldsEditor({ boot }: { boot: Bootstrap }) {
-  const t = useTranslations('sales');
-  const f = useSalesFormat();
-  const [editing, setEditing] = useState<{ entity: 'rfp' | 'item'; def: FieldDef | null } | null>(null);
-  // No sort picked = built-in fields in record order, then the company's fields in saved order.
-  const [sort, setSort] = useState<{ key: FieldSortKey; dir: 'asc' | 'desc' } | null>(null);
-  const rows: FieldRow[] = [
-    ...BUILTIN_RECORD_FIELDS.map((b, i) => ({ id: `builtin-${b.key}`, label: t(`field.${b.key}`), type: b.type, list: b.list, active: true, order: i, def: null })),
-    ...boot.fields.filter((d) => d.entity === 'rfp').sort((a, b) => a.position - b.position)
-      .map((d, i) => ({ id: d.key, label: f.fieldLabel(d), type: d.type, list: d.show_in_list, active: d.active, order: BUILTIN_RECORD_FIELDS.length + i, def: d })),
-  ];
-  const sorted = (() => {
-    if (!sort) return rows;
-    const value = (r: FieldRow): string | number =>
-      sort.key === 'type' ? t(`fieldType.${r.type}`) : sort.key === 'list' ? (r.list ? 0 : 1) : r.label;
-    const sign = sort.dir === 'asc' ? 1 : -1;
-    return [...rows].sort((a, b) => {
-      const x = value(a); const y = value(b);
-      const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), f.locale);
-      return c * sign || a.order - b.order;
-    });
-  })();
-  const head = (key: FieldSortKey, text: string) => (
-    <SortTh label={text} active={sort?.key === key} dir={sort?.dir}
-      onClick={() => setSort({ key, dir: sort?.key === key && sort.dir === 'asc' ? 'desc' : 'asc' })}
-      testId={`sales-fsort-${key}`} />
-  );
-  const open = (def: FieldDef) => setEditing({ entity: 'rfp', def });
-  return (
-    <div className="flex flex-col gap-8">
-      <p className="max-w-3xl text-sm text-muted-foreground">{t('settings.fieldsIntro')}</p>
-      {/* Item columns are made on each product's page (Products tab), not here. */}
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold">{t('settings.fieldsOf.rfp')}</h3>
-          <Button size="sm" variant="outline" onClick={() => setEditing({ entity: 'rfp', def: null })} data-testid="sales-field-add-rfp">
-            <Plus aria-hidden="true" /> {t('settings.addField')}
-          </Button>
-        </div>
-        <div className="overflow-x-auto border-b border-border">
-          <table className="data-table w-full text-sm" data-testid="sales-fields-rfp">
-            <thead>
-              <tr>
-                {head('name', t('settings.fieldName'))}
-                {head('type', t('settings.fieldType'))}
-                {head('list', t('settings.showInList'))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {sorted.map((r) => {
-                const def = r.def;
-                return (
-                  <tr key={r.id} className={cn(def && 'cursor-pointer', !r.active && 'text-muted-foreground')}
-                    onClick={def ? () => open(def) : undefined} data-testid={`sales-field-${r.id}`}>
-                    <td className={TD}>
-                      {def ? <RowName text={r.label} active={r.active} onOpen={() => open(def)} /> : <span className="font-semibold"><bdi>{r.label}</bdi></span>}
-                      {!def ? <> <Tag>{t('settings.builtIn')}</Tag></> : null}
-                      {!r.active ? <> <Tag>{t('settings.retired')}</Tag></> : null}
-                    </td>
-                    <td className={TD}>{t(`fieldType.${r.type}`)}</td>
-                    <td className={TD}>{r.list ? t('yes') : t('no')}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      {editing ? <FieldDialog entity={editing.entity} def={editing.def} onClose={() => setEditing(null)} /> : null}
-    </div>
-  );
-}
-
-function FieldDialog({ entity, def, onClose }: { entity: 'rfp' | 'item'; def: FieldDef | null; onClose: () => void }) {
-  const t = useTranslations('sales');
-  const { run, pending } = useRun();
-  const [labelFa, setLabelFa] = useState(def?.label_fa ?? '');
-  const [labelEn, setLabelEn] = useState(def?.label_en ?? '');
-  const [type, setType] = useState<FieldType>(def?.type ?? 'text');
-  const [options, setOptions] = useState(formatFieldOptions(def?.options ?? []));
-  const optionList = parseFieldOptions(options);
-  const [showInList, setShowInList] = useState(def?.show_in_list ?? false);
-  const [active, setActive] = useState(def?.active ?? true);
-  return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{def ? t('settings.editField') : t('settings.addField')}</DialogTitle>
-          <DialogDescription>{t('settings.fieldDialogHint')}</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('settings.labelFa')}><Input maxLength={80} value={labelFa} onChange={(e) => setLabelFa(e.target.value)} data-testid="sales-field-label-fa" /></Field>
-          <Field label={t('settings.labelEn')}><Input dir="ltr" maxLength={80} value={labelEn} onChange={(e) => setLabelEn(e.target.value)} /></Field>
-          <Field label={t('settings.fieldType')} hint={def ? t('settings.typeFixed') : undefined}>
-            <Select value={type} onChange={(v) => setType(v as FieldType)} disabled={!!def}>
-              {FIELD_TYPES.map((k) => <option key={k} value={k}>{t(`fieldType.${k}`)}</option>)}
-            </Select>
-          </Field>
-          {type === 'select' ? (
-            <Field label={t('settings.options')} hint={t('settings.optionsHint')} className="sm:col-span-2">
-              <Textarea rows={4} value={options} onChange={(e) => setOptions(e.target.value)} data-testid="sales-field-options" />
-            </Field>
-          ) : null}
-          {entity === 'rfp' ? (
-            <label className="flex items-center gap-2 text-sm sm:col-span-2">
-              <input type="checkbox" className="size-4" checked={showInList} onChange={(e) => setShowInList(e.target.checked)} />
-              {t('settings.showInList')}
-            </label>
-          ) : null}
-          <label className="flex items-center gap-2 text-sm sm:col-span-2">
-            <input type="checkbox" className="size-4" checked={active} onChange={(e) => setActive(e.target.checked)} />
-            {t('settings.fieldActive')}
-          </label>
-          <p className="text-xs text-muted-foreground sm:col-span-2">{t('settings.fieldPriceWarning')}</p>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={pending}>{t('cancel')}</Button>
-          <Button disabled={pending || !(labelFa.trim() || labelEn.trim()) || (type === 'select' && optionList.length === 0)} data-testid="sales-field-save"
-            onClick={() => void run(() => saveSalesField(def?.id ?? null, {
-              entity, label_fa: labelFa, label_en: labelEn, type, show_in_list: showInList, active,
-              options: optionList,
             }), onClose)}>
             {t('save')}
           </Button>

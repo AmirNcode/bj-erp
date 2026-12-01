@@ -2003,7 +2003,15 @@
       },
       "sales_settings": {
         "label": "Sales settings and import",
-        "description": "Change stages, extra fields and numbering; import the contract ledger and remove imports."
+        "description": "Change stages and numbering; import the contract ledger and remove imports."
+      },
+      "sales_fields": {
+        "label": "Sales: record fields — edit",
+        "description": "Edit the Record fields table in Sales › Settings: rename, add, switch off and change the type of the company's own fields."
+      },
+      "sales_fields_io": {
+        "label": "Sales: record fields — import / export",
+        "description": "Export the record fields to Excel and import them back (adds and updates fields)."
       },
       "project_items": {
         "label": "Items and parts",
@@ -3171,22 +3179,14 @@
       "stageDialogHint": "Names are shown in the language of the reader.",
       "labelFa": "Name (Farsi)",
       "labelEn": "Name (English)",
-      "fieldsIntro": "Every field a record has. Built-in fields are part of the app and cannot be changed; add the company's own fields here. Values are kept when a field is retired. Item columns are made on each product's page.",
+      "fieldsIntro": "Every field a record has. Built-in fields are part of the app and cannot be changed. Press Edit to change the company's own fields, or add one in the last row; a field no longer needed is switched off (Active), never deleted, and its values are kept. Item columns are made on each product's page.",
       "fieldsOf": {
         "rfp": "Record fields",
         "item": "Item columns"
       },
-      "addField": "Add field",
-      "editField": "Edit field",
-      "noFields": "None yet.",
-      "fieldName": "Field",
       "fieldType": "Type",
-      "typeFixed": "The type cannot change after creation.",
       "options": "Values",
-      "optionsHint": "One per line.",
       "showInList": "Show in the records list",
-      "fieldActive": "In use",
-      "fieldDialogHint": "An extra column the company wants to keep.",
       "fieldPriceWarning": "Everyone who can open Sales sees extra fields. Do not use them for prices.",
       "nextRecordNo": "Next record number",
       "nextRecordNoHint": "Must be above every existing number.",
@@ -3213,6 +3213,66 @@
         "deleteTitle": "Delete this currency?",
         "deleteBody": "Only a currency that no record uses can be deleted.",
         "readOnly": "Only people who manage Sales settings can change currencies."
+      },
+      "edit": "Edit",
+      "discard": "Discard",
+      "discardTitle": "Discard your changes?",
+      "discardBody": "The changes you made in the table will be lost.",
+      "unsaved": "The record fields have unsaved changes. Leave without saving?",
+      "removeRow": "Remove row",
+      "valuesHint": "Comma-separated",
+      "active": "Active",
+      "usedHint": "Records already use this field, so its type is fixed.",
+      "saved": "Saved: {added} added, {updated} changed.",
+      "err": {
+        "name_required": "Enter a name.",
+        "name_taken": "Another active field already has this name.",
+        "type_invalid": "Pick a type.",
+        "values_required": "A List field needs at least one value.",
+        "type_in_use": "Records already use this field; its type cannot change.",
+        "not_found": "This field no longer exists. Reload the page."
+      },
+      "fieldsIo": {
+        "export": "Export",
+        "import": "Import",
+        "title": "Import record fields",
+        "intro": "Use an exported file as the template. A row with a field's key or name updates that field; a new name adds a field. Fields missing from the file stay as they are. Built-in fields are skipped. An empty cell keeps the current value.",
+        "choose": "Choose Excel file",
+        "col": {
+          "key": "Key",
+          "label_fa": "Farsi name",
+          "label_en": "English name",
+          "type": "Type",
+          "values": "Values",
+          "show_in_list": "Show in records list",
+          "active": "Active",
+          "builtin": "Built-in"
+        },
+        "count": {
+          "new": "{n} new",
+          "update": "{n} updated",
+          "unchanged": "{n} unchanged",
+          "builtin": "{n} built-in, skipped",
+          "error": "{n} with errors"
+        },
+        "err": {
+          "unknownKey": "No field has this key.",
+          "ambiguous": "The names match two different fields.",
+          "badType": "Unknown type.",
+          "badYesNo": "Write Yes or No.",
+          "noName": "Enter a Farsi or English name.",
+          "duplicateInFile": "This field appears more than once in the file.",
+          "typeInUse": "Records already use this field; its type cannot change.",
+          "valuesRequired": "A List field needs at least one value.",
+          "noHeader": "The first row must be the column headers of an exported file.",
+          "tooManyRows": "The file has more than 500 rows.",
+          "notXlsx": "Choose an .xlsx file.",
+          "tooLarge": "The file is larger than 5 MB."
+        },
+        "rowError": "Row {row}: {message}",
+        "run": "Import",
+        "done": "Imported: {added} added, {updated} changed.",
+        "nothing": "Nothing to import."
       }
     },
     "import": {
@@ -3232,8 +3292,8 @@
       "leftOut": "Rows left out",
       "emptied": "Cells left empty",
       "missing": "Columns not found in the file",
-      "unknownTitle": "Columns the system does not know",
-      "unknownHint": "Tick a column to keep it as an extra record field; the rest are ignored.",
+      "unknownTitle": "Columns not in Settings › Fields",
+      "unknownHint": "These columns are not imported. To keep one, cancel, add the field in Settings › Fields (or fix the header to match an existing field), then import again. Or press Import to continue without them.",
       "peopleTitle": "In-charge people",
       "peopleHint": "Match each name in the ledger to an employee. A name left unmatched is kept as text.",
       "issuesTitle": "What needs a look",
@@ -3319,7 +3379,8 @@
         "templateName": "inquiry-register-template.xlsx",
         "merged": "{count, plural, one {# spelling merged automatically (only capitals or spaces differ)} other {# spellings merged automatically (only capitals or spaces differ)}}"
       },
-      "deletedNote": "{count, plural, one {# row matched} other {# rows matched}} a deleted record and {count, plural, one {was} other {were}} skipped."
+      "deletedNote": "{count, plural, one {# row matched} other {# rows matched}} a deleted record and {count, plural, one {was} other {were}} skipped.",
+      "matchedTitle": "Filled into existing fields"
     },
     "stagePage": {
       "label": "Stages",

@@ -16,7 +16,7 @@ import type { LedgerRow } from '@/lib/sales/ledger';
 import type {
   ActivityFilters, ActivityPage, AddedCustomer, Bootstrap, City, ContactTitle, ContractorCategory, CustomerKind, HistoryRow, CustomerImportBatch, CustomerImportCells, CustomerImportPreview,
   CustomerImportRequest, CustomerImportResult, CustomerInput, CustomerLists, CustomerProfile, DuplicateCustomer, CustomerDetail, CustomerFilters, CustomerSummary, NameAlias, PersonToMatch, SalesMetrics, SalesReport, DeadlineRow, ImportResult, InquiryImportResult, PriceHistoryRow, RecordDetail,
-  Product, RecordFilters, RecordNumbers, RecordPage, SimilarCustomer,
+  FieldRowInput, FieldSaveResult, Product, RecordFilters, RecordNumbers, RecordPage, SimilarCustomer,
 } from '@/lib/sales/types';
 
 type Read<T> = { ok: true; data: T } | DbErrorResult;
@@ -568,6 +568,17 @@ export async function saveSalesField(id: string | null, patch: Patch): Promise<W
   if (error) return dbErr(error.message);
   invalidateAppCache();
   return { ok: true, id: data as string };
+}
+
+/** FR-100: save the Record fields table (or an Excel import) in one all-or-nothing call. */
+export async function saveSalesFields(rows: FieldRowInput[], viaImport = false): Promise<Read<FieldSaveResult>> {
+  const c = await requireCaller();
+  if (!c.ok) return c;
+  const { data, error } = await c.supabase.rpc('app_sales_save_fields', { p_rows: json(rows), p_import: viaImport });
+  if (error) return dbErr(error.message);
+  const result = data as unknown as FieldSaveResult;
+  if (result.ok) invalidateAppCache();
+  return { ok: true, data: result };
 }
 
 export async function saveSalesStage(id: string | null, flowId: string | null, patch: Patch): Promise<Write> {

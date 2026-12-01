@@ -21,7 +21,7 @@ describe('catalog matches SQL', () => {
     const body = fnBody(sql, 'permission_keys');
     for (const k of ALL_KEYS) expect(body).toContain(`'${k}'`);
     expect(body.match(/'[a-z_]+'/g)).toHaveLength(ALL_KEYS.length);
-    expect(ALL_KEYS).toHaveLength(38);
+    expect(ALL_KEYS).toHaveLength(40);
     // Password resets are admin-only (20261013200007): no role can hold them.
     expect(ALL_KEYS).not.toContain('passwords');
     expect(body).not.toContain("'passwords'");
@@ -71,9 +71,12 @@ describe('section layout', () => {
     expect(SECTIONS.map((s) => s.key)).toEqual(['employees', 'departments', 'leave', 'requestEdits', 'finance', 'procurement', 'sales', 'approvalChain', 'settings']);
     // FR-94: the hidden ERP › Sales module; `sales` is the door, the others need it
     // (FR-98: bulk import needs Customers create / edit, which needs `sales`; FR-99: the read-only Activity page).
-    expect(items('sales')).toEqual(['sales', 'sales_prices', 'sales_bonds', 'sales_decide', 'sales_reports', 'sales_activity', 'sales_settings', 'project_items', 'sales_customers', 'sales_customers_import']);
+    expect(items('sales')).toEqual(['sales', 'sales_prices', 'sales_bonds', 'sales_decide', 'sales_reports', 'sales_activity', 'sales_settings', 'sales_fields', 'sales_fields_io', 'project_items', 'sales_customers', 'sales_customers_import']);
+    expect(SHAPES.sales_fields).toBe('E');
+    expect(SHAPES.sales_fields_io).toBe('E');
+    expect(DEPENDENCIES).toContainEqual({ key: 'sales_fields_io', keyLevel: 'read', needs: 'sales_fields' });
     expect(SHAPES.sales_activity).toBe('R');
-    for (const k of items('sales').slice(1, -1)) expect(DEPENDENCIES).toContainEqual({ key: k, keyLevel: 'read', needs: 'sales' });
+    for (const k of items('sales').slice(1, -1).filter((x) => x !== 'sales_fields_io')) expect(DEPENDENCIES).toContainEqual({ key: k, keyLevel: 'read', needs: 'sales' });
     expect(DEPENDENCIES).toContainEqual({ key: 'sales_customers_import', keyLevel: 'read', needs: 'sales_customers' });
     expect(items('finance')).toEqual(['finance', 'finance_forms']);
     expect(items('procurement')).toEqual(['travel_booking']);
@@ -216,7 +219,7 @@ describe('isWithin / fullPerms', () => {
   });
   it('fullPerms covers every key at its highest level', () => {
     const f = fullPerms();
-    expect(Object.keys(f)).toHaveLength(38);
+    expect(Object.keys(f)).toHaveLength(40);
     expect(f.travel_booking).toBe('edit');
     expect(f.calendar).toBe('read');
     expect(f.finance).toBe('read');

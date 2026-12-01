@@ -3,6 +3,32 @@
 Open work only. Finished work lives in `docs/CHANGELOG.md` and git history, so delete an item when
 it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ blocked.
 
+## FR-100 record fields table + import/export (2026-11-30, branch `feat/sales-fields-bulk`)
+
+- ◐ PR #43 open, reviewed, owner tested on `:3501`; waiting for the owner's merge.
+- ☐ Ledger import writes raw text into a matched Number / Date / List field with no type check (old behaviour, easier to hit now that Farsi headers match). FR-101 blocks bad values; fix there or sooner.
+- ☐ Leaving Settings › Fields with unsaved edits through an in-app link (not a Settings tab switch) is not guarded.
+- ☐ Not yet verified: the Save error display (red row + reason) and the real Settings page signed in (agent could not sign in); the e2e `tests/e2e/sales-record-fields.spec.ts` has never run.
+
+## FR-101 single record import (owner decisions 2026-11-30; after FR-100 merges)
+
+- ☐ Spec, then build. Owner decisions so far:
+  - **One template and one import** replace both the contract ledger and the inquiry register imports.
+  - **Columns** = the Record fields table only, built-in fields included. That table is the source of truth: the import never creates fields.
+  - **New columns:** the uploader is told and either continues without them or cancels and adds the field first.
+  - **Similar headers** (e.g. "Enquiry Date" vs "Inquiry Date"): the uploader is asked to merge with the existing field or cancel. A merge is **remembered** as an alias of that field.
+  - **Retired fields:** a column matching a retired field counts as an unknown column.
+  - **Bad values:** a value that does not fit its field's type (bad date, number, or List value) **blocks the import**.
+  - **Guarantees and payments** (PBG / APG blocks, Payment 1…n) are not imported; they will become record fields later.
+  - **Row kind and stage:** a built-in **Stage** column (stage names from Settings › Stages) decides bid vs contract and the stage. It replaces the Status / Result phrase guessing and the cut-off date.
+  - **Currency:** one Currency column for every price on the row.
+  - **Where:** Import and Export sit on the **Records page** for all records, not in Settings. Records are the merge of the contract ledger and the inquiry register.
+  - **Export rows:** what the Records list shows with its current filters and search (no filter = every record); deleted records are never exported. The file doubles as the import template.
+  - **Permissions:** two new role switches, **Sales: records — export** and **Sales: records — import**.
+  - **Prices:** price columns (Our total price, Contract value, Winning bid) follow Sales prices. They appear only in the export of someone who holds it. On import, price columns are refused unless the uploader holds Sales prices at edit. Guarantee values follow Sales guarantees the same way.
+  - **Old imports:** Settings › Ledger import and the inquiry register import keep working until FR-101 lands, then FR-101 removes them. Their past imports stay removable from the Records page import history.
+- ☐ Open for its spec: company type (G / C) and in-charge person columns; matching existing records by Record no.; what happens to the old templates and to the "remove import" batches.
+
 ## Sales List fields + Products page (2026-11-29, PR #39)
 
 - [ ] **Come back later (owner, 2026-11-29): a place to manage item columns.** Settings › Extra fields no longer lists item columns, so nothing can rename an item column, retire / reactivate it, or add values to an existing item List. A retired column that still holds a default on a product makes every save of that product fail. Owner's choice for now: leave it; when picked up, likely on the product page's columns table.
