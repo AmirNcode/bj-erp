@@ -108,7 +108,6 @@ export function FieldsIo({ boot, labels }: { boot: Bootstrap; labels: FieldIoLab
   }
 
   async function run(rows: FieldImportItem[]) {
-    setAskInactive(false);
     if (rows.length === 0) return close();
     const inputs = rows.map((i) => i.input!);
     const rowOf = rows.map((i) => i.row);
@@ -127,7 +126,9 @@ export function FieldsIo({ boot, labels }: { boot: Bootstrap; labels: FieldIoLab
       close();
       router.refresh();
     } finally {
+      // The confirm panel stays up while saving, so the pressed Yes / No button shows the spinner.
       setPending(false);
+      setAskInactive(false);
     }
   }
 
@@ -193,7 +194,7 @@ export function FieldsIo({ boot, labels }: { boot: Bootstrap; labels: FieldIoLab
                     <Button pending={pending} disabled={pending} onClick={() => void run(writes)} data-testid="sales-fields-import-inactive-yes">
                       {t('fieldsIo.inactive.yes')}
                     </Button>
-                    <Button variant="outline" disabled={pending} onClick={() => void run(withoutInactive(writes))} data-testid="sales-fields-import-inactive-no">
+                    <Button variant="outline" pending={pending} disabled={pending} onClick={() => void run(withoutInactive(writes))} data-testid="sales-fields-import-inactive-no">
                       {t('fieldsIo.inactive.no')}
                     </Button>
                   </div>
