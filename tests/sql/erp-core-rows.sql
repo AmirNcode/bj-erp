@@ -402,6 +402,8 @@ select pg_temp.expect('log_rows: actor recorded',
 -- ================================================================ delete
 select pg_temp.mk('row_d','u_edit','T','{"{f_text}":"del"}');
 select pg_temp.mk('row_d2','u_edit','T','{"{f_text}":"del2"}');
+select pg_temp.expect('delete: more than 500 ids refused',
+  pg_temp.det('u_edit','select public.app_erp_delete_rows(array(select gen_random_uuid() from generate_series(1,501)))')->>'reason','bad_value');
 select pg_temp.expect('delete: u_view is forbidden',
   pg_temp.as_scalar('u_view',format('select public.app_erp_delete_rows(array[%L]::uuid[])::text',pg_temp.fx('row_d'))),'ERROR 42501 erp: forbidden');
 select pg_temp.expect('delete: two rows by u_edit',
@@ -478,6 +480,11 @@ select pg_temp.expect('no_hr_writes: HR table counters unchanged by every ERP ca
   (select count(*)::text from pg_stat_xact_user_tables s join hr_snap h using(relname)
     where s.n_tup_ins+s.n_tup_upd+s.n_tup_del<>h.n),'0');
 select pg_temp.expect('no_hr_writes: snapshot covered tables',(select (count(*)>4)::text from hr_snap),'true');
+
+-- ================================================================ test_account_beats_admin (after no_hr_writes: it writes user_roles)
+insert into public.user_roles(user_id,role) values(pg_temp.fx('admin'),'test-emp');
+select pg_temp.expect('test_account_beats_admin: admin with test-emp cannot create rows',
+  pg_temp.as_scalar('admin',format('select public.app_erp_create_row(%L)::text',pg_temp.fx('T'))),'ERROR 42501 erp: forbidden');
 
 -- ================================================================ view_as_readonly (goes last)
 set local transaction_read_only = on;

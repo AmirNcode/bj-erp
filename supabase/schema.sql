@@ -1961,7 +1961,9 @@ CREATE FUNCTION private.erp_can_build() RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select coalesce(private.is_admin(auth.uid()), false);
+  select auth.uid() is not null
+     and not coalesce(private.is_test_account(auth.uid()), false)
+     and coalesce(private.is_admin(auth.uid()), false);
 $$;
 
 
@@ -2228,9 +2230,13 @@ CREATE FUNCTION private.erp_currency_used(p_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select exists (select 1 from public.erp_rows r
-    where r.deleted_at is null
-      and exists (select 1 from jsonb_each(r.cells) e where e.value @> jsonb_build_object('c', p_id::text)));
+  select exists (
+    select 1
+      from public.erp_currencies c
+      join public.erp_fields f on f.company_id = c.company_id and f.type = 'currency'
+      join public.erp_rows r on r.table_id = f.table_id and r.company_id = c.company_id and r.deleted_at is null
+     where c.id = p_id
+       and r.cells -> (f.id::text) ->> 'c' = p_id::text);
 $$;
 
 
@@ -10590,6 +10596,7 @@ begin
   if v_co is null then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   select coalesce(array_agg(distinct x), '{}') into v_ids from unnest(p_ids) as u(x) where x is not null;
   if coalesce(array_length(v_ids, 1), 0) = 0 then return 0; end if;
+  if array_length(v_ids, 1) > 500 then perform private.erp_invalid('bad_value'); end if;
   select count(*), count(distinct r.table_id), min(r.table_id::text)::uuid into v_found, v_tables, v_table
     from public.erp_rows r where r.id = any(v_ids) and r.company_id = v_co;
   if v_found < array_length(v_ids, 1) then raise exception 'erp: not found' using errcode = 'P0002'; end if;
@@ -11052,6 +11059,9 @@ begin
   perform private.erp_query_check(p_table, coalesce(p->'sort', '[]'::jsonb),
     coalesce(p->'filter', '{"mode":"and","conds":[]}'::jsonb));
   v_h := coalesce(p->'hidden', '[]'::jsonb);
+  if jsonb_typeof(v_h) <> 'array' or jsonb_array_length(v_h) > 200
+     or jsonb_array_length(v_h) <> (select count(distinct x) from jsonb_array_elements(v_h) x) then
+    perform private.erp_invalid('bad_query'); end if;
   if jsonb_typeof(v_h) <> 'array' then perform private.erp_invalid('bad_query'); end if;
   if exists (select 1 from jsonb_array_elements(v_h) x where jsonb_typeof(x) <> 'string'
                or not exists (select 1 from public.erp_fields f where f.table_id = p_table and f.id::text = x #>> '{}')) then

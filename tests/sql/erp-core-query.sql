@@ -551,6 +551,8 @@ select pg_temp.expect('prefs: another person still has the default',
 select pg_temp.expect('prefs: save again replaces (one row)',pg_temp.msg(pg_temp.as_scalar('u_view',format('select public.app_erp_save_grid_prefs(%L,%L::jsonb)::text',pg_temp.fx('T'),
   '{"sort":[],"filter":{"mode":"and","conds":[]},"hidden":[],"widths":{}}'))),'ok');
 select pg_temp.expect('prefs: one stored row for the pair',(select count(*)::text from public.erp_grid_prefs where user_id=pg_temp.fx('u_view') and table_id=pg_temp.fx('T')),'1');
+select pg_temp.expect('prefs: hidden duplicates refused',pg_temp.det('u_view',format('select public.app_erp_save_grid_prefs(%L,%L::jsonb)',pg_temp.fx('T'),
+  pg_temp.sub('{"hidden":["{f_text}","{f_text}"]}')))->>'reason','bad_query');
 select pg_temp.expect('prefs: hidden field of another table',pg_temp.det('u_view',format('select public.app_erp_save_grid_prefs(%L,%L::jsonb)',pg_temp.fx('T'),
   pg_temp.sub('{"hidden":["{f_ta_text}"]}')))->>'reason','bad_query');
 select pg_temp.expect('prefs: width below 60',pg_temp.det('u_view',format('select public.app_erp_save_grid_prefs(%L,%L::jsonb)',pg_temp.fx('T'),

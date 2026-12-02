@@ -25,6 +25,14 @@ for (const line of readFileSync(ENV_FILE, 'utf8').split('\n')) {
 }
 const APP_ORIGIN = env.APP_ORIGIN;
 const API = (process.env.ERP_BASE_URL ?? 'http://127.0.0.1:3502').replace(/\/$/, '');
+// Local stack only: this file sends the stack's service-role key to API (seed-erp-demo.mjs has the same guard).
+{
+  const originHost = (() => { try { return new URL(APP_ORIGIN).hostname; } catch { return null; } })();
+  const host = new URL(API).hostname;
+  if (!['127.0.0.1', 'localhost'].includes(host) && host !== originHost) {
+    throw new Error(`erp-core.spec: refusing host ${host} (local stack only)`);
+  }
+}
 
 // ---- messages in both locales ---------------------------------------------------------------
 function lookup(root: unknown, path: string): string {
