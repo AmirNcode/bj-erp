@@ -901,6 +901,18 @@ Not a catalog item; reuses `people` edit. `private.profile_photos` is unreachabl
 
 Finance's `finance_forms` is read-only, shown as Yes/No and dependent on `finance` read. It defaults off for existing non-admin roles; admin access is implicit. `app_request_print` additionally admits same-company pending/approved work errands and settled cancelled travel requests when both permissions are present. It includes the complete form's reason, signatures, extensions and corrections. It does not grant leave reads, approval authority, profile browsing or general `leave_requests` RLS access. Existing independent print rights remain valid. Shared `private.request_data_*` implementations are not executable by clients; existing public context/signature/progress RPCs retain their original guards.
 
+## ERP tables engine (FR-102, 2026-12-01, branch only)
+
+- Catalog key **`erp`** (shape R, read only): opens the ERP section. 41 catalog keys.
+- Per table: `erp_table_access` gives a role **view** or **edit**. `private.erp_can(table, level)`:
+  admin → yes (builder); test accounts → no; table / module retired → no for non-builders; else `erp`
+  read and an access row for one of the caller's roles. Builder = `private.erp_can_build()` = admin.
+- Bootstrap / people readers need `erp` read and not a test account (`private.erp_reader()`).
+- Every `app_erp_*` is `security definer`, checks one of these first, works only in the caller's
+  company. Errors: `erp: forbidden` 42501, `erp: not found` P0002, `erp: invalid input` 22023 (JSON
+  detail `{reason,…}`), `erp: conflict` **PT409** (HTTP 409; never 40001 — PostgREST retries it forever).
+- View as: writes fail read-only (25006); the UI hides write controls.
+
 ## ERP › Sales (FR-94, 2026-11-16, not deployed)
 
 Seven catalog items in a new section **ERP · Sales**; **no preset role holds any** (the admin

@@ -415,6 +415,19 @@ Validation/release status stays in `docs/TASKS.md`.
   until its return-to-work day (hourly / same-day return: through that day); cancelled ones leave at
   once; a rejected one can be removed with **Remove** (`app_dismiss_home_request`; the Requests tab
   keeps it). *(2026-10-21; same spec; unreleased.)*
+- **FR-102** ◐ **ERP tables engine — (a) Core.** An in-house, Airtable-style engine for ERP and
+  later business modules (HR stays as it is). Admins build **modules → tables → typed fields** (text,
+  long text, number, money, currency, date (Jalali in the UI), single / multi list, yes/no, person,
+  auto-number); fields are renamed or retired (never deleted) and change type only through a dry run
+  that lists the values that will not convert. Roles get **View** or **Edit** per table (plus the
+  section permission **ERP: access**, `erp`). The grid sorts, filters, searches, hides and resizes
+  columns (saved per person), edits in place, adds / deletes rows; a row panel shows every field and
+  its History. Concurrent edits merge per cell; the same cell edited twice asks the second person
+  which value to keep. Currencies are a client-defined list with a general rate; a deal rate may be
+  typed per row, and money shows its Rial value. Every write is logged (replayable change log,
+  client-generatable ids) for the later offline desktop app. Local only until the core is complete;
+  old Sales stays. *(2026-12-01; spec `2026-12-01-erp-tables-core-design.md`; branch
+  `feat/tables-engine`.)*
 - **FR-100** ☐ **ERP › Sales record fields: table editing + Excel import / export.** Settings ›
   **Fields** lists every record field: 36 built-in (read-only) and the company's own. **Edit** turns
   the table into edit mode: Farsi / English name, type (fixed once any record, deleted included, holds

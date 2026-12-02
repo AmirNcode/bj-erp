@@ -897,6 +897,22 @@ feeds the HR warning. Gates: PERMISSIONS.md.
 
 Migration `20261108200021_approvals_finance_usability.sql` adds the catalog permission `finance_forms` (read, depends on finance), defaulting off for non-admin roles. No stored financial columns change. `finance_requests_v2(from,to)` preserves the original rows/calculations and adds stored first/last names, department ID, and request-scoped `can_print`. `app_approval_history_v2(limit,offset,query,status,kind)` filters before pagination and includes authorized archive readers. `app_request_print(id)` aggregates guarded context, signature evidence, extensions and corrections; reusable private projection functions keep the original public RPCs compatible. The original finance/history RPCs remain available through the deployment window. Dates stay Gregorian ISO in URLs/storage and Persian in the calendar UI.
 
+## FR-102 ERP tables engine — core (2026-12-01, migrations `20261201100000`–`100004`, branch only)
+
+- `erp_modules` → `erp_tables` (`primary_field_id`, `schema_version`, `auto_seq`) → `erp_fields`
+  (`type`, `config` jsonb: `decimals`, `currency_field_id`, `show_rial`, `options[{id,name_fa,name_en,color,active}]`,
+  `position`, `active`). Rows: `erp_rows.cells` jsonb keyed by field id (empty = key absent, never
+  null), `version`, `auto_no`, soft delete `deleted_at`.
+- Cell shapes: text / long text / date (`YYYY-MM-DD`) strings; number / money numbers; list option
+  id (multi: array); checkbox `true`; person profile uuid; currency `{"c": entry id, "r": deal rate|null}`.
+- `erp_currencies` (client list: `iso_code`, names, `symbol`, `decimals`, `general_rate`,
+  `rate_updated_at/by`, `active`); Rial = round(amount × (deal rate ?? general rate)), computed on read.
+- `erp_table_access (table_id, role_id, level view|edit)`, `erp_grid_prefs (user_id, table_id, prefs)`.
+- `erp_changes`: append-only log (`seq`, entity, op, `row_version`, old → new) — trigger refuses
+  update / delete / truncate. Field entries carry the table's new `schema_version` in `row_version`.
+- `erp_ops (company_id, client_op, actor, fn, result)`: idempotent replay of a write, bound to its actor.
+- Function-only: no client grants; `public.app_erp_*` JSON in / out (`lib/erp/types.ts`).
+
 ## FR-99 Sales change history + customer phone book (2026-11-27, migrations `20261127100000`, `20261127110000`)
 
 | Table / column | Notes |

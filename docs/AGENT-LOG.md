@@ -5,6 +5,17 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-01/02 — ERP tables engine (a) Core built (Claude, lead)
+
+- Branch `feat/tables-engine` (worktree `../bj-tables`), local commits only, nothing pushed / deployed.
+- Tasks 0–11 of `docs/plans/2026-12-01-erp-tables-core.md` done by task-implementers, reviewed and wired by the lead. Migrations `20261201100000`–`100005` (5 = security review fixes, 4 = conflict errcode).
+- Bugs found by the lead: (1) `erp: conflict` raised as 40001 made PostgREST retry forever (request hung) → PT409; (2) `crypto.randomUUID` missing on the plain-HTTP LAN stacks made Add row do nothing → `lib/erp/uuid.ts newId()`; (3) retired module did not close its tables; (4) `erp_ops` replay not bound to the caller.
+- Branch stack :3502 (db `erp`, `.bj-deploy/erp-tables/stack.sh`) has every migration. Fixed there: GoTrue crash loop (auth table owners lost by `pg_restore --no-owner`; copied from db `postgres`). Docker VM (2 GB) once swapped to a halt from two overlapping builds — killed the orphan `next build` inside the VM.
+- Data written to db `erp` only: smoke module "فروش" / table Records, demo seed (`npm run seed:erp`: module Sales, 3 currencies, Customers 40 / Products 30 / Records 200), retired "E2E module …" rows from e2e runs. No `999…` users left.
+- Checks: lint, tsc, unit 1854, SQL erp-core 190/142/211/128 + sales / request-edit on a fresh clone, `npm run build`, e2e `erp-core.spec.ts` PASS (agent run), security review (no high; medium + lows fixed; one low left in TASKS).
+- Admin session on :3502 without a password: GoTrue magic link (service-role key) → cookies `bj-auth.0/.1`.
+- Open: `/web-design review` (owner approval), builder UI / settings / phone / View as not covered by e2e (TASKS).
+
 ## Why this file exists
 
 `docs/CHANGELOG.md` records **what shipped**, grouped by feature, written for a release reader.
@@ -77,6 +88,16 @@ Copy this block verbatim and fill it in.
 ---
 
 # Entries
+
+## 2026-12-01 — ERP tables engine: brainstorm + (a) Core spec (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (new worktree `../bj-tables`, from `main` @ 85774bb; own `node_modules` copy + `.env.local`).
+- Owner asked for an in-house Airtable-style tables engine and Sales rebuilt on it (Large tier). Brainstormed in chat; decisions recorded in `docs/specs/2026-12-01-erp-tables-core-design.md` §2–§3 (order a → b links → g forms → c formulas → d views → e attachments/comments → h Sales; notifications + automations later, no SMS; JSONB cells; ERP access + per-table view/edit; currencies with general + deal rate).
+- Owner: work stays **local only** on this branch until the core is ready; old Sales untouched until (h); owner may push fixes to `main` meanwhile.
+- spec-builder-check ran; its 9 questions settled as agent calls A1–A9 in the spec §3.1.
+- Owner approved the spec (incl. `erp` key). Plan `docs/plans/2026-12-01-erp-tables-core.md` written (Tasks 0–12) and corrected in place by plan-reviewer (messages + types lead-only in Task 0; extension hooks so UI tasks never edit each other's files; `sales-history.sql` added to the catalog-count list; create_row lock `for no key update`; `jalali_months` covers 1400–1450 only; DESIGN.md wins over web-design on destructive buttons, toolbar labels, no floating phone buttons).
+- Open for owner: phone + Row as full-width button (DESIGN.md) not floating (spec §8); auto-number fields never change type (spec §7.4 allowed → text).
+- Nothing built, no migration, no DB touched, nothing committed or pushed.
 
 ## 2026-11-30 — PR #44 merged and deployed (Claude)
 
