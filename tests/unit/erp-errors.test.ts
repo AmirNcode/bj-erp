@@ -6,7 +6,7 @@ describe('parseErpError', () => {
     expect(parseErpError({ message: 'erp: not found', code: 'P0002' }).code).toBe('not_found');
     expect(parseErpError({ message: 'erp: forbidden', code: '42501' }).code).toBe('forbidden');
     expect(parseErpError({ message: 'erp: invalid input', code: '22023' }).code).toBe('invalid');
-    expect(parseErpError({ message: 'erp: conflict', code: '40001' }).code).toBe('conflict');
+    expect(parseErpError({ message: 'erp: conflict', code: 'PT409' }).code).toBe('conflict');
   });
   it('maps SQLSTATE 25006 to read_only', () => {
     expect(parseErpError({ message: 'cannot execute INSERT in a read-only transaction', code: '25006' }).code).toBe('read_only');

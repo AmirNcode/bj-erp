@@ -11161,7 +11161,7 @@ begin
     if exists (select 1 from public.erp_changes c
                 where c.entity = 'field' and c.table_id = v_table and c.field_id = any(v_keys)
                   and c.op in ('retire', 'type') and c.row_version > p_schema_version) then
-      raise exception 'erp: conflict' using errcode = '40001',
+      raise exception 'erp: conflict' using errcode = 'PT409',
         detail = jsonb_build_object('reason', 'schema', 'conflicts', '[]'::jsonb)::text;
     end if;
     -- 4. cells changed after the client's row version
@@ -11172,7 +11172,7 @@ begin
              order by x.field_id, x.seq desc) c
       left join public.profiles pr on pr.id = c.actor;
     if jsonb_array_length(v_conf) > 0 then
-      raise exception 'erp: conflict' using errcode = '40001',
+      raise exception 'erp: conflict' using errcode = 'PT409',
         detail = jsonb_build_object('reason', 'cell', 'conflicts', v_conf)::text;
     end if;
     -- 5. normalise; keep only real changes

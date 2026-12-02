@@ -1,5 +1,5 @@
 // Parses a PostgREST error from an app_erp_* function (spec §9). Branches on the message prefix and
-// SQLSTATE only: the HTTP status is not meaningful (40001 and P0002 both arrive as 500).
+// SQLSTATE only: the HTTP status is not meaningful (P0002 arrives as 500; conflicts use PT409 = HTTP 409, because PostgREST retries 40001 forever).
 import type { ErpError } from '@/lib/erp/types';
 
 type RpcError = { message?: string; code?: string; details?: string | null };

@@ -328,7 +328,7 @@ select pg_temp.expect('conflict_merge: f2 has u_edit2''s value',pg_temp.cell('ro
 select pg_temp.expect('conflict_merge: create + two cell entries',pg_temp.nlog('row_c'),'3');
 select pg_temp.expect('conflict_cell: u_edit2 edits f1 from base 1',
   pg_temp.as_scalar('u_edit2',format('select public.app_erp_save_row(%L,1,%s,%L::jsonb)::text',pg_temp.fx('row_c'),pg_temp.sv('T'),
-    pg_temp.sub('{"{f_text}":"mine"}'))),'ERROR 40001 erp: conflict');
+    pg_temp.sub('{"{f_text}":"mine"}'))),'ERROR PT409 erp: conflict');
 select pg_temp.expect('conflict_cell: reason',pg_temp.srd('u_edit2','row_c',1,pg_temp.sv('T'),'{"{f_text}":"mine"}')->>'reason','cell');
 select pg_temp.expect('conflict_cell: their value',
   pg_temp.srd('u_edit2','row_c',1,pg_temp.sv('T'),'{"{f_text}":"mine"}')->'conflicts'->0->>'value','a2');
