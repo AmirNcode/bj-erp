@@ -132,7 +132,7 @@ select pg_temp.expect('fold 7', private.sales_word_key('آب و فاضلاب'), 
 select pg_temp.expect('fold 8', private.sales_word_key('x_y/z.w'), 'xyzw');
 
 -- ================================================================ 2. permission catalog
-select pg_temp.expect('catalog has 40 keys',(select count(*)::text from private.permission_keys()),'40');
+select pg_temp.expect('catalog has 41 keys',(select count(*)::text from private.permission_keys()),'41');
 select pg_temp.expect('sales_customers edit allowed',private.permission_allows('sales_customers','edit')::text,'true');
 select pg_temp.expect('sales_customers read not allowed',private.permission_allows('sales_customers','read')::text,'false');
 select pg_temp.expect('import needs sales_customers',
