@@ -9,6 +9,7 @@ const SECTIONS = [
   ['/absences', 'absences'],
   ['/finance', 'finance'],
   ['/procurement', 'procurement'],
+  ['/erp', 'erp'],
   ['/sales', 'erp'],
   ['/settings', 'settings'],
   ['/admin', 'admin'],

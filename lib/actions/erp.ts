@@ -1,0 +1,186 @@
+'use server';
+
+/**
+ * FR-102 ERP tables engine. Every read and write goes through the guarded app_erp_* SECURITY
+ * DEFINER functions (no client table grants). Errors come back as `{ ok: false, code, … }`
+ * (see lib/erp/errors.ts); callers refetch or `router.refresh()`, nothing is revalidated here.
+ */
+
+import { requireCaller } from '@/lib/auth/context';
+import { parseErpError } from '@/lib/erp/errors';
+import type { Json } from '@/lib/supabase/types';
+import type {
+  Access, AccessRow, CellValue, Cells, CurrencyInput, ErpBootstrap, ErpCurrency, ErpField, ErpModule, ErpResult,
+  ErpRow, ErpTable, ErpTableSummary, FieldConfig, FieldInput, FieldType, GridPrefs, HistoryEntry, ModuleInput,
+  Person, RowDetail, RowQuery, RowsPage, TableInput, TypeChangePreview,
+} from '@/lib/erp/types';
+
+type Rpc = { data: unknown; error: { message?: string; code?: string; details?: string | null } | null };
+
+const json = (v: unknown) => v as Json;
+const op = () => crypto.randomUUID();
+
+function done<T>(r: Rpc): ErpResult<T> {
+  if (r.error) return { ok: false, ...parseErpError(r.error) };
+  return { ok: true, data: r.data as T };
+}
+
+const denied = { ok: false, code: 'forbidden' } as const;
+
+export async function erpBootstrap(): Promise<ErpResult<ErpBootstrap>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_bootstrap'));
+}
+
+export async function erpTable(id: string): Promise<ErpResult<ErpTable>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_table', { p_table: id }));
+}
+
+export async function erpRows(table: string, query: RowQuery): Promise<ErpResult<RowsPage>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_rows', { p_table: table, p_query: json(query) }));
+}
+
+export async function erpRow(id: string): Promise<ErpResult<RowDetail>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_row', { p_row: id }));
+}
+
+/** `beforeSeq` is a bigint travelling as text. */
+export async function erpRowHistory(id: string, beforeSeq?: string): Promise<ErpResult<HistoryEntry[]>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_row_history', { p_row: id, p_before_seq: beforeSeq ?? null }));
+}
+
+export async function erpPeople(search: string): Promise<ErpResult<Person[]>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_people', { p_search: search }));
+}
+
+export async function erpAccess(table: string): Promise<ErpResult<AccessRow[]>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_access', { p_table: table }));
+}
+
+export async function saveModule(p: ModuleInput): Promise<ErpResult<ErpModule>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_save_module', { p: json({ client_op: op(), ...p }) }));
+}
+
+export async function retireModule(id: string, retired: boolean): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_retire_module', { p_id: id, p_retired: retired }));
+}
+
+export async function saveTable(p: TableInput): Promise<ErpResult<ErpTableSummary & { primary_field_id: string }>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_save_table', { p: json({ client_op: op(), ...p }) }));
+}
+
+export async function retireTable(id: string, retired: boolean): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_retire_table', { p_id: id, p_retired: retired }));
+}
+
+export async function saveField(p: FieldInput): Promise<ErpResult<ErpField>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_save_field', { p: json({ client_op: op(), ...p }) }));
+}
+
+export async function moveField(id: string, to: number): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_move_field', { p_field: id, p_to: to }));
+}
+
+/** `active: false` retires the field, `true` restores it. */
+export async function retireField(id: string, active: boolean): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_retire_field', { p_id: id, p_active: active }));
+}
+
+export async function setPrimary(table: string, field: string): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_set_primary', { p_table: table, p_field: field }));
+}
+
+export async function changeType(
+  field: string, type: FieldType, config: FieldConfig, dryRun: boolean
+): Promise<ErpResult<TypeChangePreview | ErpField>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_change_type', {
+    p_field: field, p_type: type, p_config: json(config), p_dry_run: dryRun,
+  }));
+}
+
+export async function setAccess(table: string, rows: { role_id: string; level: Access }[]): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_set_access', { p_table: table, p_rows: json(rows) }));
+}
+
+export async function saveCurrency(p: CurrencyInput): Promise<ErpResult<ErpCurrency>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_save_currency', { p: json({ client_op: op(), ...p }) }));
+}
+
+export async function retireCurrency(id: string, active: boolean): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_retire_currency', { p_id: id, p_active: active }));
+}
+
+export async function createRow(table: string, cells: Cells, id?: string): Promise<ErpResult<ErpRow>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_create_row', {
+    p_table: table, p_id: id ?? null, p_cells: json(cells), p_client_op: op(),
+  }));
+}
+
+/** A `null` cell value clears it. */
+export async function saveRow(
+  id: string, baseVersion: number, schemaVersion: number, cells: Record<string, CellValue | null>
+): Promise<ErpResult<ErpRow>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_save_row', {
+    p_row: id, p_base_version: baseVersion, p_schema_version: schemaVersion, p_cells: json(cells), p_client_op: op(),
+  }));
+}
+
+export async function deleteRows(ids: string[]): Promise<ErpResult<number>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_delete_rows', { p_ids: ids, p_client_op: op() }));
+}
+
+/** Not named `use…`: the hooks lint rule would read it as a hook. */
+export async function applyTodayRate(row: string, field: string, baseVersion: number): Promise<ErpResult<ErpRow>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_use_today_rate', { p_row: row, p_field: field, p_base_version: baseVersion }));
+}
+
+export async function saveGridPrefs(table: string, prefs: GridPrefs): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_save_grid_prefs', { p_table: table, p: json(prefs) }));
+}

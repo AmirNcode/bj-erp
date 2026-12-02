@@ -95,15 +95,17 @@ export function MainNav({
         : pathname === candidate || pathname.startsWith(`${candidate}/`);
     return matches(full) || matches(href);
   };
+  // ERP is one nav entry for both modules: Sales (/sales) and the tables engine (/erp).
+  const isItemActive = (key: string, href: string) => (key === 'erp' ? isActive('/erp') || isActive('/sales') : isActive(href));
   // The mobile Manage tab covers every page inside the group.
   const inManage =
-    manageItems.some((item) => isActive(item.href)) ||
+    manageItems.some((item) => isItemActive(item.key, item.href)) ||
     (settings ? isActive(settings.href) : false) ||
     (admin ? isActive(admin.href) : false) ||
     isActive('/manage');
 
   const sideLink = (item: NavItem) => {
-    const active = isActive(item.href);
+    const active = isItemActive(item.key, item.href);
     return (
       <li key={item.key}>
         <Link
@@ -161,7 +163,7 @@ export function MainNav({
       <ul className="mx-auto flex max-w-2xl justify-around md:mx-0 md:max-w-none md:flex-col md:gap-0.5">
         {tabs.map((tab) => {
           const mobileOnly = tab.key === 'manage';
-          const active = mobileOnly ? inManage : isActive(tab.href);
+          const active = mobileOnly ? inManage : isItemActive(tab.key, tab.href);
           return (
             <li
               key={tab.key}
