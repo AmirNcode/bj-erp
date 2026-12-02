@@ -117,7 +117,7 @@ function CurrencyFormBody({ currency, onClose }: { currency: ErpCurrency | null;
           placeholder={opts.example}
           autoFocus={opts.autoFocus}
           autoComplete="off"
-          className={opts.width}
+          className={opts.readOnly ? `${opts.width} bg-muted text-muted-foreground` : opts.width}
           aria-invalid={errors[k] ? true : undefined}
           aria-describedby={describedBy}
         />

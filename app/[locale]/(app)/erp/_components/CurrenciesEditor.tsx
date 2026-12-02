@@ -31,11 +31,10 @@ export function CurrenciesEditor({ tabs }: { tabs: React.ReactNode }) {
       {t('settings.addCurrency')}
     </Button>
   );
-  const edit = (c: ErpCurrency) => (
+  const edit = (c: ErpCurrency) => !canEdit ? null : (
     <Button
       variant="ghost"
       size="icon"
-      disabled={!canEdit}
       aria-label={t('settings.editCurrencyFor', { name: fieldName(c, locale) })}
       onClick={() => setDlg({ currency: c })}
       className="max-md:size-11"
@@ -78,7 +77,7 @@ export function CurrenciesEditor({ tabs }: { tabs: React.ReactNode }) {
                   <th scope="col" className="w-0 px-3 py-2.5"><span className="sr-only">{t('common.edit')}</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-border">
                 {list.map((c) => (
                   <tr key={c.id} className={c.active ? '' : 'text-muted-foreground'}>
                     <td className="whitespace-nowrap px-3 py-2">{c.name_fa}</td>

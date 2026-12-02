@@ -80,7 +80,7 @@ export function ModulesEditor({ tabs }: { tabs: React.ReactNode }) {
                 <th scope="col" className="w-0 px-3 py-2.5"><span className="sr-only">{t('common.more')}</span></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border">
               {list.map((m, i) => {
                 const name = fieldName(m, locale);
                 return (

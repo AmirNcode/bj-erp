@@ -130,14 +130,14 @@ export function ErpHome({ hasSales }: { hasSales: boolean }) {
 
             {tables.length > 0 ? (
               <div className="overflow-x-auto border-b border-border">
-                <table className="data-table w-full">
+                <table className="data-table w-full [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2.5">
                   <thead>
                     <tr>
                       <th scope="col" className="whitespace-nowrap text-start">{t('home.colTable')}</th>
                       <th scope="col" className="whitespace-nowrap text-start">{t('home.colAccess')}</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-border">
                     {tables.map((x) => (
                       <tr key={x.id}>
                         <td className={`whitespace-nowrap ${x.retired ? 'text-muted-foreground' : ''}`}>
