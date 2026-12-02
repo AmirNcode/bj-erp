@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
+import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PersianDateField } from '@/components/PersianDateField';
 import { dateObjectToGregorian, gregorianToPersianDateObject } from '@/lib/leave/dateConvert';
@@ -22,7 +23,7 @@ export function DateEditor({ id, value, onChange, onClear, locale }: {
     return () => { document.removeEventListener('pointerdown', down, true); document.removeEventListener('keydown', key, true); };
   }, []);
   return (
-    <div className="grid gap-1.5">
+    <div className="flex items-center gap-1">
       <PersianDateField
         id={id}
         locale={locale}
@@ -30,7 +31,9 @@ export function DateEditor({ id, value, onChange, onClear, locale }: {
         value={value ? gregorianToPersianDateObject(value, locale) : null}
         onChange={(d) => { if (d && real.current) onChange(dateObjectToGregorian(d)); }}
       />
-      <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={onClear}>{t('clear')}</Button>
+      <Button type="button" variant="ghost" size="icon" aria-label={t('clear')} className="shrink-0 max-md:size-11" onClick={onClear}>
+        <X aria-hidden="true" />
+      </Button>
     </div>
   );
 }

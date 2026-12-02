@@ -202,6 +202,7 @@ export function FilterPanel({ fields, prefs, locale, currencies, people, addPeop
           </div>
         );
       })}
+      {conds.length === 0 && <p className="text-sm text-muted-foreground">{t('filterEmpty')}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {!full && first && (
           <Button type="button" variant="outline" className="max-md:h-11" onClick={add}>

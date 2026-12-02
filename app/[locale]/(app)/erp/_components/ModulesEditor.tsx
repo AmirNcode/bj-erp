@@ -41,7 +41,7 @@ export function ModulesEditor({ tabs }: { tabs: React.ReactNode }) {
   async function move(i: number, dir: -1 | 1) {
     const a = list[i];
     const b = list[i + dir];
-    setMoving(a.id);
+    setMoving(`${a.id}:${dir === -1 ? 'up' : 'down'}`);
     setAlert(null);
     const bPos = a.position !== b.position ? a.position : dir === -1 ? b.position + 1 : b.position - 1;
     const r1 = await saveModule({ id: a.id, name_fa: a.name_fa, name_en: a.name_en, position: b.position });
@@ -59,6 +59,38 @@ export function ModulesEditor({ tabs }: { tabs: React.ReactNode }) {
   );
   const iconBtn = 'max-md:size-11';
 
+  /** Move / rename / retire buttons for one module; shared by the table and the phone list. */
+  const actions = (m: ErpModule, i: number) => {
+    const name = fieldName(m, locale);
+    return (
+      <>
+        {i > 0 && (
+          <Button variant="ghost" size="icon" className={iconBtn} pending={moving === `${m.id}:up`} disabled={moving !== null} aria-label={t('settings.moveUp', { name })} onClick={() => move(i, -1)}>
+            <ArrowUp aria-hidden="true" />
+          </Button>
+        )}
+        {i < list.length - 1 && (
+          <Button variant="ghost" size="icon" className={iconBtn} pending={moving === `${m.id}:down`} disabled={moving !== null} aria-label={t('settings.moveDown', { name })} onClick={() => move(i, 1)}>
+            <ArrowDown aria-hidden="true" />
+          </Button>
+        )}
+        <Button variant="outline" onClick={() => setDlg({ kind: 'rename', m })} className="max-md:h-11">
+          <Pencil aria-hidden="true" />
+          {t('home.rename')}
+        </Button>
+        {m.retired ? (
+          <Button variant="outline" className="max-md:h-11" onClick={async () => { const r = await done(await retireModule(m.id, false)); if (!r.ok) setAlert(t('errors.unknown')); }}>
+            {t('home.restoreModule')}
+          </Button>
+        ) : (
+          <Button variant="outline" className="text-destructive md:ms-3 max-md:h-11" onClick={() => setDlg({ kind: 'retire', m })}>
+            {t('home.retireModule')}
+          </Button>
+        )}
+      </>
+    );
+  };
+
   return (
     <div className="flex w-full flex-col gap-4">
       <PageHeader title={t('settings.title')} action={canEdit ? <div className="w-full sm:w-auto">{add}</div> : undefined} />
@@ -71,59 +103,43 @@ export function ModulesEditor({ tabs }: { tabs: React.ReactNode }) {
           {canEdit && <div className="mt-4 md:w-fit">{add}</div>}
         </div>
       ) : (
-        <div className="overflow-x-auto border-b border-border">
-          <table className="data-table w-full">
-            <thead>
-              <tr>
-                <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-start">{t('settings.colModule')}</th>
-                <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-start">{t('settings.colStatus')}</th>
-                <th scope="col" className="w-0 px-3 py-2.5"><span className="sr-only">{t('common.more')}</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {list.map((m, i) => {
-                const name = fieldName(m, locale);
-                return (
+        <>
+          <div className="hidden overflow-x-auto border-b border-border md:block">
+            <table className="data-table w-full">
+              <thead>
+                <tr>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-start">{t('settings.colModule')}</th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-start">{t('settings.colStatus')}</th>
+                  <th scope="col" className="w-0 px-3 py-2.5"><span className="sr-only">{t('common.more')}</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {list.map((m, i) => (
                   <tr key={m.id} className={m.retired ? 'text-muted-foreground' : ''}>
-                    <td className="whitespace-nowrap px-3 py-2 font-medium">{name}</td>
+                    <td className="whitespace-nowrap px-3 py-2 font-medium">{fieldName(m, locale)}</td>
                     <td className="whitespace-nowrap px-3 py-2">
                       <span className={tag}>{t(m.retired ? 'common.retired' : 'settings.active')}</span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2">
-                      {canEdit && (
-                        <div className="flex items-center justify-end gap-1">
-                          {i > 0 && (
-                            <Button variant="ghost" size="icon" className={iconBtn} disabled={moving !== null} aria-label={t('settings.moveUp', { name })} onClick={() => move(i, -1)}>
-                              <ArrowUp aria-hidden="true" />
-                            </Button>
-                          )}
-                          {i < list.length - 1 && (
-                            <Button variant="ghost" size="icon" className={iconBtn} disabled={moving !== null} aria-label={t('settings.moveDown', { name })} onClick={() => move(i, 1)}>
-                              <ArrowDown aria-hidden="true" />
-                            </Button>
-                          )}
-                          <Button variant="outline" onClick={() => setDlg({ kind: 'rename', m })} className="max-md:h-11">
-                            <Pencil aria-hidden="true" />
-                            {t('home.rename')}
-                          </Button>
-                          {m.retired ? (
-                            <Button variant="outline" className="max-md:h-11" onClick={async () => { const r = await done(await retireModule(m.id, false)); if (!r.ok) setAlert(t('errors.unknown')); }}>
-                              {t('home.restoreModule')}
-                            </Button>
-                          ) : (
-                            <Button variant="outline" className="ms-3 text-destructive max-md:h-11" onClick={() => setDlg({ kind: 'retire', m })}>
-                              {t('home.retireModule')}
-                            </Button>
-                          )}
-                        </div>
-                      )}
+                      {canEdit && <div className="flex items-center justify-end gap-1">{actions(m, i)}</div>}
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="divide-y divide-border border-b border-border md:hidden">
+            {list.map((m, i) => (
+              <li key={m.id} className={`flex flex-col gap-2 py-2 ${m.retired ? 'text-muted-foreground' : ''}`}>
+                <div className="flex items-center gap-2">
+                  <span className="min-w-0 break-words font-medium">{fieldName(m, locale)}</span>
+                  <span className={tag}>{t(m.retired ? 'common.retired' : 'settings.active')}</span>
+                </div>
+                {canEdit && <div className="flex flex-wrap items-center gap-1">{actions(m, i)}</div>}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       <NameDialog

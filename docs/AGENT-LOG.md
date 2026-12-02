@@ -5,6 +5,37 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-02 — ERP tables engine: design review W1–W12 fixed (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + 3 Sonnet task-implementers · **Branch / HEAD at start:** `feat/tables-engine` @ a12b4b5 (worktree `../bj-tables`)
+**Trigger:** owner: fix all findings W1–W12 of `docs/design-review/2026-12-02/report.md`, verify, rebuild :3502, commit locally (no push / PR).
+
+**What changed**
+- Lead: message keys `erp.grid.filterEmpty`, `erp.grid.columnWider` / `columnNarrower` / `columnWidthMenu`, `erp.home.retiredGroup` (fa + en); W2 `useTableExtensions.tsx` (Table actions + Add row grouped at the header end).
+- Batch A (`ModulesEditor.tsx`, `ErpHome.tsx`): W1 phone list for modules, W4 hidden impossible Move + `pending`, W5 `table-fixed` + Access `w-40`, W6 retired modules last in one `<details>` "Retired (n)". Lead fixed the disclosure chevron (RTL `scale` + `rotate` pointed it up) and the count's Latin digits in fa (`formatNumber`).
+- Batch B (`grid/Grid.tsx`, `grid/types.ts`, `build/ColumnMenu.tsx`, `build/useBuilderUi.tsx`): W3 `…` beside the field name, W7 no number in No. when an auto-number field exists, W8 `Maximize2` open button + fixed number slot, W12 resize handles `tabIndex={-1}` + "Column width" Wider / Narrower in the column menu (`headerMenu(field, width)`); non-builders get a width-only `…` menu. Lead: `rnWidth` drops the number slot when an auto-number field exists.
+- Batch C (`build/OptionsEditor.tsx`, `grid/FilterMenu.tsx`, `grid/editors/*`): W4 hidden Move, W9 empty-filter line, W10 ghost `X` clear on dates, W11 new `grid/editors/useBlurFormat.ts` (grouped locale digits at rest, raw on focus). Lead: values over 15 digits stay raw (Number() precision).
+- `docs/design-review/2026-12-02/` (report + before/after shots) now tracked; Results filled in. TASKS updated; two CLAUDE.md gotchas (VM memory during builds, forcing fa with `bj-locale`).
+
+**Actions outside the repo**
+- `:3502` rebuilt three times with `.bj-deploy/erp-tables/stack.sh build`. The first build froze the 2 GB Docker VM at "Running TypeScript" (both app stacks running; `:3501` app restarted on its own, both health checks timed out); lead killed the build (pids of stack.sh / compose / buildx), stacks recovered to 200 within 10 s, no orphan build left in the VM.
+- Owner then allowed stopping other instances: **stopped (not removed)** `bj-approvals-finance-app-1`, `-gateway-1`, `-rest-1`, `-auth-1` (`:3501` is down; `docker start` them to bring it back). `bj-approvals-finance-db-1` stays up (it holds db `erp`). The :3502 app container is stopped before each build.
+- After the third build, GoTrue `/verify` failed 500 ("could not extend file"): VM disk 100 % (14.0 / 14.6 GB). `docker builder prune -f` freed 4.36 GB (now 69 %). No data lost; failed transactions only.
+- db `erp`: e2e runs added retired "E2E module …" rows (now 5 retired modules); no `999…` profiles left (checked `employee_code like '999%'` = 0).
+
+**Verification**
+- `npx tsc --noEmit` clean (outside `.next/`), `npm run lint` clean, `npm run test:unit` 1854 passed / 5 skipped, `npm run build` OK.
+- e2e `tests/e2e/erp-core.spec.ts` against `http://192.168.2.85:3502`: PASS (after the disk fix; one earlier run failed on the full disk, not the code).
+- After-shots: 26 views (fa/en × 390/1440) in `screenshots/after/`, checked by eye: header group, `…` placement, Maximize2, Retired (۵), filter empty line, date `X`, deal rate `۱,۰۰۶,۵۷۷`, phone modules list without overflow.
+- Not checked in a browser: keyboard use of the new width menu, the non-builder width menu, W4 pending spinner during a move.
+
+**State left behind**
+- Committed on `feat/tables-engine` (local only). Not pushed, no PR, nothing on Liara. `:3502` runs this code; `:3501` stopped.
+
+**For the next agent**
+- Before any Docker build: stop running app containers; after several builds run `docker builder prune -f` (disk fills).
+- Handoff prompt for the owner's feedback session: `docs/plans/2026-12-02-erp-tables-feedback-handoff.md`.
+
 ## 2026-12-01/02 — ERP tables engine (a) Core built (Claude, lead)
 
 - Branch `feat/tables-engine` (worktree `../bj-tables`), local commits only, nothing pushed / deployed.

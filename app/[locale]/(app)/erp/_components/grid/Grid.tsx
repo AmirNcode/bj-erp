@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { DropdownMenu } from 'radix-ui';
 import {
-  AlignLeft, Banknote, CalendarDays, ChevronLeft, ChevronRight, CircleChevronDown, Coins, Hash, ListChecks, ListOrdered, SquareCheck, Type, User,
+  AlignLeft, Banknote, CalendarDays, CircleChevronDown, Coins, Hash, ListChecks, ListOrdered, Maximize2, MoreHorizontal, SquareCheck, Type, User,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { displayCell, fieldName } from '@/lib/erp/format';
@@ -17,6 +18,9 @@ const ICONS: Record<FieldType, React.ComponentType<{ className?: string; 'aria-h
   text: Type, long_text: AlignLeft, number: Hash, money: Banknote, currency: Coins, date: CalendarDays,
   single_select: CircleChevronDown, multi_select: ListChecks, checkbox: SquareCheck, person: User, auto_number: ListOrdered,
 };
+
+const menuItem =
+  'flex min-h-10 cursor-pointer items-center rounded-md px-3 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground';
 
 const clampPx = (px: number) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(px)));
 
@@ -42,7 +46,8 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
   const autoField = table.fields.find((f) => f.type === 'auto_number' && f.active);
   const offset = (page - 1) * pageSize;
   const sel = ext.rowSelection;
-  const rnWidth = 56 + (sel ? 36 : 0) + (ext.onOpenRow ? 40 : 0);
+  // Padding + checkbox + fixed number slot (none with an auto-number field: its column shows it) + open button.
+  const rnWidth = Math.max(64, 24 + (sel ? 28 : 0) + (autoField ? 0 : 48) + (ext.onOpenRow ? 32 : 0));
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const focusNext = useRef(false);
@@ -51,6 +56,30 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
 
   const widthOf = (f: ErpField) =>
     live?.field === f.id ? live.px : prefs.widths[f.id] ?? (f.id === table.primary_field_id ? 220 : 180);
+  const widthMenu = (f: ErpField) => {
+    const w = widthOf(f);
+    const steps = {
+      wider: w < MAX_WIDTH ? () => onWidth(f.id, clampPx(w + 20)) : undefined,
+      narrower: w > MIN_WIDTH ? () => onWidth(f.id, clampPx(w - 20)) : undefined,
+    };
+    if (ext.headerMenu) return ext.headerMenu(f, steps);
+    return (
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label={t('columnWidthMenu', { name: fieldName(f, ctx.locale) })} className="shrink-0 max-md:size-11">
+            <MoreHorizontal aria-hidden="true" />
+          </Button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content align="start" sideOffset={4} className="z-50 min-w-52 rounded-lg border bg-popover p-1 font-normal text-popover-foreground">
+            <DropdownMenu.Label className="px-3 py-1 text-xs text-muted-foreground">{t('columnSize')}</DropdownMenu.Label>
+            {steps.wider && <DropdownMenu.Item className={menuItem} onSelect={(e) => { e.preventDefault(); steps.wider?.(); }}>{t('columnWider')}</DropdownMenu.Item>}
+            {steps.narrower && <DropdownMenu.Item className={menuItem} onSelect={(e) => { e.preventDefault(); steps.narrower?.(); }}>{t('columnNarrower')}</DropdownMenu.Item>}
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+    );
+  };
   const tableWidth = rnWidth + fields.reduce((n, f) => n + widthOf(f), 0);
 
   // Paging scrolls the grid back to its top.
@@ -157,10 +186,11 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
                     <span className={cn('flex items-center gap-1.5 pe-3', isNumeric(f) && 'justify-end')}>
                       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                       <span className="truncate">{fieldName(f, ctx.locale)}</span>
-                      {ext.headerMenu?.(f)}
+                      {widthMenu(f)}
                     </span>
                     <button
                       type="button"
+                      tabIndex={-1}
                       aria-label={`${t('columnSize')}: ${fieldName(f, ctx.locale)}`}
                       className="absolute inset-y-0 end-0 w-2 cursor-col-resize touch-none outline-none hover:bg-primary/30 focus-visible:bg-primary/50"
                       onPointerDown={(e) => {
@@ -179,12 +209,6 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
                         const px = clampPx(d.px0 + (e.clientX - d.x0) * (rtl ? -1 : 1));
                         setLive(null);
                         if (px !== d.px0) onWidth(d.field, px);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-                        e.preventDefault();
-                        const grow = (e.key === 'ArrowRight') !== rtl;
-                        onWidth(f.id, clampPx(widthOf(f) + (grow ? 20 : -20)));
                       }}
                     />
                   </th>
@@ -218,10 +242,12 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
                           }}
                         />
                       )}
-                      <span className="text-muted-foreground">
-                        {new Intl.NumberFormat(locale === 'fa' ? 'fa-IR' : 'en-US', { useGrouping: false })
-                          .format(autoField && row.auto_no !== null ? row.auto_no : offset + ri + 1)}
-                      </span>
+                      {!autoField && (
+                        <span className="w-10 shrink-0 text-muted-foreground">
+                          {new Intl.NumberFormat(locale === 'fa' ? 'fa-IR' : 'en-US', { useGrouping: false })
+                            .format(offset + ri + 1)}
+                        </span>
+                      )}
                       {ext.onOpenRow && (
                         <Button
                           type="button"
@@ -230,7 +256,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
                           aria-label={tEdit('openRow', { name })}
                           onClick={() => ext.onOpenRow?.(row.id)}
                         >
-                          {rtl ? <ChevronLeft aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
+                          <Maximize2 className="size-4" aria-hidden="true" />
                         </Button>
                       )}
                     </span>

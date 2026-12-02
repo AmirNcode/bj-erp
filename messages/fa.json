@@ -3720,6 +3720,7 @@
       "rename": "تغییر نام",
       "retireModule": "بایگانی ماژول",
       "restoreModule": "بازگرداندن ماژول",
+      "retiredGroup": "بایگانی‌شده ({n})",
       "retireModuleTitle": "ماژول «{name}» بایگانی شود؟",
       "retireModuleBody": "جدول‌های آن تا بازگرداندن از دید همه پنهان می‌شوند. هیچ داده‌ای پاک نمی‌شود.",
       "emptyBuilderTitle": "هنوز ماژولی نیست",
@@ -3793,6 +3794,7 @@
       "sortMax": "حداکثر ۳ مرتب‌سازی.",
       "remove": "حذف",
       "filterAdd": "افزودن شرط",
+      "filterEmpty": "هنوز شرطی نیست. برای محدود کردن ردیف‌ها یکی اضافه کنید.",
       "filterMax": "حداکثر ۲۰ شرط.",
       "modeLabel": "تطبیق",
       "modeAnd": "همه شرط‌ها",
@@ -3824,7 +3826,10 @@
       "noMatches": "موردی پیدا نشد.",
       "searchPeople": "جستجوی افراد",
       "moduleLink": "بازگشت به {module}",
-      "columnSize": "پهنای ستون"
+      "columnSize": "پهنای ستون",
+      "columnWider": "پهن‌تر",
+      "columnNarrower": "باریک‌تر",
+      "columnWidthMenu": "پهنای ستون {name}"
     },
     "edit": {
       "addRow": "افزودن ردیف",

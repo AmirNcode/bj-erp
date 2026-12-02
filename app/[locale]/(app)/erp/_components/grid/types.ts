@@ -27,7 +27,7 @@ export type GridExtensions = {
   onCellKey?: (e: React.KeyboardEvent, row: ErpRow, field: ErpField) => boolean; // true = handled
   rowSelection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void };
   onOpenRow?: (rowId: string) => void;
-  headerMenu?: (field: ErpField) => React.ReactNode;
+  headerMenu?: (field: ErpField, width: { wider?: () => void; narrower?: () => void }) => React.ReactNode;
   headerActions?: React.ReactNode; // PageHeader action slot
   toolbarEnd?: React.ReactNode; // end of the toolbar
   phoneTop?: React.ReactNode; // phones: above the "Filter and sort" button

@@ -87,12 +87,16 @@ export function OptionsEditor({ value, onChange, savedIds, error, errorId }: Pro
                 >
                   {COLORS.map((c) => <option key={c} value={c}>{t(`build.colors.${c}`)}</option>)}
                 </select>
-                <Button type="button" variant="ghost" size="icon" aria-label={t('build.moveUp')} disabled={i === 0} onClick={() => move(i, -1)} className="max-md:size-11">
-                  <ArrowUp aria-hidden="true" />
-                </Button>
-                <Button type="button" variant="ghost" size="icon" aria-label={t('build.moveDown')} disabled={i === value.length - 1} onClick={() => move(i, 1)} className="max-md:size-11">
-                  <ArrowDown aria-hidden="true" />
-                </Button>
+                {i > 0 && (
+                  <Button type="button" variant="ghost" size="icon" aria-label={t('build.moveUp')} onClick={() => move(i, -1)} className="max-md:size-11">
+                    <ArrowUp aria-hidden="true" />
+                  </Button>
+                )}
+                {i < value.length - 1 && (
+                  <Button type="button" variant="ghost" size="icon" aria-label={t('build.moveDown')} onClick={() => move(i, 1)} className="max-md:size-11">
+                    <ArrowDown aria-hidden="true" />
+                  </Button>
+                )}
                 {savedIds.has(o.id) ? (
                   <Button
                     type="button"

@@ -5,12 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { DropdownMenu } from 'radix-ui';
-import { MoreHorizontal, Plus } from 'lucide-react';
+import { ChevronDown, MoreHorizontal, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { LinkPending } from '@/components/LinkPending';
 import { retireModule, saveModule, saveTable } from '@/lib/actions/erp';
-import { fieldName } from '@/lib/erp/format';
+import { fieldName, formatNumber } from '@/lib/erp/format';
 import type { ErpModule, ErpResult } from '@/lib/erp/types';
 import { PageHeader } from '../../_components/PageHeader';
 import { useViewAs } from '../../_components/ViewAsContext';
@@ -40,7 +40,9 @@ export function ErpHome({ hasSales }: { hasSales: boolean }) {
 
   const modules = [...boot.modules]
     .filter((m) => build || (!m.retired && boot.tables.some((x) => x.module_id === m.id && !x.retired)))
-    .sort((a, b) => a.position - b.position);
+    .sort((a, b) => Number(a.retired) - Number(b.retired) || a.position - b.position);
+  const active = modules.filter((m) => !m.retired);
+  const retired = modules.filter((m) => m.retired);
   const tablesOf = (m: ErpModule) =>
     boot.tables.filter((x) => x.module_id === m.id && (build || !x.retired)).sort((a, b) => a.position - b.position);
 
@@ -54,6 +56,87 @@ export function ErpHome({ hasSales }: { hasSales: boolean }) {
       {t('home.newModule')}
     </Button>
   );
+
+  const renderModule = (m: ErpModule) => {
+      const tables = tablesOf(m);
+      const name = fieldName(m, locale);
+      return (
+        <section key={m.id} aria-labelledby={`m-${m.id}`} className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <h2 id={`m-${m.id}`} className={`text-lg font-semibold ${m.retired ? 'text-muted-foreground' : ''}`}>{name}</h2>
+            {m.retired && <span className={tag}>{t('common.retired')}</span>}
+            {build && (
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger asChild>
+                  <Button variant="ghost" size="icon" aria-label={t('home.moduleMenu', { name })} className="max-md:size-11">
+                    <MoreHorizontal aria-hidden="true" />
+                  </Button>
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content align="start" sideOffset={4} className="z-50 min-w-48 rounded-lg border bg-popover p-1 text-popover-foreground">
+                    <DropdownMenu.Item className={menuItem} onSelect={() => setDlg({ kind: 'rename-module', m })}>{t('home.rename')}</DropdownMenu.Item>
+                    {!m.retired && (
+                      <DropdownMenu.Item className={menuItem} onSelect={() => setDlg({ kind: 'new-table', m })}>{t('home.newTable')}</DropdownMenu.Item>
+                    )}
+                    <DropdownMenu.Separator className="my-1 h-px bg-border" />
+                    {m.retired ? (
+                      <DropdownMenu.Item className={menuItem} onSelect={async () => { await done(await retireModule(m.id, false)); }}>
+                        {t('home.restoreModule')}
+                      </DropdownMenu.Item>
+                    ) : (
+                      <DropdownMenu.Item className={`${menuItem} text-destructive`} onSelect={() => setDlg({ kind: 'retire-module', m })}>
+                        {t('home.retireModule')}
+                      </DropdownMenu.Item>
+                    )}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+            )}
+          </div>
+
+          {tables.length > 0 ? (
+            <div className="overflow-x-auto border-b border-border">
+              <table className="data-table w-full table-fixed [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2.5">
+                <thead>
+                  <tr>
+                    <th scope="col" className="whitespace-nowrap text-start">{t('home.colTable')}</th>
+                    <th scope="col" className="w-40 whitespace-nowrap text-start">{t('home.colAccess')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {tables.map((x) => (
+                    <tr key={x.id}>
+                      <td className={`whitespace-nowrap ${x.retired ? 'text-muted-foreground' : ''}`}>
+                        <Link href={`/${rawLocale}/erp/t/${x.id}`} className="relative inline-flex items-center gap-1 rounded-sm font-medium outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                          {fieldName(x, locale)}
+                          <LinkPending />
+                        </Link>
+                        {x.retired && <span className={`${tag} ms-2`}>{t('common.retired')}</span>}
+                      </td>
+                      <td className="w-40 whitespace-nowrap">
+                        <span className={tag}>{t(x.access === 'edit' ? 'home.accessEdit' : 'home.accessView')}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            build && (
+              <div className="max-w-prose py-2">
+                <p className="text-sm text-muted-foreground">{t('home.emptyModuleBuilder')}</p>
+                {!m.retired && (
+                  <Button variant="outline" className="mt-2 max-md:h-11 max-md:w-full" onClick={() => setDlg({ kind: 'new-table', m })}>
+                    <Plus aria-hidden="true" />
+                    {t('home.newTable')}
+                  </Button>
+                )}
+              </div>
+            )
+          )}
+        </section>
+      );
+    };
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -91,86 +174,17 @@ export function ErpHome({ hasSales }: { hasSales: boolean }) {
         </div>
       )}
 
-      {modules.map((m) => {
-        const tables = tablesOf(m);
-        const name = fieldName(m, locale);
-        return (
-          <section key={m.id} aria-labelledby={`m-${m.id}`} className="flex flex-col gap-2">
-            <div className="flex items-center gap-2">
-              <h2 id={`m-${m.id}`} className={`text-lg font-semibold ${m.retired ? 'text-muted-foreground' : ''}`}>{name}</h2>
-              {m.retired && <span className={tag}>{t('common.retired')}</span>}
-              {build && (
-                <DropdownMenu.Root>
-                  <DropdownMenu.Trigger asChild>
-                    <Button variant="ghost" size="icon" aria-label={t('home.moduleMenu', { name })} className="max-md:size-11">
-                      <MoreHorizontal aria-hidden="true" />
-                    </Button>
-                  </DropdownMenu.Trigger>
-                  <DropdownMenu.Portal>
-                    <DropdownMenu.Content align="start" sideOffset={4} className="z-50 min-w-48 rounded-lg border bg-popover p-1 text-popover-foreground">
-                      <DropdownMenu.Item className={menuItem} onSelect={() => setDlg({ kind: 'rename-module', m })}>{t('home.rename')}</DropdownMenu.Item>
-                      {!m.retired && (
-                        <DropdownMenu.Item className={menuItem} onSelect={() => setDlg({ kind: 'new-table', m })}>{t('home.newTable')}</DropdownMenu.Item>
-                      )}
-                      <DropdownMenu.Separator className="my-1 h-px bg-border" />
-                      {m.retired ? (
-                        <DropdownMenu.Item className={menuItem} onSelect={async () => { await done(await retireModule(m.id, false)); }}>
-                          {t('home.restoreModule')}
-                        </DropdownMenu.Item>
-                      ) : (
-                        <DropdownMenu.Item className={`${menuItem} text-destructive`} onSelect={() => setDlg({ kind: 'retire-module', m })}>
-                          {t('home.retireModule')}
-                        </DropdownMenu.Item>
-                      )}
-                    </DropdownMenu.Content>
-                  </DropdownMenu.Portal>
-                </DropdownMenu.Root>
-              )}
-            </div>
-
-            {tables.length > 0 ? (
-              <div className="overflow-x-auto border-b border-border">
-                <table className="data-table w-full [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2.5">
-                  <thead>
-                    <tr>
-                      <th scope="col" className="whitespace-nowrap text-start">{t('home.colTable')}</th>
-                      <th scope="col" className="whitespace-nowrap text-start">{t('home.colAccess')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {tables.map((x) => (
-                      <tr key={x.id}>
-                        <td className={`whitespace-nowrap ${x.retired ? 'text-muted-foreground' : ''}`}>
-                          <Link href={`/${rawLocale}/erp/t/${x.id}`} className="relative inline-flex items-center gap-1 rounded-sm font-medium outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
-                            {fieldName(x, locale)}
-                            <LinkPending />
-                          </Link>
-                          {x.retired && <span className={`${tag} ms-2`}>{t('common.retired')}</span>}
-                        </td>
-                        <td className="whitespace-nowrap">
-                          <span className={tag}>{t(x.access === 'edit' ? 'home.accessEdit' : 'home.accessView')}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              build && (
-                <div className="max-w-prose py-2">
-                  <p className="text-sm text-muted-foreground">{t('home.emptyModuleBuilder')}</p>
-                  {!m.retired && (
-                    <Button variant="outline" className="mt-2 max-md:h-11 max-md:w-full" onClick={() => setDlg({ kind: 'new-table', m })}>
-                      <Plus aria-hidden="true" />
-                      {t('home.newTable')}
-                    </Button>
-                  )}
-                </div>
-              )
-            )}
-          </section>
-        );
-      })}
+      {active.map(renderModule)}
+      {retired.length > 0 && (
+        <details className="group border-t border-border">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:min-h-9 [&::-webkit-details-marker]:hidden">
+            {/* Closed: points to the reading end (right in en, left in fa); open: down. */}
+            <ChevronDown aria-hidden="true" className={`size-4 transition-transform group-open:rotate-0! ${locale === 'fa' ? 'rotate-90' : '-rotate-90'}`} />
+            {t('home.retiredGroup', { n: formatNumber(retired.length, 0, locale) })}
+          </summary>
+          <div className="mt-2 flex flex-col gap-4">{retired.map(renderModule)}</div>
+        </details>
+      )}
 
       <NameDialog
         key={dlg?.kind === 'rename-module' ? dlg.m.id : dlg?.kind ?? 'none'}

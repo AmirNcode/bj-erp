@@ -254,6 +254,8 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
 - **Docker VM has ~2 GB RAM:** never run two `compose build` / `next build` at once; a cancelled client leaves the build running inside the VM and it swaps until killed.
 - **ERP engine (FR-102) lives on `feat/tables-engine` (worktree `../bj-tables`) and its own stack `:3502`** (db `erp` in the `:3501` db container, files + `stack.sh` in `.bj-deploy/erp-tables/`, see `docs/DEPLOY-ASSISTANT.md`). Admin session there without a password: GoTrue `admin/generate_link` (magiclink, service-role key from that `.env`) → `verify` → cookies `bj-auth.0/.1` (`tests/e2e/erp-core.spec.ts`).
 - **A DB restored with `--no-owner` breaks GoTrue** (it must own the `auth` tables): copy the `auth` owners from db `postgres` (done for `erp`, 2026-12-02).
+- **Docker VM (2 GB) cannot build the app while both app stacks run:** the build swaps at "Running TypeScript", every container stalls and `:3501` restarts. Stop the running app containers first (`docker stop bj-erp-tables-eapp-1`, and `:3501`'s app if it is up), then build; never two builds at once.
+- **Screenshots / e2e in a set locale:** an unprefixed URL follows the `bj-locale` cookie, then the token's `app_locale`; `/fa/...` redirects to the unprefixed path. To force Farsi for an admin whose language is English, set cookie `bj-locale=fa`.
 - More: `docs/MEMORY.md`.
 
 ## Working agreements

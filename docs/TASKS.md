@@ -5,12 +5,13 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 
 ## FR-102 ERP tables engine (branch `feat/tables-engine`, local only — no push / deploy until the core is complete)
 
-- ◐ (a) Core: built (Tasks 0–11), checks green; open: owner `/web-design review` approval, then commit docs.
+- ◐ (a) Core: built (Tasks 0–12) + design review W1–W12 fixed 2026-12-02 (`docs/design-review/2026-12-02/report.md`); open: owner tests on `:3502`, then push / PR when the owner says.
 - ☐ Next sub-projects, one at a time through the Large pipeline: (b) Links / lookups / rollups / detail views → (g) Forms → (c) Formulas → (d) More views (kanban, calendar) → (e) Attachments + comments → (h) Sales rebuilt on the engine (old Sales removed at go-live).
 - ☐ Low priority, after the core: in-app notifications (banners + bell with a red count) and basic automations. No SMS for now.
 - ☐ Not covered by the e2e yet: builder UI (add field, change type, access dialog), `/erp/settings` editors, phone layout, View as.
 - ☐ Security review 2026-12-02, low: `erp_ops` replay is bound to the actor but not to the function / target, and `erp_ops.result` (row snapshots) is never purged — bind `fn` + target and add a retention job before go-live.
-- ☐ Each resize handle of the grid is its own Tab stop (many stops before the cells on a wide table) — decide in the design review.
+- ☐ Design review left these views unreviewed: Change type / Access / Currency / Name dialogs, Retired fields, delete confirms, conflict note, View as, Sort / Hide popovers, phone "Filter and sort" sheet, a non-builder's home.
+- ☐ Number / money editors show the typed fraction digits when at rest (max 4), not the field's decimals: the editors don't receive `decimals` (W11 note).
 
 ## FR-100 record fields table + import/export (2026-11-30, branch `feat/sales-fields-bulk`)
 

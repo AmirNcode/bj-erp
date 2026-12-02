@@ -4007,6 +4007,7 @@
       "rename": "Rename",
       "retireModule": "Retire module",
       "restoreModule": "Restore module",
+      "retiredGroup": "Retired ({n})",
       "retireModuleTitle": "Retire module “{name}”?",
       "retireModuleBody": "Its tables are hidden from everyone until you restore it. No data is deleted.",
       "emptyBuilderTitle": "No modules yet",
@@ -4080,6 +4081,7 @@
       "sortMax": "Up to 3 sorts.",
       "remove": "Remove",
       "filterAdd": "Add condition",
+      "filterEmpty": "No conditions yet. Add one to narrow the rows.",
       "filterMax": "Up to 20 conditions.",
       "modeLabel": "Match",
       "modeAnd": "All conditions",
@@ -4111,7 +4113,10 @@
       "noMatches": "No matches.",
       "searchPeople": "Search people",
       "moduleLink": "Back to {module}",
-      "columnSize": "Column width"
+      "columnSize": "Column width",
+      "columnWider": "Wider",
+      "columnNarrower": "Narrower",
+      "columnWidthMenu": "Column width for {name}"
     },
     "edit": {
       "addRow": "Add row",

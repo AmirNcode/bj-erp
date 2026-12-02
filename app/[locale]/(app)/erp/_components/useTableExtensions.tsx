@@ -17,7 +17,10 @@ export function useTableExtensions(ctx: TableCtx): GridExtensions {
     onCellKey: edit.onCellKey,
     rowSelection: edit.rowSelection,
     headerMenu: build.headerMenu,
-    headerActions: <>{edit.addRowButton}{build.tableMenu}</>,
+    // Secondary (table menu) beside the primary (Add row), both together at the end of the header.
+    headerActions: edit.addRowButton || build.tableMenu
+      ? <div className="flex items-center gap-2">{build.tableMenu}{edit.addRowButton}</div>
+      : null,
     toolbarEnd: <>{build.addFieldButton}{edit.deleteButton}</>,
     phoneTop: edit.phoneAddButton,
     overlays: <>{edit.dialogs}{panel.sheet}{build.dialogs}</>,

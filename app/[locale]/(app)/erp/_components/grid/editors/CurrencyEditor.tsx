@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CurrencyPicker } from '../pickers';
 import type { ErpCurrency } from '@/lib/erp/types';
+import { useBlurFormat } from './useBlurFormat';
 
 export type CurrencyDraft = { c: string; r: string };
 
@@ -27,6 +28,7 @@ export function CurrencyEditor({ draft, onChange, currencies, locale, label, sav
 }) {
   const t = useTranslations('erp.edit');
   const id = useId();
+  const rate = useBlurFormat(draft.r);
   const picked = currencies.find((c) => c.id === draft.c);
   const hasRate = !!picked?.general_rate;
   return (
@@ -43,7 +45,9 @@ export function CurrencyEditor({ draft, onChange, currencies, locale, label, sav
         <label htmlFor={`${id}-rate`} className="text-xs text-muted-foreground">{t('dealRate')}</label>
         <Input
           id={`${id}-rate`}
-          value={draft.r}
+          value={rate.shown}
+          onFocus={rate.onFocus}
+          onBlur={rate.onBlur}
           onChange={(e) => onChange({ ...draft, r: e.target.value })}
           inputMode="decimal"
           dir="ltr"

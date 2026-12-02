@@ -30,7 +30,7 @@ type Dlg =
 export type BuilderUi = {
   tableMenu: React.ReactNode;
   addFieldButton: React.ReactNode;
-  headerMenu?: (f: ErpField) => React.ReactNode;
+  headerMenu?: (f: ErpField, width: { wider?: () => void; narrower?: () => void }) => React.ReactNode;
   dialogs: React.ReactNode;
 };
 
@@ -78,7 +78,7 @@ export function useBuilderUi(ctx: TableCtx): BuilderUi {
       {t('build.addField')}
     </Button>
   );
-  const headerMenu = (f: ErpField) => <ColumnMenu ctx={ctx} field={f} onAction={(a) => onColumn(f, a)} />;
+  const headerMenu = (f: ErpField, width: { wider?: () => void; narrower?: () => void }) => <ColumnMenu ctx={ctx} field={f} onAction={(a) => onColumn(f, a)} width={width} />;
 
   const dialogs = (
     <>
