@@ -1,0 +1,238 @@
+'use client';
+
+import { useId, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { saveField } from '@/lib/actions/erp';
+import { erpErrorText, validateFieldForm } from '@/lib/erp/fieldForm';
+import { fieldName } from '@/lib/erp/format';
+import { FIELD_W } from '@/lib/ui/fieldWidths';
+import { nativeSelectClass } from '@/lib/native-select';
+import type { ErpField, ErpReason, FieldConfig, FieldInput, FieldType, ListOption } from '@/lib/erp/types';
+import { ModalContent } from '../ErpModal';
+import type { TableCtx } from '../grid/types';
+import { OptionsEditor } from './OptionsEditor';
+
+export const ALL_TYPES: FieldType[] = ['text', 'long_text', 'number', 'money', 'currency', 'date', 'single_select',
+  'multi_select', 'checkbox', 'person', 'auto_number'];
+
+const label = 'text-sm font-medium';
+const isList = (t: FieldType) => t === 'single_select' || t === 'multi_select';
+
+/** Decimal places 0–4. */
+export function DecimalsSelect({ id, value, onChange }: { id: string; value: number; onChange: (n: number) => void }) {
+  const t = useTranslations('erp.build');
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className={label}>{t('decimals')}</label>
+      <select id={id} value={value} onChange={(e) => onChange(Number(e.target.value))} className={`${nativeSelectClass} ${FIELD_W.number} max-md:h-11`}>
+        {[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+      </select>
+    </div>
+  );
+}
+
+/** Currency-field select for a money field, with a one-click "Add a Currency field". */
+export function CurrencyFieldPicker({ id, tableId, fields, value, onChange, error, onCreated }: {
+  id: string; tableId: string; fields: ErpField[]; value: string; onChange: (id: string) => void;
+  error?: string | null; onCreated?: (f: ErpField) => void;
+}) {
+  const t = useTranslations('erp');
+  const [pending, setPending] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const options = fields.filter((f) => f.active && f.type === 'currency');
+  const shown = createError ?? error ?? null;
+
+  async function create() {
+    setPending(true);
+    setCreateError(null);
+    const r = await saveField({ table_id: tableId, type: 'currency', name_fa: 'ارز', name_en: 'Currency' });
+    setPending(false);
+    if (!r.ok) return setCreateError(erpErrorText(t, r));
+    onCreated?.(r.data);
+    onChange(r.data.id);
+  }
+
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className={label}>{t('build.currencyField')}</label>
+      {options.length > 0 ? (
+        <select
+          id={id}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={shown ? true : undefined}
+          aria-describedby={`${id}-hint${shown ? ` ${id}-err` : ''}`}
+          className={`${nativeSelectClass} ${FIELD_W.name} max-md:h-11`}
+        >
+          <option value="">—</option>
+          {options.map((f) => <option key={f.id} value={f.id}>{fieldName(f, 'fa')}{f.name_en ? ` / ${f.name_en}` : ''}</option>)}
+        </select>
+      ) : (
+        <div className="grid gap-2">
+          <p id={`${id}-hint`} className="text-sm text-muted-foreground">{t('build.needCurrencyField')}</p>
+          <Button type="button" variant="outline" pending={pending} onClick={create} className="max-md:h-11 max-md:w-full md:w-fit">
+            <Plus aria-hidden="true" />
+            {t('build.createCurrencyField')}
+          </Button>
+        </div>
+      )}
+      {options.length > 0 && <p id={`${id}-hint`} className="text-sm text-muted-foreground">{t('build.currencyFieldHint')}</p>}
+      {shown && <p id={`${id}-err`} className="text-sm text-destructive">{shown}</p>}
+    </div>
+  );
+}
+
+type Props = { open: boolean; onOpenChange: (o: boolean) => void; ctx: TableCtx; field?: ErpField };
+
+/** Add field (no `field`) or rename and settings (`field`: the type is shown, never sent). */
+export function FieldDialog({ open, onOpenChange, ...rest }: Props) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <ModalContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
+        <FieldForm onClose={() => onOpenChange(false)} {...rest} />
+      </ModalContent>
+    </Dialog>
+  );
+}
+
+function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'> & { onClose: () => void }) {
+  const t = useTranslations('erp');
+  const id = useId();
+  const edit = !!field;
+  const [fa, setFa] = useState(field?.name_fa ?? '');
+  const [en, setEn] = useState(field?.name_en ?? '');
+  const [type, setType] = useState<FieldType>(field?.type ?? 'text');
+  const [decimals, setDecimals] = useState(field?.config.decimals ?? (field?.type === 'money' ? 2 : 0));
+  const [currencyId, setCurrencyId] = useState(field?.config.currency_field_id ?? '');
+  const [showRial, setShowRial] = useState(field?.config.show_rial ?? false);
+  const [options, setOptions] = useState<ListOption[]>(field?.config.options ?? []);
+  const [extra, setExtra] = useState<ErpField[]>([]);
+  const [errs, setErrs] = useState<Partial<Record<'name_fa' | 'name_en' | 'type' | 'config', string>>>({});
+  const [alert, setAlert] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const savedIds = new Set((field?.config.options ?? []).map((o) => o.id));
+
+  const fields = [...ctx.table.fields, ...extra.filter((x) => !ctx.table.fields.some((f) => f.id === x.id))];
+  const hasAuto = ctx.table.fields.some((f) => f.active && f.type === 'auto_number');
+
+  const config = (): FieldConfig | undefined => {
+    if (type === 'number') return { decimals };
+    if (type === 'money') return { decimals, currency_field_id: currencyId || undefined, show_rial: showRial };
+    if (isList(type)) return { options };
+    return undefined;
+  };
+
+  const optionText = (r: ErpReason) => {
+    if (r === 'too_many_options') return t('errors.too_many_options');
+    if (r === 'bad_option') return t(options.some((o) => !o.name_fa.trim()) ? 'build.optionEmpty' : 'build.optionDuplicate');
+    return t(type === 'money' ? 'build.needCurrencyField' : 'errors.bad_value');
+  };
+
+  async function submit(ev: React.FormEvent) {
+    ev.preventDefault();
+    setAlert(null);
+    const input: FieldInput = {
+      ...(field ? { id: field.id } : {}), table_id: ctx.table.id, ...(edit ? {} : { type }),
+      name_fa: fa.trim(), name_en: en.trim() || null, config: config(),
+    };
+    const v = validateFieldForm({ ...input, type }, fields);
+    if (v.name_fa || v.name_en || v.config) {
+      setErrs({
+        name_fa: v.name_fa && t(`errors.${v.name_fa}`),
+        name_en: v.name_en && t(`errors.${v.name_en}`),
+        config: v.config && optionText(v.config),
+      });
+      return;
+    }
+    setErrs({});
+    setPending(true);
+    const r = await saveField(input);
+    if (r.ok) await ctx.reloadTable();
+    setPending(false);
+    if (r.ok) return onClose();
+    const text = erpErrorText(t, r);
+    const reason = r.reason;
+    if (reason === 'name_required' || reason === 'name_taken' || reason === 'too_long') setErrs({ name_fa: text });
+    else if (reason === 'auto_exists' || reason === 'use_change_type') setErrs({ type: text });
+    else if (reason === 'bad_option' || reason === 'too_many_options' || reason === 'bad_currency' || reason === 'bad_value'
+      || reason === 'currency_in_use') setErrs({ config: text });
+    else setAlert(text);
+  }
+
+  const err = (k: 'name_fa' | 'name_en' | 'type' | 'config') => errs[k]
+    ? <p id={`${id}-${k}-err`} className="text-sm text-destructive">{errs[k]}</p> : null;
+  const describe = (k: 'name_fa' | 'name_en' | 'type') => (errs[k] ? `${id}-${k}-err` : undefined);
+
+  return (
+    <form onSubmit={submit} noValidate className="grid gap-4">
+      <DialogHeader>
+        <DialogTitle>{t(edit ? 'build.editField' : 'build.addField')}</DialogTitle>
+        <DialogDescription className="sr-only">{t(edit ? 'build.editField' : 'build.addField')}</DialogDescription>
+      </DialogHeader>
+
+      <div className="grid gap-1.5">
+        <label htmlFor={`${id}-fa`} className={label}>{t('common.nameFa')}</label>
+        <Input id={`${id}-fa`} value={fa} onChange={(e) => setFa(e.target.value)} autoFocus className={`${FIELD_W.name} max-md:h-11`}
+          aria-invalid={errs.name_fa ? true : undefined} aria-describedby={describe('name_fa')} />
+        {err('name_fa')}
+      </div>
+      <div className="grid gap-1.5">
+        <label htmlFor={`${id}-en`} className={label}>{t('common.nameEn')}</label>
+        <Input id={`${id}-en`} dir="ltr" value={en} onChange={(e) => setEn(e.target.value)} className={`${FIELD_W.name} max-md:h-11`}
+          aria-invalid={errs.name_en ? true : undefined} aria-describedby={describe('name_en')} />
+        {err('name_en')}
+      </div>
+
+      <div className="grid gap-1.5">
+        <label htmlFor={`${id}-type`} className={label}>{t('build.fieldType')}</label>
+        {edit ? (
+          <>
+            <p id={`${id}-type`} className="text-sm">{t(`types.${type}`)}</p>
+            <p className="text-sm text-muted-foreground">{t('build.typeLocked')}</p>
+          </>
+        ) : (
+          <>
+            <select id={`${id}-type`} value={type} onChange={(e) => setType(e.target.value as FieldType)}
+              className={`${nativeSelectClass} ${FIELD_W.shortSelect} max-md:h-11`}
+              aria-invalid={errs.type ? true : undefined} aria-describedby={describe('type')}>
+              {ALL_TYPES.map((x) => (
+                <option key={x} value={x} disabled={x === 'auto_number' && hasAuto}>{t(`types.${x}`)}</option>
+              ))}
+            </select>
+            {hasAuto && <p className="text-sm text-muted-foreground">{t('build.autoExistsReason')}</p>}
+            {err('type')}
+          </>
+        )}
+      </div>
+
+      {(type === 'number' || type === 'money') && <DecimalsSelect id={`${id}-dec`} value={decimals} onChange={setDecimals} />}
+      {type === 'money' && (
+        <>
+          <CurrencyFieldPicker id={`${id}-cur`} tableId={ctx.table.id} fields={fields} value={currencyId} onChange={setCurrencyId}
+            error={errs.config} onCreated={(f) => setExtra((x) => [...x, f])} />
+          <label className="flex min-h-9 items-center gap-2 text-sm max-md:min-h-11">
+            <input type="checkbox" className="size-4 accent-primary" checked={showRial} onChange={(e) => setShowRial(e.target.checked)} />
+            {t('build.showRial')}
+          </label>
+        </>
+      )}
+      {isList(type) && (
+        <div className="grid gap-1.5">
+          <span className={label}>{t('build.options')}</span>
+          <OptionsEditor value={options} onChange={setOptions} savedIds={savedIds} error={errs.config} errorId={`${id}-config-err`} />
+        </div>
+      )}
+      {type !== 'money' && !isList(type) && errs.config && err('config')}
+
+      {alert && <p role="alert" className="text-sm text-destructive">{alert}</p>}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button type="submit" pending={pending}>{t('common.save')}</Button>
+      </DialogFooter>
+    </form>
+  );
+}
