@@ -1927,6 +1927,279 @@ end; $$;
 
 
 --
+-- Name: erp_can(uuid, text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_can(p_table uuid, p_level text) RETURNS boolean
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_uid uuid := auth.uid(); v_co uuid; v_retired timestamptz;
+begin
+  if v_uid is null or p_level not in ('view','edit') then return false; end if;
+  v_co := private.erp_company();
+  if v_co is null then return false; end if;
+  select t.retired_at into v_retired from public.erp_tables t where t.id = p_table and t.company_id = v_co;
+  if not found then return false; end if;
+  if private.erp_can_build() then return true; end if;
+  if private.is_test_account(v_uid) or v_retired is not null then return false; end if;
+  return private.has_perm(v_uid, 'erp', 'read')
+    and exists (select 1 from public.erp_table_access a
+                  join public.user_roles ur on ur.role_id = a.role_id
+                 where a.table_id = p_table and ur.user_id = v_uid
+                   and (a.level = 'edit' or p_level = 'view'));
+end; $$;
+
+
+--
+-- Name: erp_can_build(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_can_build() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select coalesce(private.is_admin(auth.uid()), false);
+$$;
+
+
+--
+-- Name: erp_changes_append_only(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_changes_append_only() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  raise exception 'erp: log is append-only' using errcode = '42501';
+end; $$;
+
+
+--
+-- Name: erp_company(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_company() RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select private.caller_company();
+$$;
+
+
+--
+-- Name: erp_currency_json(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_currency_json(p_id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select jsonb_build_object('id', c.id, 'iso_code', c.iso_code, 'name_fa', c.name_fa, 'name_en', c.name_en,
+    'symbol', c.symbol, 'decimals', c.decimals, 'general_rate', trim_scale(c.general_rate)::text,
+    'rate_updated_at', c.rate_updated_at, 'rate_updated_by_name', pr.full_name, 'active', c.active,
+    'position', c.position, 'used', private.erp_currency_used(c.id))
+    from public.erp_currencies c left join public.profiles pr on pr.id = c.rate_updated_by
+   where c.id = p_id;
+$$;
+
+
+--
+-- Name: erp_currency_used(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_currency_used(p_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select exists (select 1 from public.erp_rows r
+    where r.deleted_at is null
+      and exists (select 1 from jsonb_each(r.cells) e where e.value @> jsonb_build_object('c', p_id::text)));
+$$;
+
+
+--
+-- Name: erp_field_config(text, jsonb, jsonb, uuid, uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_field_config(p_type text, p_in jsonb, p_old jsonb, p_table uuid, p_self uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare
+  v_src jsonb := coalesce(p_in, p_old, '{}'::jsonb);
+  v_dec numeric; v_cur uuid; v_show jsonb;
+  v_opts jsonb[] := '{}'; v_old jsonb; e jsonb; v_id text; v_fa text; v_en text; v_color text; v_act jsonb;
+  v_ids text[] := '{}'; v_fas text[] := '{}'; v_ens text[] := '{}'; v_n int := 0; v_i int := 0;
+begin
+  if p_type in ('number','money') then
+    if v_src ? 'decimals' and jsonb_typeof(v_src->'decimals') <> 'number' then
+      perform private.erp_invalid('bad_value', p_self); end if;
+    v_dec := coalesce((v_src->>'decimals')::numeric, 0);
+    if v_dec <> trunc(v_dec) or v_dec < 0 or v_dec > 4 then perform private.erp_invalid('bad_value', p_self); end if;
+    if p_type = 'number' then return jsonb_build_object('decimals', v_dec::int); end if;
+    if jsonb_typeof(v_src->'currency_field_id') is distinct from 'string' then
+      perform private.erp_invalid('bad_value', p_self); end if;
+    v_cur := (v_src->>'currency_field_id')::uuid;
+    if not exists (select 1 from public.erp_fields f where f.id = v_cur and f.table_id = p_table
+                      and f.type = 'currency' and f.active) then
+      perform private.erp_invalid('bad_value', p_self); end if;
+    v_show := coalesce(v_src->'show_rial', 'false'::jsonb);
+    if jsonb_typeof(v_show) <> 'boolean' then perform private.erp_invalid('bad_value', p_self); end if;
+    return jsonb_build_object('decimals', v_dec::int, 'currency_field_id', v_cur, 'show_rial', v_show);
+  elsif p_type in ('single_select','multi_select') then
+    if v_src ? 'options' and jsonb_typeof(v_src->'options') <> 'array' then
+      perform private.erp_invalid('bad_option', p_self); end if;
+    if jsonb_array_length(coalesce(v_src->'options', '[]'::jsonb)) > 500 then
+      perform private.erp_invalid('too_many_options', p_self, jsonb_array_length(v_src->'options')); end if;
+    for e in select x from jsonb_array_elements(coalesce(v_src->'options', '[]'::jsonb)) x loop
+      v_i := v_i + 1;
+      if jsonb_typeof(e) <> 'object' then perform private.erp_invalid('bad_option', p_self); end if;
+      v_id := coalesce(nullif(e->>'id', ''), substr(md5(random()::text || clock_timestamp()::text || v_i), 1, 8));
+      if v_id !~ '^[A-Za-z0-9_-]{1,40}$' or v_id = any(v_ids) then perform private.erp_invalid('bad_option', p_self); end if;
+      v_fa := btrim(coalesce(e->>'name_fa', ''));
+      v_en := nullif(btrim(coalesce(e->>'name_en', '')), '');
+      if char_length(v_fa) not between 1 and 80 or char_length(coalesce(v_en, '')) > 80 then
+        perform private.erp_invalid('bad_option', p_self); end if;
+      if private.erp_name_key(v_fa) = any(v_fas) or (v_en is not null and private.erp_name_key(v_en) = any(v_ens)) then
+        perform private.erp_invalid('bad_option', p_self); end if;
+      v_color := coalesce(e->>'color', 'gray');
+      if v_color not in ('gray','blue','green','yellow','orange','red','purple') then
+        perform private.erp_invalid('bad_option', p_self); end if;
+      v_act := coalesce(e->'active', 'true'::jsonb);
+      if jsonb_typeof(v_act) <> 'boolean' then perform private.erp_invalid('bad_option', p_self); end if;
+      v_ids := v_ids || v_id; v_fas := v_fas || private.erp_name_key(v_fa);
+      if v_en is not null then v_ens := v_ens || private.erp_name_key(v_en); end if;
+      v_opts := v_opts || jsonb_build_object('id', v_id, 'name_fa', v_fa, 'name_en', v_en, 'color', v_color, 'active', v_act);
+    end loop;
+    -- Options left out of the list stay (retired): cells may still hold their ids.
+    for v_old in select x from jsonb_array_elements(coalesce(p_old->'options', '[]'::jsonb)) x loop
+      if not (v_old->>'id' = any(v_ids)) then
+        v_opts := v_opts || (v_old || '{"active": false}'::jsonb);
+        v_ids := v_ids || (v_old->>'id');
+      end if;
+    end loop;
+    if coalesce(array_length(v_opts, 1), 0) > 500 then
+      perform private.erp_invalid('too_many_options', p_self, array_length(v_opts, 1)); end if;
+    return jsonb_build_object('options', to_jsonb(v_opts));
+  end if;
+  return '{}'::jsonb;
+end; $_$;
+
+
+--
+-- Name: erp_field_json(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_field_json(p_id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select jsonb_build_object('id', f.id, 'table_id', f.table_id, 'type', f.type, 'name_fa', f.name_fa,
+    'name_en', f.name_en, 'config', f.config, 'position', f.position, 'active', f.active)
+    from public.erp_fields f where f.id = p_id;
+$$;
+
+
+--
+-- Name: erp_invalid(text, uuid, integer, text[]); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_invalid(p_reason text, p_field uuid DEFAULT NULL::uuid, p_count integer DEFAULT NULL::integer, p_names text[] DEFAULT NULL::text[]) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  raise exception 'erp: invalid input' using errcode = '22023',
+    detail = jsonb_strip_nulls(jsonb_build_object('reason', p_reason, 'field_id', p_field,
+      'count', p_count, 'names', to_jsonb(p_names)))::text;
+end; $$;
+
+
+--
+-- Name: erp_log(text, uuid, uuid, uuid, uuid, text, integer, jsonb, jsonb, uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_log(p_entity text, p_entity_id uuid, p_table uuid, p_row uuid, p_field uuid, p_op text, p_row_version integer, p_old jsonb, p_new jsonb, p_client_op uuid) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  insert into public.erp_changes(id, company_id, actor, client_op, entity, entity_id, table_id, row_id, field_id,
+      op, row_version, old, new)
+  values (gen_random_uuid(), private.erp_company(), auth.uid(), p_client_op, p_entity, p_entity_id, p_table,
+      p_row, p_field, p_op, p_row_version, p_old, p_new);
+$$;
+
+
+--
+-- Name: erp_module_json(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_module_json(p_id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select jsonb_build_object('id', m.id, 'name_fa', m.name_fa, 'name_en', m.name_en, 'position', m.position,
+    'retired', m.retired_at is not null) from public.erp_modules m where m.id = p_id;
+$$;
+
+
+--
+-- Name: erp_name_key(text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_name_key(p text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select lower(regexp_replace(btrim(translate(coalesce(p, ''), 'يك' || chr(8204), 'یک')), '\s+', ' ', 'g'));
+$$;
+
+
+--
+-- Name: erp_op_get(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_op_get(p_client_op uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select o.result from public.erp_ops o
+   where p_client_op is not null and o.company_id = private.erp_company() and o.client_op = p_client_op;
+$$;
+
+
+--
+-- Name: erp_op_put(uuid, text, jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_op_put(p_client_op uuid, p_fn text, p_result jsonb) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  insert into public.erp_ops(company_id, client_op, fn, result)
+  select private.erp_company(), p_client_op, p_fn, p_result where p_client_op is not null
+  on conflict do nothing;
+$$;
+
+
+--
+-- Name: erp_table_json(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_table_json(p_id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select jsonb_build_object('id', t.id, 'module_id', t.module_id, 'name_fa', t.name_fa, 'name_en', t.name_en,
+    'position', t.position, 'retired', t.retired_at is not null, 'access', 'edit',
+    'primary_field_id', t.primary_field_id, 'schema_version', t.schema_version)
+    from public.erp_tables t where t.id = p_id;
+$$;
+
+
+--
 -- Name: errand_extension_requester_has_time_off(); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -2705,7 +2978,7 @@ CREATE FUNCTION private.permission_allows(p_key text, p_level text) RETURNS bool
       'edit_leave_daily','edit_leave_hourly','edit_errand_daily','edit_errand_hourly',
       'edit_requests_own','sales_decide','sales_settings','sales_fields','sales_fields_io',
       'sales_customers','sales_customers_import') then p_level = 'edit'
-    when p_key in ('calendar','reports','finance','finance_forms','sales_reports','sales_activity') then p_level = 'read'
+    when p_key in ('calendar','reports','finance','finance_forms','sales_reports','sales_activity','erp') then p_level = 'read'
     when p_key in ('people','personal_info','clearance','departments','leave_balances',
       'leave_requests','approval_steps','work_settings','holidays',
       'sales','sales_prices','sales_bonds','project_items') then p_level in ('read','edit')
@@ -2757,7 +3030,7 @@ CREATE FUNCTION private.permission_keys() RETURNS SETOF text
     'work_settings','holidays','finance','finance_forms','travel_booking',
     'edit_leave_daily','edit_leave_hourly','edit_errand_daily','edit_errand_hourly','edit_requests_own',
     'sales','sales_prices','sales_bonds','sales_decide','sales_reports','sales_settings','sales_fields','sales_fields_io',
-    'project_items','sales_customers','sales_customers_import','sales_activity']);
+    'project_items','sales_customers','sales_customers_import','sales_activity','erp']);
 $$;
 
 
@@ -9543,6 +9816,495 @@ begin
     array[p_password, e.employee_code], null, auth.uid());
   return (select status from public.sms_outbox where id = v_id);
 end $$;
+
+
+--
+-- Name: app_erp_move_field(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_move_field(p_field uuid, p_to integer) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_co uuid := private.erp_company(); v_table uuid; v_ids uuid[]; v_n int; v_from int; v_ver int; v_to int;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  select table_id into v_table from public.erp_fields where id = p_field and company_id = v_co;
+  if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+  perform 1 from public.erp_tables where id = v_table for update;
+  select array_agg(id order by position, created_at, id) into v_ids from public.erp_fields where table_id = v_table;
+  v_n := array_length(v_ids, 1);
+  v_from := array_position(v_ids, p_field) - 1;
+  v_to := greatest(0, least(coalesce(p_to, 0), v_n - 1));
+  v_ids := array_remove(v_ids, p_field);
+  v_ids := v_ids[1:v_to] || p_field || v_ids[v_to + 1:v_n - 1];
+  update public.erp_fields f set position = o.ord - 1
+    from unnest(v_ids) with ordinality o(fid, ord) where f.id = o.fid and f.position <> o.ord - 1;
+  update public.erp_fields set updated_at = now(), updated_by = auth.uid() where id = p_field;
+  update public.erp_tables set schema_version = schema_version + 1, updated_at = now(), updated_by = auth.uid()
+    where id = v_table returning schema_version into v_ver;
+  perform private.erp_log('field', p_field, v_table, null, p_field, 'update', v_ver,
+    jsonb_build_object('position', v_from), jsonb_build_object('position', v_to), null);
+end; $$;
+
+
+--
+-- Name: app_erp_retire_currency(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_retire_currency(p_id uuid, p_active boolean) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_co uuid := private.erp_company(); v_c public.erp_currencies; v_oldj jsonb;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  select * into v_c from public.erp_currencies where id = p_id and company_id = v_co for update;
+  if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+  if v_c.active = coalesce(p_active, false) then return; end if;
+  v_oldj := private.erp_currency_json(p_id);
+  update public.erp_currencies set active = p_active, updated_at = now(), updated_by = auth.uid() where id = p_id;
+  perform private.erp_log('currency', p_id, null, null, null, case when p_active then 'restore' else 'retire' end,
+    null, v_oldj, private.erp_currency_json(p_id), null);
+end; $$;
+
+
+--
+-- Name: app_erp_retire_field(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_retire_field(p_id uuid, p_active boolean) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_co uuid := private.erp_company(); v_table uuid; v_f public.erp_fields; v_t public.erp_tables; v_names text[];
+  v_ver int; v_oldj jsonb; v_cur uuid;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  select table_id into v_table from public.erp_fields where id = p_id and company_id = v_co;
+  if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+  select * into v_t from public.erp_tables where id = v_table for update;
+  select * into v_f from public.erp_fields where id = p_id;
+  p_active := coalesce(p_active, false);
+  if v_f.active = p_active then return; end if;
+  if not p_active then
+    if v_t.primary_field_id = p_id then perform private.erp_invalid('primary_retire', p_id); end if;
+    if v_f.type = 'currency' then
+      select array_agg(m.name_fa order by m.position, m.id) into v_names from public.erp_fields m
+       where m.table_id = v_table and m.type = 'money' and m.active and m.config->>'currency_field_id' = p_id::text;
+      if v_names is not null then perform private.erp_invalid('currency_in_use', p_id, array_length(v_names, 1), v_names); end if;
+    end if;
+  else
+    if exists (select 1 from public.erp_fields f where f.table_id = v_table and f.active and f.id <> p_id
+                and (private.erp_name_key(f.name_fa) in (private.erp_name_key(v_f.name_fa), nullif(private.erp_name_key(v_f.name_en), ''))
+                     or private.erp_name_key(f.name_en) in (private.erp_name_key(v_f.name_fa), nullif(private.erp_name_key(v_f.name_en), '')))) then
+      perform private.erp_invalid('name_taken', p_id); end if;
+    if v_f.type = 'money' then
+      v_cur := (v_f.config->>'currency_field_id')::uuid;
+      if not exists (select 1 from public.erp_fields c where c.id = v_cur and c.table_id = v_table
+                        and c.type = 'currency' and c.active) then
+        perform private.erp_invalid('bad_value', p_id); end if;
+    end if;
+  end if;
+  v_oldj := private.erp_field_json(p_id);
+  update public.erp_fields set active = p_active, updated_at = now(), updated_by = auth.uid() where id = p_id;
+  update public.erp_tables set schema_version = schema_version + 1, updated_at = now(), updated_by = auth.uid()
+    where id = v_table returning schema_version into v_ver;
+  perform private.erp_log('field', p_id, v_table, null, p_id, case when p_active then 'restore' else 'retire' end, v_ver,
+    v_oldj, private.erp_field_json(p_id), null);
+end; $$;
+
+
+--
+-- Name: app_erp_retire_module(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_retire_module(p_id uuid, p_retired boolean) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_co uuid := private.erp_company(); v_m public.erp_modules; v_oldj jsonb;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  select * into v_m from public.erp_modules where id = p_id and company_id = v_co for update;
+  if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+  if (v_m.retired_at is not null) = coalesce(p_retired, false) then return; end if;
+  v_oldj := private.erp_module_json(p_id);
+  update public.erp_modules set retired_at = case when p_retired then now() end, updated_at = now(),
+    updated_by = auth.uid() where id = p_id;
+  perform private.erp_log('module', p_id, null, null, null, case when p_retired then 'retire' else 'restore' end,
+    null, v_oldj, private.erp_module_json(p_id), null);
+end; $$;
+
+
+--
+-- Name: app_erp_retire_table(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_retire_table(p_id uuid, p_retired boolean) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_co uuid := private.erp_company(); v_t public.erp_tables; v_oldj jsonb;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  select * into v_t from public.erp_tables where id = p_id and company_id = v_co for update;
+  if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+  if (v_t.retired_at is not null) = coalesce(p_retired, false) then return; end if;
+  v_oldj := private.erp_table_json(p_id);
+  update public.erp_tables set retired_at = case when p_retired then now() end, updated_at = now(),
+    updated_by = auth.uid() where id = p_id;
+  perform private.erp_log('table', p_id, p_id, null, null, case when p_retired then 'retire' else 'restore' end,
+    null, v_oldj, private.erp_table_json(p_id), null);
+end; $$;
+
+
+--
+-- Name: app_erp_save_currency(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_save_currency(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare
+  v_co uuid := private.erp_company(); v_op uuid; v_res jsonb; v_id uuid; v_old public.erp_currencies; v_exists boolean;
+  v_iso text; v_fa text; v_en text; v_sym text; v_dec int; v_rate numeric; v_pos int; v_oldj jsonb; v_new jsonb;
+  v_rate_changed boolean;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  if jsonb_typeof(p) is distinct from 'object' then perform private.erp_invalid('bad_value'); end if;
+  begin
+    v_op := nullif(p->>'client_op', '')::uuid;
+    v_res := private.erp_op_get(v_op);
+    if v_res is not null then return v_res; end if;
+    v_id := coalesce(nullif(p->>'id', '')::uuid, gen_random_uuid());
+    select * into v_old from public.erp_currencies where id = v_id for update;
+    v_exists := found;
+    if v_exists and v_old.company_id <> v_co then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+    v_iso := case when p ? 'iso_code' then p->>'iso_code' else v_old.iso_code end;
+    if v_iso is null or v_iso !~ '^[A-Z]{3}$' then perform private.erp_invalid('bad_value'); end if;
+    if v_exists and v_iso <> v_old.iso_code and private.erp_currency_used(v_id) then
+      perform private.erp_invalid('iso_locked'); end if;
+    v_fa := case when p ? 'name_fa' then btrim(coalesce(p->>'name_fa', '')) else coalesce(v_old.name_fa, '') end;
+    v_en := case when p ? 'name_en' then nullif(btrim(coalesce(p->>'name_en', '')), '') else v_old.name_en end;
+    v_sym := case when p ? 'symbol' then nullif(btrim(coalesce(p->>'symbol', '')), '') else v_old.symbol end;
+    if char_length(v_fa) = 0 then perform private.erp_invalid('name_required'); end if;
+    if char_length(v_fa) > 80 or char_length(coalesce(v_en, '')) > 80 or char_length(coalesce(v_sym, '')) > 10 then
+      perform private.erp_invalid('too_long'); end if;
+    if p ? 'decimals' and jsonb_typeof(p->'decimals') is distinct from 'number' then perform private.erp_invalid('bad_value'); end if;
+    if not (p ? 'decimals') and not v_exists then perform private.erp_invalid('bad_value'); end if;
+    if p ? 'decimals' then
+      if (p->>'decimals')::numeric <> trunc((p->>'decimals')::numeric) then perform private.erp_invalid('bad_value'); end if;
+      v_dec := (p->>'decimals')::int;
+    else v_dec := v_old.decimals; end if;
+    if v_dec not between 0 and 4 then perform private.erp_invalid('bad_value'); end if;
+    if p ? 'general_rate' then
+      v_rate := nullif(btrim(coalesce(p->>'general_rate', '')), '')::numeric;
+    else v_rate := v_old.general_rate; end if;
+    if v_rate is not null and not (v_rate > 0 and v_rate < 1e15) then perform private.erp_invalid('bad_value'); end if;
+    v_pos := case when nullif(p->>'position', '') is not null then (p->>'position')::int
+                  when v_exists then v_old.position
+                  else (select coalesce(max(position), -1) + 1 from public.erp_currencies where company_id = v_co) end;
+    v_rate_changed := v_rate is distinct from v_old.general_rate;
+    if v_exists then
+      v_oldj := private.erp_currency_json(v_id);
+      update public.erp_currencies set iso_code = v_iso, name_fa = v_fa, name_en = v_en, symbol = v_sym,
+        decimals = v_dec, general_rate = v_rate, position = v_pos,
+        rate_updated_at = case when v_rate_changed then now() else rate_updated_at end,
+        rate_updated_by = case when v_rate_changed then auth.uid() else rate_updated_by end,
+        updated_at = now(), updated_by = auth.uid() where id = v_id;
+    else
+      insert into public.erp_currencies(id, company_id, iso_code, name_fa, name_en, symbol, decimals, general_rate,
+          rate_updated_at, rate_updated_by, position, created_by, updated_by)
+        values (v_id, v_co, v_iso, v_fa, v_en, v_sym, v_dec, v_rate,
+          case when v_rate is not null then now() end, case when v_rate is not null then auth.uid() end,
+          v_pos, auth.uid(), auth.uid());
+    end if;
+    v_new := private.erp_currency_json(v_id);
+    if v_new is distinct from v_oldj then
+      perform private.erp_log('currency', v_id, null, null, null, case when v_exists then 'update' else 'create' end,
+        null, v_oldj, v_new, v_op);
+    end if;
+    perform private.erp_op_put(v_op, 'save_currency', v_new);
+    return v_new;
+  exception when check_violation or not_null_violation or foreign_key_violation or unique_violation
+      or invalid_text_representation or string_data_right_truncation or numeric_value_out_of_range then
+    perform private.erp_invalid('bad_value');
+  end;
+end; $_$;
+
+
+--
+-- Name: app_erp_save_field(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_save_field(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_co uuid := private.erp_company(); v_op uuid; v_res jsonb; v_table uuid; v_tbl public.erp_tables; v_id uuid;
+  v_old public.erp_fields; v_exists boolean; v_type text; v_fa text; v_en text; v_cfg jsonb; v_active boolean;
+  v_kfa text; v_ken text; v_ver int; v_back bigint; v_oldj jsonb; v_new jsonb;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  if jsonb_typeof(p) is distinct from 'object' then perform private.erp_invalid('bad_value'); end if;
+  begin
+    v_op := nullif(p->>'client_op', '')::uuid;
+    v_res := private.erp_op_get(v_op);
+    if v_res is not null then return v_res; end if;
+    v_table := nullif(p->>'table_id', '')::uuid;
+    select * into v_tbl from public.erp_tables where id = v_table and company_id = v_co for update;
+    if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+    if v_tbl.retired_at is not null then perform private.erp_invalid('retired'); end if;
+    v_id := coalesce(nullif(p->>'id', '')::uuid, gen_random_uuid());
+    select * into v_old from public.erp_fields where id = v_id;
+    v_exists := found;
+    if v_exists and (v_old.company_id <> v_co or v_old.table_id <> v_table) then
+      raise exception 'erp: forbidden' using errcode = '42501'; end if;
+    if v_exists then
+      v_type := v_old.type;
+      if nullif(p->>'type', '') is not null and p->>'type' <> v_old.type then
+        perform private.erp_invalid('use_change_type', v_id); end if;
+    else
+      v_type := p->>'type';
+      if v_type is null or v_type not in ('text','long_text','number','money','currency','date','single_select',
+          'multi_select','checkbox','person','auto_number') then perform private.erp_invalid('bad_value'); end if;
+    end if;
+    v_fa := case when p ? 'name_fa' then btrim(coalesce(p->>'name_fa', '')) else coalesce(v_old.name_fa, '') end;
+    v_en := case when p ? 'name_en' then nullif(btrim(coalesce(p->>'name_en', '')), '') else v_old.name_en end;
+    if char_length(v_fa) = 0 then perform private.erp_invalid('name_required', v_id); end if;
+    if char_length(v_fa) > 80 or char_length(coalesce(v_en, '')) > 80 then perform private.erp_invalid('too_long', v_id); end if;
+    v_active := case when v_exists then v_old.active else true end;
+    if v_active then
+      v_kfa := private.erp_name_key(v_fa); v_ken := nullif(private.erp_name_key(v_en), '');
+      if exists (select 1 from public.erp_fields f
+                  where f.table_id = v_table and f.active and f.id <> v_id
+                    and (private.erp_name_key(f.name_fa) in (v_kfa, v_ken)
+                         or private.erp_name_key(f.name_en) in (v_kfa, v_ken))) then
+        perform private.erp_invalid('name_taken', v_id); end if;
+    end if;
+    if p ? 'config' and jsonb_typeof(p->'config') not in ('object', 'null') then
+      perform private.erp_invalid('bad_value', v_id); end if;
+    v_cfg := private.erp_field_config(v_type, case when jsonb_typeof(p->'config') = 'object' then p->'config' end,
+      case when v_exists then v_old.config end, v_table, v_id);
+    if not v_exists then
+      if (select count(*) from public.erp_fields where table_id = v_table) >= 200 then
+        perform private.erp_invalid('too_many_fields', v_id); end if;
+      if v_type = 'auto_number' and exists (select 1 from public.erp_fields where table_id = v_table
+                                              and type = 'auto_number') then
+        perform private.erp_invalid('auto_exists', v_id); end if;
+      insert into public.erp_fields(id, company_id, table_id, type, name_fa, name_en, config, position, created_by, updated_by)
+        values (v_id, v_co, v_table, v_type, v_fa, v_en, v_cfg,
+          (select coalesce(max(position), -1) + 1 from public.erp_fields where table_id = v_table),
+          auth.uid(), auth.uid());
+      if v_type = 'auto_number' then
+        with n as (select r.id, row_number() over (order by r.created_at, r.id) rn
+                     from public.erp_rows r where r.table_id = v_table)
+        update public.erp_rows r set auto_no = n.rn from n where r.id = n.id;
+        get diagnostics v_back = row_count;
+        update public.erp_tables set auto_seq = v_back where id = v_table;
+      end if;
+    else
+      v_oldj := private.erp_field_json(v_id);
+      update public.erp_fields set name_fa = v_fa, name_en = v_en, config = v_cfg, updated_at = now(),
+        updated_by = auth.uid() where id = v_id;
+    end if;
+    update public.erp_tables set schema_version = schema_version + 1, updated_at = now(), updated_by = auth.uid()
+      where id = v_table returning schema_version into v_ver;
+    v_new := private.erp_field_json(v_id);
+    perform private.erp_log('field', v_id, v_table, null, v_id, case when v_exists then 'update' else 'create' end, v_ver,
+      v_oldj, case when v_back is not null then v_new || jsonb_build_object('backfilled', v_back) else v_new end, v_op);
+    perform private.erp_op_put(v_op, 'save_field', v_new);
+    return v_new;
+  exception when check_violation or not_null_violation or foreign_key_violation or unique_violation
+      or invalid_text_representation or string_data_right_truncation or numeric_value_out_of_range then
+    perform private.erp_invalid('bad_value');
+  end;
+end; $$;
+
+
+--
+-- Name: app_erp_save_module(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_save_module(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_co uuid := private.erp_company(); v_op uuid; v_res jsonb; v_id uuid; v_old public.erp_modules; v_exists boolean;
+  v_fa text; v_en text; v_pos int; v_oldj jsonb; v_new jsonb;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  if jsonb_typeof(p) is distinct from 'object' then perform private.erp_invalid('bad_value'); end if;
+  begin
+    v_op := nullif(p->>'client_op', '')::uuid;
+    v_res := private.erp_op_get(v_op);
+    if v_res is not null then return v_res; end if;
+    v_id := coalesce(nullif(p->>'id', '')::uuid, gen_random_uuid());
+    select * into v_old from public.erp_modules where id = v_id for update;
+    v_exists := found;
+    if v_exists and v_old.company_id <> v_co then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+    v_fa := case when p ? 'name_fa' then btrim(coalesce(p->>'name_fa', '')) else coalesce(v_old.name_fa, '') end;
+    v_en := case when p ? 'name_en' then nullif(btrim(coalesce(p->>'name_en', '')), '') else v_old.name_en end;
+    if char_length(v_fa) = 0 then perform private.erp_invalid('name_required'); end if;
+    if char_length(v_fa) > 80 or char_length(coalesce(v_en, '')) > 80 then perform private.erp_invalid('too_long'); end if;
+    v_pos := case when nullif(p->>'position', '') is not null then (p->>'position')::int
+                  when v_exists then v_old.position
+                  else (select coalesce(max(position), -1) + 1 from public.erp_modules where company_id = v_co) end;
+    if v_exists then
+      v_oldj := private.erp_module_json(v_id);
+      update public.erp_modules set name_fa = v_fa, name_en = v_en, position = v_pos, updated_at = now(),
+        updated_by = auth.uid() where id = v_id;
+    else
+      insert into public.erp_modules(id, company_id, name_fa, name_en, position, created_by, updated_by)
+        values (v_id, v_co, v_fa, v_en, v_pos, auth.uid(), auth.uid());
+    end if;
+    v_new := private.erp_module_json(v_id);
+    if v_new is distinct from v_oldj then
+      perform private.erp_log('module', v_id, null, null, null, case when v_exists then 'update' else 'create' end,
+        null, v_oldj, v_new, v_op);
+    end if;
+    perform private.erp_op_put(v_op, 'save_module', v_new);
+    return v_new;
+  exception when check_violation or not_null_violation or foreign_key_violation or unique_violation
+      or invalid_text_representation or string_data_right_truncation or numeric_value_out_of_range then
+    perform private.erp_invalid('bad_value');
+  end;
+end; $$;
+
+
+--
+-- Name: app_erp_save_table(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_save_table(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_co uuid := private.erp_company(); v_op uuid; v_res jsonb; v_id uuid; v_old public.erp_tables; v_exists boolean;
+  v_mid uuid; v_mod public.erp_modules; v_fa text; v_en text; v_pos int; v_oldj jsonb; v_new jsonb; v_fid uuid;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  if jsonb_typeof(p) is distinct from 'object' then perform private.erp_invalid('bad_value'); end if;
+  begin
+    v_op := nullif(p->>'client_op', '')::uuid;
+    v_res := private.erp_op_get(v_op);
+    if v_res is not null then return v_res; end if;
+    v_id := coalesce(nullif(p->>'id', '')::uuid, gen_random_uuid());
+    select * into v_old from public.erp_tables where id = v_id;
+    v_exists := found;
+    if v_exists and v_old.company_id <> v_co then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+    v_mid := coalesce(nullif(p->>'module_id', '')::uuid, v_old.module_id);
+    select * into v_mod from public.erp_modules where id = v_mid and company_id = v_co for share;
+    if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+    if v_mod.retired_at is not null and (not v_exists or v_old.module_id <> v_mid) then
+      perform private.erp_invalid('retired'); end if;
+    if v_exists then
+      select * into v_old from public.erp_tables where id = v_id for update;
+    end if;
+    v_fa := case when p ? 'name_fa' then btrim(coalesce(p->>'name_fa', '')) else coalesce(v_old.name_fa, '') end;
+    v_en := case when p ? 'name_en' then nullif(btrim(coalesce(p->>'name_en', '')), '') else v_old.name_en end;
+    if char_length(v_fa) = 0 then perform private.erp_invalid('name_required'); end if;
+    if char_length(v_fa) > 80 or char_length(coalesce(v_en, '')) > 80 then perform private.erp_invalid('too_long'); end if;
+    v_pos := case when nullif(p->>'position', '') is not null then (p->>'position')::int
+                  when v_exists then v_old.position
+                  else (select coalesce(max(position), -1) + 1 from public.erp_tables where module_id = v_mid) end;
+    if v_exists then
+      v_oldj := private.erp_table_json(v_id);
+      update public.erp_tables set module_id = v_mid, name_fa = v_fa, name_en = v_en, position = v_pos,
+        updated_at = now(), updated_by = auth.uid() where id = v_id;
+      v_new := private.erp_table_json(v_id);
+      if v_new is distinct from v_oldj then
+        perform private.erp_log('table', v_id, v_id, null, null, 'update', null, v_oldj, v_new, v_op);
+      end if;
+    else
+      insert into public.erp_tables(id, company_id, module_id, name_fa, name_en, position, created_by, updated_by)
+        values (v_id, v_co, v_mid, v_fa, v_en, v_pos, auth.uid(), auth.uid());
+      v_fid := gen_random_uuid();
+      insert into public.erp_fields(id, company_id, table_id, type, name_fa, name_en, config, position, created_by, updated_by)
+        values (v_fid, v_co, v_id, 'text', 'نام', 'Name', '{}', 0, auth.uid(), auth.uid());
+      update public.erp_tables set primary_field_id = v_fid where id = v_id;
+      v_new := private.erp_table_json(v_id);
+      perform private.erp_log('table', v_id, v_id, null, null, 'create', null, null, v_new, v_op);
+      perform private.erp_log('field', v_fid, v_id, null, v_fid, 'create', 1, null, private.erp_field_json(v_fid), v_op);
+    end if;
+    perform private.erp_op_put(v_op, 'save_table', v_new);
+    return v_new;
+  exception when check_violation or not_null_violation or foreign_key_violation or unique_violation
+      or invalid_text_representation or string_data_right_truncation or numeric_value_out_of_range then
+    perform private.erp_invalid('bad_value');
+  end;
+end; $$;
+
+
+--
+-- Name: app_erp_set_access(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_set_access(p_table uuid, p_rows jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_co uuid := private.erp_company(); v_old jsonb; v_new jsonb; r jsonb; v_role uuid; v_seen uuid[] := '{}';
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  perform 1 from public.erp_tables where id = p_table and company_id = v_co for update;
+  if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+  if jsonb_typeof(p_rows) is distinct from 'array' then perform private.erp_invalid('bad_value'); end if;
+  begin
+    for r in select x from jsonb_array_elements(p_rows) x loop
+      if jsonb_typeof(r) <> 'object' or r->>'level' not in ('view','edit') then perform private.erp_invalid('bad_value'); end if;
+      v_role := (r->>'role_id')::uuid;
+      if v_role = any(v_seen) or not exists (select 1 from public.roles where id = v_role and company_id = v_co) then
+        perform private.erp_invalid('bad_value'); end if;
+      v_seen := v_seen || v_role;
+    end loop;
+    select coalesce(jsonb_agg(jsonb_build_object('role_id', role_id, 'level', level) order by role_id), '[]')
+      into v_old from public.erp_table_access where table_id = p_table;
+    delete from public.erp_table_access where table_id = p_table and not (role_id = any(v_seen));
+    insert into public.erp_table_access(table_id, role_id, level)
+      select p_table, (x->>'role_id')::uuid, x->>'level' from jsonb_array_elements(p_rows) x
+      on conflict (table_id, role_id) do update set level = excluded.level;
+    select coalesce(jsonb_agg(jsonb_build_object('role_id', role_id, 'level', level) order by role_id), '[]')
+      into v_new from public.erp_table_access where table_id = p_table;
+    if v_new is distinct from v_old then
+      perform private.erp_log('access', p_table, p_table, null, null, 'update', null, v_old, v_new, null);
+    end if;
+  exception when check_violation or not_null_violation or foreign_key_violation or unique_violation
+      or invalid_text_representation or string_data_right_truncation or numeric_value_out_of_range then
+    perform private.erp_invalid('bad_value');
+  end;
+end; $$;
+
+
+--
+-- Name: app_erp_set_primary(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_set_primary(p_table uuid, p_field uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_co uuid := private.erp_company(); v_t public.erp_tables; v_f public.erp_fields; v_ver int; v_old uuid;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  select * into v_t from public.erp_tables where id = p_table and company_id = v_co for update;
+  if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+  select * into v_f from public.erp_fields where id = p_field and table_id = p_table and active;
+  if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+  if v_f.type not in ('text','number','date','auto_number') then perform private.erp_invalid('primary_type', p_field); end if;
+  v_old := v_t.primary_field_id;
+  if v_old is not distinct from p_field then return; end if;
+  update public.erp_tables set primary_field_id = p_field, schema_version = schema_version + 1,
+    updated_at = now(), updated_by = auth.uid() where id = p_table returning schema_version into v_ver;
+  perform private.erp_log('table', p_table, p_table, null, null, 'update', v_ver,
+    jsonb_build_object('primary_field_id', v_old), jsonb_build_object('primary_field_id', p_field), null);
+end; $$;
 
 
 --
@@ -17745,6 +18507,208 @@ COMMENT ON TABLE public.employee_personal_info IS 'FR-53: identity, bank, contac
 
 
 --
+-- Name: erp_changes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.erp_changes (
+    seq bigint NOT NULL,
+    id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    actor uuid,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    client_op uuid,
+    entity text NOT NULL,
+    entity_id uuid NOT NULL,
+    table_id uuid,
+    row_id uuid,
+    field_id uuid,
+    op text NOT NULL,
+    row_version integer,
+    old jsonb,
+    new jsonb,
+    CONSTRAINT erp_changes_entity_check CHECK ((entity = ANY (ARRAY['module'::text, 'table'::text, 'field'::text, 'row'::text, 'currency'::text, 'access'::text]))),
+    CONSTRAINT erp_changes_op_check CHECK ((op = ANY (ARRAY['create'::text, 'update'::text, 'retire'::text, 'restore'::text, 'delete'::text, 'type'::text])))
+);
+
+
+--
+-- Name: erp_changes_seq_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.erp_changes_seq_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: erp_changes_seq_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.erp_changes_seq_seq OWNED BY public.erp_changes.seq;
+
+
+--
+-- Name: erp_currencies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.erp_currencies (
+    id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    iso_code text NOT NULL,
+    name_fa text NOT NULL,
+    name_en text,
+    symbol text,
+    decimals integer NOT NULL,
+    general_rate numeric,
+    rate_updated_at timestamp with time zone,
+    rate_updated_by uuid,
+    active boolean DEFAULT true NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by uuid,
+    CONSTRAINT erp_currencies_decimals_check CHECK (((decimals >= 0) AND (decimals <= 4))),
+    CONSTRAINT erp_currencies_general_rate_check CHECK (((general_rate IS NULL) OR ((general_rate > (0)::numeric) AND (general_rate < '1000000000000000'::numeric)))),
+    CONSTRAINT erp_currencies_iso_code_check CHECK ((iso_code ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT erp_currencies_name_en_check CHECK (((name_en IS NULL) OR ((char_length(name_en) >= 1) AND (char_length(name_en) <= 80)))),
+    CONSTRAINT erp_currencies_name_fa_check CHECK (((char_length(name_fa) >= 1) AND (char_length(name_fa) <= 80))),
+    CONSTRAINT erp_currencies_symbol_check CHECK (((symbol IS NULL) OR ((char_length(symbol) >= 1) AND (char_length(symbol) <= 10))))
+);
+
+
+--
+-- Name: erp_fields; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.erp_fields (
+    id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    table_id uuid NOT NULL,
+    type text NOT NULL,
+    name_fa text NOT NULL,
+    name_en text,
+    config jsonb DEFAULT '{}'::jsonb NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by uuid,
+    CONSTRAINT erp_fields_config_check CHECK ((jsonb_typeof(config) = 'object'::text)),
+    CONSTRAINT erp_fields_name_en_check CHECK (((name_en IS NULL) OR ((char_length(name_en) >= 1) AND (char_length(name_en) <= 80)))),
+    CONSTRAINT erp_fields_name_fa_check CHECK (((char_length(name_fa) >= 1) AND (char_length(name_fa) <= 80))),
+    CONSTRAINT erp_fields_type_check CHECK ((type = ANY (ARRAY['text'::text, 'long_text'::text, 'number'::text, 'money'::text, 'currency'::text, 'date'::text, 'single_select'::text, 'multi_select'::text, 'checkbox'::text, 'person'::text, 'auto_number'::text])))
+);
+
+
+--
+-- Name: erp_grid_prefs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.erp_grid_prefs (
+    user_id uuid NOT NULL,
+    table_id uuid NOT NULL,
+    prefs jsonb DEFAULT '{}'::jsonb NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT erp_grid_prefs_prefs_check CHECK ((jsonb_typeof(prefs) = 'object'::text))
+);
+
+
+--
+-- Name: erp_modules; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.erp_modules (
+    id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    name_fa text NOT NULL,
+    name_en text,
+    "position" integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by uuid,
+    retired_at timestamp with time zone,
+    CONSTRAINT erp_modules_name_en_check CHECK (((name_en IS NULL) OR ((char_length(name_en) >= 1) AND (char_length(name_en) <= 80)))),
+    CONSTRAINT erp_modules_name_fa_check CHECK (((char_length(name_fa) >= 1) AND (char_length(name_fa) <= 80)))
+);
+
+
+--
+-- Name: erp_ops; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.erp_ops (
+    company_id uuid NOT NULL,
+    client_op uuid NOT NULL,
+    fn text NOT NULL,
+    result jsonb,
+    at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: erp_rows; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.erp_rows (
+    id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    table_id uuid NOT NULL,
+    cells jsonb DEFAULT '{}'::jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    auto_no bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by uuid,
+    deleted_at timestamp with time zone,
+    deleted_by uuid,
+    CONSTRAINT erp_rows_cells_check CHECK ((jsonb_typeof(cells) = 'object'::text))
+);
+
+
+--
+-- Name: erp_table_access; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.erp_table_access (
+    table_id uuid NOT NULL,
+    role_id uuid NOT NULL,
+    level text NOT NULL,
+    CONSTRAINT erp_table_access_level_check CHECK ((level = ANY (ARRAY['view'::text, 'edit'::text])))
+);
+
+
+--
+-- Name: erp_tables; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.erp_tables (
+    id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    module_id uuid NOT NULL,
+    name_fa text NOT NULL,
+    name_en text,
+    primary_field_id uuid,
+    "position" integer DEFAULT 0 NOT NULL,
+    schema_version integer DEFAULT 1 NOT NULL,
+    auto_seq bigint DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by uuid,
+    retired_at timestamp with time zone,
+    CONSTRAINT erp_tables_name_en_check CHECK (((name_en IS NULL) OR ((char_length(name_en) >= 1) AND (char_length(name_en) <= 80)))),
+    CONSTRAINT erp_tables_name_fa_check CHECK (((char_length(name_fa) >= 1) AND (char_length(name_fa) <= 80)))
+);
+
+
+--
 -- Name: errand_extensions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -19061,6 +20025,13 @@ ALTER TABLE ONLY private.sms_outbox_events ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
+-- Name: erp_changes seq; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_changes ALTER COLUMN seq SET DEFAULT nextval('public.erp_changes_seq_seq'::regclass);
+
+
+--
 -- Name: leave_ledger seq; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -19217,6 +20188,86 @@ ALTER TABLE ONLY public.employee_leave_policies
 
 ALTER TABLE ONLY public.employee_personal_info
     ADD CONSTRAINT employee_personal_info_pkey PRIMARY KEY (employee_id);
+
+
+--
+-- Name: erp_changes erp_changes_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_changes
+    ADD CONSTRAINT erp_changes_id_key UNIQUE (id);
+
+
+--
+-- Name: erp_changes erp_changes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_changes
+    ADD CONSTRAINT erp_changes_pkey PRIMARY KEY (seq);
+
+
+--
+-- Name: erp_currencies erp_currencies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_currencies
+    ADD CONSTRAINT erp_currencies_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: erp_fields erp_fields_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_fields
+    ADD CONSTRAINT erp_fields_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: erp_grid_prefs erp_grid_prefs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_grid_prefs
+    ADD CONSTRAINT erp_grid_prefs_pkey PRIMARY KEY (user_id, table_id);
+
+
+--
+-- Name: erp_modules erp_modules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_modules
+    ADD CONSTRAINT erp_modules_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: erp_ops erp_ops_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_ops
+    ADD CONSTRAINT erp_ops_pkey PRIMARY KEY (company_id, client_op);
+
+
+--
+-- Name: erp_rows erp_rows_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_rows
+    ADD CONSTRAINT erp_rows_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: erp_table_access erp_table_access_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_table_access
+    ADD CONSTRAINT erp_table_access_pkey PRIMARY KEY (table_id, role_id);
+
+
+--
+-- Name: erp_tables erp_tables_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_tables
+    ADD CONSTRAINT erp_tables_pkey PRIMARY KEY (id);
 
 
 --
@@ -19894,6 +20945,48 @@ CREATE INDEX employee_leave_policies_employee_idx ON public.employee_leave_polic
 --
 
 CREATE INDEX employee_personal_info_company_idx ON public.employee_personal_info USING btree (company_id, complete);
+
+
+--
+-- Name: erp_changes_company_seq_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX erp_changes_company_seq_idx ON public.erp_changes USING btree (company_id, seq);
+
+
+--
+-- Name: erp_changes_row_field_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX erp_changes_row_field_idx ON public.erp_changes USING btree (row_id, field_id, seq);
+
+
+--
+-- Name: erp_changes_table_entity_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX erp_changes_table_entity_idx ON public.erp_changes USING btree (table_id, entity, field_id, seq);
+
+
+--
+-- Name: erp_fields_table_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX erp_fields_table_idx ON public.erp_fields USING btree (table_id, "position");
+
+
+--
+-- Name: erp_rows_table_live_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX erp_rows_table_live_idx ON public.erp_rows USING btree (table_id) WHERE (deleted_at IS NULL);
+
+
+--
+-- Name: erp_tables_module_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX erp_tables_module_idx ON public.erp_tables USING btree (module_id);
 
 
 --
@@ -20632,6 +21725,20 @@ CREATE TRIGGER employee_personal_info_before_update BEFORE UPDATE ON public.empl
 
 
 --
+-- Name: erp_changes erp_changes_no_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER erp_changes_no_truncate BEFORE TRUNCATE ON public.erp_changes FOR EACH STATEMENT EXECUTE FUNCTION private.erp_changes_append_only();
+
+
+--
+-- Name: erp_changes erp_changes_no_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER erp_changes_no_update BEFORE DELETE OR UPDATE ON public.erp_changes FOR EACH ROW EXECUTE FUNCTION private.erp_changes_append_only();
+
+
+--
 -- Name: errand_extensions errand_extensions_requester_has_time_off; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -21124,6 +22231,94 @@ ALTER TABLE ONLY public.employee_personal_info
 
 ALTER TABLE ONLY public.employee_personal_info
     ADD CONSTRAINT employee_personal_info_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: erp_currencies erp_currencies_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_currencies
+    ADD CONSTRAINT erp_currencies_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id);
+
+
+--
+-- Name: erp_fields erp_fields_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_fields
+    ADD CONSTRAINT erp_fields_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id);
+
+
+--
+-- Name: erp_fields erp_fields_table_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_fields
+    ADD CONSTRAINT erp_fields_table_id_fkey FOREIGN KEY (table_id) REFERENCES public.erp_tables(id);
+
+
+--
+-- Name: erp_grid_prefs erp_grid_prefs_table_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_grid_prefs
+    ADD CONSTRAINT erp_grid_prefs_table_id_fkey FOREIGN KEY (table_id) REFERENCES public.erp_tables(id) ON DELETE CASCADE;
+
+
+--
+-- Name: erp_modules erp_modules_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_modules
+    ADD CONSTRAINT erp_modules_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id);
+
+
+--
+-- Name: erp_rows erp_rows_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_rows
+    ADD CONSTRAINT erp_rows_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id);
+
+
+--
+-- Name: erp_rows erp_rows_table_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_rows
+    ADD CONSTRAINT erp_rows_table_id_fkey FOREIGN KEY (table_id) REFERENCES public.erp_tables(id);
+
+
+--
+-- Name: erp_table_access erp_table_access_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_table_access
+    ADD CONSTRAINT erp_table_access_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE;
+
+
+--
+-- Name: erp_table_access erp_table_access_table_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_table_access
+    ADD CONSTRAINT erp_table_access_table_id_fkey FOREIGN KEY (table_id) REFERENCES public.erp_tables(id) ON DELETE CASCADE;
+
+
+--
+-- Name: erp_tables erp_tables_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_tables
+    ADD CONSTRAINT erp_tables_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id);
+
+
+--
+-- Name: erp_tables erp_tables_module_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_tables
+    ADD CONSTRAINT erp_tables_module_id_fkey FOREIGN KEY (module_id) REFERENCES public.erp_modules(id);
 
 
 --
@@ -22471,6 +23666,60 @@ CREATE POLICY employee_personal_info_update ON public.employee_personal_info FOR
 
 
 --
+-- Name: erp_changes; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.erp_changes ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: erp_currencies; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.erp_currencies ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: erp_fields; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.erp_fields ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: erp_grid_prefs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.erp_grid_prefs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: erp_modules; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.erp_modules ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: erp_ops; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.erp_ops ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: erp_rows; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.erp_rows ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: erp_table_access; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.erp_table_access ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: erp_tables; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.erp_tables ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: errand_extensions; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -23405,6 +24654,111 @@ REVOKE ALL ON FUNCTION private.effective_approval_delegate(p_principal uuid, p_a
 --
 
 REVOKE ALL ON FUNCTION private.enroll_request_delegation(p_request uuid, p_auto_consent boolean, p_preview jsonb, p_temporary_ceo_authorized boolean) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_can(p_table uuid, p_level text); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_can(p_table uuid, p_level text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_can_build(); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_can_build() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_changes_append_only(); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_changes_append_only() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_company(); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_company() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_currency_json(p_id uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_currency_json(p_id uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_currency_used(p_id uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_currency_used(p_id uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_field_config(p_type text, p_in jsonb, p_old jsonb, p_table uuid, p_self uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_field_config(p_type text, p_in jsonb, p_old jsonb, p_table uuid, p_self uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_field_json(p_id uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_field_json(p_id uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_invalid(p_reason text, p_field uuid, p_count integer, p_names text[]); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_invalid(p_reason text, p_field uuid, p_count integer, p_names text[]) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_log(p_entity text, p_entity_id uuid, p_table uuid, p_row uuid, p_field uuid, p_op text, p_row_version integer, p_old jsonb, p_new jsonb, p_client_op uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_log(p_entity text, p_entity_id uuid, p_table uuid, p_row uuid, p_field uuid, p_op text, p_row_version integer, p_old jsonb, p_new jsonb, p_client_op uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_module_json(p_id uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_module_json(p_id uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_name_key(p text); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_name_key(p text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_op_get(p_client_op uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_op_get(p_client_op uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_op_put(p_client_op uuid, p_fn text, p_result jsonb); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_op_put(p_client_op uuid, p_fn text, p_result jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_table_json(p_id uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_table_json(p_id uuid) FROM PUBLIC;
 
 
 --
@@ -24990,6 +26344,116 @@ REVOKE ALL ON FUNCTION public.app_enqueue_password_sms(p_employee uuid, p_passwo
 GRANT ALL ON FUNCTION public.app_enqueue_password_sms(p_employee uuid, p_password text) TO postgres;
 GRANT ALL ON FUNCTION public.app_enqueue_password_sms(p_employee uuid, p_password text) TO authenticated;
 GRANT ALL ON FUNCTION public.app_enqueue_password_sms(p_employee uuid, p_password text) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_move_field(p_field uuid, p_to integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_move_field(p_field uuid, p_to integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_move_field(p_field uuid, p_to integer) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_move_field(p_field uuid, p_to integer) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_move_field(p_field uuid, p_to integer) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_retire_currency(p_id uuid, p_active boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_retire_currency(p_id uuid, p_active boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_retire_currency(p_id uuid, p_active boolean) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_retire_currency(p_id uuid, p_active boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_retire_currency(p_id uuid, p_active boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_retire_field(p_id uuid, p_active boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_retire_field(p_id uuid, p_active boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_retire_field(p_id uuid, p_active boolean) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_retire_field(p_id uuid, p_active boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_retire_field(p_id uuid, p_active boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_retire_module(p_id uuid, p_retired boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_retire_module(p_id uuid, p_retired boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_retire_module(p_id uuid, p_retired boolean) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_retire_module(p_id uuid, p_retired boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_retire_module(p_id uuid, p_retired boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_retire_table(p_id uuid, p_retired boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_retire_table(p_id uuid, p_retired boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_retire_table(p_id uuid, p_retired boolean) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_retire_table(p_id uuid, p_retired boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_retire_table(p_id uuid, p_retired boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_save_currency(p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_save_currency(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_save_currency(p jsonb) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_save_currency(p jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_save_currency(p jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_save_field(p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_save_field(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_save_field(p jsonb) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_save_field(p jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_save_field(p jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_save_module(p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_save_module(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_save_module(p jsonb) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_save_module(p jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_save_module(p jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_save_table(p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_save_table(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_save_table(p jsonb) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_save_table(p jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_save_table(p jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_set_access(p_table uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_set_access(p_table uuid, p_rows jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_set_access(p_table uuid, p_rows jsonb) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_set_access(p_table uuid, p_rows jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_set_access(p_table uuid, p_rows jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_set_primary(p_table uuid, p_field uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_set_primary(p_table uuid, p_field uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_set_primary(p_table uuid, p_field uuid) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_set_primary(p_table uuid, p_field uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_set_primary(p_table uuid, p_field uuid) TO service_role;
 
 
 --
@@ -26915,6 +28379,86 @@ GRANT ALL ON TABLE public.employee_leave_policies TO service_role;
 GRANT ALL ON TABLE public.employee_personal_info TO postgres;
 GRANT ALL ON TABLE public.employee_personal_info TO service_role;
 GRANT SELECT,UPDATE ON TABLE public.employee_personal_info TO authenticated;
+
+
+--
+-- Name: TABLE erp_changes; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.erp_changes TO postgres;
+GRANT ALL ON TABLE public.erp_changes TO service_role;
+
+
+--
+-- Name: SEQUENCE erp_changes_seq_seq; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON SEQUENCE public.erp_changes_seq_seq TO postgres;
+GRANT ALL ON SEQUENCE public.erp_changes_seq_seq TO service_role;
+
+
+--
+-- Name: TABLE erp_currencies; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.erp_currencies TO postgres;
+GRANT ALL ON TABLE public.erp_currencies TO service_role;
+
+
+--
+-- Name: TABLE erp_fields; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.erp_fields TO postgres;
+GRANT ALL ON TABLE public.erp_fields TO service_role;
+
+
+--
+-- Name: TABLE erp_grid_prefs; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.erp_grid_prefs TO postgres;
+GRANT ALL ON TABLE public.erp_grid_prefs TO service_role;
+
+
+--
+-- Name: TABLE erp_modules; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.erp_modules TO postgres;
+GRANT ALL ON TABLE public.erp_modules TO service_role;
+
+
+--
+-- Name: TABLE erp_ops; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.erp_ops TO postgres;
+GRANT ALL ON TABLE public.erp_ops TO service_role;
+
+
+--
+-- Name: TABLE erp_rows; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.erp_rows TO postgres;
+GRANT ALL ON TABLE public.erp_rows TO service_role;
+
+
+--
+-- Name: TABLE erp_table_access; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.erp_table_access TO postgres;
+GRANT ALL ON TABLE public.erp_table_access TO service_role;
+
+
+--
+-- Name: TABLE erp_tables; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.erp_tables TO postgres;
+GRANT ALL ON TABLE public.erp_tables TO service_role;
 
 
 --
