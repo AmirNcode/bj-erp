@@ -11,6 +11,7 @@
     "test:deploy": "for f in tests/deploy/*.test.sh; do bash \"$f\" || exit 1; done",
     "test:e2e": "playwright test",
     "seed": "node scripts/seed-demo.mjs",
+    "seed:erp": "node scripts/seed-erp-demo.mjs",
     "cleanup:e2e": "node scripts/cleanup-e2e.mjs",
     "schema:dump": "bash scripts/dump-schema.sh"
   },
