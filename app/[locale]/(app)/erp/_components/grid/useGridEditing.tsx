@@ -13,6 +13,7 @@ import { ConflictNote } from './ConflictNote';
 import { DeleteRowsDialog } from './DeleteRowsDialog';
 import type { CellPos, GridExtensions, TableCtx } from './types';
 import { cellKey, useRowSave } from './useRowSave';
+import { newId } from '@/lib/erp/uuid';
 
 type Editing = Pick<GridExtensions, 'editing' | 'startEdit' | 'renderEditor' | 'renderCellNote' | 'onCellKey' | 'rowSelection'> & {
   addRowButton: React.ReactNode;
@@ -143,7 +144,7 @@ export function useGridEditing(ctx: TableCtx): Editing {
 
   const addRow = async () => {
     setAdding(true);
-    const r = await createRow(table.id, {}, crypto.randomUUID());
+    const r = await createRow(table.id, {}, newId());
     setAdding(false);
     if (!r.ok) {
       toast.error(errorText(t, r));

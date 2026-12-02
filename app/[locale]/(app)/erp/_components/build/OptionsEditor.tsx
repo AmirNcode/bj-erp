@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { nativeSelectClass } from '@/lib/native-select';
 import { optionDotClass } from '@/lib/erp/format';
 import type { ListOption, OptionColor } from '@/lib/erp/types';
+import { newId } from '@/lib/erp/uuid';
 
 const COLORS: OptionColor[] = ['gray', 'blue', 'green', 'yellow', 'orange', 'red', 'purple'];
 
@@ -37,7 +38,7 @@ export function OptionsEditor({ value, onChange, savedIds, error, errorId }: Pro
     onChange(next);
   };
   const add = () => {
-    const id = crypto.randomUUID().slice(0, 8);
+    const id = newId().slice(0, 8);
     focusId.current = id;
     onChange([...value, { id, name_fa: '', name_en: null, color: 'gray', active: true }]);
   };
