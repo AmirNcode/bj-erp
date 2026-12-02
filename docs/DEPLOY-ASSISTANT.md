@@ -154,6 +154,27 @@ People sign in with their **real** passwords (admin: `.bj-deploy/liara/admin-pas
 type them. The local copy is real personnel data: keep it local, never commit or upload a dump, and
 remember nothing done locally reaches production (backups are read-only; deploys ship code, not data).
 
+### Branch stack for the ERP engine (:3502)
+
+The ERP tables engine (FR-102, branch `feat/tables-engine`, worktree `../bj-tables`) runs on its own
+stack so `:3501` stays on main's schema. It shares the `:3501` db container
+(`bj-approvals-finance-db-1`) but uses database **`erp`**, a `pg_dump -Fc | pg_restore --no-owner`
+copy of db `postgres` made 2026-12-01. `erp` has no pg_cron, so no SMS or cron job runs there.
+
+- Private state: `<main checkout>/.bj-deploy/erp-tables/` (untracked): `.env` (copy of the
+  approvals-finance one with `APP_ORIGIN=http://<LAN IP>:3502`, `APP_VERSION=erp-tables-local`),
+  `compose.yml` (Compose project `bj-erp-tables`: `eauth`, `erest`, `eapp`, `egw` on network
+  `bj-approvals-finance_default`; unique service names because they share that network with
+  `:3501`), `Caddyfile`, `stack.sh`, `logs/`, `pre-*.dump` (newest 5).
+- `stack.sh build` rebuilds the app from the worktree and waits for health;
+  `stack.sh migrate <label>` dumps `erp`, applies pending migrations through the ledger
+  (release `<label>-erp`), syncs the View as hook and restarts `erest`; `stack.sh psql` opens
+  psql on `erp`; `stack.sh up` / `down`.
+- Same LAN host as `:3501`, so the two share the `bj-auth` cookie (cookies ignore ports): sign
+  in again when switching between them.
+- Dry runs still use `scripts/local-stack.sh clone|sqltest|drop` (clones of db `postgres`).
+- When the branch merges: `stack.sh down`, then `drop database erp` in the db container.
+
 ## Client safe update
 
 The assistant:

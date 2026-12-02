@@ -1962,6 +1962,31 @@ export type Database = {
       app_admin_sign_ins: { Args: { p_limit?: number }; Returns: Json }
       app_revoke_sessions: { Args: { p_user: string }; Returns: number }
       app_revoke_all_sessions: { Args: Record<PropertyKey, never>; Returns: number }
+      // FR-102 ERP tables engine. Function-only access; payloads are JSON (lib/erp/types.ts).
+      app_erp_save_module: { Args: { p: Json }; Returns: Json }
+      app_erp_retire_module: { Args: { p_id: string; p_retired: boolean }; Returns: undefined }
+      app_erp_save_table: { Args: { p: Json }; Returns: Json }
+      app_erp_retire_table: { Args: { p_id: string; p_retired: boolean }; Returns: undefined }
+      app_erp_save_field: { Args: { p: Json }; Returns: Json }
+      app_erp_move_field: { Args: { p_field: string; p_to: number }; Returns: undefined }
+      app_erp_retire_field: { Args: { p_id: string; p_active: boolean }; Returns: undefined }
+      app_erp_set_primary: { Args: { p_table: string; p_field: string }; Returns: undefined }
+      app_erp_set_access: { Args: { p_table: string; p_rows: Json }; Returns: undefined }
+      app_erp_save_currency: { Args: { p: Json }; Returns: Json }
+      app_erp_retire_currency: { Args: { p_id: string; p_active: boolean }; Returns: undefined }
+      app_erp_create_row: { Args: { p_table: string; p_id?: string | null; p_cells?: Json; p_client_op?: string | null }; Returns: Json }
+      app_erp_save_row: { Args: { p_row: string; p_base_version: number; p_schema_version: number; p_cells: Json; p_client_op?: string | null }; Returns: Json }
+      app_erp_delete_rows: { Args: { p_ids: string[]; p_client_op?: string | null }; Returns: number }
+      app_erp_use_today_rate: { Args: { p_row: string; p_field: string; p_base_version: number }; Returns: Json }
+      app_erp_bootstrap: { Args: Record<PropertyKey, never>; Returns: Json }
+      app_erp_table: { Args: { p_table: string }; Returns: Json }
+      app_erp_rows: { Args: { p_table: string; p_query: Json }; Returns: Json }
+      app_erp_row: { Args: { p_row: string }; Returns: Json }
+      app_erp_row_history: { Args: { p_row: string; p_before_seq?: string | number | null; p_limit?: number }; Returns: Json }
+      app_erp_people: { Args: { p_search?: string; p_limit?: number }; Returns: Json }
+      app_erp_access: { Args: { p_table: string }; Returns: Json }
+      app_erp_save_grid_prefs: { Args: { p_table: string; p: Json }; Returns: undefined }
+      app_erp_change_type: { Args: { p_field: string; p_type: string; p_config: Json; p_dry_run: boolean }; Returns: Json }
       // FR-94 ERP › Sales. Function-only access; payloads are JSON (lib/sales/types.ts).
       app_sales_bootstrap: { Args: Record<PropertyKey, never>; Returns: Json }
       app_sales_list: { Args: Record<PropertyKey, never>; Returns: Json }
