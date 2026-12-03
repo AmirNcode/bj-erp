@@ -323,7 +323,14 @@
     },
     "error": "خطا",
     "prevMonth": "ماه قبل",
-    "nextMonth": "ماه بعد"
+    "nextMonth": "ماه بعد",
+    "legend": {
+      "leave": "مرخصی",
+      "errand": "ماموریت",
+      "dayOff": "تعطیل"
+    },
+    "leaveCount": "{n} نفر در مرخصی",
+    "errandCount": "{n} نفر در ماموریت"
   },
   "profile": {
     "textSize": {

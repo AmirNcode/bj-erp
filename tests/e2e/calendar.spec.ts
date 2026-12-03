@@ -42,15 +42,12 @@ test.describe('Calendar visibility + reason privacy (FR-22, FR-25)', () => {
     // selected-day detail lists who is off plus their return date.
     await expect(page.locator('[data-testid="calendar-month-grid"]')).toBeVisible();
 
-    // "Today" is Asia/Tehran (lib/appDate.ts) — the UTC date is one day
-    // behind between 20:30 and 24:00 UTC.
-    const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(
-      new Date()
-    );
-    await expect(page.locator(`[data-testid="calendar-day-count-${todayIso}"]`)).toBeVisible({
-      timeout: 10_000,
-    });
-    await page.locator(`[data-testid="calendar-day-${todayIso}"]`).click();
+    // Leave is not shown on days off (weekends, holidays), so use the first day
+    // that carries a leave count rather than today, which may be a day off.
+    const firstCount = page.locator('[data-testid^="calendar-day-count-"]').first();
+    await expect(firstCount).toBeVisible({ timeout: 10_000 });
+    const dayIso = (await firstCount.getAttribute('data-testid'))!.replace('calendar-day-count-', '');
+    await page.locator(`[data-testid="calendar-day-${dayIso}"]`).click();
     const dayDetail = page.locator('[data-testid="calendar-day-detail"]');
     await expect(
       dayDetail.locator('[data-testid^="cal-entry-"]').filter({ hasText: requesterName }).first()
@@ -90,7 +87,7 @@ test.describe('Calendar visibility + reason privacy (FR-22, FR-25)', () => {
     await logout(page);
     await login(page, ADMIN_CODE, ADMIN_PASSWORD);
     await page.goto('/calendar');
-    await page.locator(`[data-testid="calendar-day-${todayIso}"]`).click();
+    await page.locator(`[data-testid="calendar-day-${dayIso}"]`).click();
     const entryCard = page
       .locator('[data-testid="calendar-day-detail"] [data-testid^="cal-entry-"]')
       .filter({ hasText: requesterName })

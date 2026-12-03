@@ -323,7 +323,14 @@
     },
     "error": "Error",
     "prevMonth": "Previous month",
-    "nextMonth": "Next month"
+    "nextMonth": "Next month",
+    "legend": {
+      "leave": "Leave",
+      "errand": "Work errand",
+      "dayOff": "Day off"
+    },
+    "leaveCount": "{n} on leave",
+    "errandCount": "{n} on work errands"
   },
   "profile": {
     "textSize": {

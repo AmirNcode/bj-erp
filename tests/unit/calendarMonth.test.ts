@@ -89,18 +89,72 @@ describe('buildCalendarMonth', () => {
     ]);
   });
 
-  it('shows the same multi-day employee on every day they are off', () => {
+  it('shows the same multi-day employee on every working day they are off', () => {
     const month = buildCalendarMonth({
-      entries: [entry('1', 'Ava', '2026-07-10', '2026-07-13')],
+      entries: [entry('1', 'Ava', '2026-07-09', '2026-07-13')],
       rangeStart: '2026-07-01',
       rangeEnd: '2026-07-31',
       locale: 'en',
       workSettings: { ...WORK_SETTINGS_FALLBACK, weekendDays: [5], holidays: [] },
     });
 
-    for (const iso of ['2026-07-10', '2026-07-11', '2026-07-12', '2026-07-13']) {
+    for (const iso of ['2026-07-09', '2026-07-11', '2026-07-12', '2026-07-13']) {
       expect(month.days.find((day) => day.iso === iso)?.visibleNames).toContain('Ava');
     }
+    // 2026-07-10 is a Friday: no leave shown (HR, 2026-12-03).
+    expect(month.days.find((day) => day.iso === '2026-07-10')?.visibleNames).toEqual([]);
+  });
+
+  // Fri off every week; Thu off every other week (off on 2026-12-03, working on 2026-12-10).
+  const offDaysRule = {
+    ...WORK_SETTINGS_FALLBACK,
+    weekendDays: [5],
+    biweeklyWeekendDays: [4],
+    biweeklyAnchor: '2026-12-03',
+    holidays: ['2026-12-07'],
+  };
+  const errand = (id: string, name: string, start: string, end: string): CalendarEntry => ({
+    ...entry(id, name, start, end),
+    kind: 'errand',
+  });
+
+  it('marks weekends, the every-other-week day off and holidays as off days', () => {
+    const month = buildCalendarMonth({
+      entries: [],
+      rangeStart: '2026-11-22',
+      rangeEnd: '2026-12-21',
+      locale: 'en',
+      workSettings: offDaysRule,
+    });
+    const off = (iso: string) => month.days.find((day) => day.iso === iso)?.offDay;
+    expect(off('2026-12-03')).toBe(true); // off Thursday
+    expect(off('2026-12-04')).toBe(true); // Friday
+    expect(off('2026-12-07')).toBe(true); // holiday
+    expect(off('2026-12-10')).toBe(false); // working Thursday
+    expect(off('2026-12-05')).toBe(false);
+  });
+
+  it('hides leave on off days, keeps errands, and counts each kind', () => {
+    const month = buildCalendarMonth({
+      entries: [
+        entry('1', 'Ava', '2026-12-02', '2026-12-05'),
+        { ...entry('2', 'Ben', '2026-12-04', '2026-12-04'), status: 'pending' },
+        errand('3', 'Cy', '2026-12-03', '2026-12-05'),
+      ],
+      rangeStart: '2026-11-22',
+      rangeEnd: '2026-12-21',
+      locale: 'en',
+      workSettings: offDaysRule,
+    });
+    const day = (iso: string) => month.days.find((d) => d.iso === iso)!;
+
+    for (const iso of ['2026-12-03', '2026-12-04']) {
+      expect(day(iso).entries.map((e) => e.id)).toEqual(['3']);
+      expect([day(iso).leaveCount, day(iso).errandCount, day(iso).count]).toEqual([0, 1, 1]);
+      expect(day(iso).visibleNames).toEqual(['Cy']);
+    }
+    expect([day('2026-12-02').leaveCount, day('2026-12-02').errandCount]).toEqual([1, 0]);
+    expect([day('2026-12-05').leaveCount, day('2026-12-05').errandCount]).toEqual([1, 1]);
   });
 });
 
