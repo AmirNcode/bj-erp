@@ -52,10 +52,10 @@ export function UpcomingAbsences({
       <h2 className="text-lg font-semibold">{t('upcomingTitle', { days: n })}</h2>
       <p className="text-xs text-muted-foreground">{t('upcomingHint', { days: n })}</p>
       {sections.errands &&
-        section(t('errandsSection'), <Briefcase className="size-4 text-errand" aria-hidden="true" />, errands, t('errandsEmpty', { days: n }), 'absences-upcoming-errands')}
+        section(t('errandsSection'), <span aria-hidden="true" className="inline-flex items-center rounded-sm bg-errand px-1.5 py-0.5 text-white"><Briefcase className="size-3" /></span>, errands, t('errandsEmpty', { days: n }), 'absences-upcoming-errands')}
       {sections.errands && sections.leave && <div className="border-t" />}
       {sections.leave &&
-        section(t('leaveSection'), <Palmtree className="size-4 text-primary" aria-hidden="true" />, leave, t('leaveEmpty', { days: n }), 'absences-upcoming-leave')}
+        section(t('leaveSection'), <span aria-hidden="true" className="inline-flex items-center rounded-sm bg-primary px-1.5 py-0.5 text-primary-foreground"><Palmtree className="size-3" /></span>, leave, t('leaveEmpty', { days: n }), 'absences-upcoming-leave')}
     </Card>
   );
 }
