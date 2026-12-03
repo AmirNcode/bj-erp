@@ -9,6 +9,13 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP tables engine (FR-102) — owner feedback round 1 — 2026-12-03, branch `feat/tables-engine`
+- A thin line now separates every column, in the header and the rows, so the resize edge is easy to find.
+- Column headers always sit at the start side (left in English, right in Farsi); number and money values stay at the end.
+- Builders move a column by dragging its header (on touch: press and hold, then drag) or with Alt + ← / → on its `…` button. "Move earlier / later" and the Column width items are gone from the menus; width changes by dragging the header's edge.
+- Double-click a header opens the field's settings (builders). "Rename and settings" stays in the `…` menu for phones and keyboards.
+- View as works on the plain-HTTP test stacks: the cookie is marked `Secure` only when the request came over HTTPS.
+
 ### ERP › Sales record fields import: files from another server — 2026-11-30
 - A Key that names no field here (e.g. a file exported from the test server) no longer fails the row: the row updates the field with the same name, or adds a new field.
 - Fields marked inactive in the file are listed before importing, with "Yes, import" / "No, skip". Skipping leaves new inactive fields out and keeps existing fields active (their other changes still apply).

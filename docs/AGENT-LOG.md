@@ -5,6 +5,35 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-03 — ERP tables engine: owner feedback round 1 (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead, no subagents) · **Branch / HEAD at start:** `feat/tables-engine` @ f906535 (worktree `../bj-tables`)
+**Trigger:** owner tested `:3502` after W1–W12: column lines, start-side headers, drag-to-reorder columns (drop Move earlier / later + width menu items), double-click header = field settings, View as broken on `:3502`. Owner picked every recommended option (Q1–Q6, see below).
+
+**Decisions (owner, 2026-12-02/03)**
+- Q1 full-height 1px column lines (header + rows), border colour. Q2 headers at the start side; number / money cells stay at the end. Q3 drag = builders only, shared order (`app_erp_move_field`, no migration), primary pinned first. Q4 Move earlier / later and Column width items removed from every menu; drag works with mouse, touch (0.4 s press) and Alt + ←/→ on the header's `…` button; width only by the header edge; non-builders have no `…` at all. Q5 double-click header opens the field dialog; "Rename and settings" stays in the menu. Q6 View as cookie `Secure` follows the request protocol.
+
+**What changed**
+- View as root cause: `VIEW_AS_COOKIE_ATTRS.secure = NODE_ENV === 'production'`; `:3502` is a production build on plain HTTP at a LAN IP, so the browser dropped the `Secure` cookie: `startViewAs` succeeded (sessions were in `private.view_as_sessions`), the page went Home without the cookie, own view. Hook setting for db `erp` was fine. Fix: `viewAsCookieAttrs(x-forwarded-proto)` in `lib/supabase/constants.ts` (Secure unless the gateway says `http`; Caddy sets the header and ignores the client's, Context7-checked), used by `startViewAs`. Tests `tests/unit/view-as-cookie.test.ts` (5), `view-as-actions.test.ts` mocks `headers()`.
+- Grid (`erp/_components/grid/Grid.tsx`): `.erp-grid` lines in `globals.css` as a `background-image` (a border on a sticky cell stays behind with border-collapse); headers `text-start` always; header drag (pointer events, 5 px threshold, touch long-press + non-passive `touchmove` on `thead`, drop line `w-0.5 bg-primary`, source `opacity-60`), Alt + ←/→ with focus kept on the moved column's `…`, double-click → `ext.editColumn`; handlers ignore events bubbled from the portalled menu (`currentTarget.contains(target)`). Removed the non-builder width menu.
+- New `lib/erp/columnMove.ts` `moveTarget()` (visible drop index → `p_to` over all fields incl. hidden / retired), `tests/unit/erp-column-move.test.ts` (7).
+- `ColumnMenu.tsx` / `useBuilderUi.tsx` / `useTableExtensions.tsx` / `grid/types.ts`: no move / width items; `editColumn`, `moveColumn` extensions. Messages: removed `erp.grid.columnWider` / `columnNarrower` / `columnWidthMenu`, `erp.build.moveEarlier` / `moveLater`; added `erp.grid.headerHint` / `headerHintMove` (header tooltip), fa + en.
+- Docs: spec grid bullet, DESIGN.md table exception for the ERP grid, CHANGELOG, TASKS (round 1 + unverified phone / Windows drag), CLAUDE.md gotchas (Secure cookies on HTTP stacks; React portal bubbling).
+
+**Actions outside the repo**
+- `:3502` rebuilt once (`stack.sh build`, app container stopped first) → health 200. `docker builder prune -f` afterwards (83 % → 70 %).
+- db `erp`, read-only: `pg_db_role_setting` (View as hook present for `erp`), `private.view_as_sessions`, field list of the owner's table `19502680…`.
+- db `erp`, writes: a throwaway Playwright check (deleted, not committed) moved Person before Currency on the owner's table "Records" and moved it back (same order as before); opened and exited one View as session (as a manager, read-only; ended). The erp-core e2e added one more retired "E2E module …". No `999…` profiles left, no open View as sessions.
+
+**Verification**
+- `npx tsc --noEmit` clean, `npm run lint` clean, `npm run test:unit` 1866 passed / 5 skipped, `npm run build` (inside the image) OK.
+- Throwaway Playwright check on `http://192.168.2.85:3502` (plain HTTP): every header `text-align: start` (en + fa), column-line gradient present, mouse drag reorders, Alt+ArrowRight ×2 restores with focus kept, menu = Rename and settings / Change type / Hide in my view / Retire field, double-click opens the dialog, View as stores `bj-view-as` (secure false, httpOnly) and shows "Viewing as …", Exit clears it. Screens checked by eye (drop line, fa layout).
+- `tests/e2e/erp-core.spec.ts` against `:3502`: PASS.
+- Not checked: touch drag on a real phone / tablet, Alt+← on Windows (browser Back; we `preventDefault`), Secure on Liara (logic: HTTPS → Secure kept; unit-tested only).
+
+**State left behind**
+- Committed on `feat/tables-engine` (local only). Not pushed, no PR, nothing on Liara. `:3502` runs this code; `:3501` still stopped.
+
 ## 2026-12-02 — ERP tables engine: design review W1–W12 fixed (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code (lead) + 3 Sonnet task-implementers · **Branch / HEAD at start:** `feat/tables-engine` @ a12b4b5 (worktree `../bj-tables`)

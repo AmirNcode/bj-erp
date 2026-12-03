@@ -85,6 +85,8 @@ Also:
 - No card or border box around a table. Wrap it in `overflow-x-auto border-b border-border`.
 - Rows are separated by `divide-y` hairlines. No zebra stripes.
 - Numbers and money: `text-end tabular-nums` on **both** the header cell and the body cells.
+  Exception: the ERP grid (`erp/t/[tableId]`, `.erp-grid`) keeps every header at the start side
+  and draws a 1px line at each column's end (resizable, reorderable columns; owner, 2026-12-02).
 - Cells do not wrap (`whitespace-nowrap`); the wrapper scrolls sideways if it must.
 - Empty value: `—` in `text-muted-foreground`.
 - Phones: a table with more than about four columns is replaced by stacked rows

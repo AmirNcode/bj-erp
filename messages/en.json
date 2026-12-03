@@ -4114,9 +4114,8 @@
       "searchPeople": "Search people",
       "moduleLink": "Back to {module}",
       "columnSize": "Column width",
-      "columnWider": "Wider",
-      "columnNarrower": "Narrower",
-      "columnWidthMenu": "Column width for {name}"
+      "headerHint": "Double-click to edit",
+      "headerHintMove": "Drag to move · double-click to edit"
     },
     "edit": {
       "addRow": "Add row",
@@ -4195,8 +4194,6 @@
       "columnMenu": "Field actions for {name}",
       "editSettings": "Rename and settings",
       "changeType": "Change type…",
-      "moveEarlier": "Move earlier",
-      "moveLater": "Move later",
       "setPrimary": "Set as primary field",
       "primaryTag": "Primary",
       "hideField": "Hide in my view",

@@ -30,7 +30,9 @@ type Dlg =
 export type BuilderUi = {
   tableMenu: React.ReactNode;
   addFieldButton: React.ReactNode;
-  headerMenu?: (f: ErpField, width: { wider?: () => void; narrower?: () => void }) => React.ReactNode;
+  headerMenu?: (f: ErpField) => React.ReactNode;
+  editColumn?: (f: ErpField) => void;
+  moveColumn?: (fieldId: string, to: number) => Promise<void>;
   dialogs: React.ReactNode;
 };
 
@@ -44,7 +46,7 @@ export function useBuilderUi(ctx: TableCtx): BuilderUi {
   const close = () => setDlg(null);
   const table = ctx.table;
 
-  if (!ctx.canBuild) return { tableMenu: null, addFieldButton: null, headerMenu: undefined, dialogs: null };
+  if (!ctx.canBuild) return { tableMenu: null, addFieldButton: null, dialogs: null };
 
   const afterWrite = async (r: ErpResult<unknown>) => {
     if (r.ok) { setMenuError(null); await ctx.reloadTable(); }
@@ -56,8 +58,6 @@ export function useBuilderUi(ctx: TableCtx): BuilderUi {
     else if (a === 'change-type') setDlg({ kind: 'change-type', f });
     else if (a === 'retire') setDlg({ kind: 'retire-field', f });
     else if (a === 'hide') ctx.hideField(f.id);
-    else if (a === 'earlier') void moveField(f.id, f.position - 1).then(afterWrite);
-    else if (a === 'later') void moveField(f.id, f.position + 1).then(afterWrite);
     else if (a === 'primary') void setPrimary(table.id, f.id).then(afterWrite);
   };
 
@@ -78,7 +78,9 @@ export function useBuilderUi(ctx: TableCtx): BuilderUi {
       {t('build.addField')}
     </Button>
   );
-  const headerMenu = (f: ErpField, width: { wider?: () => void; narrower?: () => void }) => <ColumnMenu ctx={ctx} field={f} onAction={(a) => onColumn(f, a)} width={width} />;
+  const headerMenu = (f: ErpField) => <ColumnMenu ctx={ctx} field={f} onAction={(a) => onColumn(f, a)} />;
+  const editColumn = (f: ErpField) => setDlg({ kind: 'edit-field', f });
+  const moveColumn = async (fieldId: string, to: number) => { await afterWrite(await moveField(fieldId, to)); };
 
   const dialogs = (
     <>
@@ -138,7 +140,7 @@ export function useBuilderUi(ctx: TableCtx): BuilderUi {
     </>
   );
 
-  return { tableMenu, addFieldButton, headerMenu, dialogs };
+  return { tableMenu, addFieldButton, headerMenu, editColumn, moveColumn, dialogs };
 }
 
 type T = ReturnType<typeof useTranslations>;

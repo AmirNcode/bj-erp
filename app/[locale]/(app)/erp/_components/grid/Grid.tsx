@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { DropdownMenu } from 'radix-ui';
 import {
-  AlignLeft, Banknote, CalendarDays, CircleChevronDown, Coins, Hash, ListChecks, ListOrdered, Maximize2, MoreHorizontal, SquareCheck, Type, User,
+  AlignLeft, Banknote, CalendarDays, CircleChevronDown, Coins, Hash, ListChecks, ListOrdered, Maximize2, SquareCheck, Type, User,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { moveTarget } from '@/lib/erp/columnMove';
 import { displayCell, fieldName } from '@/lib/erp/format';
 import { MAX_WIDTH, MIN_WIDTH } from '@/lib/erp/prefs';
 import type { ErpField, FieldType, GridPrefs } from '@/lib/erp/types';
@@ -18,9 +18,6 @@ const ICONS: Record<FieldType, React.ComponentType<{ className?: string; 'aria-h
   text: Type, long_text: AlignLeft, number: Hash, money: Banknote, currency: Coins, date: CalendarDays,
   single_select: CircleChevronDown, multi_select: ListChecks, checkbox: SquareCheck, person: User, auto_number: ListOrdered,
 };
-
-const menuItem =
-  'flex min-h-10 cursor-pointer items-center rounded-md px-3 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground';
 
 const clampPx = (px: number) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(px)));
 
@@ -53,34 +50,58 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
   const focusNext = useRef(false);
   const drag = useRef<{ field: string; x0: number; px0: number } | null>(null);
   const [live, setLive] = useState<{ field: string; px: number } | null>(null);
+  // Column reorder (builders): mouse drag past 5px, touch after a 400ms press, or Alt+arrows.
+  const theadRef = useRef<HTMLTableSectionElement>(null);
+  const colDrag = useRef<{ id: string; el: HTMLElement; pointerId: number; x0: number; y0: number; touch: boolean; active: boolean; timer?: number } | null>(null);
+  const [dragCol, setDragCol] = useState<{ id: string; at: number } | null>(null);
+  const refocusCol = useRef<string | null>(null);
+  const ids = fields.map((f) => f.id);
 
   const widthOf = (f: ErpField) =>
     live?.field === f.id ? live.px : prefs.widths[f.id] ?? (f.id === table.primary_field_id ? 220 : 180);
-  const widthMenu = (f: ErpField) => {
-    const w = widthOf(f);
-    const steps = {
-      wider: w < MAX_WIDTH ? () => onWidth(f.id, clampPx(w + 20)) : undefined,
-      narrower: w > MIN_WIDTH ? () => onWidth(f.id, clampPx(w - 20)) : undefined,
-    };
-    if (ext.headerMenu) return ext.headerMenu(f, steps);
-    return (
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={t('columnWidthMenu', { name: fieldName(f, ctx.locale) })} className="shrink-0 max-md:size-11">
-            <MoreHorizontal aria-hidden="true" />
-          </Button>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content align="start" sideOffset={4} className="z-50 min-w-52 rounded-lg border bg-popover p-1 font-normal text-popover-foreground">
-            <DropdownMenu.Label className="px-3 py-1 text-xs text-muted-foreground">{t('columnSize')}</DropdownMenu.Label>
-            {steps.wider && <DropdownMenu.Item className={menuItem} onSelect={(e) => { e.preventDefault(); steps.wider?.(); }}>{t('columnWider')}</DropdownMenu.Item>}
-            {steps.narrower && <DropdownMenu.Item className={menuItem} onSelect={(e) => { e.preventDefault(); steps.narrower?.(); }}>{t('columnNarrower')}</DropdownMenu.Item>}
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
-    );
-  };
   const tableWidth = rnWidth + fields.reduce((n, f) => n + widthOf(f), 0);
+
+  // Drop position from the pointer: before the first visible column whose middle is past it
+  // (never before the pinned primary column, index 0).
+  const insertAtX = (x: number) => {
+    for (let i = 1; i < fields.length; i++) {
+      const r = theadRef.current?.querySelector<HTMLElement>(`th[data-col="${fields[i].id}"]`)?.getBoundingClientRect();
+      if (r && (rtl ? x > r.left + r.width / 2 : x < r.left + r.width / 2)) return i;
+    }
+    return fields.length;
+  };
+  const moveCol = (id: string, at: number) => {
+    const to = moveTarget(table.fields, ids, id, at);
+    if (to !== null) void ext.moveColumn?.(id, to);
+    return to !== null;
+  };
+  const endColDrag = (x: number | null) => {
+    const d = colDrag.current;
+    colDrag.current = null;
+    if (!d) return;
+    window.clearTimeout(d.timer);
+    if (d.active && x !== null) moveCol(d.id, insertAtX(x));
+    setDragCol(null);
+  };
+  const dropAt = dragCol && moveTarget(table.fields, ids, dragCol.id, dragCol.at) !== null ? dragCol.at : null;
+
+  // A touch drag must not scroll the grid. The listener sits on the header from the start:
+  // a touch that began with no blocking listener under it may send uncancelable moves.
+  useEffect(() => {
+    const el = theadRef.current;
+    if (!el || !ext.moveColumn) return;
+    const block = (e: TouchEvent) => { if (colDrag.current?.active && e.cancelable) e.preventDefault(); };
+    el.addEventListener('touchmove', block, { passive: false });
+    return () => el.removeEventListener('touchmove', block);
+  }, [ext.moveColumn]);
+
+  // After an Alt+arrow move the header re-renders in its new place: keep focus on its menu.
+  useEffect(() => {
+    const id = refocusCol.current;
+    if (!id) return;
+    refocusCol.current = null;
+    theadRef.current?.querySelector<HTMLElement>(`th[data-col="${id}"] [aria-haspopup="menu"]`)?.focus();
+  }, [fields]);
 
   // Paging scrolls the grid back to its top.
   useEffect(() => { wrapRef.current?.scrollTo({ top: 0 }); }, [page]);
@@ -139,14 +160,14 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
           aria-rowcount={total + 1}
           aria-colcount={fields.length + 1}
           aria-busy={loading}
-          className="data-table [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2.5"
+          className="data-table erp-grid [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2.5"
           style={{ width: tableWidth, tableLayout: 'fixed' }}
         >
           <colgroup>
             <col style={{ width: rnWidth }} />
             {fields.map((f) => <col key={f.id} style={{ width: widthOf(f) }} />)}
           </colgroup>
-          <thead>
+          <thead ref={theadRef}>
             <tr role="row" aria-rowindex={1}>
               <th
                 scope="col"
@@ -166,27 +187,80 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
                   {t('rowNo')}
                 </span>
               </th>
-              {fields.map((f) => {
+              {fields.map((f, ci) => {
                 const Icon = ICONS[f.type];
                 const isPrimary = f.id === table.primary_field_id;
                 const sortDir = sortedBy?.field === f.id ? sortedBy.dir : null;
+                const movable = !!ext.moveColumn && !isPrimary;
+                // The `…` menu is portalled, but React still bubbles its events here: act only on the
+                // header's own DOM, and never on its buttons (menu trigger, resize handle).
+                const notHeader = (e: React.SyntheticEvent<HTMLElement>) =>
+                  !e.currentTarget.contains(e.target as Node) || (e.target as HTMLElement).closest('button') !== null;
+                const fromHeader = (e: React.SyntheticEvent<HTMLElement>) => e.currentTarget.contains(e.target as Node);
                 return (
                   <th
                     key={f.id}
+                    data-col={f.id}
                     scope="col"
                     role="columnheader"
                     aria-sort={sortDir === 'asc' ? 'ascending' : sortDir === 'desc' ? 'descending' : undefined}
+                    // Headers always sit at the start side (owner, 2026-12-02); number cells stay at the end.
                     className={cn(
-                      'sticky top-0 z-20 overflow-hidden',
+                      'sticky top-0 z-20 overflow-hidden text-start',
                       isPrimary && 'z-30',
-                      isNumeric(f) ? 'text-end' : 'text-start',
+                      movable && 'cursor-grab select-none [-webkit-touch-callout:none]',
+                      dragCol?.id === f.id && 'cursor-grabbing opacity-60',
                     )}
                     style={isPrimary ? { insetInlineStart: rnWidth } : undefined}
+                    onDoubleClick={(e) => { if (ext.editColumn && !notHeader(e)) ext.editColumn(f); }}
+                    onKeyDown={(e) => {
+                      if (!movable || !fromHeader(e) || !e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+                      e.preventDefault();
+                      const later = (e.key === 'ArrowRight') !== rtl;
+                      if (moveCol(f.id, later ? ci + 2 : ci - 1)) refocusCol.current = f.id;
+                    }}
+                    onContextMenu={(e) => { if (colDrag.current?.touch) e.preventDefault(); }}
+                    onPointerDown={(e) => {
+                      if (!movable || e.button !== 0 || notHeader(e)) return;
+                      const d = {
+                        id: f.id, el: e.currentTarget, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY,
+                        touch: e.pointerType !== 'mouse', active: false, timer: undefined as number | undefined,
+                      };
+                      colDrag.current = d;
+                      if (d.touch) {
+                        d.timer = window.setTimeout(() => {
+                          if (colDrag.current !== d) return;
+                          d.active = true;
+                          try { d.el.setPointerCapture(d.pointerId); } catch { /* pointer already gone */ }
+                          setDragCol({ id: d.id, at: ci });
+                        }, 400);
+                      }
+                    }}
+                    onPointerMove={(e) => {
+                      const d = colDrag.current;
+                      if (!d || d.pointerId !== e.pointerId) return;
+                      if (!d.active) {
+                        const moved = Math.abs(e.clientX - d.x0) + Math.abs(e.clientY - d.y0);
+                        if (d.touch) { if (moved > 8) endColDrag(null); return; } // a swipe before the press ends scrolls
+                        if (moved < 5) return;
+                        d.active = true;
+                        d.el.setPointerCapture(e.pointerId);
+                      }
+                      setDragCol({ id: d.id, at: insertAtX(e.clientX) });
+                    }}
+                    onPointerUp={(e) => { if (colDrag.current?.pointerId === e.pointerId) endColDrag(e.clientX); }}
+                    onPointerCancel={() => endColDrag(null)}
                   >
-                    <span className={cn('flex items-center gap-1.5 pe-3', isNumeric(f) && 'justify-end')}>
+                    {dropAt === ci && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 start-0 w-0.5 bg-primary" />}
+                    {dropAt === fields.length && ci === fields.length - 1 && (
+                      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 end-0 w-0.5 bg-primary" />
+                    )}
+                    <span className="flex items-center gap-1.5 pe-3">
                       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{fieldName(f, ctx.locale)}</span>
-                      {widthMenu(f)}
+                      <span className="truncate" title={ext.editColumn ? t(movable ? 'headerHintMove' : 'headerHint') : undefined}>
+                        {fieldName(f, ctx.locale)}
+                      </span>
+                      {ext.headerMenu?.(f)}
                     </span>
                     <button
                       type="button"

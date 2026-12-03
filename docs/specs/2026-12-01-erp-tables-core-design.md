@@ -290,8 +290,12 @@ like Sales; no `erp` read → `notFound()`). Blueprint (`docs/DESIGN.md`): `data
   has `erp`, else `/sales` (old behaviour unchanged for everyone without `erp`). Add `/erp` to
   `lib/nav/sectionFor.ts` and `MobileTopBar` `SECTIONS`.
 - **Grid:** header cells show the field name and a type icon; admin header menu: rename, edit
-  options / config, change type (with the dry-run result), move left / right, set as primary,
-  retire. Cells edit in place (Enter / double-click opens, Enter or blur saves, Escape cancels,
+  options / config, change type (with the dry-run result), set as primary, hide in my view,
+  retire. *Owner feedback 2026-12-02:* columns move by **dragging the header** (mouse; touch after
+  a 0.4 s press) or **Alt + ←/→** on the header's `…` button (builders only, shared order, primary
+  stays first); **double-click a header** opens the field's settings; width only by dragging the
+  header's end edge (no width items in any menu); a 1px line at every column's end; every header
+  sits at the start side (number cells stay at the end). Cells edit in place (Enter / double-click opens, Enter or blur saves, Escape cancels,
   Tab moves right); each save is one call, optimistic, rolled back with a toast on error.
   Dates use `PersianDateField`; lists a combobox (rules from CLAUDE.md "Escape in a Sales dialog");
   person a searchable picker; currency cell shows the entry, its rate source ("general" / typed)

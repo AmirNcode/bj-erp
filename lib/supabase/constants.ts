@@ -42,3 +42,15 @@ export const VIEW_AS_COOKIE_ATTRS = {
   path: '/',
   maxAge: 60 * 60 * 24,
 } as const;
+
+/**
+ * The cookie attributes for one response. A browser drops a `Secure` cookie set over
+ * plain HTTP (localhost aside), so a production build served over HTTP on a LAN test
+ * stack would never keep the view. The gateway (Caddy) sets `X-Forwarded-Proto` from
+ * the real scheme and ignores a client's value; only an explicit `http` turns
+ * `Secure` off, so a missing header keeps it on.
+ */
+export function viewAsCookieAttrs(forwardedProto: string | null | undefined) {
+  const proto = forwardedProto?.split(',')[0]?.trim().toLowerCase();
+  return { ...VIEW_AS_COOKIE_ATTRS, secure: VIEW_AS_COOKIE_ATTRS.secure && proto !== 'http' };
+}
