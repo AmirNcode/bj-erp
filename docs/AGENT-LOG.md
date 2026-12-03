@@ -78,6 +78,11 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-12-03 — PR #45 merged and deployed (Claude)
+
+- After the calendar commit: Home card section icons became white on navy / teal square tags (like the calendar legend), commits on the branch, `:3501` redeployed each time (owner skipped checks for the icon change). Owner tested on `:3501` and asked to merge.
+- `gh pr merge 45 --merge` → `ee01020`; Deploy Liara run 47148701798 green (build + deploy); `https://bjeng.app/api/health` 200. Branch `fix/absences-feed-working-days` kept; `:3501` still runs it (same code as main).
+
 ## 2026-12-03 — Approved-absences look-ahead: leave shows working days only (Claude)
 
 **Agent:** Claude Opus 5.5 · **Branch:** `main` @ 85774bb (uncommitted).
