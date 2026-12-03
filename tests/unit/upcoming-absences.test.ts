@@ -69,6 +69,15 @@ describe('trimLeaveToWorkingDays', () => {
     ).toEqual([]);
   });
 
+  it('drops leave whose working days all fall outside the window', () => {
+    // Tue 12-01 – Thu 12-03 (Thu off) seen on Thu: only Tue–Wed left, both past.
+    expect(trimLeaveToWorkingDays([leave('2026-12-01', '2026-12-03')], rule, { from: '2026-12-03', to: '2027-01-02' })).toEqual([]);
+    // Ends on the window's last day only after days off: Fri 12-04 → Sat 12-05 start.
+    expect(trimLeaveToWorkingDays([leave('2026-12-04', '2026-12-06')], rule, { from: '2026-11-04', to: '2026-12-04' })).toEqual([]);
+    const [a] = trimLeaveToWorkingDays([leave('2026-12-01', '2026-12-03')], rule, { from: '2026-12-02', to: '2027-01-01' });
+    expect([a.startDate, a.endDate]).toEqual(['2026-12-01', '2026-12-02']);
+  });
+
   it('leaves work errands untouched, weekends included', () => {
     const errand = leave('2026-12-03', '2026-12-04', { kind: 'errand' });
     expect(trimLeaveToWorkingDays([errand], rule)).toEqual([errand]);

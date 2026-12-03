@@ -83,7 +83,7 @@ export async function getUpcomingAbsences(
   // Leave shows working days only (HR, 2026-12-03); errands stay as filed.
   return {
     ok: true,
-    absences: trimLeaveToWorkingDays(r.absences, ws.settings).sort(
+    absences: trimLeaveToWorkingDays(r.absences, ws.settings, { from, to }).sort(
       (a, b) => a.startDate.localeCompare(b.startDate) || byDayThenTime(a, b)
     ),
   };

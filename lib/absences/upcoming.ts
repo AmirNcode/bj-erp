@@ -20,8 +20,14 @@ export function upcomingAbsenceWindow(today: string, days = UPCOMING_ABSENCE_DAY
  * day off) and holidays; leave left with no working day is dropped. Days off in
  * the middle of a range stay inside the "from – to" text. Work errands are kept
  * as filed — they may run over a weekend. The calendar is not trimmed.
+ * With `window`, leave whose working days all fall outside it is dropped too
+ * (e.g. Tue–Thu with Thu off, seen on Thu: nothing left from today on).
  */
-export function trimLeaveToWorkingDays(absences: Absence[], rule: WorkingDayRule): Absence[] {
+export function trimLeaveToWorkingDays(
+  absences: Absence[],
+  rule: WorkingDayRule,
+  window?: { from: string; to: string }
+): Absence[] {
   const out: Absence[] = [];
   for (const a of absences) {
     if (a.kind === 'errand') {
@@ -32,7 +38,9 @@ export function trimLeaveToWorkingDays(absences: Absence[], rule: WorkingDayRule
     let end = a.endDate;
     while (start <= end && !isWorkingDate(start, rule)) start = addDays(start, 1);
     while (end >= start && !isWorkingDate(end, rule)) end = addDays(end, -1);
-    if (start <= end) out.push(start === a.startDate && end === a.endDate ? a : { ...a, startDate: start, endDate: end });
+    if (start > end) continue;
+    if (window && (end < window.from || start > window.to)) continue;
+    out.push(start === a.startDate && end === a.endDate ? a : { ...a, startDate: start, endDate: end });
   }
   return out;
 }
