@@ -323,7 +323,14 @@
     },
     "error": "Error",
     "prevMonth": "Previous month",
-    "nextMonth": "Next month"
+    "nextMonth": "Next month",
+    "legend": {
+      "leave": "Leave",
+      "errand": "Work errand",
+      "dayOff": "Day off"
+    },
+    "leaveCount": "{n} on leave",
+    "errandCount": "{n} on work errands"
   },
   "profile": {
     "textSize": {
@@ -1745,7 +1752,7 @@
     "hourlyErrand": "Hourly work errand",
     "dailyErrand": "Daily work errand",
     "upcomingTitle": "Approved absences in the next {days} days",
-    "upcomingHint": "Fully approved leave and work errands from today through {days} days from now, including any already under way. Pending requests do not appear; the calendar shows later dates.",
+    "upcomingHint": "Fully approved leave and work errands from today through {days} days from now, including any already under way. Leave shows working days only. Pending requests do not appear; the calendar shows later dates.",
     "errandsSection": "Work errands",
     "leaveSection": "Leave",
     "errandsEmpty": "No approved work errand in the next {days} days.",

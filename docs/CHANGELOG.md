@@ -9,6 +9,10 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### Approved absences in the next 30 days: leave on working days only — 2026-12-03
+- On Home and the Approved absences page, leave dates skip Fridays, the every-other-week day off and official holidays: a Wed–Fri leave with Thu and Fri off shows as Wed only, and leave on days off only is not listed. Work errands show as filed.
+- Calendar: Fridays, the every-other-week day off and official holidays are greyed out, and leave (approved or pending) is not shown on them, in the cell or in the day's list; work errands still are. Each day has two count tags, navy with a palm tree for leave and teal with a briefcase for work errands, explained by a legend beside the month arrows.
+
 ### ERP › Sales record fields import: files from another server — 2026-11-30
 - A Key that names no field here (e.g. a file exported from the test server) no longer fails the row: the row updates the field with the same name, or adds a new field.
 - Fields marked inactive in the file are listed before importing, with "Yes, import" / "No, skip". Skipping leaves new inactive fields out and keeps existing fields active (their other changes still apply).

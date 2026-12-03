@@ -23,6 +23,7 @@ this file says how to use them. When a rule here and the code disagree, fix one 
 | `--background` / `--card` | white | Page and panels |
 | `--border` | `#E4E7EC` | Hairlines between rows, around cards |
 | `--input` | `#C6CBD6` | Outline of inputs, selects, outline buttons |
+| `--errand` | `#0F766E` (teal) | Work errand count tag + dot on the calendar (leave tag = `--primary`); white text 5.5:1. From `sm` up each tag carries its icon (Palmtree / Briefcase); phone cells are too narrow, so there the tags show numbers only, leave always first (the day's aria-label names both counts) |
 | radius | `sm` 2px, `md`/`lg` 3px, `xl` 4px | Use `rounded-sm` / `rounded-md`; never `rounded-[Npx]` |
 
 - `rounded-full` is for circles only (avatars, dots, progress bars). Never for a tag, tab or button.

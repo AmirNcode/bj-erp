@@ -6,7 +6,7 @@ import persian_en from 'react-date-object/locales/persian_en';
 import persian_fa from 'react-date-object/locales/persian_fa';
 import type { CalendarEntry } from '@/lib/actions/leave/calendar';
 import type { WorkSettings } from '@/lib/actions/leave/reference';
-import { isoWeekdayOf, nextWorkingDay } from './weekend';
+import { isoWeekdayOf, isWorkingDate, nextWorkingDay } from './weekend';
 import { addDays, daysBetween } from './isoDate';
 import { appLocale } from '@/lib/i18n/format';
 
@@ -19,8 +19,13 @@ export type CalendarDayCell = {
   inMonth: boolean;
   dayLabel: string;
   ariaLabel: string;
+  /** Weekend (incl. the every-other-week day off) or holiday, in the month (HR, 2026-12-03). */
+  offDay: boolean;
+  /** Leave is left out on off days; work errands stay (they may run over a weekend). */
   entries: CalendarDayEntry[];
   count: number;
+  leaveCount: number;
+  errandCount: number;
   visibleNames: string[];
   hasMore: boolean;
 };
@@ -164,9 +169,11 @@ export function buildCalendarMonth({
   const days: CalendarDayCell[] = Array.from({ length: cellCount }, (_, index) => {
     const iso = addDays(gridStart, index);
     const inMonth = iso >= rangeStart && iso <= rangeEnd;
+    const offDay = inMonth && !isWorkingDate(iso, workSettings);
     const dayEntries = inMonth
       ? sortedEntries
           .filter((entry) => entry.start_date <= iso && entry.end_date >= iso)
+          .filter((entry) => !offDay || entry.kind === 'errand')
           .map((entry) => ({
             ...entry,
             returnDate: nextWorkingDay(entry.end_date, workSettings) ?? addDays(entry.end_date, 1),
@@ -178,8 +185,11 @@ export function buildCalendarMonth({
       inMonth,
       dayLabel: formatCalendarDate(iso, locale, 'D'),
       ariaLabel: formatCalendarDate(iso, locale, 'MMMM D, YYYY'),
+      offDay,
       entries: dayEntries,
       count: dayEntries.length,
+      leaveCount: dayEntries.filter((entry) => entry.kind !== 'errand').length,
+      errandCount: dayEntries.filter((entry) => entry.kind === 'errand').length,
       visibleNames: dayEntries.slice(0, maxVisibleNames).map((entry) => entry.employee_name),
       hasMore: dayEntries.length > maxVisibleNames,
     };
