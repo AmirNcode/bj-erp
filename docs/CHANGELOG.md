@@ -9,6 +9,9 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### Approved absences in the next 30 days: leave on working days only — 2026-12-03
+- On Home and the Approved absences page, leave dates skip Fridays, the every-other-week day off and official holidays: a Wed–Fri leave with Thu and Fri off shows as Wed only, and leave on days off only is not listed. Work errands show as filed. The calendar is unchanged.
+
 ### ERP › Sales record fields import: files from another server — 2026-11-30
 - A Key that names no field here (e.g. a file exported from the test server) no longer fails the row: the row updates the field with the same name, or adds a new field.
 - Fields marked inactive in the file are listed before importing, with "Yes, import" / "No, skip". Skipping leaves new inactive fields out and keeps existing fields active (their other changes still apply).

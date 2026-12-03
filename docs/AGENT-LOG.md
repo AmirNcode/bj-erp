@@ -78,6 +78,15 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-12-03 — Approved-absences look-ahead: leave shows working days only (Claude)
+
+**Agent:** Claude Opus 5.5 · **Branch:** `main` @ 85774bb (uncommitted).
+- HR feedback: the 30-day "Approved absences" card (Home + Manage › Approved absences page, same `getUpcomingAbsences`) listed leave days on Friday and the every-other-week Thursday. Owner: leave only, errands stay as filed (they may span weekends); calendar unchanged.
+- `lib/absences/upcoming.ts` `trimLeaveToWorkingDays`: start moves forward / end back past weekends (incl. biweekly) and holidays via `isWorkingDate`; leave with no working day dropped; days off mid-range stay inside "from – to" (owner chose this over splitting). `lib/actions/absences.ts` `getUpcomingAbsences` loads `getWorkSettings()` and applies it. Hint copy `absences.upcomingHint` fa+en: "Leave shows working days only."
+- Owner's Q3 (block a leave request that falls only on days off) already exists: DB raises `requested days must be greater than 0 …` → `zeroDays` message. No change.
+- Verification: `tests/unit/upcoming-absences.test.ts` +5 cases; full Vitest 1771 passed; `tsc` clean apart from stale `.next/types` errors (same 8 on main); eslint clean. Not checked in the browser.
+- State: uncommitted on `main`, nothing pushed. No migration.
+
 ## 2026-11-30 — PR #44 merged and deployed (Claude)
 
 - pr-reviewer: one minor fix `d8a3aa7` (inactive confirm stays up while saving so Yes / No spin). `:3501` deployed from the main checkout on `fix/sales-fields-import-keys` @ d8a3aa7 (label `fields-import-keys`, 0 migrations, health 200); `local-stack.sh` now points at `/Users/amir/Workspace/bj`.
