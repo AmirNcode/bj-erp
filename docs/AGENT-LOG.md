@@ -85,7 +85,8 @@ Copy this block verbatim and fill it in.
 - `lib/absences/upcoming.ts` `trimLeaveToWorkingDays`: start moves forward / end back past weekends (incl. biweekly) and holidays via `isWorkingDate`; leave with no working day dropped; days off mid-range stay inside "from – to" (owner chose this over splitting). `lib/actions/absences.ts` `getUpcomingAbsences` loads `getWorkSettings()` and applies it. Hint copy `absences.upcomingHint` fa+en: "Leave shows working days only."
 - Owner's Q3 (block a leave request that falls only on days off) already exists: DB raises `requested days must be greater than 0 …` → `zeroDays` message. No change.
 - Verification: `tests/unit/upcoming-absences.test.ts` +5 cases; full Vitest 1771 passed; `tsc` clean apart from stale `.next/types` errors (same 8 on main); eslint clean. Not checked in the browser.
-- State: uncommitted on `main`, nothing pushed. No migration.
+- Wrap-up: branch `fix/absences-feed-working-days`, PR #45. pr-reviewer fix `7f2f3fa`: leave whose trimmed working days all fall outside the window (e.g. Tue–Thu with Thu off, seen on Thu) is dropped too (`trimLeaveToWorkingDays(…, window)`); 1772 unit tests pass.
+- `:3501`: `scripts/local-stack.sh deploy absences-working-days` (0 migrations). Health stayed 000 because `bj-approvals-finance-gateway-1` had exited (code 0) ~22 h earlier; `docker start` on it → health 200. Not merged.
 
 ## 2026-11-30 — PR #44 merged and deployed (Claude)
 
