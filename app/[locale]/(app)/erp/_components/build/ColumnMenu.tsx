@@ -14,7 +14,7 @@ const menuItem =
   'flex min-h-10 cursor-pointer items-center rounded-md px-3 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground';
 const tag = 'rounded-sm bg-secondary px-1.5 py-0.5 text-xs font-normal';
 
-/** A column's `…` menu (builders). Moving is drag / Alt+arrows and width is the header edge (owner, 2026-12-02). */
+/** A column's `…` menu (builders). Moving is drag / Alt+arrows and widths follow the content (owner, 2026-12-07). */
 export function ColumnMenu({ ctx, field, onAction }: { ctx: TableCtx; field: ErpField; onAction: (a: ColumnAction) => void }) {
   const t = useTranslations('erp.build');
   const name = fieldName(field, ctx.locale);

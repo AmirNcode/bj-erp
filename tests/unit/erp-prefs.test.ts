@@ -43,12 +43,6 @@ describe('applyPrefsChange', () => {
     expect(p.filter.conds).toEqual([]);
   });
 
-  it('clamps column width to 60-600', () => {
-    expect(applyPrefsChange(emptyPrefs(), { kind: 'width', field: 'a', px: 20 }).widths.a).toBe(60);
-    expect(applyPrefsChange(emptyPrefs(), { kind: 'width', field: 'a', px: 900 }).widths.a).toBe(600);
-    expect(applyPrefsChange(emptyPrefs(), { kind: 'width', field: 'a', px: 200.4 }).widths.a).toBe(200);
-  });
-
   it('toggling a hidden field twice restores the original; show_all empties the list', () => {
     const p0 = emptyPrefs();
     const p1 = applyPrefsChange(p0, { kind: 'hide_toggle', field: 'x' });

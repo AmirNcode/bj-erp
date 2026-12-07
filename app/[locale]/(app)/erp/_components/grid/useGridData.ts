@@ -23,7 +23,7 @@ export function useGridData(tableId: string, prefs: GridPrefs, search: string, p
 
   const query = useMemo(
     () => toQuery({ ...prefs, filter: activeFilter(prefs) }, search, page, PAGE_SIZE),
-    // Hidden columns and widths do not change which rows come back.
+    // Hidden columns do not change which rows come back.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [prefs.sort, prefs.filter, search, page],
   );

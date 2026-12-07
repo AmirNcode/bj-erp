@@ -187,7 +187,6 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
               page={page}
               pageSize={PAGE_SIZE}
               loading={data.loading}
-              onWidth={(field, px) => change({ kind: 'width', field, px })}
             />
           </div>
           <div className="min-w-0 md:hidden" aria-busy={data.loading}>

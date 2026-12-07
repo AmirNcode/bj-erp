@@ -8,7 +8,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { moveTarget } from '@/lib/erp/columnMove';
 import { displayCell, fieldName } from '@/lib/erp/format';
-import { MAX_WIDTH, MIN_WIDTH } from '@/lib/erp/prefs';
 import type { ErpField, FieldType, GridPrefs } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 import { CellView, isNumeric } from './CellView';
@@ -19,8 +18,6 @@ const ICONS: Record<FieldType, React.ComponentType<{ className?: string; 'aria-h
   single_select: CircleChevronDown, multi_select: ListChecks, checkbox: SquareCheck, person: User, auto_number: ListOrdered,
 };
 
-const clampPx = (px: number) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(px)));
-
 type Props = {
   ctx: TableCtx;
   ext: GridExtensions;
@@ -30,10 +27,9 @@ type Props = {
   page: number;
   pageSize: number;
   loading: boolean;
-  onWidth: (fieldId: string, px: number) => void;
 };
 
-export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, onWidth }: Props) {
+export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }: Props) {
   const t = useTranslations('erp.grid');
   const tEdit = useTranslations('erp.edit');
   const tRow = useTranslations('erp.row');
@@ -48,18 +44,12 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const focusNext = useRef(false);
-  const drag = useRef<{ field: string; x0: number; px0: number } | null>(null);
-  const [live, setLive] = useState<{ field: string; px: number } | null>(null);
   // Column reorder (builders): mouse drag past 5px, touch after a 400ms press, or Alt+arrows.
   const theadRef = useRef<HTMLTableSectionElement>(null);
   const colDrag = useRef<{ id: string; el: HTMLElement; pointerId: number; x0: number; y0: number; touch: boolean; active: boolean; timer?: number } | null>(null);
   const [dragCol, setDragCol] = useState<{ id: string; at: number } | null>(null);
   const refocusCol = useRef<string | null>(null);
   const ids = fields.map((f) => f.id);
-
-  const widthOf = (f: ErpField) =>
-    live?.field === f.id ? live.px : prefs.widths[f.id] ?? (f.id === table.primary_field_id ? 220 : 180);
-  const tableWidth = rnWidth + fields.reduce((n, f) => n + widthOf(f), 0);
 
   // Drop position from the pointer: before the first visible column whose middle is past it
   // (never before the pinned primary column, index 0).
@@ -161,18 +151,17 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
           aria-colcount={fields.length + 1}
           aria-busy={loading}
           className="data-table erp-grid [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2.5"
-          style={{ width: tableWidth, tableLayout: 'fixed' }}
+          // Columns size to their content and the table always fills the page (owner, 2026-12-07);
+          // a table wider than the page scrolls inside its own box.
+          style={{ width: '100%', tableLayout: 'auto' }}
         >
-          <colgroup>
-            <col style={{ width: rnWidth }} />
-            {fields.map((f) => <col key={f.id} style={{ width: widthOf(f) }} />)}
-          </colgroup>
           <thead ref={theadRef}>
             <tr role="row" aria-rowindex={1}>
               <th
                 scope="col"
                 role="columnheader"
                 className="sticky start-0 top-0 z-30 text-start"
+                style={{ width: rnWidth, minWidth: rnWidth }}
               >
                 <span className="flex items-center gap-2">
                   {sel && (
@@ -193,7 +182,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
                 const sortDir = sortedBy?.field === f.id ? sortedBy.dir : null;
                 const movable = !!ext.moveColumn && !isPrimary;
                 // The `…` menu is portalled, but React still bubbles its events here: act only on the
-                // header's own DOM, and never on its buttons (menu trigger, resize handle).
+                // header's own DOM, and never on its buttons (menu trigger).
                 const notHeader = (e: React.SyntheticEvent<HTMLElement>) =>
                   !e.currentTarget.contains(e.target as Node) || (e.target as HTMLElement).closest('button') !== null;
                 const fromHeader = (e: React.SyntheticEvent<HTMLElement>) => e.currentTarget.contains(e.target as Node);
@@ -206,7 +195,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
                     aria-sort={sortDir === 'asc' ? 'ascending' : sortDir === 'desc' ? 'descending' : undefined}
                     // Headers always sit at the start side (owner, 2026-12-02); number cells stay at the end.
                     className={cn(
-                      'sticky top-0 z-20 overflow-hidden text-start',
+                      'sticky top-0 z-20 whitespace-nowrap text-start',
                       isPrimary && 'z-30',
                       movable && 'cursor-grab select-none [-webkit-touch-callout:none]',
                       dragCol?.id === f.id && 'cursor-grabbing opacity-60',
@@ -257,34 +246,11 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
                     )}
                     <span className="flex items-center gap-1.5 pe-3">
                       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span className="truncate" title={ext.editColumn ? t(movable ? 'headerHintMove' : 'headerHint') : undefined}>
+                      <span title={ext.editColumn ? t(movable ? 'headerHintMove' : 'headerHint') : undefined}>
                         {fieldName(f, ctx.locale)}
                       </span>
                       {ext.headerMenu?.(f)}
                     </span>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      aria-label={`${t('columnSize')}: ${fieldName(f, ctx.locale)}`}
-                      className="absolute inset-y-0 end-0 w-2 cursor-col-resize touch-none outline-none hover:bg-primary/30 focus-visible:bg-primary/50"
-                      onPointerDown={(e) => {
-                        e.currentTarget.setPointerCapture(e.pointerId);
-                        drag.current = { field: f.id, x0: e.clientX, px0: widthOf(f) };
-                      }}
-                      onPointerMove={(e) => {
-                        const d = drag.current;
-                        if (!d) return;
-                        setLive({ field: d.field, px: clampPx(d.px0 + (e.clientX - d.x0) * (rtl ? -1 : 1)) });
-                      }}
-                      onPointerUp={(e) => {
-                        const d = drag.current;
-                        drag.current = null;
-                        if (!d) return;
-                        const px = clampPx(d.px0 + (e.clientX - d.x0) * (rtl ? -1 : 1));
-                        setLive(null);
-                        if (px !== d.px0) onWidth(d.field, px);
-                      }}
-                    />
                   </th>
                 );
               })}
@@ -301,6 +267,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
                     scope="row"
                     role="rowheader"
                     className="sticky start-0 z-10 bg-background text-start font-normal tabular-nums"
+                    style={{ width: rnWidth, minWidth: rnWidth }}
                   >
                     <span className="flex items-center gap-2">
                       {sel && (
@@ -360,7 +327,12 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
                       >
                         {editing && ext.renderEditor
                           ? ext.renderEditor(row, f)
-                          : <CellView row={row} field={f} locale={locale} people={ctx.people} currencies={ctx.currencies} />}
+                          : (
+                            // A long value stops widening its column here; the rest is cut with an ellipsis.
+                            <div className="max-w-80 truncate">
+                              <CellView row={row} field={f} locale={locale} people={ctx.people} currencies={ctx.currencies} />
+                            </div>
+                          )}
                         {ext.renderCellNote?.(row, f)}
                       </td>
                     );

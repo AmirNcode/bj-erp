@@ -4,8 +4,6 @@ import type { FilterCond, GridPrefs, RowFilter, SortKey } from '@/lib/erp/types'
 
 export const MAX_SORTS = 3;
 export const MAX_CONDS = 20;
-export const MIN_WIDTH = 60;
-export const MAX_WIDTH = 600;
 
 export type PrefsChange =
   | { kind: 'sort_add'; key: SortKey }
@@ -18,10 +16,9 @@ export type PrefsChange =
   | { kind: 'filter_remove'; index: number }
   | { kind: 'filter_clear' }
   | { kind: 'hide_toggle'; field: string }
-  | { kind: 'show_all' }
-  | { kind: 'width'; field: string; px: number };
+  | { kind: 'show_all' };
 
-/** Sort and filter changes alter which rows come back; hide and width do not. */
+/** Sort and filter changes alter which rows come back; hiding does not. */
 export const changesRows = (c: PrefsChange): boolean => c.kind.startsWith('sort_') || c.kind.startsWith('filter_');
 
 /**
@@ -69,10 +66,6 @@ export function applyPrefsChange(prefs: GridPrefs, change: PrefsChange): GridPre
       };
     case 'show_all':
       return { ...prefs, hidden: [] };
-    case 'width': {
-      const px = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(change.px)));
-      return { ...prefs, widths: { ...prefs.widths, [change.field]: px } };
-    }
   }
 }
 
