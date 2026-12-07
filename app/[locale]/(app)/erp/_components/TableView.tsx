@@ -18,7 +18,7 @@ import { Grid } from './grid/Grid';
 import { GridToolbar } from './grid/GridToolbar';
 import { Pager } from './grid/Pager';
 import { PhoneList } from './grid/PhoneList';
-import type { CellPos, TableCtx } from './grid/types';
+import { LinkedTablesContext, type CellPos, type TableCtx } from './grid/types';
 import { PAGE_SIZE, useGridData } from './grid/useGridData';
 import { useTableExtensions } from './useTableExtensions';
 
@@ -108,7 +108,7 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
   const empty = !data.initial && !data.loading && !data.error && data.rows.length === 0;
 
   return (
-    <>
+    <LinkedTablesContext.Provider value={table.linked ?? {}}>
       <div>
         {mod && (
           <Link
@@ -197,6 +197,7 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
               locale={locale}
               people={data.people}
               currencies={boot.currencies}
+              linked={table.linked}
               onOpenRow={ext.onOpenRow}
             />
           </div>
@@ -205,6 +206,6 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
 
       <Pager page={page} pageSize={PAGE_SIZE} total={data.total} locale={locale} onPage={setPage} />
       {ext.overlays}
-    </>
+    </LinkedTablesContext.Provider>
   );
 }

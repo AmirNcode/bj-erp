@@ -12,12 +12,17 @@ export function ConflictNote({ item, field, ctx, onKeepTheirs, onUseMine }: {
   item: ConflictItem; field: ErpField; ctx: TableCtx; onKeepTheirs: () => void; onUseMine: () => void;
 }) {
   const t = useTranslations('erp.edit');
-  const value = displayCell(field, item.value ?? undefined, { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies }) || '—';
+  const tLinks = useTranslations('erp.links');
+  const time = formatPersianConsentTimestamp(item.at, ctx.locale);
+  const message = field.type === 'link'
+    ? tLinks('conflictNote', { name: item.actor_name, time })
+    : t('conflictNote', {
+      name: item.actor_name, time,
+      value: displayCell(field, item.value ?? undefined, { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies }) || '—',
+    });
   return (
     <div role="alert" className="mt-1 grid gap-1 whitespace-normal text-xs" aria-label={fieldName(field, ctx.locale)}>
-      <p className="text-destructive">
-        {t('conflictNote', { name: item.actor_name, time: formatPersianConsentTimestamp(item.at, ctx.locale), value })}
-      </p>
+      <p className="text-destructive">{message}</p>
       <div className="flex flex-wrap gap-1.5">
         <Button type="button" variant="outline" size="sm" onClick={onKeepTheirs}>{t('keepTheirs')}</Button>
         <Button type="button" variant="outline" size="sm" onClick={onUseMine}>{t('useMine')}</Button>

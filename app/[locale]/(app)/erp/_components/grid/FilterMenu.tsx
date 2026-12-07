@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,10 +9,12 @@ import { dateObjectToGregorian, gregorianToPersianDateObject } from '@/lib/leave
 import { nativeSelectClass } from '@/lib/native-select';
 import { fieldName } from '@/lib/erp/format';
 import { activeFilter, MAX_CONDS, type PrefsChange } from '@/lib/erp/prefs';
-import { normaliseDigits, OPS_BY_TYPE, opNeedsValue } from '@/lib/erp/query';
+import { filterable, normaliseDigits, OPS_BY_TYPE, opNeedsValue } from '@/lib/erp/query';
 import type { ErpCurrency, ErpField, FilterCond, FilterOp, GridPrefs, Person } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
+import { LinkPicker } from './editors/LinkPicker';
 import { CurrencyPicker, MenuPopover, OptionPicker, PersonPicker } from './pickers';
+import { LinkedTablesContext } from './types';
 
 const inputClass =
   'h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm max-md:h-11';
@@ -59,6 +61,45 @@ type PanelProps = {
   onChange: (c: PrefsChange) => void;
 };
 
+/** `any_of` on a link field: a button that opens the multi row picker (labels are kept while the menu is open). */
+function LinkFilterValue({ field, cond, onCond, locale, currencies, people, label }: {
+  field: ErpField; cond: FilterCond; onCond: (c: FilterCond) => void; label: string;
+} & Pick<PanelProps, 'locale' | 'currencies' | 'people'>) {
+  const linked = useContext(LinkedTablesContext);
+  const [open, setOpen] = useState(false);
+  const [labels, setLabels] = useState<Record<string, string>>({});
+  const list = Array.isArray(cond.value) ? cond.value : [];
+  const target = field.config.target_table_id ? linked[field.config.target_table_id] : undefined;
+  const text = list.map((id) => labels[id] ?? '—').join(locale === 'fa' ? '، ' : ', ');
+  if (open) {
+    return (
+      <LinkPicker
+        field={field}
+        target={target}
+        rowId={null}
+        selected={list.map((id) => ({ id, p: null }))}
+        labels={labels}
+        multiple
+        locale={locale}
+        people={people}
+        currencies={currencies}
+        onCancel={() => setOpen(false)}
+        onDone={(r) => {
+          setLabels(r.labels);
+          setOpen(false);
+          onCond(withValue(cond, r.ids.length > 0 ? r.ids : undefined));
+        }}
+      />
+    );
+  }
+  return (
+    <button type="button" aria-label={label} onClick={() => setOpen(true)}
+      className="flex h-9 w-full items-center rounded-md border border-input bg-transparent px-3 text-start text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm max-md:h-11">
+      <span className={cn('truncate', !text && 'text-muted-foreground')}>{text || label}</span>
+    </button>
+  );
+}
+
 function CondValue({ field, cond, onCond, locale, currencies, people, addPeople, label }: {
   field: ErpField; cond: FilterCond; onCond: (c: FilterCond) => void; label: string;
 } & Pick<PanelProps, 'locale' | 'currencies' | 'people' | 'addPeople'>) {
@@ -104,6 +145,8 @@ function CondValue({ field, cond, onCond, locale, currencies, people, addPeople,
         <PersonPicker multiple label={`${label} (${t('pickPeople')})`} people={people} onPeople={addPeople}
           value={list} onChange={(v) => onCond(withValue(cond, v))} />
       );
+    case 'link':
+      return <LinkFilterValue {...{ field, cond, onCond, locale, currencies, people, label }} />;
     case 'currency':
       return (
         <CurrencyPicker multiple label={`${label} (${t('pickCurrencies')})`} locale={locale} currencies={currencies}
@@ -127,7 +170,7 @@ export function FilterPanel({ fields, prefs, locale, currencies, people, addPeop
   // Bumped when a condition goes away so every value box re-reads its (shifted) condition.
   const [rev, setRev] = useState(0);
   const { conds, mode } = prefs.filter;
-  const usable = fields.filter((f) => f.active);
+  const usable = fields.filter((f) => f.active && filterable(f.type));
   const first = usable[0];
   const full = conds.length >= MAX_CONDS;
 

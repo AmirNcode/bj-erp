@@ -35,6 +35,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
   const t = useTranslations('erp.grid');
   const tEdit = useTranslations('erp.edit');
   const tRow = useTranslations('erp.row');
+  const tLinks = useTranslations('erp.links');
   const { table, rows, locale, selected, setSelected } = ctx;
   const rtl = locale === 'fa';
   const primary = table.fields.find((f) => f.id === table.primary_field_id);
@@ -195,6 +196,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                     scope="col"
                     role="columnheader"
                     aria-sort={sortDir === 'asc' ? 'ascending' : sortDir === 'desc' ? 'descending' : undefined}
+                    aria-description={f.type === 'lookup' || f.type === 'rollup' ? tLinks('computed') : undefined}
                     // Headers always sit at the start side (owner, 2026-12-02); number cells stay at the end.
                     className={cn(
                       'sticky top-0 z-20 whitespace-nowrap text-start',
@@ -332,7 +334,16 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                           : (
                             // A long value stops widening its column here; the rest is cut with an ellipsis.
                             <div className="max-w-80 truncate">
-                              <CellView row={row} field={f} locale={locale} people={ctx.people} currencies={ctx.currencies} />
+                              <CellView
+                                row={row}
+                                field={f}
+                                locale={locale}
+                                people={ctx.people}
+                                currencies={ctx.currencies}
+                                fields={table.fields}
+                                linked={table.linked}
+                                onOpenLinked={ext.onOpenLinked}
+                              />
                             </div>
                           )}
                         {ext.renderCellNote?.(row, f)}

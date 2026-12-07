@@ -4,20 +4,143 @@ import { useTranslations } from 'next-intl';
 import { Check } from 'lucide-react';
 import { displayCell, fieldName, formatRial, optionDotClass } from '@/lib/erp/format';
 import { formatNumber } from '@/lib/i18n/format';
-import type { CurrencyCell, ErpCurrency, ErpField, ErpRow, Person } from '@/lib/erp/types';
+import { formatNumber as formatCount } from '@/lib/erp/format';
+import { isComputed, linkRefLabel, lookupDisplay, rollupDisplay } from '@/lib/erp/links';
+import type {
+  CurrencyCell, ErpCurrency, ErpField, ErpRow, LinkValue, LinkedTable, LookupItem, Person,
+} from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 
 type Locale = 'fa' | 'en';
 
-export const isNumeric = (f: ErpField): boolean => f.type === 'number' || f.type === 'money' || f.type === 'auto_number';
+export const isNumeric = (f: ErpField): boolean =>
+  f.type === 'number' || f.type === 'money' || f.type === 'auto_number';
 
 const Empty = () => <span className="text-muted-foreground">—</span>;
 
-/** One cell's value as the grid shows it (spec §8). Editing is another component. */
-export function CellView({ row, field, locale, people, currencies }: {
+/** The linked table, its primary field and (lookup / rollup) the field read from it, for a computed field. */
+export function resolveComputed(field: ErpField, fields: ErpField[] | undefined, linked: Record<string, LinkedTable> | undefined): {
+  target: LinkedTable | undefined; primary: ErpField | undefined; targetField: ErpField | undefined;
+} {
+  const via = field.type === 'link' ? field : fields?.find((f) => f.id === field.config.link_field_id);
+  const target = via?.config.target_table_id ? linked?.[via.config.target_table_id] : undefined;
+  return {
+    target,
+    primary: target?.fields.find((f) => f.id === target.primary_field_id),
+    targetField: field.type === 'link' ? undefined : target?.fields.find((f) => f.id === field.config.target_field_id),
+  };
+}
+
+function OptionChips({ field, ids, locale }: { field: ErpField; ids: string[]; locale: Locale }) {
+  const t = useTranslations('erp.grid');
+  const options = ids.flatMap((id) => {
+    const o = field.config?.options?.find((x) => x.id === id);
+    return o ? [o] : [];
+  });
+  if (options.length === 0) return <Empty />;
+  return (
+    <div className="flex flex-nowrap items-center gap-1">
+      {options.map((o) => (
+        <span
+          key={o.id}
+          className={cn(
+            'inline-flex shrink-0 items-center gap-1.5 rounded-sm bg-secondary px-1.5 py-0.5 text-xs',
+            !o.active && 'text-muted-foreground',
+          )}
+        >
+          <span className={cn('size-2 rounded-full', optionDotClass(o.color))} aria-hidden="true" />
+          {o.active ? fieldName(o, locale) : t('retiredOption', { name: fieldName(o, locale) })}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Link chips, lookup and rollup values: read from `row.computed`, never from `cells` (spec §7). */
+function ComputedView({ row, field, locale, people, currencies, fields, linked, onOpenLinked }: {
   row: ErpRow; field: ErpField; locale: Locale; people: Record<string, Person>; currencies: ErpCurrency[];
+  fields?: ErpField[]; linked?: Record<string, LinkedTable>; onOpenLinked?: (rowId: string, tableId: string) => void;
 }) {
   const t = useTranslations('erp.grid');
+  const tl = useTranslations('erp.links');
+  const v = row.computed?.[field.id];
+  const { target, primary, targetField } = resolveComputed(field, fields, linked);
+  const lctx = { locale, people, currencies, unknownCurrency: tl('unknownCurrency') };
+
+  if (field.type === 'link') {
+    const val = v && typeof v === 'object' && !Array.isArray(v) && 'rows' in v ? (v as LinkValue) : undefined;
+    if (!val || val.rows.length === 0) return <Empty />;
+    const shown = val.rows.slice(0, 3);
+    return (
+      <div className="flex flex-nowrap items-center gap-1">
+        {shown.map((ref) => {
+          const name = linkRefLabel(ref, primary, lctx);
+          return (
+            <button
+              key={ref.id}
+              type="button"
+              aria-label={tl('open', { name })}
+              onClick={(e) => { e.stopPropagation(); if (target) onOpenLinked?.(ref.id, target.id); }}
+              onDoubleClick={(e) => e.stopPropagation()}
+              className={cn(
+                'max-w-40 shrink-0 truncate rounded-sm bg-secondary px-1.5 py-0.5 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                target?.retired && 'text-muted-foreground',
+              )}
+            >
+              {name}
+            </button>
+          );
+        })}
+        {val.total > shown.length && (
+          <span className="shrink-0 rounded-sm bg-secondary px-1.5 py-0.5 text-xs text-muted-foreground">
+            {tl('more', { n: formatCount(val.total - shown.length, 0, locale) })}
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  if (field.type === 'lookup') {
+    const items = Array.isArray(v) ? (v as LookupItem[]) : [];
+    if (!targetField || items.length === 0) return <Empty />;
+    if (targetField.type === 'single_select' || targetField.type === 'multi_select') {
+      const ids = items.flatMap((it) => (Array.isArray(it.v) ? it.v : [String(it.v)]));
+      return <div className="text-muted-foreground"><OptionChips field={targetField} ids={ids} locale={locale} /></div>;
+    }
+    const text = lookupDisplay(items, targetField, lctx);
+    if (!text) return <Empty />;
+    return (
+      <span
+        className={cn('block truncate text-muted-foreground', targetField.type === 'money' && 'text-end tabular-nums')}
+        title={text}
+      >
+        {text}
+      </span>
+    );
+  }
+
+  // rollup
+  const out = rollupDisplay(field, v, targetField, lctx);
+  if (!out.main) return <Empty />;
+  const numeric = typeof v === 'number' || (typeof v === 'object' && v !== null && !Array.isArray(v));
+  return (
+    <div className={cn('text-muted-foreground', numeric && 'text-end tabular-nums')}>
+      <div>{out.main}</div>
+      {out.rial && <div className="text-xs">{t('inRials', { value: out.rial })}</div>}
+      {out.missing && <div className="text-xs">{tl('rateMissing')}</div>}
+    </div>
+  );
+}
+
+/** One cell's value as the grid shows it (spec §8). Editing is another component. */
+export function CellView({ row, field, locale, people, currencies, fields, linked, onOpenLinked }: {
+  row: ErpRow; field: ErpField; locale: Locale; people: Record<string, Person>; currencies: ErpCurrency[];
+  fields?: ErpField[]; linked?: Record<string, LinkedTable>; onOpenLinked?: (rowId: string, tableId: string) => void;
+}) {
+  const t = useTranslations('erp.grid');
+  if (isComputed(field.type)) {
+    return <ComputedView {...{ row, field, locale, people, currencies, fields, linked, onOpenLinked }} />;
+  }
   const v = field.type === 'auto_number' ? row.auto_no ?? undefined : row.cells[field.id];
   if (v === undefined || v === null || v === false || (Array.isArray(v) && v.length === 0)) return <Empty />;
   const ctx = { locale, people, currencies, cells: row.cells };

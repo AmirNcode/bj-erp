@@ -7,12 +7,14 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { createRow, deleteRows } from '@/lib/actions/erp';
 import { formatNumber } from '@/lib/erp/format';
-import type { CellValue, ErpError, ErpField, ErpRow } from '@/lib/erp/types';
+import type { ErpError, ErpField, ErpRow, LinkValue } from '@/lib/erp/types';
 import { CellEditor } from './CellEditor';
 import { ConflictNote } from './ConflictNote';
 import { DeleteRowsDialog } from './DeleteRowsDialog';
+import { LinkPicker } from './editors/LinkPicker';
+import { rowTitle } from '../row/RowFields';
 import type { CellPos, GridExtensions, TableCtx } from './types';
-import { cellKey, useRowSave } from './useRowSave';
+import { cellKey, useRowSave, type SaveValue } from './useRowSave';
 import { newId } from '@/lib/erp/uuid';
 
 type Editing = Pick<GridExtensions, 'editing' | 'startEdit' | 'renderEditor' | 'renderCellNote' | 'onCellKey' | 'rowSelection'> & {
@@ -35,7 +37,7 @@ export function useGridEditing(ctx: TableCtx): Editing {
   const [selection, setSelection] = useState<ReadonlySet<string>>(() => new Set());
   const [adding, setAdding] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const mine = useRef<Record<string, CellValue | null>>({});
+  const mine = useRef<Record<string, SaveValue>>({});
 
   const onRow = useCallback(
     (row: ErpRow) => setRows((rows) => rows.map((r) => (r.id === row.id ? row : r))),
@@ -43,8 +45,8 @@ export function useGridEditing(ctx: TableCtx): Editing {
   );
   const rs = useRowSave({ schemaVersion: table.schema_version, onRow, onSchemaChanged: () => void ctx.reloadTable() });
 
-  const doSave = useCallback(async (row: ErpRow, fieldId: string, value: CellValue | null) => {
-    const outcome = await rs.save(row, fieldId, value);
+  const doSave = useCallback(async (row: ErpRow, fieldId: string, value: SaveValue, o?: { link?: boolean }) => {
+    const outcome = await rs.save(row, fieldId, value, o);
     if (outcome === 'conflict') mine.current[cellKey(row.id, fieldId)] = value;
   }, [rs]);
 
@@ -69,7 +71,7 @@ export function useGridEditing(ctx: TableCtx): Editing {
 
   const startEdit = (pos: CellPos) => {
     const f = table.fields.find((x) => x.id === pos.fieldId);
-    if (!f || !f.active || f.type === 'auto_number' || f.type === 'checkbox') return;
+    if (!f || !f.active || f.type === 'auto_number' || f.type === 'checkbox' || f.type === 'lookup' || f.type === 'rollup') return;
     rs.dismiss(cellKey(pos.rowId, pos.fieldId));
     ctx.setSelected(pos);
     setEditing(pos);
@@ -85,6 +87,10 @@ export function useGridEditing(ctx: TableCtx): Editing {
       void doSave(row, field.id, row.cells[field.id] === true ? null : true);
       return true;
     }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && (field.type === 'link' || field.type === 'lookup' || field.type === 'rollup')) {
+      e.preventDefault(); // computed values and link lists are not cleared by a key
+      return true;
+    }
     if ((e.key === 'Delete' || e.key === 'Backspace') && field.type !== 'auto_number') {
       e.preventDefault();
       if (row.cells[field.id] !== undefined) void doSave(row, field.id, null);
@@ -97,7 +103,15 @@ export function useGridEditing(ctx: TableCtx): Editing {
     return false;
   };
 
-  const renderEditor = (row: ErpRow, field: ErpField) => (
+  const renderEditor = (row: ErpRow, field: ErpField) => field.type === 'link' ? (
+    <LinkCellEditor
+      row={row}
+      field={field}
+      ctx={ctx}
+      onSave={(v) => void doSave(row, field.id, v, { link: true })}
+      onDone={() => finish({ rowId: row.id, fieldId: field.id }, null)}
+    />
+  ) : (
     <CellEditor
       row={row}
       field={field}
@@ -119,7 +133,7 @@ export function useGridEditing(ctx: TableCtx): Editing {
           field={field}
           ctx={ctx}
           onKeepTheirs={() => rs.keepTheirs(row, field.id)}
-          onUseMine={() => void rs.retryMine(row, field.id, mine.current[key] ?? null)}
+          onUseMine={() => void rs.retryMine(row, field.id, mine.current[key] ?? null, { link: field.type === 'link' })}
         />
       );
     }
@@ -127,8 +141,7 @@ export function useGridEditing(ctx: TableCtx): Editing {
     if (err) {
       return (
         <p role="alert" className="mt-1 whitespace-normal text-xs text-destructive">
-          {err === 'unknown' ? t('edit.saveFailed') : t(`errors.${err}`)}
-        </p>
+          {err === 'unknown' ? t('edit.saveFailed') : t(`errors.${err}`)}        </p>
       );
     }
     if (rs.pending.has(key)) {
@@ -204,9 +217,46 @@ export function useGridEditing(ctx: TableCtx): Editing {
       </div>
     ) : null,
     dialogs: (
-      <DeleteRowsDialog open={deleteOpen} onOpenChange={setDeleteOpen} count={selection.size} onConfirm={confirmDelete} />
+      <DeleteRowsDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        ids={[...selection]}
+        rowName={(id) => {
+          const row = ctx.rows.find((x) => x.id === id);
+          return (row && rowTitle(ctx, row)) || t('row.untitled');
+        }}
+        onConfirm={confirmDelete}
+      />
     ),
   };
+}
+
+/** A link cell's editor: the picker, then one save with the full list (owner side) or the delta (reverse side). */
+function LinkCellEditor({ row, field, ctx, onSave, onDone }: {
+  row: ErpRow; field: ErpField; ctx: TableCtx; onSave: (v: string[] | { added: string[]; removed: string[] }) => void;
+  onDone: () => void;
+}) {
+  const val = row.computed?.[field.id];
+  const link = val && typeof val === 'object' && !Array.isArray(val) && 'rows' in val ? (val as LinkValue) : undefined;
+  const owner = field.config.owner === true;
+  return (
+    <LinkPicker
+      field={field}
+      target={field.config.target_table_id ? ctx.table.linked[field.config.target_table_id] : undefined}
+      rowId={row.id}
+      selected={link?.rows ?? []}
+      multiple={field.config.multiple === true}
+      locale={ctx.locale}
+      people={ctx.people}
+      currencies={ctx.currencies}
+      canClear={owner || (link?.total ?? 0) <= (link?.rows.length ?? 0)}
+      onCancel={onDone}
+      onDone={(r) => {
+        if (r.added.length > 0 || r.removed.length > 0) onSave(owner ? r.ids : { added: r.added, removed: r.removed });
+        onDone();
+      }}
+    />
+  );
 }
 
 function errorText(t: ReturnType<typeof useTranslations>, e: ErpError): string {

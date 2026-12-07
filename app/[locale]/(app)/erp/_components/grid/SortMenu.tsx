@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { nativeSelectClass } from '@/lib/native-select';
 import { fieldName } from '@/lib/erp/format';
 import { MAX_SORTS, type PrefsChange } from '@/lib/erp/prefs';
+import { sortable } from '@/lib/erp/query';
 import type { ErpField, GridPrefs } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 import { MenuPopover } from './pickers';
@@ -20,7 +21,7 @@ type PanelProps = {
 /** Up to three sort keys. Used inside the Sort popover and the phone sheet. */
 export function SortPanel({ fields, prefs, locale, onChange }: PanelProps) {
   const t = useTranslations('erp.grid');
-  const usable = fields.filter((f) => f.active);
+  const usable = fields.filter((f) => f.active && sortable(f.type));
   const next = usable.find((f) => !prefs.sort.some((s) => s.field === f.id));
   const full = prefs.sort.length >= MAX_SORTS;
   return (

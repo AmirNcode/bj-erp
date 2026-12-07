@@ -5,12 +5,14 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { erpRow, saveRow } from '@/lib/actions/erp';
 import { mergeAfterSave } from '@/lib/erp/rowMerge';
-import type { CellValue, ConflictItem, ErpReason, ErpRow } from '@/lib/erp/types';
+import type { CellValue, ConflictItem, ErpReason, ErpRow, LinkDelta } from '@/lib/erp/types';
 
 export const cellKey = (rowId: string, fieldId: string): string => `${rowId}:${fieldId}`;
 
 type Opts = { schemaVersion: number; onRow: (row: ErpRow) => void; onSchemaChanged: () => void };
 export type SaveOutcome = 'ok' | 'error' | 'conflict';
+export type SaveValue = CellValue | LinkDelta | null;
+export type SaveError = ErpReason | 'busy' | 'unknown';
 
 const without = <T,>(o: Readonly<Record<string, T>>, key: string): Record<string, T> => {
   if (!(key in o)) return o as Record<string, T>;
@@ -32,7 +34,7 @@ const withCell = (row: ErpRow, fieldId: string, value: CellValue | null | undefi
 export function useRowSave({ schemaVersion, onRow, onSchemaChanged }: Opts) {
   const t = useTranslations('erp');
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
-  const [errors, setErrors] = useState<Readonly<Record<string, ErpReason | 'unknown'>>>({});
+  const [errors, setErrors] = useState<Readonly<Record<string, SaveError>>>({});
   const [conflicts, setConflicts] = useState<Readonly<Record<string, ConflictItem>>>({});
   const pendingRef = useRef<Set<string>>(new Set());
   const latest = useRef<Map<string, ErpRow>>(new Map()); // newest row this hook has emitted, by id
@@ -60,21 +62,32 @@ export function useRowSave({ schemaVersion, onRow, onSchemaChanged }: Opts) {
     return out;
   }, []);
 
-  const save = useCallback(async (row: ErpRow, fieldId: string, value: CellValue | null): Promise<SaveOutcome> => {
+  /**
+   * `link: true` = a link cell: its value (id list or delta) never lives in `cells`, so nothing is written
+   * or reverted locally; the server row (with `computed`) replaces the row on success.
+   */
+  const save = useCallback(async (
+    row: ErpRow, fieldId: string, value: SaveValue, o?: { link?: boolean },
+  ): Promise<SaveOutcome> => {
+    const link = o?.link === true;
     const key = cellKey(row.id, fieldId);
     const original = row.cells[fieldId];
     const base = latest.current.get(row.id);
     const current = base && base.version >= row.version ? base : row;
-    const optimistic = withCell(current, fieldId, value);
+    const optimistic = link ? current : withCell(current, fieldId, value as CellValue | null);
     mark(key, true);
     setErrors((e) => without(e, key));
     setConflicts((c) => without(c, key));
-    emit(optimistic);
+    if (!link) emit(optimistic);
 
     // Undo only this cell: another cell of the row may be mid-save.
-    const revert = () => emit(withCell(latest.current.get(row.id) ?? current, fieldId, original));
+    const revert = () => { if (!link) emit(withCell(latest.current.get(row.id) ?? current, fieldId, original)); };
 
-    const r = await saveRow(row.id, row.version, opts.current.schemaVersion, { [fieldId]: value });
+    let r = await saveRow(row.id, row.version, opts.current.schemaVersion, { [fieldId]: value });
+    // A deadlock on the server (someone saving the same rows): one silent retry on the current version.
+    if (!r.ok && r.code === 'conflict' && r.reason === 'busy') {
+      r = await saveRow(row.id, row.version, opts.current.schemaVersion, { [fieldId]: value });
+    }
     mark(key, false);
     if (r.ok) {
       emit(mergeAfterSave(latest.current.get(row.id) ?? optimistic, r.data, pendingFields(row.id, fieldId)));
@@ -87,14 +100,17 @@ export function useRowSave({ schemaVersion, onRow, onSchemaChanged }: Opts) {
       return 'error';
     }
     revert();
+    if (r.code === 'conflict' && r.reason === 'busy') {
+      setErrors((e) => ({ ...e, [key]: 'busy' }));
+      return 'error';
+    }
     if (r.code === 'conflict') {
       const item = r.conflicts?.find((c) => c.field_id === fieldId) ?? r.conflicts?.[0];
       if (item) setConflicts((c) => ({ ...c, [key]: { ...item, field_id: fieldId } }));
       else setErrors((e) => ({ ...e, [key]: 'unknown' }));
       return 'conflict';
     }
-    const reason = r.code === 'invalid' && r.reason && r.reason !== 'cell' && r.reason !== 'schema' && r.reason !== 'busy' ? r.reason : 'unknown';
-    setErrors((e) => ({ ...e, [key]: reason }));
+    const reason = r.code === 'invalid' && r.reason && r.reason !== 'cell' && r.reason !== 'schema' && r.reason !== 'busy' ? r.reason : 'unknown';    setErrors((e) => ({ ...e, [key]: reason }));
     return 'error';
   }, [emit, mark, pendingFields, t]);
 
@@ -107,7 +123,7 @@ export function useRowSave({ schemaVersion, onRow, onSchemaChanged }: Opts) {
     });
   }, [emit, pendingFields]);
 
-  const retryMine = useCallback(async (row: ErpRow, fieldId: string, value: CellValue | null) => {
+  const retryMine = useCallback(async (row: ErpRow, fieldId: string, value: SaveValue, o?: { link?: boolean }) => {
     const key = cellKey(row.id, fieldId);
     setConflicts((c) => without(c, key));
     const r = await erpRow(row.id);
@@ -116,7 +132,7 @@ export function useRowSave({ schemaVersion, onRow, onSchemaChanged }: Opts) {
       return;
     }
     emit(r.data.row);
-    await save(r.data.row, fieldId, value);
+    await save(r.data.row, fieldId, value, o);
   }, [emit, save]);
 
   const dismiss = useCallback((key: string) => {

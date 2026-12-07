@@ -2,15 +2,32 @@
 
 import { useTranslations } from 'next-intl';
 import { displayCell } from '@/lib/erp/format';
-import type { ErpCurrency, ErpField, ErpRow, Person } from '@/lib/erp/types';
+import { isComputed, linkRefLabel, lookupDisplay, rollupDisplay, type LinkCtx } from '@/lib/erp/links';
+import type { ErpCurrency, ErpField, ErpRow, LinkValue, LinkedTable, LookupItem, Person } from '@/lib/erp/types';
 import { fieldName } from '@/lib/erp/format';
+import { resolveComputed } from './CellView';
+
+/** Plain text of a link / lookup / rollup value (phone list line). */
+function computedText(row: ErpRow, f: ErpField, fields: ErpField[], linked: Record<string, LinkedTable> | undefined, ctx: LinkCtx): string {
+  const v = row.computed?.[f.id];
+  const { primary, targetField } = resolveComputed(f, fields, linked);
+  const sep = ctx.locale === 'fa' ? '، ' : ', ';
+  if (f.type === 'link') {
+    const val = v && typeof v === 'object' && !Array.isArray(v) && 'rows' in v ? (v as LinkValue) : undefined;
+    return (val?.rows ?? []).map((r) => linkRefLabel(r, primary, ctx)).join(sep);
+  }
+  if (f.type === 'lookup') return targetField && Array.isArray(v) ? lookupDisplay(v as LookupItem[], targetField, ctx) : '';
+  return rollupDisplay(f, v, targetField, ctx).main;
+}
 
 /** Phones: no table, one tappable line per row (primary value + the first two other visible fields). */
-export function PhoneList({ rows, fields, primaryId, locale, people, currencies, onOpenRow }: {
+export function PhoneList({ rows, fields, primaryId, locale, people, currencies, linked, onOpenRow }: {
   rows: ErpRow[]; fields: ErpField[]; primaryId: string; locale: 'fa' | 'en';
-  people: Record<string, Person>; currencies: ErpCurrency[]; onOpenRow?: (id: string) => void;
+  people: Record<string, Person>; currencies: ErpCurrency[]; linked?: Record<string, LinkedTable>;
+  onOpenRow?: (id: string) => void;
 }) {
   const t = useTranslations('erp.row');
+  const tl = useTranslations('erp.links');
   const primary = fields.find((f) => f.id === primaryId);
   const others = fields.filter((f) => f.id !== primaryId);
   return (
@@ -22,7 +39,7 @@ export function PhoneList({ rows, fields, primaryId, locale, people, currencies,
         for (const f of others) {
           if (lines.length === 2) break;
           const v = f.type === 'auto_number' ? (row.auto_no ?? undefined) : row.cells[f.id];
-          const text = displayCell(f, v, ctx);
+          const text = isComputed(f.type) ? computedText(row, f, fields, linked, { ...ctx, unknownCurrency: tl('unknownCurrency') }) : displayCell(f, v, ctx);
           if (text) lines.push(`${fieldName(f, locale)}: ${text}`);
         }
         const body = (

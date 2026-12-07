@@ -1,4 +1,8 @@
-import type { ErpCurrency, ErpField, ErpRow, ErpTable, Person } from '@/lib/erp/types';
+import { createContext } from 'react';
+import type { ErpCurrency, ErpField, ErpRow, ErpTable, LinkedTable, Person } from '@/lib/erp/types';
+
+/** The table's `linked` defs for toolbar panels (GridToolbar does not pass them down). */
+export const LinkedTablesContext = createContext<Record<string, LinkedTable>>({});
 
 export type CellPos = { rowId: string; fieldId: string };
 
@@ -27,6 +31,7 @@ export type GridExtensions = {
   onCellKey?: (e: React.KeyboardEvent, row: ErpRow, field: ErpField) => boolean; // true = handled
   rowSelection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void };
   onOpenRow?: (rowId: string) => void;
+  onOpenLinked?: (rowId: string, tableId: string) => void; // a link chip: open that row (row panel stack)
   headerMenu?: (field: ErpField) => React.ReactNode; // builders: the column's `…` menu
   editColumn?: (field: ErpField) => void; // builders: double-click on a header
   moveColumn?: (fieldId: string, to: number) => Promise<void> | void; // builders: `to` as app_erp_move_field's p_to
