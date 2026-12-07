@@ -18,6 +18,7 @@ export function historyLine(
   }
   const f = fields.find((x) => x.id === e.field_id);
   if (!f) return { kind: 'update', field: '', from: '—', to: '—', retired: true };
-  const show = (v: HistoryEntry['old']) => displayCell(f, v ?? undefined, ctx) || '—';
+  const show = (v: HistoryEntry['old']) =>
+    v !== null && typeof v === 'object' && !Array.isArray(v) && 'added' in v ? '—' : displayCell(f, v ?? undefined, ctx) || '—';
   return { kind: 'update', field: fieldName(f, ctx.locale), from: show(e.old), to: show(e.new), retired: !f.active };
 }

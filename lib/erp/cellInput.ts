@@ -24,6 +24,9 @@ const round = (n: number, d: number): number => {
 export function parseCellInput(f: ErpField, raw: CellRaw): CellParse {
   switch (f.type) {
     case 'auto_number':
+    case 'link':
+    case 'lookup':
+    case 'rollup':
       return bad;
     case 'text':
     case 'long_text': {

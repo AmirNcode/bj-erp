@@ -92,5 +92,9 @@ export function displayCell(f: ErpField, v: CellValue | undefined, ctx: Ctx): st
     }
     case 'auto_number':
       return typeof v === 'number' ? formatNumber(v, 0, locale) : '';
+    case 'link':
+    case 'lookup':
+    case 'rollup':
+      return '';
   }
 }

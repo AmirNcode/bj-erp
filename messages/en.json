@@ -3948,7 +3948,10 @@
       "multi_select": "Multi list",
       "checkbox": "Yes/no",
       "person": "Person",
-      "auto_number": "Auto-number"
+      "auto_number": "Auto-number",
+      "link": "Link",
+      "lookup": "Lookup",
+      "rollup": "Rollup"
     },
     "ops": {
       "contains": "contains",
@@ -3999,7 +4002,12 @@
       "read_only": "You are viewing as someone else, so changes are off.",
       "unknown": "Something went wrong. Try again; if it keeps happening, tell an admin.",
       "conflict_cell": "Someone else changed this cell. Choose which value to keep.",
-      "conflict_schema": "The table's columns changed. Reloading."
+      "conflict_schema": "The table's columns changed. Reloading.",
+      "link_single": "This link takes one row only, on this side or the other.",
+      "too_many_links": "A cell can link up to 1,000 rows.",
+      "in_use": "Used by: {names}",
+      "link_target": "That table or field can't be used here.",
+      "busy": "Someone else was saving the same rows. Try again."
     },
     "home": {
       "newModule": "New module",
@@ -4237,7 +4245,61 @@
       "noRoles": "No roles yet. Create roles in Settings › Roles first.",
       "retiredFieldsTitle": "Retired fields",
       "noRetiredFields": "No retired fields. Fields you retire are listed here and can be restored.",
-      "restoreField": "Restore {name}"
+      "restoreField": "Restore {name}",
+      "linkTo": "Links to",
+      "linkMultiple": "Allow several rows",
+      "linkNote": "Also adds a field «{host}» to «{target}».",
+      "linkHint": "Pick rows from another table.",
+      "lookupHint": "Show a field of the linked rows.",
+      "rollupHint": "Count or total the linked rows.",
+      "through": "Through",
+      "show": "Show",
+      "summary": "Summary",
+      "of": "Of",
+      "onlyRowsWhere": "Only rows where",
+      "addCondition": "Add condition",
+      "needLink": "Add a Link field to this table first.",
+      "bothSides": "(both sides)",
+      "targetReadOnly": "Linked to {table}",
+      "linkSingleCount": "{count} rows link to more than one row. Remove the extra links first."
+    },
+    "rollup": {
+      "count": "Count",
+      "count_filled": "Count filled",
+      "sum": "Sum",
+      "avg": "Average",
+      "min": "Min",
+      "max": "Max"
+    },
+    "links": {
+      "open": "Open {name}",
+      "more": "+{n}",
+      "search": "Search {table}",
+      "loadMore": "Load more",
+      "done": "Done",
+      "rateMissing": "rate missing",
+      "unknownCurrency": "(no currency)",
+      "computed": "Calculated from linked rows",
+      "conflictNote": "Changed by {name} at {time}.",
+      "deleteTitle": "Delete {n, plural, one {# row} other {# rows}}? Other tables use {n, plural, one {it} other {them}}.",
+      "deleteLinkedFrom": "«{row}» is linked from {table} › {field}: {names}",
+      "deleteAndMore": "and {n} more",
+      "deleteShownIn": "Shown in: {fields}",
+      "deleteNote": "The links will be removed from those rows and the change will appear in their History.",
+      "deleteAnyway": "Delete anyway",
+      "deleteMoreLinks": "and {n} more links",
+      "lookupTag": "lookup",
+      "rollupTag": "rollup",
+      "openTable": "Open table",
+      "add": "Add",
+      "remove": "Remove {name}",
+      "showAll": "Show all {n}",
+      "reorderHint": "Alt+↑ / Alt+↓ moves a row.",
+      "readOnly": "You can view this row but not edit it.",
+      "added": "added {names}",
+      "removed": "removed {names}",
+      "reordered": "changed the order",
+      "deletedRow": "(deleted)"
     }
   }
 }

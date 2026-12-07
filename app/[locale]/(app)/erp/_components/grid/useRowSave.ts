@@ -93,7 +93,7 @@ export function useRowSave({ schemaVersion, onRow, onSchemaChanged }: Opts) {
       else setErrors((e) => ({ ...e, [key]: 'unknown' }));
       return 'conflict';
     }
-    const reason = r.code === 'invalid' && r.reason && r.reason !== 'cell' && r.reason !== 'schema' ? r.reason : 'unknown';
+    const reason = r.code === 'invalid' && r.reason && r.reason !== 'cell' && r.reason !== 'schema' && r.reason !== 'busy' ? r.reason : 'unknown';
     setErrors((e) => ({ ...e, [key]: reason }));
     return 'error';
   }, [emit, mark, pendingFields, t]);
