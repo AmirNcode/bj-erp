@@ -52,3 +52,37 @@ describe('historyLine', () => {
     expect(historyLine(entry({ op: 'delete', field_id: null }), [], ctx).kind).toBe('delete');
   });
 });
+
+describe('historyLine link fields', () => {
+  const primary = field('n');
+  const link = field('l', { type: 'link', config: { target_table_id: 'T2', owner: true } });
+  const linked = { T2: { id: 'T2', module_id: 'm', name_fa: 'مشتری', name_en: 'Customers', retired: false, primary_field_id: 'n', fields: [primary] } };
+  const lctx = { ...ctx, linked };
+  const refs = {
+    a: { p: 'Acme', deleted: false }, b: { p: 'Beta', deleted: true }, c: { p: 'Core', deleted: false },
+  };
+  it('owner side diffs the arrays', () => {
+    const l = historyLine(entry({ field_id: 'l', old: ['a', 'b'] as never, new: ['a', 'c'] as never, refs }), [link], lctx);
+    expect(l.links).toEqual({
+      added: [{ label: 'Core', deleted: false }], removed: [{ label: 'Beta', deleted: true }], reordered: false,
+    });
+    expect(l).toMatchObject({ kind: 'update', from: '', to: '', retired: false });
+  });
+  it('detects a reorder', () => {
+    const l = historyLine(entry({ field_id: 'l', old: ['a', 'c'] as never, new: ['c', 'a'] as never, refs }), [link], lctx);
+    expect(l.links).toEqual({ added: [], removed: [], reordered: true });
+  });
+  it('null old means everything is added', () => {
+    const l = historyLine(entry({ field_id: 'l', old: null, new: ['a'] as never, refs }), [link], lctx);
+    expect(l.links?.added).toEqual([{ label: 'Acme', deleted: false }]);
+  });
+  it('reverse side takes the delta as given', () => {
+    const rev = field('l', { type: 'link', config: { target_table_id: 'T2', owner: false } });
+    const l = historyLine(entry({ field_id: 'l', old: null, new: { added: ['a'], removed: ['b'] }, refs }), [rev], lctx);
+    expect(l.links).toEqual({ added: [{ label: 'Acme', deleted: false }], removed: [{ label: 'Beta', deleted: true }], reordered: false });
+  });
+  it('an id without a refs entry reads as a dash', () => {
+    const l = historyLine(entry({ field_id: 'l', old: [] as never, new: ['zz'] as never, refs }), [link], lctx);
+    expect(l.links?.added).toEqual([{ label: '—', deleted: false }]);
+  });
+});

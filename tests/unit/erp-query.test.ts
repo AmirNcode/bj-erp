@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OPS_BY_TYPE, emptyPrefs, normaliseDigits, opNeedsValue, toQuery } from '@/lib/erp/query';
+import { OPS_BY_TYPE, emptyPrefs, filterable, normaliseDigits, opNeedsValue, sortable, toQuery } from '@/lib/erp/query';
 
 describe('OPS_BY_TYPE', () => {
   it('matches the SQL table', () => {
@@ -45,5 +45,18 @@ describe('toQuery', () => {
   it('carries sort and filter', () => {
     const p = { ...emptyPrefs(), sort: [{ field: 'a', dir: 'desc' as const }] };
     expect(toQuery(p, '', 1).sort).toEqual([{ field: 'a', dir: 'desc' }]);
+  });
+});
+
+describe('sortable / filterable', () => {
+  it('link, lookup and rollup are not sortable', () => {
+    for (const t of ['link', 'lookup', 'rollup'] as const) expect(sortable(t)).toBe(false);
+    expect(sortable('text')).toBe(true);
+  });
+  it('lookup and rollup are not filterable, link is', () => {
+    expect(filterable('lookup')).toBe(false);
+    expect(filterable('rollup')).toBe(false);
+    expect(filterable('link')).toBe(true);
+    expect(filterable('date')).toBe(true);
   });
 });

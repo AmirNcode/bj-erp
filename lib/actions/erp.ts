@@ -10,9 +10,9 @@ import { requireCaller } from '@/lib/auth/context';
 import { parseErpError } from '@/lib/erp/errors';
 import type { Json } from '@/lib/supabase/types';
 import type {
-  Access, AccessRow, CellValue, Cells, CurrencyInput, ErpBootstrap, ErpCurrency, ErpField, ErpModule, ErpResult,
-  ErpRow, ErpTable, ErpTableSummary, FieldConfig, FieldInput, FieldType, GridPrefs, HistoryEntry, ModuleInput,
-  Person, RowDetail, RowQuery, RowsPage, TableInput, TypeChangePreview,
+  Access, AccessRow, CellValue, CurrencyInput, ErpBootstrap, ErpCurrency, ErpField, ErpModule, ErpResult,
+  ErpRow, ErpTable, ErpTableSummary, FieldConfig, FieldInput, FieldType, GridPrefs, HistoryEntry, LinkDelta, LinkOption, ModuleInput,
+  Person, RowDetail, RowLinks, RowQuery, RowsPage, TableInput, TypeChangePreview,
 } from '@/lib/erp/types';
 
 type Rpc = { data: unknown; error: { message?: string; code?: string; details?: string | null } | null };
@@ -147,7 +147,8 @@ export async function retireCurrency(id: string, active: boolean): Promise<ErpRe
   return done(await c.supabase.rpc('app_erp_retire_currency', { p_id: id, p_active: active }));
 }
 
-export async function createRow(table: string, cells: Cells, id?: string): Promise<ErpResult<ErpRow>> {
+export async function createRow(
+  table: string, cells: Record<string, CellValue | LinkDelta>, id?: string): Promise<ErpResult<ErpRow>> {
   const c = await requireCaller();
   if (!c.ok) return denied;
   return done(await c.supabase.rpc('app_erp_create_row', {
@@ -155,9 +156,9 @@ export async function createRow(table: string, cells: Cells, id?: string): Promi
   }));
 }
 
-/** A `null` cell value clears it. */
+/** A `null` cell value clears it. A link key takes a full id list (owner side) or a `LinkDelta` (reverse side). */
 export async function saveRow(
-  id: string, baseVersion: number, schemaVersion: number, cells: Record<string, CellValue | null>
+  id: string, baseVersion: number, schemaVersion: number, cells: Record<string, CellValue | LinkDelta | null>
 ): Promise<ErpResult<ErpRow>> {
   const c = await requireCaller();
   if (!c.ok) return denied;
@@ -183,4 +184,23 @@ export async function saveGridPrefs(table: string, prefs: GridPrefs): Promise<Er
   const c = await requireCaller();
   if (!c.ok) return denied;
   return done(await c.supabase.rpc('app_erp_save_grid_prefs', { p_table: table, p: json(prefs) }));
+}
+
+/** Picker for a link field: `linkedOnly` lists the rows already linked to `row`. */
+export async function erpLinkOptions(
+  field: string, search: string, offset: number, row?: string, linkedOnly?: boolean
+): Promise<ErpResult<{ rows: LinkOption[]; more: boolean }>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_link_options', {
+    p_field: field, p_search: search, p_offset: offset, p_limit: linkedOnly ? 50 : 20,
+    p_row: row ?? null, p_linked_only: linkedOnly ?? false,
+  }));
+}
+
+/** What links to these rows, shown before a delete. */
+export async function erpRowLinks(ids: string[]): Promise<ErpResult<RowLinks>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_row_links', { p_ids: ids }));
 }

@@ -64,3 +64,24 @@ describe('typeTargets', () => {
   it('limits the primary field to text, number, date', () =>
     expect(typeTargets(f('text'), true)).toEqual(['number', 'date']));
 });
+
+describe('validateFieldForm link / lookup / rollup', () => {
+  const v = (input: Partial<FieldInput>) => validateFieldForm({ ...base, ...input }, fields);
+  it('link needs a target table', () => {
+    expect(v({ type: 'link', config: {} }).config).toBe('link_target');
+    expect(v({ type: 'link', config: { target_table_id: 'T2' } }).config).toBeUndefined();
+  });
+  it('lookup needs link and target field', () => {
+    expect(v({ type: 'lookup', config: { link_field_id: 'x' } }).config).toBe('bad_value');
+    expect(v({ type: 'lookup', config: { target_field_id: 'x' } }).config).toBe('bad_value');
+    expect(v({ type: 'lookup', config: { link_field_id: 'x', target_field_id: 'y' } }).config).toBeUndefined();
+  });
+  it('rollup rules', () => {
+    expect(v({ type: 'rollup', config: { fn: 'count' } }).config).toBe('bad_value');
+    expect(v({ type: 'rollup', config: { link_field_id: 'x' } }).config).toBe('bad_value');
+    expect(v({ type: 'rollup', config: { link_field_id: 'x', fn: 'sum' } }).config).toBe('bad_value');
+    expect(v({ type: 'rollup', config: { link_field_id: 'x', fn: 'count' } }).config).toBeUndefined();
+    expect(v({ type: 'rollup', config: { link_field_id: 'x', fn: 'sum', target_field_id: 'y', decimals: 5 } }).config).toBe('bad_value');
+    expect(v({ type: 'rollup', config: { link_field_id: 'x', fn: 'sum', target_field_id: 'y', decimals: 2 } }).config).toBeUndefined();
+  });
+});

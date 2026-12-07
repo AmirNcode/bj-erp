@@ -47,3 +47,9 @@ export function normaliseDigits(s: string): string {
     .replace(/[٬,]/g, '')
     .replace(/٫/g, '.');
 }
+
+/** Link, lookup and rollup values are computed: the database refuses them in `sort`. */
+export const sortable = (t: FieldType): boolean => t !== 'link' && t !== 'lookup' && t !== 'rollup';
+
+/** Lookup and rollup never filter; a link filters only with `empty`, `not_empty`, `any_of`. */
+export const filterable = (t: FieldType): boolean => t !== 'lookup' && t !== 'rollup';

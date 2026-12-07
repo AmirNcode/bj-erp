@@ -32,3 +32,10 @@ describe('parseErpError', () => {
     expect(parseErpError({ message: 'erp: invalid input', details: null })).toEqual({ code: 'invalid' });
   });
 });
+
+describe('busy conflict', () => {
+  it('parses a deadlock conflict', () => {
+    const e = parseErpError({ message: 'erp: conflict', code: 'PT409', details: JSON.stringify({ reason: 'busy', conflicts: [] }) });
+    expect(e).toEqual({ code: 'conflict', reason: 'busy', conflicts: [] });
+  });
+});

@@ -35,6 +35,16 @@ export function validateFieldForm(input: FieldInput, fields: ErpField[]): Errors
     const id = input.config?.currency_field_id;
     if (!id || !fields.some((f) => f.id === id && f.active && f.type === 'currency')) out.config = 'bad_value';
   }
+  if (input.type === 'link' && !input.config?.target_table_id) out.config = 'link_target';
+  if (input.type === 'lookup' && (!input.config?.link_field_id || !input.config?.target_field_id)) out.config = 'bad_value';
+  if (input.type === 'rollup') {
+    const c = input.config ?? {};
+    const d = c.decimals;
+    if (
+      !c.link_field_id || !c.fn || (c.fn !== 'count' && !c.target_field_id)
+      || (d !== undefined && (!Number.isInteger(d) || d < 0 || d > 4))
+    ) out.config = 'bad_value';
+  }
   if (input.type === 'single_select' || input.type === 'multi_select') {
     const options = input.config?.options ?? [];
     if (options.length > 500) out.config = 'too_many_options';
