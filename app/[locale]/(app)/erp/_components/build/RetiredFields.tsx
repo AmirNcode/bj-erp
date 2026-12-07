@@ -46,6 +46,7 @@ export function RetiredFields({ open, onOpenChange, ctx }: Props) {
                     <span className="min-w-0 truncate text-sm">
                       <span className="font-medium">{name}</span>
                       <span className="ms-2 text-muted-foreground">{t(`types.${f.type}`)}</span>
+                      {f.type === 'link' && <span className="ms-1 text-muted-foreground">{t('build.bothSides')}</span>}
                     </span>
                     <Button type="button" variant="outline" pending={busy === f.id} aria-label={t('build.restoreField', { name })}
                       onClick={() => restore(f.id)} className="max-md:h-11">

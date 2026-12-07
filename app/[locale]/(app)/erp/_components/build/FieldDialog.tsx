@@ -11,13 +11,16 @@ import { erpErrorText, validateFieldForm } from '@/lib/erp/fieldForm';
 import { fieldName } from '@/lib/erp/format';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { nativeSelectClass } from '@/lib/native-select';
-import type { ErpField, ErpReason, FieldConfig, FieldInput, FieldType, ListOption } from '@/lib/erp/types';
+import type { ErpField, ErpReason, FieldConfig, FieldInput, FieldType, ListOption, RollupFn, RowFilter } from '@/lib/erp/types';
 import { ModalContent } from '../ErpModal';
 import type { TableCtx } from '../grid/types';
 import { OptionsEditor } from './OptionsEditor';
+import { LinkConfig } from './LinkConfig';
+import { LookupConfig } from './LookupConfig';
+import { RollupConfig } from './RollupConfig';
 
 export const ALL_TYPES: FieldType[] = ['text', 'long_text', 'number', 'money', 'currency', 'date', 'single_select',
-  'multi_select', 'checkbox', 'person', 'auto_number'];
+  'multi_select', 'checkbox', 'person', 'link', 'lookup', 'rollup', 'auto_number'];
 
 const label = 'text-sm font-medium';
 const isList = (t: FieldType) => t === 'single_select' || t === 'multi_select';
@@ -110,6 +113,14 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
   const [currencyId, setCurrencyId] = useState(field?.config.currency_field_id ?? '');
   const [showRial, setShowRial] = useState(field?.config.show_rial ?? false);
   const [options, setOptions] = useState<ListOption[]>(field?.config.options ?? []);
+  const [targetTable, setTargetTable] = useState(field?.config.target_table_id ?? '');
+  const [multiple, setMultiple] = useState(field?.config.multiple ?? true);
+  const [linkFieldId, setLinkFieldId] = useState(field?.config.link_field_id ?? '');
+  const [targetFieldId, setTargetFieldId] = useState(field?.config.target_field_id ?? '');
+  const [fn, setFn] = useState<RollupFn | ''>(field?.config.fn ?? '');
+  const [condition, setCondition] = useState<RowFilter | undefined>(field?.config.condition);
+  const [rollDecimals, setRollDecimals] = useState(field?.config.decimals ?? 0);
+  const [multipleError, setMultipleError] = useState<string | null>(null);
   const [extra, setExtra] = useState<ErpField[]>([]);
   const [errs, setErrs] = useState<Partial<Record<'name_fa' | 'name_en' | 'type' | 'config', string>>>({});
   const [alert, setAlert] = useState<string | null>(null);
@@ -119,7 +130,19 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
   const fields = [...ctx.table.fields, ...extra.filter((x) => !ctx.table.fields.some((f) => f.id === x.id))];
   const hasAuto = ctx.table.fields.some((f) => f.active && f.type === 'auto_number');
 
+  const linkFields = ctx.table.fields.filter((f) => f.active && f.type === 'link');
+
   const config = (): FieldConfig | undefined => {
+    if (type === 'link') return edit ? { multiple } : { target_table_id: targetTable || undefined, multiple };
+    if (type === 'lookup') return { link_field_id: linkFieldId || undefined, target_field_id: targetFieldId || undefined };
+    if (type === 'rollup') {
+      return {
+        link_field_id: linkFieldId || undefined, fn: fn || undefined,
+        target_field_id: fn && fn !== 'count' ? targetFieldId || undefined : undefined,
+        condition: condition?.conds.length ? condition : undefined,
+        decimals: rollDecimals,
+      };
+    }
     if (type === 'number') return { decimals };
     if (type === 'money') return { decimals, currency_field_id: currencyId || undefined, show_rial: showRial };
     if (isList(type)) return { options };
@@ -135,6 +158,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
     setAlert(null);
+    setMultipleError(null);
     const input: FieldInput = {
       ...(field ? { id: field.id } : {}), table_id: ctx.table.id, ...(edit ? {} : { type }),
       name_fa: fa.trim(), name_en: en.trim() || null, config: config(),
@@ -156,6 +180,8 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     if (r.ok) return onClose();
     const text = erpErrorText(t, r);
     const reason = r.reason;
+    if (reason === 'link_single') return setMultipleError(text);
+    if (reason === 'in_use' || reason === 'link_target') return setErrs({ config: text });
     if (reason === 'name_required' || reason === 'name_taken' || reason === 'too_long') setErrs({ name_fa: text });
     else if (reason === 'auto_exists' || reason === 'use_change_type') setErrs({ type: text });
     else if (reason === 'bad_option' || reason === 'too_many_options' || reason === 'bad_currency' || reason === 'bad_value'
@@ -204,11 +230,29 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
               ))}
             </select>
             {hasAuto && <p className="text-sm text-muted-foreground">{t('build.autoExistsReason')}</p>}
+            {(type === 'link' || type === 'lookup' || type === 'rollup') && (
+              <p className="text-sm text-muted-foreground">{t(`build.${type}Hint`)}</p>
+            )}
             {err('type')}
           </>
         )}
       </div>
 
+      {type === 'link' && (
+        <LinkConfig id={id} hostId={ctx.table.id} edit={edit} target={targetTable} onTarget={setTargetTable} multiple={multiple}
+          onMultiple={setMultiple} error={errs.config} multipleError={multipleError} locale={ctx.locale}
+          hostName={fieldName(ctx.table, ctx.locale)} />
+      )}
+      {type === 'lookup' && (
+        <LookupConfig id={id} links={linkFields} linkId={linkFieldId} onLink={setLinkFieldId} targetId={targetFieldId}
+          onTarget={setTargetFieldId} locale={ctx.locale} error={errs.config} />
+      )}
+      {type === 'rollup' && (
+        <RollupConfig id={id} links={linkFields} linkId={linkFieldId} onLink={setLinkFieldId} fn={fn} onFn={setFn}
+          targetId={targetFieldId} onTarget={setTargetFieldId} decimals={rollDecimals} onDecimals={setRollDecimals}
+          condition={condition} onCondition={setCondition} locale={ctx.locale} currencies={ctx.currencies}
+          people={ctx.people} error={errs.config} />
+      )}
       {(type === 'number' || type === 'money') && <DecimalsSelect id={`${id}-dec`} value={decimals} onChange={setDecimals} />}
       {type === 'money' && (
         <>
@@ -226,7 +270,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
           <OptionsEditor value={options} onChange={setOptions} savedIds={savedIds} error={errs.config} errorId={`${id}-config-err`} />
         </div>
       )}
-      {type !== 'money' && !isList(type) && errs.config && err('config')}
+      {type !== 'money' && !isList(type) && type !== 'link' && type !== 'lookup' && type !== 'rollup' && errs.config && err('config')}
 
       {alert && <p role="alert" className="text-sm text-destructive">{alert}</p>}
       <DialogFooter>

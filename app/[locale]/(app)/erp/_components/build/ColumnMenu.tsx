@@ -5,6 +5,7 @@ import { DropdownMenu } from 'radix-ui';
 import { MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { fieldName } from '@/lib/erp/format';
+import { isComputed } from '@/lib/erp/links';
 import type { ErpField } from '@/lib/erp/types';
 import type { TableCtx } from '../grid/types';
 
@@ -39,7 +40,9 @@ export function ColumnMenu({ ctx, field, onAction }: { ctx: TableCtx; field: Erp
         <DropdownMenu.Portal>
           <DropdownMenu.Content align="start" sideOffset={4} className="z-50 min-w-52 rounded-lg border bg-popover p-1 font-normal text-popover-foreground">
             <DropdownMenu.Item className={menuItem} onSelect={() => onAction('edit')}>{t('editSettings')}</DropdownMenu.Item>
-            <DropdownMenu.Item className={menuItem} onSelect={() => onAction('change-type')}>{t('changeType')}</DropdownMenu.Item>
+            {!isComputed(field.type) && (
+              <DropdownMenu.Item className={menuItem} onSelect={() => onAction('change-type')}>{t('changeType')}</DropdownMenu.Item>
+            )}
             {canPrimary && <DropdownMenu.Item className={menuItem} onSelect={() => onAction('primary')}>{t('setPrimary')}</DropdownMenu.Item>}
             {!isPrimary && <DropdownMenu.Item className={menuItem} onSelect={() => onAction('hide')}>{t('hideField')}</DropdownMenu.Item>}
             <DropdownMenu.Separator className="my-1 h-px bg-border" />
