@@ -7,7 +7,7 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 
 - ◐ (a) Core: built (Tasks 0–12) + design review W1–W12 fixed 2026-12-02 (`docs/design-review/2026-12-02/report.md`) + owner feedback round 1 (column lines, start-side headers, drag / Alt+arrow column reorder, double-click header = field settings, View as on HTTP stacks) 2026-12-03; open: owner tests on `:3502`, then push / PR when the owner says.
 - ☐ Column drag not yet tried on a real phone / tablet (long-press, scroll blocking) or on Windows (Alt+← is the browser's Back; the grid cancels it, unverified).
-- ☐ Next sub-projects, one at a time through the Large pipeline: (b) Links / lookups / rollups / detail views → (g) Forms → (c) Formulas → (d) More views (kanban, calendar) → (e) Attachments + comments → (h) Sales rebuilt on the engine (old Sales removed at go-live).
+- ☐ Next sub-projects, one at a time through the Large pipeline: (b) Links / lookups / rollups / detail views (spec `docs/specs/2026-12-07-erp-links-design.md`, awaiting owner approval) → (g) Forms → (c) Formulas → (d) More views (kanban, calendar) → (e) Attachments + comments → (h) Sales rebuilt on the engine (old Sales removed at go-live).
 - ☐ Low priority, after the core: in-app notifications (banners + bell with a red count) and basic automations. No SMS for now.
 - ☐ Not covered by the e2e yet: builder UI (add field, change type, access dialog), `/erp/settings` editors, phone layout, View as.
 - ☐ Security review 2026-12-02, low: `erp_ops` replay is bound to the actor but not to the function / target, and `erp_ops.result` (row snapshots) is never purged — bind `fn` + target and add a retention job before go-live.

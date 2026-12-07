@@ -149,6 +149,54 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-12-07 — ERP (b) Links spec drafted (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code
+**Branch / HEAD at start:** feat/tables-engine @ 0a9fcc1 (worktree `../bj-tables`; another session's grid-width edits were already uncommitted here — not touched)
+**Trigger:** owner asked for a Lookup field type (e.g. customer name from Customers); agreed to build all of sub-project (b): link, lookup, rollup, linked-row view.
+
+**What changed**
+- New `docs/specs/2026-12-07-erp-links-design.md`. Owner decisions L1–L6 (Airtable model, "allow several rows" switch off by default, two-way links, values shown to anyone who can view the host table, lookups / rollups not sortable / filterable, full (b) scope). Agent calls C1–C11 for the owner to confirm: edge table `erp_links` (soft-deleted edges), versions + History bumped on the other side, computed-on-read values, delete removes links, no type changes, no self links, no lookup chains, picker by view, symmetric editing across sides, reverse side uncapped with `{added, removed}` log entries.
+- spec-builder-check ran; its 6 questions answered in the spec (C8–C11, retired-table rules, reverse-side order, "is me" refused in rollup conditions, pair-creation lock order) and a new §9 "Before (h): Sales private data".
+- `docs/TASKS.md` (b) line points at the spec.
+
+**Actions outside the repo**
+- none
+
+**Verification**
+- Not applicable (docs only).
+
+**State left behind**
+- Uncommitted. Spec awaits owner approval, then plan → plan-reviewer → task-implementers.
+
+**For the next agent**
+- L4 conflicts with the Sales price / private-customer rules once real Sales data moves ((h)); spec §9.
+
+## 2026-12-07 — ERP grid: column resizing removed, auto widths, full-width table (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code
+**Branch / HEAD at start:** feat/tables-engine @ 0a9fcc1 (worktree `../bj-tables`)
+**Trigger:** owner: remove column resizing; widths set automatically; table always the full page width.
+
+**What changed**
+- `app/[locale]/(app)/erp/_components/grid/Grid.tsx` — resize handle, live-drag state and `onWidth` prop gone; table is `width: 100%` + `table-layout: auto` (no `<colgroup>`), so columns size to content and fill the page; a wider table still scrolls in its box. Row-number column pinned to `rnWidth` (width + min-width) so the sticky primary column's `insetInlineStart` still matches. Headers `whitespace-nowrap` (no truncate). Cell values sit in `max-w-80 truncate` so one long value cannot blow up a column (editor and cell note are outside that wrapper).
+- `TableView.tsx` — `onWidth` call removed. `lib/erp/prefs.ts` — `width` change kind, `MIN_WIDTH`/`MAX_WIDTH` removed. `tests/unit/erp-prefs.test.ts` — width clamp test removed. `messages/{en,fa}.json` — `erp.grid.columnSize` removed. Comments in `ColumnMenu.tsx`, `useGridData.ts`.
+- Deliberately kept: `GridPrefs.widths` type and the SQL `widths` key/validation (migrations already applied; no new migration). Saved widths are now ignored by the UI.
+
+**Actions outside the repo**
+- `:3502` app container rebuilt (see Verification). Temporarily added a `zz-bj-tables` config to main's `.claude/launch.json` for a :3010 dev server; restored byte-for-byte after).
+
+**Verification**
+- `npx tsc --noEmit` clean; `npx eslint` on erp components/lib clean; `npx vitest run tests/unit/erp` 93/93 pass.
+- Browser: temporary `app/[locale]/zz-grid` page with fake rows (deleted after): table 810px = wrapper 810px, no horizontal overflow, 0 `.cursor-col-resize` elements, primary sticky offset 132px = number column; long note ellipsized; checked en + fa.
+- `:3502` rebuilt on owner's OK: `docker builder prune -f` then `.bj-deploy/erp-tables/stack.sh build` (no migrations) → health 200. Built client bundle contains the new `max-w-80` cell wrapper and no `cursor-col-resize`. Not clicked through signed in on :3502.
+
+**State left behind**
+- Uncommitted in `../bj-tables` (8 files). Not pushed.
+
+**For the next agent**
+- If width prefs are ever dropped from the DB too, it needs a new migration touching `app_erp_save_prefs` validation and `tests/sql/erp-core-query.sql` (lines ~543–563).
+
 ## 2026-12-07 — feat/tables-engine synced with main, both local stacks rebuilt, branch cleanup (Claude)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `main` @ 8116638 (+ worktree `../bj-tables`).
