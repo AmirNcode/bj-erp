@@ -78,6 +78,17 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-12-07 — feat/tables-engine synced with main, both local stacks rebuilt, branch cleanup (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `main` @ 8116638 (+ worktree `../bj-tables`).
+- Owner: bring the ERP redesign branch (Airtable-style tables engine, `feat/tables-engine`) up to date with main, push it (not to main), rebuild `:3502` from it and `:3501` from main, then delete old branches and worktrees.
+- `../bj-tables`: merged `origin/main` (10 commits, PR #45 absences/calendar; no migrations) → `af149c5`. Conflicts only in `docs/CHANGELOG.md` + `docs/AGENT-LOG.md`, both sides kept. `tsc` clean, eslint clean, Vitest 1874 passed / 5 skipped. Pushed: new remote branch `origin/feat/tables-engine` (first push; was local-only until now).
+- `:3502` (`.bj-deploy/erp-tables/stack.sh build`): health 200.
+- `:3501`: `scripts/local-stack.sh use main` + `deploy main-8116638`. First run failed: Docker VM disk full → `bj-approvals-finance-db-1` restart loop (`could not write lock file "postmaster.pid": No space left on device`). `docker builder prune -f` (3.6 GB) + `docker restart` on the DB (clean crash recovery) → redeploy 0 migrations, health 200, sms off, cron 0. Restarted `bj-erp-tables-erest-1` after (same DB container); `:3502` health 200.
+- Cleanup: removed worktrees `../bj-fields`, `../bj-fieldtable`, `../bj-security` (their folders kept `node_modules`/`.next`, deleted by hand); deleted local `feat/sales-fields-bulk`, `feat/sales-fields-table`, `fix/absences-feed-working-days`, `security/review-2026-12` and the first three on origin (all fully in main).
+- Owner then OK'd deleting the three branches with commits not in main: `feat/erp-sales-module` (+ origin; docs-only log commit `97d38f2`), `worktree-agent-a7b4241771dd09db8` (`fcbade1` wip, 31 files), `worktree-agent-ae612bed8c3c4f74b` (`ba41fa5` wip, 6 files). Deleted with `git branch -D` (+ origin delete). Left: `main`, `feat/tables-engine`.
+- This entry is uncommitted in the main checkout.
+
 ## 2026-12-03 — PR #45 merged and deployed (Claude)
 
 - After the calendar commit: Home card section icons became white on navy / teal square tags (like the calendar legend), commits on the branch, `:3501` redeployed each time (owner skipped checks for the icon change). Owner tested on `:3501` and asked to merge.
