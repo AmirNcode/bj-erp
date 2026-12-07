@@ -149,6 +149,28 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-12-07 — ERP (b) Links build: Tasks 0–6 done, 7–9 left (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + task-implementer subagents
+**Branch / HEAD at start:** feat/tables-engine @ 96aeacf
+**Trigger:** owner approved spec `docs/specs/2026-12-07-erp-links-design.md` (+ L7 delete warning, L4 = any ERP user sees everything) and said build the reviewed plan `docs/plans/2026-12-07-erp-links.md`.
+
+**What changed (commits)**
+- 135d705 other session's grid-width change (owner chose commit) · 16d4b8c Task 0 types/copy · 5c77295 Task 1 schema · 02169de Task 2 link writes · afd7fbe Task 3 computed reads · b22ae87 security fix migration `20261207120003_erp_link_touch_scope.sql` (save/create locked client-sent row ids before validation; now filtered to target table + company, > 1 000 ids refused) · a0d327d Task 4 helpers/actions · a1619dd Task 5 field builder · b800916 Task 6 grid cells + LinkPicker + delete warning dialog · schema.sql patches fde90c4, c6b8edd, 720f7d1.
+
+**Actions outside the repo**
+- Branch DB `erp` (bj-approvals-finance-db-1): migrations 20261207120000–120003 applied via `.bj-deploy/erp-tables/stack.sh migrate` (pre-dumps kept); `:3502` health 200. `docker builder prune -f` (disk 93 % → 80 %). `:3501` app containers were already down; left as is.
+
+**Verification**
+- SQL on clones: erp-core-* + erp-links-schema 135 / rows 111 / reads 147, all pass. Unit 1915 pass. tsc + lint clean. Task 5 dialogs never rendered in a browser; Task 6 zz-page check without login (picker results, save, delete warning with real links not exercised).
+
+**State left behind**
+- Usage limit hit. Task 7 (row panel stack, link fields in panel, history lines, wire `onOpenLinked` in `useTableExtensions.tsx` — chips do nothing until then) was started and stopped with no changes. Tasks 8 (seed + e2e) and 9 (whole-branch checks, signed-in browser pass on :3502, security review, web-design review, docs) not started. Nothing pushed.
+
+**For the next agent**
+- Implementer hand-off notes for Task 7 are in the Task 6 report summary: LinkPicker props, `rs.save(..., owner ? ids : {added, removed}, {link:true})`, `CellView.resolveComputed`, `DeleteRowsDialog {open, onOpenChange, ids, rowName, onConfirm}`, `LinkedTablesContext`. Task 5 has a circular import RollupConfig ↔ FieldDialog (`DecimalsSelect`); move it to its own file in review.
+- Zsh: never `D="docker exec …"; $D` (bit me once; used a function).
+
 ## 2026-12-07 — ERP (b) Links spec drafted (Claude)
 
 **Agent:** Claude Opus 5.5 via Claude Code
