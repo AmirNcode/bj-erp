@@ -10,7 +10,7 @@ import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Briefcase, ChevronLeft, ChevronRight, Palmtree } from 'lucide-react';
 import { toast } from 'sonner';
 import { approveRequest, rejectRequest } from '@/lib/actions/leave/approvals';
 import type { DecisionResult } from '@/lib/actions/leave/approvals';
@@ -51,6 +51,11 @@ function useLabels() {
   return {
     prevMonth: t('prevMonth'),
     nextMonth: t('nextMonth'),
+    legendLeave: t('legend.leave'),
+    legendErrand: t('legend.errand'),
+    legendDayOff: t('legend.dayOff'),
+    leaveCount: (n: string) => t('leaveCount', { n }),
+    errandCount: (n: string) => t('errandCount', { n }),
     offOn: t('offOn'),
     noOffThisDay: t('noOffThisDay'),
     returns: t('returns'),
@@ -306,9 +311,9 @@ export function CalendarView({
           { name_fa: entry.leave_type_name_fa, name_en: entry.leave_type_name_en },
           locale
         );
-  /** Errands have no type colour; the brand primary keeps them distinguishable. */
+  /** Errands have no type colour; they use the errand teal, as on the day's tag. */
   const entryColor = (entry: CalendarEntry) =>
-    entry.kind === 'errand' ? '#2E3C92' : entry.leave_type_color ?? '#64748b';
+    entry.kind === 'errand' ? 'var(--errand)' : entry.leave_type_color ?? '#64748b';
   const statusLabel = (entry: CalendarEntry) =>
     entry.status === 'approved' ? labels.statusApproved : labels.statusPending;
   /**
@@ -362,7 +367,15 @@ export function CalendarView({
             key={day.iso}
             type="button"
             aria-pressed={selectedDay?.iso === day.iso}
-            aria-label={day.ariaLabel}
+            aria-label={[
+              day.ariaLabel,
+              day.offDay && labels.legendDayOff,
+              day.leaveCount > 0 && labels.leaveCount(formatNumber(day.leaveCount, locale)),
+              day.errandCount > 0 && labels.errandCount(formatNumber(day.errandCount, locale)),
+            ]
+              .filter(Boolean)
+              .join(isFa ? '، ' : ', ')}
+            data-off-day={day.offDay ? 'true' : undefined}
             data-testid={`calendar-day-${day.iso}`}
             data-today={isToday ? 'true' : undefined}
             onClick={() => setSelectedIso(day.iso)}
@@ -370,23 +383,40 @@ export function CalendarView({
             className={cn(
               'relative min-h-14 min-w-0 rounded-lg border p-1 text-start transition-colors sm:min-h-24 sm:p-2',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-              day.inMonth
-                ? 'border-border bg-card text-card-foreground hover:border-primary/50'
-                : 'border-border/50 bg-muted/40 text-muted-foreground/60',
-              day.count > 0 && day.inMonth && 'border-primary/40 bg-primary/10 shadow-sm',
+              !day.inMonth
+                ? 'border-border/50 bg-muted/40 text-muted-foreground/60'
+                : day.offDay
+                  ? 'border-border bg-muted/70 text-card-foreground hover:border-primary/50'
+                  : day.count > 0
+                    ? 'border-primary/40 bg-primary/10 text-card-foreground hover:border-primary/50'
+                    : 'border-border bg-card text-card-foreground hover:border-primary/50',
               selectedDay?.iso === day.iso && 'ring-2 ring-primary ring-offset-2'
             )}
           >
+            <span className="flex flex-wrap items-start justify-between gap-0.5">
             <span className="text-11 font-semibold sm:text-xs">{day.dayLabel}</span>
             {day.count > 0 && (
-              <span
-                data-testid={`calendar-day-count-${day.iso}`}
-                className="absolute end-0.5 top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 py-0.5 text-10 font-semibold text-primary-foreground sm:end-1 sm:top-1 sm:min-w-5 sm:px-1.5 sm:text-10"
-              >
-                {formatNumber(day.count, locale)}
+              <span aria-hidden="true" className="flex flex-wrap justify-end gap-0.5 sm:gap-1">
+                {day.leaveCount > 0 && (
+                  <CountTag
+                    testId={`calendar-day-count-${day.iso}`}
+                    className="bg-primary text-primary-foreground"
+                    icon={<Palmtree />}
+                    value={formatNumber(day.leaveCount, locale)}
+                  />
+                )}
+                {day.errandCount > 0 && (
+                  <CountTag
+                    testId={`calendar-day-errands-${day.iso}`}
+                    className="bg-errand text-white"
+                    icon={<Briefcase />}
+                    value={formatNumber(day.errandCount, locale)}
+                  />
+                )}
               </span>
             )}
-            <span className="mt-2 flex min-w-0 flex-col gap-0.5 text-10 leading-tight sm:mt-4 sm:text-xs">
+            </span>
+            <span className="mt-1 flex min-w-0 flex-col gap-0.5 text-10 leading-tight sm:mt-2 sm:text-xs">
               {day.visibleNames.map((name) => (
                 <span key={name} className="truncate">
                   {name}
@@ -474,7 +504,8 @@ export function CalendarView({
 
   return (
     <div data-testid="calendar-view">
-      <div className="mb-4 flex items-center gap-1" data-testid="calendar-month-nav">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex items-center gap-1" data-testid="calendar-month-nav">
           {prevHref && (
             <Button asChild variant="ghost" size="icon" className="size-8">
               <Link href={prevHref} scroll={false} aria-label={labels.prevMonth} data-testid="calendar-prev-month">
@@ -493,8 +524,56 @@ export function CalendarView({
             </Button>
           )}
       </div>
+      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" data-testid="calendar-legend">
+        <li className="flex items-center gap-1.5">
+          <CountTag className="bg-primary text-primary-foreground" icon={<Palmtree />} />
+          {labels.legendLeave}
+        </li>
+        <li className="flex items-center gap-1.5">
+          <CountTag className="bg-errand text-white" icon={<Briefcase />} />
+          {labels.legendErrand}
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-4 rounded-sm border border-border bg-muted/70" />
+          {labels.legendDayOff}
+        </li>
+      </ul>
+      </div>
 
       {renderMonth()}
     </div>
+  );
+}
+
+/**
+ * A day's count tag: leave (navy) or work errand (teal), each with its own icon so
+ * the two never differ by colour alone. Without `value` it is the legend's swatch.
+ * Icons show from `sm` up; phone cells are too narrow for icon + number twice.
+ */
+function CountTag({
+  className,
+  icon,
+  value,
+  testId,
+}: {
+  className: string;
+  icon: React.ReactNode;
+  value?: string;
+  testId?: string;
+}) {
+  return (
+    <span
+      data-testid={testId}
+      aria-hidden={value === undefined ? 'true' : undefined}
+      className={cn(
+        'inline-flex min-w-4 items-center justify-center gap-0.5 rounded-sm px-1 py-0.5 text-10 font-semibold sm:min-w-5 sm:px-1.5',
+        '[&_svg]:size-3 [&_svg]:shrink-0',
+        value !== undefined && '[&_svg]:hidden sm:[&_svg]:block',
+        className
+      )}
+    >
+      {icon}
+      {value}
+    </span>
   );
 }

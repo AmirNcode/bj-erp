@@ -15,6 +15,9 @@ was deployed; semantic versioning starts at the first tag.
 - Builders move a column by dragging its header (on touch: press and hold, then drag) or with Alt + ← / → on its `…` button. "Move earlier / later" and the Column width items are gone from the menus; width changes by dragging the header's edge.
 - Double-click a header opens the field's settings (builders). "Rename and settings" stays in the `…` menu for phones and keyboards.
 - View as works on the plain-HTTP test stacks: the cookie is marked `Secure` only when the request came over HTTPS.
+### Approved absences in the next 30 days: leave on working days only — 2026-12-03
+- On Home and the Approved absences page, leave dates skip Fridays, the every-other-week day off and official holidays: a Wed–Fri leave with Thu and Fri off shows as Wed only, and leave on days off only is not listed. Work errands show as filed.
+- Calendar: Fridays, the every-other-week day off and official holidays are greyed out, and leave (approved or pending) is not shown on them, in the cell or in the day's list; work errands still are. Each day has two count tags, navy with a palm tree for leave and teal with a briefcase for work errands, explained by a legend beside the month arrows.
 
 ### ERP › Sales record fields import: files from another server — 2026-11-30
 - A Key that names no field here (e.g. a file exported from the test server) no longer fails the row: the row updates the field with the same name, or adds a new field.

@@ -14,6 +14,8 @@ import { requireCaller } from '@/lib/auth/context';
 import { dbErr, type DbErrorResult } from '@/lib/errors/db-error';
 import { isValidIsoDate } from '@/lib/leave/settings-validation';
 import type { Database } from '@/lib/supabase/types';
+import { getWorkSettings } from '@/lib/actions/leave/reference';
+import { trimLeaveToWorkingDays } from '@/lib/absences/upcoming';
 
 export type Absence = {
   id: string;
@@ -66,17 +68,25 @@ export async function getApprovedAbsences(
 /**
  * Approved absences that overlap [from, to] — the 30-day look-ahead (Home card,
  * admin's Absences page), so HR can enter leave into the attendance
- * (fingerprint) system. Ordered by start date, then as on the day board.
+ * (fingerprint) system. Leave is trimmed to working days (weekends, the
+ * every-other-week day off and holidays left out). Ordered by start date, then as
+ * on the day board.
  */
 export async function getUpcomingAbsences(
   from: string,
   to: string
 ): Promise<{ ok: true; absences: Absence[] } | DbErrorResult> {
   if (!isValidIsoDate(from) || !isValidIsoDate(to)) return dbErr('invalid date');
-  const r = await watchedAbsences(from, to);
-  return r.ok
-    ? { ok: true, absences: r.absences.sort((a, b) => a.startDate.localeCompare(b.startDate) || byDayThenTime(a, b)) }
-    : r;
+  const [r, ws] = await Promise.all([watchedAbsences(from, to), getWorkSettings()]);
+  if (!r.ok) return r;
+  if (!ws.ok) return ws;
+  // Leave shows working days only (HR, 2026-12-03); errands stay as filed.
+  return {
+    ok: true,
+    absences: trimLeaveToWorkingDays(r.absences, ws.settings, { from, to }).sort(
+      (a, b) => a.startDate.localeCompare(b.startDate) || byDayThenTime(a, b)
+    ),
+  };
 }
 
 // Overlap with [from, to], so an absence already under way on `from` is listed too.

@@ -43,6 +43,7 @@
   --success-foreground: oklch(0.9624 0.0434 156.74); /* bg #DCFCE7 */
   --warning: oklch(0.5553 0.1455 49.00);        /* #B45309 */
   --warning-foreground: oklch(0.9619 0.0580 95.62);  /* bg #FEF3C7 */
+  --errand: #0F766E;                            /* teal: work errand tags on the calendar (white text 5.5:1) */
 }
 
 /*
@@ -131,6 +132,7 @@ html {
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
+  --color-errand: var(--errand);
   --color-warning-foreground: var(--warning-foreground);
 
   --font-sans: var(--font-rubik), var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;

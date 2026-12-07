@@ -159,6 +159,24 @@ Copy this block verbatim and fill it in.
 - Open for owner: phone + Row as full-width button (DESIGN.md) not floating (spec §8); auto-number fields never change type (spec §7.4 allowed → text).
 - Nothing built, no migration, no DB touched, nothing committed or pushed.
 
+## 2026-12-03 — PR #45 merged and deployed (Claude)
+
+- After the calendar commit: Home card section icons became white on navy / teal square tags (like the calendar legend), commits on the branch, `:3501` redeployed each time (owner skipped checks for the icon change). Owner tested on `:3501` and asked to merge.
+- `gh pr merge 45 --merge` → `ee01020`; Deploy Liara run 47148701798 green (build + deploy); `https://bjeng.app/api/health` 200. Branch `fix/absences-feed-working-days` kept; `:3501` still runs it (same code as main).
+
+## 2026-12-03 — Approved-absences look-ahead: leave shows working days only (Claude)
+
+**Agent:** Claude Opus 5.5 · **Branch:** `main` @ 85774bb (uncommitted).
+- HR feedback: the 30-day "Approved absences" card (Home + Manage › Approved absences page, same `getUpcomingAbsences`) listed leave days on Friday and the every-other-week Thursday. Owner: leave only, errands stay as filed (they may span weekends); calendar unchanged.
+- `lib/absences/upcoming.ts` `trimLeaveToWorkingDays`: start moves forward / end back past weekends (incl. biweekly) and holidays via `isWorkingDate`; leave with no working day dropped; days off mid-range stay inside "from – to" (owner chose this over splitting). `lib/actions/absences.ts` `getUpcomingAbsences` loads `getWorkSettings()` and applies it. Hint copy `absences.upcomingHint` fa+en: "Leave shows working days only."
+- Owner's Q3 (block a leave request that falls only on days off) already exists: DB raises `requested days must be greater than 0 …` → `zeroDays` message. No change.
+- Verification: `tests/unit/upcoming-absences.test.ts` +5 cases; full Vitest 1771 passed; `tsc` clean apart from stale `.next/types` errors (same 8 on main); eslint clean. Not checked in the browser.
+- Wrap-up: branch `fix/absences-feed-working-days`, PR #45. pr-reviewer fix `7f2f3fa`: leave whose trimmed working days all fall outside the window (e.g. Tue–Thu with Thu off, seen on Thu) is dropped too (`trimLeaveToWorkingDays(…, window)`); 1772 unit tests pass.
+- `:3501`: `scripts/local-stack.sh deploy absences-working-days` (0 migrations). Health stayed 000 because `bj-approvals-finance-gateway-1` had exited (code 0) ~22 h earlier; `docker start` on it → health 200. Not merged.
+- Owner tested the card on `:3501`, then asked for the calendar too (all recommended answers: holidays count, day list hides leave on off days, pending leave too, own grey, same PR). `lib/leave/calendarMonth.ts`: `offDay` (in-month, `!isWorkingDate`), leave filtered out on off days (errands kept), `leaveCount` / `errandCount`. `CalendarView.tsx`: off days `bg-muted/70`; two square count tags (leave navy `bg-primary` + Palmtree, errand teal `bg-errand` + Briefcase, icons from `sm`), in one row with the day number; legend (Leave / Work errand / Day off) opposite the month nav; aria-label lists day off + per-kind counts; errand dot in the day list now teal. New token `--errand` `#0F766E` (`globals.css`, DESIGN.md). Copy `calendar.legend.*`, `calendar.leaveCount` / `errandCount` fa+en.
+- `tests/unit/calendarMonth.test.ts`: Friday test now expects no leave; +2 cases (off days incl. biweekly + holiday; per-kind counts, pending hidden, errands kept). `tests/e2e/calendar.spec.ts` used today's count tag; now the first day with a leave tag (today may be a day off). E2E not run.
+- Visual check: temporary `app/[locale]/zz-cal` page with fake data on `bj-dev` (:3000), en + fa + 375px phone (two tags stack on phone cells); page deleted, `.next/dev/types` removed. Unit 1774 passed, tsc / eslint clean. `:3501` deploy `calendar-days-off` (health 200; builder cache pruned at 88 % disk).
+
 ## 2026-11-30 — PR #44 merged and deployed (Claude)
 
 - pr-reviewer: one minor fix `d8a3aa7` (inactive confirm stays up while saving so Yes / No spin). `:3501` deployed from the main checkout on `fix/sales-fields-import-keys` @ d8a3aa7 (label `fields-import-keys`, 0 migrations, health 200); `local-stack.sh` now points at `/Users/amir/Workspace/bj`.
