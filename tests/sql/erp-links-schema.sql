@@ -459,17 +459,17 @@ select pg_temp.expect('rollup_config: condition with a wrong value shape (checke
   pg_temp.sfr('admin','T1','rollup','c9',jsonb_build_object('link_field_id',pg_temp.fx('f_cust'),'fn','count',
     'condition',jsonb_build_object('mode','and','conds',jsonb_build_array(jsonb_build_object('field',pg_temp.fx('f_score'),'op','eq','value','x'))))),'bad_query');
 
--- ================================================================ query_refuses_new_types (until the reads task)
-select pg_temp.expect('query_refuses_new_types: sort on a link field',
+-- ================================================================ query_refuses_new_types (Task 3: grid prefs drop these entries instead of failing; the query refusals are in erp-links-reads.sql)
+select pg_temp.expect('prefs_drop_new_types: sort on a link field',
   pg_temp.det('admin',format('select public.app_erp_save_grid_prefs(%L,%L::jsonb)',pg_temp.fx('T1'),
-    jsonb_build_object('sort',jsonb_build_array(jsonb_build_object('field',pg_temp.fx('f_cust'),'dir','asc')))::text))->>'reason','bad_query');
-select pg_temp.expect('query_refuses_new_types: sort on a lookup field',
+    jsonb_build_object('sort',jsonb_build_array(jsonb_build_object('field',pg_temp.fx('f_cust'),'dir','asc')))::text))->>'ok','true');
+select pg_temp.expect('prefs_drop_new_types: sort on a lookup field',
   pg_temp.det('admin',format('select public.app_erp_save_grid_prefs(%L,%L::jsonb)',pg_temp.fx('T1'),
-    jsonb_build_object('sort',jsonb_build_array(jsonb_build_object('field',pg_temp.fx('lu_city'),'dir','asc')))::text))->>'reason','bad_query');
-select pg_temp.expect('query_refuses_new_types: filter on a rollup field',
+    jsonb_build_object('sort',jsonb_build_array(jsonb_build_object('field',pg_temp.fx('lu_city'),'dir','asc')))::text))->>'ok','true');
+select pg_temp.expect('prefs_drop_new_types: filter on a rollup field',
   pg_temp.det('admin',format('select public.app_erp_save_grid_prefs(%L,%L::jsonb)',pg_temp.fx('T1'),
     jsonb_build_object('filter',jsonb_build_object('mode','and','conds',jsonb_build_array(
-      jsonb_build_object('field',pg_temp.fx('ru_cnt'),'op','empty'))))::text))->>'reason','bad_query');
+      jsonb_build_object('field',pg_temp.fx('ru_cnt'),'op','empty'))))::text))->>'ok','true');
 
 -- ================================================================ notes pair, lookups and rollups for the in-use rules
 select pg_temp.mkx('f_note','T1','link','Note',jsonb_build_object('target_table_id',pg_temp.fx('T5')));

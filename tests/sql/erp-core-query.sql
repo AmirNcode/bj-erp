@@ -452,7 +452,8 @@ select pg_temp.expect('paging: deleted rows excluded',(select count(*)::text fro
 select pg_temp.expect('row: u_view reads row 1',pg_temp.as_json('u_view',format('select public.app_erp_row(%L)',pg_temp.fx('row_1')))->'row'->>'auto_no','1');
 select pg_temp.expect('row: carries people',
   pg_temp.as_json('u_view',format('select public.app_erp_row(%L)',pg_temp.fx('row_1')))->'people'->(pg_temp.fx('u_view')::text)->>'active','true');
-select pg_temp.expect('row: no access, forbidden',pg_temp.as_scalar('u_view',format('select public.app_erp_row(%L)::text',pg_temp.fx('row_t2'))),'ERROR 42501 erp: forbidden');
+select pg_temp.expect('row: any ERP reader reads it',pg_temp.as_json('u_view',format('select public.app_erp_row(%L)',pg_temp.fx('row_t2')))->>'can_edit','false');
+select pg_temp.expect('row: test account forbidden',pg_temp.as_scalar('u_test',format('select public.app_erp_row(%L)::text',pg_temp.fx('row_t2'))),'ERROR 42501 erp: forbidden');
 select pg_temp.expect('row: unknown id, not found',
   pg_temp.as_scalar('u_view','select public.app_erp_row(''00000000-0000-0000-0000-00000000dead'')::text'),'ERROR P0002 erp: not found');
 
@@ -528,8 +529,8 @@ select pg_temp.expect('history: limit 1',
   jsonb_array_length(pg_temp.as_json('u_view',format('select public.app_erp_row_history(%L,null,1)',pg_temp.fx('row_h'))))::text,'1');
 select pg_temp.expect('history: other rows are not mixed in',
   (select count(*)::text from hs,jsonb_array_elements(j) e),(select count(*)::text from public.erp_changes where row_id=pg_temp.fx('row_h')));
-select pg_temp.expect('history: no access, forbidden',
-  pg_temp.as_scalar('u_edit',format('select public.app_erp_row_history(%L)::text',pg_temp.fx('row_t2'))),'ERROR 42501 erp: forbidden');
+select pg_temp.expect('history: any ERP reader reads it',
+  jsonb_typeof(pg_temp.as_json('u_edit',format('select public.app_erp_row_history(%L)',pg_temp.fx('row_t2')))),'array');
 select pg_temp.as_scalar('u_edit',format('select public.app_erp_delete_rows(array[%L]::uuid[])::text',pg_temp.fx('row_h')));
 select pg_temp.expect('history: deleted row, u_view not found',
   pg_temp.as_scalar('u_view',format('select public.app_erp_row_history(%L)::text',pg_temp.fx('row_h'))),'ERROR P0002 erp: not found');
