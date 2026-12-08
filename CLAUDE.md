@@ -260,6 +260,9 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
 - **Screenshots / e2e in a set locale:** an unprefixed URL follows the `bj-locale` cookie, then the token's `app_locale`; `/fa/...` redirects to the unprefixed path. To force Farsi for an admin whose language is English, set cookie `bj-locale=fa`.
 - **ERP links (FR-102 b) live in `erp_links` (edge `field_id` = the owner-side field), never in `erp_rows.cells`;** link / lookup / rollup values are computed on read (`private.erp_computed`, set-based per page). Reverse-side saves send `{added, removed}` (the reverse cell carries only 50 rows); a full list there replaces every edge.
 - **ERP linked data is open to every ERP reader for now (links spec L4):** `app_erp_row`, its History, link options and lookups ignore per-table access. Settle (per-field hiding) before Sales data moves onto the engine.
+- **ERP forms (FR-102 g): per-table access is view < form < edit; grid writes need edit, form holders write only through `app_erp_submit_form`.** It sets the transaction setting `erp.form_id`, which stamps `erp_changes.form_id`; set it nowhere else. Form holders pick only rows they created or are assigned to (`private.erp_row_mine`), never delete, and never change assignment fields.
+- **ERP person cells are a string (single) or an array of 1–50 ids (`multiple`):** every reader (filters, format, history, `private.erp_is_assigned`) handles both shapes; "Counts as assignment" person fields define assignment.
+- **Patching `schema.sql` on the ERP branch:** diff `pg_dump -s -O` of db `erp` before / after the migration (the before dump = `pg_restore -s -O` of the `stack.sh migrate` pre-dump) and `patch` only those hunks; dumps with owners don't apply.
 - More: `docs/MEMORY.md`.
 
 ## Working agreements

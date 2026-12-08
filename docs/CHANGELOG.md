@@ -9,6 +9,13 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP tables engine (FR-102) — (g) Forms — 2026-12-08, branch `feat/tables-engine`
+
+- Admins build **forms** on a table (Table menu › Forms…): pick fields, order them, add headings, help text and required fields. Add forms create a row; update forms change a row.
+- New table access level **Forms**: people add and change rows only through the table's forms; editors keep editing in the grid.
+- Update forms list only the rows the person added or is assigned to. Person fields can **allow several people** and can **count as assignment**.
+- Forms work on phones, open from the ERP home page or the row panel ("Update with form"), and every change made through one shows "via form …" in History.
+
 ### ERP tables engine (FR-102) — (b) Links, lookups, rollups — 2026-12-07, branch `feat/tables-engine`
 
 - New field types **Link** (with an automatic reverse field), **Lookup** and **Rollup** (count, sum, average, min, max; optional condition; money per currency + Rial).

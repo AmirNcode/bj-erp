@@ -955,6 +955,27 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
 - Lookup / rollup / link fields have no type changes; a field read by an active lookup / rollup /
   condition cannot be retired or change type (`in_use`).
 
+## FR-102 (g) ERP forms (2026-12-08, migrations `20261207130000`–`130002`, branch only)
+
+- **Person fields:** config `{multiple, assign}` (default false). Cell = profile id string, or (multiple)
+  an array of 1–50 distinct ids. Switching `multiple` rewrites every cell (version + 1, log entry);
+  off is refused while a cell holds 2+ people (`person_single`) or a rollup condition uses `all_of`.
+  Saving keeps people already in the cell even when they turned inactive (`erp_cell(field, value, old)`).
+- **Assignment:** a row's assignees = people in its active person fields with `assign = true`
+  (`private.erp_is_assigned`); `private.erp_row_mine` = created by or assigned.
+- **`erp_table_access.level`** adds `form` (view < form < edit). **`erp_changes`**: entity `form`,
+  new nullable `form_id` (stamped by `private.erp_log` from the transaction setting `erp.form_id`).
+- **`erp_forms`** (id, company_id, table_id, kind `create`|`update`, name_fa / en, intro_fa / en,
+  items jsonb, version, position, active, created_* / updated_*). Items: `{t:'field', field_id, label_*,
+  help_*, required}` or `{t:'heading', id, text_*}`; ≤ 200 items, ≤ 50 forms per table. Version bumps
+  on every save except a position-only reorder. Function-only, no client grants.
+- **Writes:** `app_erp_save_form`, `app_erp_retire_form` (admin); `app_erp_submit_form` (`form` level):
+  checks the form version, keys (form's input fields only; assignment fields need `edit`), row rights
+  (update: `edit` or `erp_row_mine`), runs the shared row-write bodies (`private.erp_row_create` /
+  `erp_row_save`), then the required check on the resulting row (`required`, ids in `names`).
+- **Reads:** `app_erp_forms`, `app_erp_form`, `app_erp_form_rows` (update picker), `app_erp_my_rows`
+  (backend for a later "assigned to me" screen); bootstrap adds `forms`; history entries add `form`.
+
 ## FR-94 ERP › Sales module (2026-11-16, not deployed)
 
 Module-owned tables; all have RLS on and **no client policy or grant** (function-only, like

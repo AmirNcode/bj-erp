@@ -904,7 +904,7 @@ Finance's `finance_forms` is read-only, shown as Yes/No and dependent on `financ
 ## ERP tables engine (FR-102, 2026-12-01, branch only)
 
 - Catalog key **`erp`** (shape R, read only): opens the ERP section. 41 catalog keys.
-- Per table: `erp_table_access` gives a role **view** or **edit**. `private.erp_can(table, level)`:
+- Per table: `erp_table_access` gives a role **view**, **form** (FR-102 g) or **edit**. `private.erp_can(table, level)`:
   admin → yes (builder); test accounts → no; table / module retired → no for non-builders; else `erp`
   read and an access row for one of the caller's roles. Builder = `private.erp_can_build()` = admin.
 - Bootstrap / people readers need `erp` read and not a test account (`private.erp_reader()`).
@@ -917,6 +917,12 @@ Finance's `finance_forms` is read-only, shown as Yes/No and dependent on `financ
   per-table access rows say. Saving still needs `edit` on the table of the field being saved; a save
   also changes the reverse field on rows of the other table. Must be tightened (per-field hiding)
   before Sales data moves onto the engine.
+- **Forms (FR-102 g):** per-table level **form** between view and edit (`erp_can(table,'form')`).
+  `form` holders read like view and write **only** through `app_erp_submit_form`: only the form's input
+  fields, never assignment fields (editors assign), never deletes; update forms only on rows they
+  created or are assigned to (`private.erp_row_mine`; `edit` holders and the admin: any row). Grid
+  writes keep needing `edit`. Building forms = admin. Row-level read limits come later (reads stay
+  open per the interim rule above).
 
 ## ERP › Sales (FR-94, 2026-11-16, not deployed)
 

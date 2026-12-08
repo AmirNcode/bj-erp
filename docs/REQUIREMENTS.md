@@ -436,6 +436,15 @@ Validation/release status stays in `docs/TASKS.md`.
   filtered yet. Clicking a linked row opens it over the current panel (Back returns). Deleting rows
   that other tables link to first lists those links and asks to confirm. For now every ERP user sees
   all linked data (spec `docs/specs/2026-12-07-erp-links-design.md` L4; to settle before Sales moves).
+- **FR-102 (g)** ◐ **ERP tables engine — forms.** An admin builds **forms** on a table: an **add**
+  form creates a row, an **update** form changes a row the person picks. A form lists chosen fields in
+  order, with section headings, label and help text overrides, **required** fields (checked in the
+  database) and read-only lookups / rollups / auto-number. A new per-table level **Forms** (view <
+  forms < edit) lets people add and change rows **only through forms**; editors keep the grid. Update
+  forms list only rows the person added or is **assigned** to (person fields marked "Counts as
+  assignment"; only editors set them). Person fields can hold **several people**. History shows each
+  change made through a form ("via form …"). Signed-in company users only, no public links. Spec
+  `docs/specs/2026-12-07-erp-forms-design.md`; row-level visibility and an "assigned to me" screen later.
 - **FR-100** ☐ **ERP › Sales record fields: table editing + Excel import / export.** Settings ›
   **Fields** lists every record field: 36 built-in (read-only) and the company's own. **Edit** turns
   the table into edit mode: Farsi / English name, type (fixed once any record, deleted included, holds

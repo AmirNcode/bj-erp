@@ -5,6 +5,30 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-08 — ERP tables engine: (g) Forms built (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + Sonnet task-implementers (Tasks 0–8) · **Branch / HEAD at start:** `feat/tables-engine` @ 59a3f08 (worktree `../bj-tables`)
+**Trigger:** owner: phase (g) Forms through the Large pipeline (brainstorm → spec → spec-builder-check → plan → plan-reviewer → build → /wrap-up, no merge).
+
+**Decisions (owner, 2026-12-07)** F1 signed-in only · F2 new per-table level `form` (view < form < edit) · F3 grid editing stays for edit holders · F4 forms create or update · F5 update forms list rows the person created or is assigned to · F6 person fields "Counts as assignment" · F7 person "Allow several people" · F8 assigned-records UI deferred (backend `app_erp_my_rows` only) · F10 assignment fields read-only on forms for form holders · F11 form holders cannot delete. Agent calls G1–G14 in the spec (`docs/specs/2026-12-07-erp-forms-design.md`).
+
+**What changed** (plan `docs/plans/2026-12-07-erp-forms.md`, one commit per task)
+- Task 0 types + copy · Task 1 migration `20261207130000_erp_person_multi` (person multiple, `erp_cell` 3-arg, `private.erp_is_assigned`) · Task 2 `…130001_erp_forms_schema` (`erp_forms`, level `form`, `erp_changes.form_id`, save / retire / list / load) · Task 3 `…130002_erp_forms_submit` (row create / save split, `app_erp_submit_form`, `app_erp_form_rows`, `app_erp_my_rows`, history `form`) · Task 4 actions + `lib/erp/forms.ts` · Task 5 grid person multi, four access levels · Task 6 forms list + builder · Task 7 fill page, Home forms group, row panel "Update with form", History "via form" · Task 8 demo seed (two forms on Records) + `tests/e2e/erp-forms.spec.ts`, aria-invalid on list / person editors.
+- Lead (Task 9): `FormFill` loads the row once per row id (it reloaded when its `initial` prop object changed, which wiped a picked value — seen once as an e2e flake); docs REQUIREMENTS / DATA_MODEL / PERMISSIONS / CHANGELOG / TASKS, CLAUDE.md gotchas.
+
+**Actions outside the repo**
+- db `erp`: migrations g1 / g2 / g3 applied with `stack.sh migrate` (pre-dumps kept by the script). Demo seed run twice (In charge field, two forms). e2e runs left their own throwaway rows / forms retired.
+- Docker VM disk filled during Task 8 (db container crash-looped); `docker builder prune -f` fixed it (84 % after). `:3502` rebuilt by Task 8 and again by the lead with the FormFill fix.
+- Dry-run clones (`erpg*`) made and dropped.
+
+**Verification**
+- SQL on a fresh clone with every ERP migration: erp-person-multi 95, erp-forms-schema 110, erp-forms-submit 85, erp-core (query 212, rows 142, schema 190, type-change 128), erp-links (reads 147, rows 111, schema 135), every sales*.sql, request-edit 148 — all pass.
+- `npx tsc --noEmit` clean, `npm run lint` clean, unit 1935 passed / 5 skipped. `tests/e2e/erp-forms.spec.ts` on `:3502` after the rebuild with the FormFill fix: PASS (16.9 s). `:3502` health 200, VM disk 65 % after prune.
+- Not checked: a signed-in browser pass by eye; `npm run cleanup:e2e` cannot sign in on `:3502` (the specs clean up themselves). The background security review of one commit did not run (API 429).
+
+**State left behind**
+- Committed on `feat/tables-engine`; push only on the owner's word. No PR, nothing on Liara. Next: owner tests Forms + Links on `:3502`, then (c) Formulas.
+
 ## 2026-12-03 — ERP tables engine: owner feedback round 1 (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code (lead, no subagents) · **Branch / HEAD at start:** `feat/tables-engine` @ f906535 (worktree `../bj-tables`)

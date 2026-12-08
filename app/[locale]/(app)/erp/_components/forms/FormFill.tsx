@@ -59,16 +59,19 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     setPeople(d.people);
   }, []);
 
+  // Load the row once per row id. `initial` is read through a ref: a new props object (router refresh)
+  // must not reload the row and wipe what the person already picked.
+  const initialRef = useRef(initial);
   useEffect(() => {
     if (!isUpdate || !rowId) return;
     let live = true;
     void erpRow(rowId).then((r) => {
       if (!live) return;
-      if (r.ok) { applyRow(r.data, initial); setRowState('ready'); }
+      if (r.ok) { applyRow(r.data, initialRef.current); setRowState('ready'); }
       else setRowState(r.code === 'not_found' ? 'missing' : 'failed');
     });
     return () => { live = false; };
-  }, [isUpdate, rowId, initial, applyRow]);
+  }, [isUpdate, rowId, applyRow]);
 
   const focusFirstError = () => {
     requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
