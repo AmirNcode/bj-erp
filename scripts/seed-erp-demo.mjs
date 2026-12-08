@@ -183,6 +183,14 @@ const TABLES = {
       { key: 'in-charge', type: 'person', fa: 'مسئولان پیگیری', en: 'In charge', config: { multiple: true, assign: true } },
     ],
   },
+  items: {
+    fa: 'اقلام پیشنهاد', en: 'Sales items',
+    fields: [
+      { key: 'qty', type: 'number', fa: 'تعداد', en: 'Qty', config: { decimals: 0 } },
+      { key: 'currency', type: 'currency', fa: 'ارز', en: 'Currency' },
+      { key: 'price', type: 'money', fa: 'قیمت واحد', en: 'Unit price', config: { decimals: 2, show_rial: true, currencyKey: 'currency' } },
+    ],
+  },
 };
 
 const info = {}; // table key -> { id, primary, f: { key -> field id } }
@@ -339,6 +347,50 @@ await ensureField('customers', L.won, { type: 'rollup', name_fa: 'جمع سوا�
       created++;
     }
     if (offset + 100 >= page.total) break;
+  }
+}
+
+// ---- formulas (FR-102 c) ------------------------------------------------------------------------------
+{
+  const I = info.items.f;
+  const F = {
+    items: uid('field', 'records:items'), itemsRev: uid('field', 'items:records'),
+    line: uid('field', 'items:line-total'), bid: uid('field', 'records:bid-total'),
+    days: uid('field', 'records:days-left'), workdays: uid('field', 'records:workdays-left'),
+  };
+  await ensureField('records', F.items, { reverse_id: F.itemsRev, type: 'link', name_fa: 'اقلام', name_en: 'Items',
+    config: { target_table_id: info.items.id, multiple: true } });
+  await ensureField('items', F.line, { type: 'formula', name_fa: 'جمع ردیف', name_en: 'Line total',
+    config: { ast: { op: '*', a: { f: I.qty }, b: { f: I.price } }, decimals: 2, show_rial: true } });
+  await ensureField('records', F.bid, { type: 'rollup', name_fa: 'جمع پیشنهاد', name_en: 'Bid total',
+    config: { link_field_id: F.items, fn: 'sum', target_field_id: F.line } });
+  await ensureField('records', F.days, { type: 'formula', name_fa: 'روزهای مانده', name_en: 'Days left',
+    config: { ast: { fn: 'DAYS', args: [{ f: info.records.f.deadline }] } } });
+  await ensureField('records', F.workdays, { type: 'formula', name_fa: 'روزهای کاری مانده', name_en: 'Working days left',
+    config: { ast: { fn: 'WORKDAYS', args: [{ f: info.records.f.deadline }] } } });
+
+  const ITEMS = [
+    { qty: 4, cur: 'eur-free', price: 125.5 }, { qty: 10, cur: 'eur-free', price: 32.25 },
+    { qty: 2, cur: 'irr', price: 48_000_000 }, { qty: 6, cur: 'eur-free', price: 910 },
+  ];
+  await seedRows('items', ITEMS.length, (i, _r, f) => ({
+    [info.items.primary]: `Item ${i + 1}`,
+    [f.qty]: ITEMS[i].qty,
+    [f.currency]: { c: cur[ITEMS[i].cur], r: null },
+    [f.price]: ITEMS[i].price,
+  }));
+
+  // items 0-1 on the first record, 2-3 on the second
+  const rt = await rpc('app_erp_table', { p_table: info.records.id });
+  const itemId = (i) => uid('row', `items:${i}`);
+  const WANT = [[uid('row', 'records:0'), [itemId(0), itemId(1)]], [uid('row', 'records:1'), [itemId(2), itemId(3)]]];
+  for (const [rowId, ids] of WANT) {
+    const row = (await rpc('app_erp_row', { p_row: rowId })).row;
+    const have = (row.computed?.[F.items]?.rows ?? []).map((x) => x.id);
+    if (ids.every((x) => have.includes(x))) continue;
+    await rpc('app_erp_save_row', { p_row: rowId, p_base_version: row.version, p_schema_version: rt.schema_version,
+      p_cells: { [F.items]: ids }, p_client_op: op(`items-link:${rowId}:v${row.version}`) });
+    created++;
   }
 }
 
