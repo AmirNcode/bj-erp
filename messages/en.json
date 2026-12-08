@@ -4411,7 +4411,7 @@
       "err_bad_node": "The formula could not be read. Type it again.",
       "err_too_long_expanded": "With the formulas it uses, this formula grows past 1000 parts. Use fewer or shorter formulas inside it.",
       "err_too_long_expanded_dep": "{name} uses this formula and would grow past 1000 parts with this change. Make this formula shorter.",
-      "err_too_long_number": "A number in the formula is too long (20 digits at most).",
+      "err_too_long_number": "A number in the formula is too long (20 characters at most, the decimal point included).",
       "err_in_use": "Other fields use this formula's result ({names}), so it must keep its kind and currency. Change or retire them first.",
       "err_restore_retired": "This formula uses retired fields ({names}). Restore them first."
     }
