@@ -1,6 +1,6 @@
 # ERP tables engine — (c) Formulas (FR-102 c)
 
-**Status:** draft for owner approval · **Date:** 2026-12-08 · **Branch:** `feat/tables-engine`
+**Status:** approved by the owner 2026-12-08 · **Date:** 2026-12-08 · **Branch:** `feat/tables-engine`
 (worktree `../bj-tables`) · **Builds on:** `2026-12-01-erp-tables-core-design.md` ("core spec") and
 `2026-12-07-erp-links-design.md` ("links spec"; its C-numbers are cited as links C3 etc.).
 
