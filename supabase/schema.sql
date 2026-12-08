@@ -1997,12 +1997,25 @@ CREATE TABLE public.erp_fields (
 --
 
 CREATE FUNCTION private.erp_cell(p_field public.erp_fields, p_value jsonb) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select private.erp_cell(p_field, p_value, null::jsonb);
+$$;
+
+
+--
+-- Name: erp_cell(public.erp_fields, jsonb, jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_cell(p_field public.erp_fields, p_value jsonb, p_old jsonb) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $_$
 declare
   v_co uuid := private.erp_company(); v_t text := jsonb_typeof(p_value); v_s text; v_n numeric; v_dec int;
   v_d date; v_c uuid; v_r jsonb; v_out jsonb; e jsonb; v_id text; v_ids text[] := '{}'; v_p uuid;
+  v_multi boolean; v_keep text[] := '{}';
 begin
   if not p_field.active then perform private.erp_invalid('retired', p_field.id); end if;
   if p_field.type in ('link', 'lookup', 'rollup') then perform private.erp_invalid('bad_value', p_field.id); end if;
@@ -2076,13 +2089,39 @@ begin
     return case when (p_value #>> '{}')::boolean then 'true'::jsonb end;
 
   elsif p_field.type = 'person' then
-    if v_t <> 'string' then perform private.erp_invalid('bad_value', p_field.id); end if;
-    begin v_p := (p_value #>> '{}')::uuid;
-    exception when invalid_text_representation then perform private.erp_invalid('bad_person', p_field.id); end;
-    if not exists (select 1 from public.profiles pr where pr.id = v_p and pr.company_id = v_co and pr.active)
-       or private.is_test_account(v_p) then
-      perform private.erp_invalid('bad_person', p_field.id); end if;
-    return to_jsonb(v_p);
+    v_multi := coalesce((p_field.config->>'multiple')::boolean, false);
+    if v_t not in ('string', 'array') then perform private.erp_invalid('bad_value', p_field.id); end if;
+    -- people already in the old cell (either shape) stay even when they turned inactive
+    if p_old is not null and jsonb_typeof(p_old) in ('string', 'array') then
+      select coalesce(array_agg(x.v), '{}') into v_keep
+        from jsonb_array_elements_text(case jsonb_typeof(p_old) when 'array' then p_old else jsonb_build_array(p_old) end) x(v);
+    end if;
+    if v_t = 'string' then
+      v_ids := array[p_value #>> '{}'];
+    else
+      if exists (select 1 from jsonb_array_elements(p_value) x where jsonb_typeof(x) <> 'string') then
+        perform private.erp_invalid('bad_value', p_field.id); end if;
+      select coalesce(array_agg(x.v order by x.o), '{}') into v_ids
+        from jsonb_array_elements_text(p_value) with ordinality x(v, o);
+      if (select count(distinct v) from unnest(v_ids) v) <> coalesce(array_length(v_ids, 1), 0) then
+        perform private.erp_invalid('bad_value', p_field.id); end if;
+      if coalesce(array_length(v_ids, 1), 0) > 50 then perform private.erp_invalid('too_many_people', p_field.id); end if;
+      if coalesce(array_length(v_ids, 1), 0) = 0 then return null; end if;
+      if not v_multi and array_length(v_ids, 1) > 1 then perform private.erp_invalid('person_single', p_field.id); end if;
+    end if;
+    foreach v_id in array v_ids loop
+      begin v_p := v_id::uuid;
+      exception when invalid_text_representation then perform private.erp_invalid('bad_person', p_field.id); end;
+      if not (v_p::text = any(v_keep))
+         and (not exists (select 1 from public.profiles pr where pr.id = v_p and pr.company_id = v_co and pr.active)
+              or private.is_test_account(v_p)) then
+        perform private.erp_invalid('bad_person', p_field.id); end if;
+      v_ids := array_replace(v_ids, v_id, v_p::text);
+    end loop;
+    if (select count(distinct v) from unnest(v_ids) v) <> array_length(v_ids, 1) then
+      perform private.erp_invalid('bad_value', p_field.id); end if;
+    if v_multi then return to_jsonb(v_ids); end if;
+    return to_jsonb(v_ids[1]);
   end if;
   perform private.erp_invalid('bad_value', p_field.id);
   return null;
@@ -2283,7 +2322,13 @@ begin
     elsif p_from = 'checkbox' then
       v_out := '✓';
     elsif p_from = 'person' then
-      select pr.full_name into v_out from public.profiles pr where pr.id = (p_cell #>> '{}')::uuid;
+      if jsonb_typeof(p_cell) = 'array' then
+        select string_agg(pr.full_name, '، ' order by x.o) into v_out
+          from jsonb_array_elements_text(p_cell) with ordinality x(v, o)
+          join public.profiles pr on pr.id::text = x.v;
+      else
+        select pr.full_name into v_out from public.profiles pr where pr.id = (p_cell #>> '{}')::uuid;
+      end if;
       if v_out is null then return 'null'::jsonb; end if;
     elsif p_from = 'single_select' then
       select o->>'name_fa' into v_out from jsonb_array_elements(coalesce(p_from_cfg->'options', '[]'::jsonb)) o
@@ -2529,6 +2574,16 @@ begin
     return jsonb_build_object('link_field_id', v_lf.id, 'fn', v_fn, 'decimals', v_dec::int)
       || case when v_tf.id is not null then jsonb_build_object('target_field_id', v_tf.id) else '{}'::jsonb end
       || case when v_cond is not null then jsonb_build_object('condition', v_cond) else '{}'::jsonb end;
+
+  elsif p_type = 'person' then
+    -- "several people" / "counts as assignment": a JSON boolean from p_in, else p_old, else false (old fields hold {})
+    foreach v_id in array array['multiple', 'assign'] loop
+      v_show := coalesce(case when p_in is not null and p_in ? v_id and jsonb_typeof(p_in->v_id) <> 'null' then p_in->v_id end,
+                         p_old->v_id, 'false'::jsonb);
+      if jsonb_typeof(v_show) <> 'boolean' then perform private.erp_invalid('bad_value', p_self); end if;
+      v_opts := v_opts || jsonb_build_object(v_id, v_show);
+    end loop;
+    return v_opts[1] || v_opts[2];
   end if;
   return '{}'::jsonb;
 end; $_$;
@@ -2582,6 +2637,23 @@ begin
     detail = jsonb_strip_nulls(jsonb_build_object('reason', p_reason, 'field_id', p_field,
       'count', p_count, 'names', to_jsonb(p_names)))::text;
 end; $$;
+
+
+--
+-- Name: erp_is_assigned(uuid, uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_is_assigned(p_row uuid, p_uid uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select exists (
+    select 1 from public.erp_rows r
+      join public.erp_fields f on f.table_id = r.table_id and f.type = 'person' and f.active
+                              and coalesce(f.config ->> 'assign', 'false') = 'true'
+     where r.id = p_row and r.deleted_at is null and p_uid is not null
+       and (r.cells -> f.id::text) ? p_uid::text);
+$$;
 
 
 --
@@ -2916,10 +2988,12 @@ CREATE FUNCTION private.erp_people_computed(p_table uuid, p_comp jsonb) RETURNS 
     from public.profiles p
    where p.company_id = private.erp_company()
      and p.id::text in (
-       select it ->> 'v'
+       select pv.v
          from jsonb_each(coalesce(p_comp, '{}'::jsonb)) r
          cross join lateral jsonb_each(r.value) fv
          cross join lateral jsonb_array_elements(case when jsonb_typeof(fv.value) = 'array' then fv.value else '[]'::jsonb end) it
+         cross join lateral jsonb_array_elements_text(case jsonb_typeof(it -> 'v') when 'array' then it -> 'v'
+                                                           when 'string' then jsonb_build_array(it -> 'v') else '[]'::jsonb end) pv(v)
         where fv.key in (select lk.id::text from public.erp_fields lk
                            join public.erp_fields tg on tg.id = (lk.config ->> 'target_field_id')::uuid
                           where lk.table_id = p_table and lk.type = 'lookup' and tg.type = 'person'));
@@ -2938,10 +3012,12 @@ CREATE FUNCTION private.erp_people_of(p_table uuid, p_rows jsonb) RETURNS jsonb
            'active', p.active)), '{}'::jsonb)
     from public.profiles p
    where p.company_id = private.erp_company()
-     and p.id::text in (select e->'cells'->>(f.id::text)
+     and p.id::text in (select pv.v
                           from jsonb_array_elements(p_rows) e
                           cross join (select id from public.erp_fields where table_id = p_table and type = 'person') f
-                         where e->'cells'->>(f.id::text) is not null);
+                          cross join lateral jsonb_array_elements_text(case jsonb_typeof(e->'cells'->(f.id::text))
+                                 when 'array' then e->'cells'->(f.id::text)
+                                 when 'string' then jsonb_build_array(e->'cells'->(f.id::text)) else '[]'::jsonb end) pv(v));
 $$;
 
 
@@ -2967,7 +3043,10 @@ begin
     v_out := jsonb_set(v_out, '{filter,conds}', coalesce((select jsonb_agg(t.e order by t.o)
         from jsonb_array_elements(p_prefs #> '{filter,conds}') with ordinality t(e, o)
        where not exists (select 1 from public.erp_fields f
-                          where f.table_id = p_table and f.type in ('lookup', 'rollup') and f.id::text = (t.e ->> 'field'))),
+                          where f.table_id = p_table and f.type in ('lookup', 'rollup') and f.id::text = (t.e ->> 'field'))
+         and not exists (select 1 from public.erp_fields f
+                          where f.table_id = p_table and f.type = 'person' and f.id::text = (t.e ->> 'field')
+                            and (t.e ->> 'op') = 'all_of' and coalesce(f.config ->> 'multiple', 'false') <> 'true')),
       '[]'::jsonb));
   end if;
   return v_out;
@@ -3043,7 +3122,7 @@ begin
       when 'single_select' then format('array_position(%s, r.cells ->> %s)', v_arr, v_k)
       when 'multi_select' then format('array_position(%s, %s ->> 0)', v_arr, v_c)
       when 'checkbox' then format('(case when %s is not null then 0 else 1 end)', v_c)
-      when 'person' then format('(select p.full_name collate "fa-IR-x-icu" from public.profiles p where p.id::text = (r.cells ->> %s))', v_k)
+      when 'person' then format('(select p.full_name collate "fa-IR-x-icu" from public.profiles p where p.id::text = (case jsonb_typeof(r.cells -> %s) when ''array'' then r.cells -> %s ->> 0 else r.cells ->> %s end))', v_k, v_k, v_k)
       when 'currency' then format('(select cu.position from public.erp_currencies cu where cu.company_id = %L and cu.id::text = (%s ->> ''c''))',
         v_f.company_id::text, v_c)
     end;
@@ -3061,7 +3140,7 @@ end; $$;
 CREATE FUNCTION private.erp_query_search(p_table uuid, p_search text) RETURNS text
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
-    AS $$
+    AS $_$
 declare v_s text := lower(btrim(coalesce(p_search, ''))); f record; v_ids text[]; v_parts text[] := '{}';
 begin
   if v_s = '' then return 'true'; end if;
@@ -3077,12 +3156,12 @@ begin
         v_parts := v_parts || format('(r.cells -> %L) ?| %L::text[]', f.id::text, v_ids::text);
       end if;
     elsif f.type = 'person' then
-      v_parts := v_parts || format('exists (select 1 from public.profiles p where p.company_id = %L and p.id::text = (r.cells ->> %L) and strpos(lower(p.full_name), %L) > 0)',
+      v_parts := v_parts || format('exists (select 1 from jsonb_array_elements_text(case jsonb_typeof(r.cells -> %2$L) when ''array'' then r.cells -> %2$L when ''string'' then jsonb_build_array(r.cells -> %2$L) else ''[]''::jsonb end) pe(v) join public.profiles p on p.id::text = pe.v where p.company_id = %1$L and strpos(lower(p.full_name), %3$L) > 0)',
         f.company_id::text, f.id::text, v_s);
     end if;
   end loop;
   return '(' || array_to_string(v_parts, ' or ') || ')';
-end; $$;
+end; $_$;
 
 
 --
@@ -3144,7 +3223,9 @@ begin
       when 'single_select' then array['any_of','none_of','empty','not_empty']
       when 'multi_select' then array['any_of','all_of','none_of','empty','not_empty']
       when 'checkbox' then array['checked','not_checked']
-      when 'person' then array['any_of','none_of','me','empty','not_empty']
+      when 'person' then case when coalesce(v_f.config->>'multiple', 'false') = 'true'
+                              then array['any_of','all_of','none_of','me','empty','not_empty']
+                              else array['any_of','none_of','me','empty','not_empty'] end
       when 'currency' then array['any_of','empty']
     end;
     if v_ops is null then perform private.erp_invalid('bad_query', v_f.id); end if;
@@ -3184,7 +3265,7 @@ begin
         when 'not_empty' then format('%s is not null', v_c)
         when 'checked' then format('%s is not null', v_c)
         when 'not_checked' then format('%s is null', v_c)
-        when 'me' then format('%s = %L::jsonb', v_c, to_jsonb(v_me::text)::text)
+        when 'me' then format('(%s ? %L)', v_c, v_me::text)
       end;
     elsif v_kind = 'text' then
       v_txt := replace(replace(replace(v_s, chr(92), chr(92) || chr(92)), '%', chr(92) || '%'), '_', chr(92) || '_');
@@ -11877,6 +11958,7 @@ declare
   v_kfa text; v_ken text; v_ver int; v_back bigint; v_oldj jsonb; v_new jsonb;
   v_peek public.erp_fields; v_other uuid; v_tgt public.erp_tables; v_rid uuid; v_rfa text; v_ren text; v_i int;
   v_rver int; v_n int; v_mult jsonb; v_lid text; v_rnew jsonb;
+  v_to_multi boolean; v_row record; v_cellnew jsonb;
 begin
   if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   if jsonb_typeof(p) is distinct from 'object' then perform private.erp_invalid('bad_value'); end if;
@@ -12002,6 +12084,43 @@ begin
           group by l.to_row having count(*) > 1) g;
       end if;
       if v_n > 0 then perform private.erp_invalid('link_single', v_id, v_n); end if;
+    end if;
+    -- ---- edit a person field: switching "several people" rewrites every cell (string <-> one-item array)
+    if v_type = 'person' and v_exists
+       and coalesce(v_old.config->>'multiple', 'false') is distinct from coalesce(v_cfg->>'multiple', 'false') then
+      v_to_multi := v_cfg->>'multiple' = 'true';
+      perform 1 from (select x.id from public.erp_rows x
+                       where x.table_id = v_table and x.deleted_at is null and x.cells ? v_id::text
+                       order by x.id for update) l;
+      if not v_to_multi then
+        select count(*) into v_n from public.erp_rows x
+         where x.table_id = v_table and x.deleted_at is null and jsonb_typeof(x.cells -> v_id::text) = 'array'
+           and jsonb_array_length(x.cells -> v_id::text) > 1;
+        if v_n > 0 then perform private.erp_invalid('person_single', v_id, v_n); end if;
+        if exists (select 1 from public.erp_fields f
+                    where f.company_id = v_co and f.active and f.type = 'rollup'
+                      and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(f.config #> '{condition,conds}') = 'array'
+                                                                          then f.config #> '{condition,conds}' else '[]'::jsonb end) c
+                                   where c->>'field' = v_id::text and c->>'op' = 'all_of')) then
+          perform private.erp_invalid('in_use', v_id, null, (
+            select array_agg(t.name_fa || ' › ' || f.name_fa order by t.name_fa collate "C", f.id)
+              from public.erp_fields f join public.erp_tables t on t.id = f.table_id
+             where f.company_id = v_co and f.active and f.type = 'rollup'
+               and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(f.config #> '{condition,conds}') = 'array'
+                                                                   then f.config #> '{condition,conds}' else '[]'::jsonb end) c
+                            where c->>'field' = v_id::text and c->>'op' = 'all_of')));
+        end if;
+      end if;
+      for v_row in select x.id, x.cells -> v_id::text as cell, x.version from public.erp_rows x
+                    where x.table_id = v_table and x.deleted_at is null
+                      and jsonb_typeof(x.cells -> v_id::text) = (case when v_to_multi then 'string' else 'array' end)
+                    order by x.created_at, x.id loop
+        v_cellnew := case when v_to_multi then jsonb_build_array(v_row.cell) else v_row.cell -> 0 end;
+        update public.erp_rows set cells = jsonb_set(cells, array[v_id::text], v_cellnew), version = version + 1,
+          updated_at = now(), updated_by = auth.uid() where id = v_row.id;
+        perform private.erp_log('row', v_row.id, v_table, v_row.id, v_id, 'update', v_row.version + 1,
+          v_row.cell, v_cellnew, v_op);
+      end loop;
     end if;
     if not v_exists then
       if (select count(*) from public.erp_fields where table_id = v_table) >= 200 then
@@ -26853,6 +26972,13 @@ REVOKE ALL ON FUNCTION private.erp_cell(p_field public.erp_fields, p_value jsonb
 
 
 --
+-- Name: FUNCTION erp_cell(p_field public.erp_fields, p_value jsonb, p_old jsonb); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_cell(p_field public.erp_fields, p_value jsonb, p_old jsonb) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION erp_changes_append_only(); Type: ACL; Schema: private; Owner: -
 --
 
@@ -26920,6 +27046,13 @@ REVOKE ALL ON FUNCTION private.erp_field_users(p_ids uuid[]) FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION private.erp_invalid(p_reason text, p_field uuid, p_count integer, p_names text[]) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_is_assigned(p_row uuid, p_uid uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_is_assigned(p_row uuid, p_uid uuid) FROM PUBLIC;
 
 
 --
