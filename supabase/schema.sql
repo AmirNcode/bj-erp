@@ -2508,7 +2508,9 @@ CREATE FUNCTION private.erp_date_add(p_d date, p_n numeric) RETURNS date
     LANGUAGE sql IMMUTABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select case when abs(round(p_n)) <= 100000 then p_d + round(p_n)::int end;
+  select case when abs(round(p_n)) <= 100000
+               and (p_d - date '0001-01-01') + round(p_n) between 0 and (date '9999-12-31' - date '0001-01-01')
+              then p_d + round(p_n)::int end;
 $$;
 
 
@@ -2941,11 +2943,12 @@ begin
 
   -- every reference is inlined in full: this formula, expanded through the formulas it reads, stays within 1000 nodes ...
   if private.erp_formula_expanded(p_ast, null, null) > 1000 then
-    perform private.erp_invalid('bad_formula', p_self, null, array['too_long', 'nodes']); end if;
+    perform private.erp_invalid('bad_formula', p_self, null, array['too_long', 'expanded']); end if;
   -- ... and so does every active formula that reads it (directly or through a chain), with this edit applied
-  for v_dep in select d.x from unnest(v_deps) d(x) loop
+  for v_dep in select d.x from unnest(v_deps) d(x) order by d.x loop
     if private.erp_formula_expanded((select g.config -> 'ast' from public.erp_fields g where g.id = v_dep), p_self, p_ast) > 1000 then
-      perform private.erp_invalid('bad_formula', p_self, null, array['too_long', 'nodes']); end if;
+      perform private.erp_invalid('bad_formula', p_self, null,
+        array['too_long', 'expanded', (select g.name_fa from public.erp_fields g where g.id = v_dep)]); end if;
   end loop;
 
   return jsonb_build_object('kind', v_k ->> 'k', 'reads', to_jsonb(v_reads))
@@ -3280,7 +3283,7 @@ begin
     v_out := format('(select case when abs(s.v) < 1000000000000000 then s.v end from (select %s as v) s)', v_r);
   end if;
   if char_length(v_out) > 200000 then
-    perform private.erp_invalid('bad_formula', p_field, null, array['too_long', 'nodes']); end if;
+    perform private.erp_invalid('bad_formula', p_field, null, array['too_long', 'expanded']); end if;
   return v_out;
 end; $_$;
 

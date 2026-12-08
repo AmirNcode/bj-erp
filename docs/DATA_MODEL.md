@@ -976,7 +976,7 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
 - **Reads:** `app_erp_forms`, `app_erp_form`, `app_erp_form_rows` (update picker), `app_erp_my_rows`
   (backend for a later "assigned to me" screen); bootstrap adds `forms`; history entries add `form`.
 
-## FR-102 (c) ERP formulas (2026-12-08, migrations `20261208140000`–`140002`, branch only)
+## FR-102 (c) ERP formulas (2026-12-08, migrations `20261208140000`–`140003`, branch only)
 
 - Field type `formula` (CHECK re-created). Never stored in `erp_rows.cells`: the value is computed on
   every read by `private.erp_computed` into `row.computed[field_id]` (number → number, date →
@@ -986,7 +986,9 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
   `kind` number|money|date, `currency_field_id` (money), `reads` (direct field ids, first-use order).
   The formula text is rebuilt in the browser (`formulaText`), not stored.
 - `private.erp_formula_check(table, self, ast)` validates (shape → size → kinds → cycle → chain ≤ 5 →
-  expanded size ≤ 1000 nodes, both for this formula and every active formula reading it);
+  expanded size ≤ 1000 nodes, both for this formula and every active formula reading it; refusals
+  `too_long` `nodes` | `depth` | `chain` | `expanded` [, the reading formula's name], TS adds `text` | `number`);
+  dates outside 0001–9999 read as empty;
   `private.erp_formula_sql(field, alias)` compiles the tree to a rounded SQL expression over `r.cells`
   (money rounds to the row's currency decimals; capped at 200 000 characters, read paths treat an
   over-limit formula as empty). Errors: reason `bad_formula`, `names = [code, detail…]`.
