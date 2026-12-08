@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { erpNameKey, typeTargets, validateFieldForm } from '@/lib/erp/fieldForm';
+import { erpErrorText, erpNameKey, typeTargets, validateFieldForm } from '@/lib/erp/fieldForm';
 import type { ErpField, FieldInput, ListOption } from '@/lib/erp/types';
 
 const field = (o: Partial<ErpField> & { id: string }): ErpField => ({
@@ -84,4 +84,24 @@ describe('validateFieldForm link / lookup / rollup', () => {
     expect(v({ type: 'rollup', config: { link_field_id: 'x', fn: 'sum', target_field_id: 'y', decimals: 5 } }).config).toBe('bad_value');
     expect(v({ type: 'rollup', config: { link_field_id: 'x', fn: 'sum', target_field_id: 'y', decimals: 2 } }).config).toBeUndefined();
   });
+});
+
+describe('formula fields', () => {
+  const t = (k: string, v?: Record<string, string | number>) => `${k} ${JSON.stringify(v ?? {})}`;
+  const f: FieldInput = { table_id: 't', type: 'formula', name_fa: 'جمع', name_en: 'Sum' };
+  it('needs an ast', () => {
+    expect(validateFieldForm(f, fields).config).toBe('bad_formula');
+    expect(validateFieldForm({ ...f, config: { decimals: 0 } }, fields).config).toBe('bad_formula');
+  });
+  it('accepts an ast', () =>
+    expect(validateFieldForm({ ...f, config: { ast: { n: '1' } } }, fields).config).toBeUndefined());
+  it('writes a sentence for a known server code', () => {
+    const e = { code: 'invalid', reason: 'bad_formula', names: ['unknown_function', 'FOO'] };
+    expect(erpErrorText(t, e, fields, 'en')).toBe('formulas.err_unknown_function {"name":"FOO"}');
+    expect(erpErrorText(t, { ...e, names: ['bad_kind', '*', 'date', 'number'] }, fields, 'en'))
+      .toContain('formulas.err_bad_kind_op');
+  });
+  it('falls back to errors.bad_formula for an unknown code', () =>
+    expect(erpErrorText(t, { code: 'invalid', reason: 'bad_formula', names: ['weird'] }, fields, 'en'))
+      .toContain('errors.bad_formula'));
 });

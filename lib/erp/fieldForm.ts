@@ -1,4 +1,5 @@
 // Pure rules of the field builder (spec §7.4, D13). No Next.js imports.
+import { formulaErrorText } from '@/lib/erp/formulaErrors';
 import type { ErpField, ErpReason, FieldInput, FieldType } from '@/lib/erp/types';
 
 /** Twin of SQL `private.erp_name_key`: ي/ك → ی/ک, no ZWNJ, trimmed, one space, lower case. */
@@ -45,6 +46,7 @@ export function validateFieldForm(input: FieldInput, fields: ErpField[]): Errors
       || (d !== undefined && (!Number.isInteger(d) || d < 0 || d > 4))
     ) out.config = 'bad_value';
   }
+  if (input.type === 'formula' && !input.config?.ast) out.config = 'bad_formula';
   if (input.type === 'single_select' || input.type === 'multi_select') {
     const options = input.config?.options ?? [];
     if (options.length > 500) out.config = 'too_many_options';
@@ -80,7 +82,13 @@ export function typeTargets(f: ErpField, isPrimary: boolean): FieldType[] {
 type T = (key: string, values?: Record<string, string | number>) => string;
 
 /** User-facing text of a failed action (`t` = `useTranslations('erp')`). */
-export function erpErrorText(t: T, e: { code: string; reason?: string; count?: number; names?: string[] }): string {
+export function erpErrorText(
+  t: T, e: { code: string; reason?: string; count?: number; names?: string[] }, fields?: ErpField[], locale: string = 'fa',
+): string {
+  if (e.reason === 'bad_formula') {
+    const names = e.names ?? [];
+    return formulaErrorText(t, { code: names[0] ?? '', args: names.slice(1) }, fields ?? [], locale);
+  }
   if (e.reason && e.reason !== 'cell' && e.reason !== 'schema') {
     return t(`errors.${e.reason}`, { names: (e.names ?? []).join('، '), count: e.count ?? 0 });
   }

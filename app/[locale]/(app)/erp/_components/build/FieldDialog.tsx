@@ -9,18 +9,20 @@ import { Input } from '@/components/ui/input';
 import { saveField } from '@/lib/actions/erp';
 import { erpErrorText, validateFieldForm } from '@/lib/erp/fieldForm';
 import { fieldName } from '@/lib/erp/format';
+import { formulaText } from '@/lib/erp/formula';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { nativeSelectClass } from '@/lib/native-select';
-import type { ErpField, ErpReason, FieldConfig, FieldInput, FieldType, ListOption, RollupFn, RowFilter } from '@/lib/erp/types';
+import type { ErpField, ErpReason, FieldConfig, FieldInput, FieldType, FormulaKind, FormulaNode, ListOption, RollupFn, RowFilter } from '@/lib/erp/types';
 import { ModalContent } from '../ErpModal';
 import type { TableCtx } from '../grid/types';
 import { OptionsEditor } from './OptionsEditor';
 import { LinkConfig } from './LinkConfig';
 import { LookupConfig } from './LookupConfig';
+import { FormulaConfig } from './FormulaConfig';
 import { RollupConfig } from './RollupConfig';
 
 export const ALL_TYPES: FieldType[] = ['text', 'long_text', 'number', 'money', 'currency', 'date', 'single_select',
-  'multi_select', 'checkbox', 'person', 'link', 'lookup', 'rollup', 'auto_number'];
+  'multi_select', 'checkbox', 'person', 'link', 'lookup', 'rollup', 'formula', 'auto_number'];
 
 const label = 'text-sm font-medium';
 const isList = (t: FieldType) => t === 'single_select' || t === 'multi_select';
@@ -121,6 +123,10 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
   const [fn, setFn] = useState<RollupFn | ''>(field?.config.fn ?? '');
   const [condition, setCondition] = useState<RowFilter | undefined>(field?.config.condition);
   const [rollDecimals, setRollDecimals] = useState(field?.config.decimals ?? 0);
+  const [formulaTextValue, setFormulaText] = useState(() =>
+    field?.type === 'formula' && field.config.ast ? formulaText(field.config.ast, [...ctx.table.fields], ctx.locale) : '');
+  const [formulaRes, setFormulaRes] = useState<{ ast: FormulaNode; kind: FormulaKind } | null>(null);
+  const [formulaError, setFormulaError] = useState<string | null>(null);
   const [multipleError, setMultipleError] = useState<string | null>(null);
   const [extra, setExtra] = useState<ErpField[]>([]);
   const [errs, setErrs] = useState<Partial<Record<'name_fa' | 'name_en' | 'type' | 'config', string>>>({});
@@ -145,6 +151,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
         decimals: rollDecimals,
       };
     }
+    if (type === 'formula') return { ast: formulaRes?.ast, decimals, show_rial: formulaRes?.kind === 'money' ? showRial : false };
     if (type === 'number') return { decimals };
     if (type === 'money') return { decimals, currency_field_id: currencyId || undefined, show_rial: showRial };
     if (isList(type)) return { options };
@@ -161,12 +168,14 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     ev.preventDefault();
     setAlert(null);
     setMultipleError(null);
+    setFormulaError(null);
     const input: FieldInput = {
       ...(field ? { id: field.id } : {}), table_id: ctx.table.id, ...(edit ? {} : { type }),
       name_fa: fa.trim(), name_en: en.trim() || null, config: config(),
     };
     const v = validateFieldForm({ ...input, type }, fields);
     if (v.name_fa || v.name_en || v.config) {
+      if (v.config === 'bad_formula' && !v.name_fa && !v.name_en) return;
       setErrs({
         name_fa: v.name_fa && t(`errors.${v.name_fa}`),
         name_en: v.name_en && t(`errors.${v.name_en}`),
@@ -180,10 +189,11 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     if (r.ok) await ctx.reloadTable();
     setPending(false);
     if (r.ok) return onClose();
-    const text = erpErrorText(t, r);
+    const text = erpErrorText(t, r, fields, ctx.locale);
     const reason = r.reason;
     if (reason === 'link_single') return setMultipleError(text);
     if (reason === 'person_single' && type === 'person') return setErrs({ config: text });
+    if (reason === 'bad_formula' && type === 'formula') return setFormulaError(text);
     if (reason === 'in_use' || reason === 'link_target') return setErrs({ config: text });
     if (reason === 'name_required' || reason === 'name_taken' || reason === 'too_long') setErrs({ name_fa: text });
     else if (reason === 'auto_exists' || reason === 'use_change_type') setErrs({ type: text });
@@ -256,6 +266,12 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
           condition={condition} onCondition={setCondition} locale={ctx.locale} currencies={ctx.currencies}
           people={ctx.people} error={errs.config} />
       )}
+      {type === 'formula' && (
+        <FormulaConfig id={id} ctx={ctx} field={field} text={formulaTextValue}
+          onText={(s) => { setFormulaText(s); setFormulaError(null); }}
+          decimals={decimals} onDecimals={setDecimals} showRial={showRial} onShowRial={setShowRial}
+          onResult={setFormulaRes} serverError={formulaError} />
+      )}
       {(type === 'number' || type === 'money') && <DecimalsSelect id={`${id}-dec`} value={decimals} onChange={setDecimals} />}
       {type === 'money' && (
         <>
@@ -287,12 +303,12 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
           <p id={`${id}-assign-hint`} className="max-w-prose text-sm text-muted-foreground">{t('build.personAssignHint')}</p>
         </div>
       )}
-      {type !== 'money' && !isList(type) && type !== 'link' && type !== 'lookup' && type !== 'rollup' && errs.config && err('config')}
+      {type !== 'money' && !isList(type) && type !== 'link' && type !== 'lookup' && type !== 'rollup' && type !== 'formula' && errs.config && err('config')}
 
       {alert && <p role="alert" className="text-sm text-destructive">{alert}</p>}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button type="submit" pending={pending}>{t('common.save')}</Button>
+        <Button type="submit" pending={pending} disabled={type === 'formula' && !formulaRes}>{t('common.save')}</Button>
       </DialogFooter>
     </form>
   );

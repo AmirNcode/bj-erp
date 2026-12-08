@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { asValueField } from '@/lib/erp/formula';
 import { rollupTargets } from '@/lib/erp/links';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { nativeSelectClass } from '@/lib/native-select';
@@ -16,7 +17,7 @@ export const ROLLUP_FNS: RollupFn[] = ['count', 'count_filled', 'sum', 'avg', 'm
 
 /** Whether a rollup shows a plain number (so decimals apply). */
 const rollupIsNumber = (fn: RollupFn, target: ErpField | undefined): boolean =>
-  fn === 'count' || fn === 'count_filled' || fn === 'avg' || target?.type === 'number' || target?.type === 'auto_number';
+  fn === 'count' || fn === 'count_filled' || fn === 'avg' || (!!target && ['number', 'auto_number'].includes(asValueField(target).type));
 
 export function RollupConfig({ id, links, linkId, onLink, fn, onFn, targetId, onTarget, decimals, onDecimals, condition, onCondition,
   locale, currencies, people, error }: {
