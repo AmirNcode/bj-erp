@@ -250,21 +250,21 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
                     </div>
                     {it.t === 'heading' ? (
                       <div className="grid gap-2 sm:grid-cols-2">
-                        <Input aria-label={`${t('forms.headingText')} (${t('common.nameFa')})`} value={it.text_fa}
+                        <Input aria-label={`${t('forms.headingText')} (${t('common.nameFa')})`} placeholder={t('forms.phHeadingFa')} value={it.text_fa}
                           onChange={(e) => patch(i, { text_fa: e.target.value })} aria-invalid={err ? true : undefined} />
-                        <Input dir="ltr" aria-label={`${t('forms.headingText')} (${t('common.nameEn')})`} value={it.text_en ?? ''}
+                        <Input dir="ltr" aria-label={`${t('forms.headingText')} (${t('common.nameEn')})`} placeholder={t('forms.phHeadingEn')} value={it.text_en ?? ''}
                           onChange={(e) => patch(i, { text_en: e.target.value })} />
                       </div>
                     ) : (
                       <>
                         <div className="grid gap-2 sm:grid-cols-2">
-                          <Input aria-label={`${t('forms.label')} (${t('common.nameFa')})`} placeholder={f?.name_fa} value={it.label_fa ?? ''}
+                          <Input aria-label={`${t('forms.label')} (${t('common.nameFa')})`} placeholder={f?.name_fa || t('forms.phLabelFa')} value={it.label_fa ?? ''}
                             onChange={(e) => patch(i, { label_fa: e.target.value })} aria-invalid={err ? true : undefined} />
-                          <Input dir="ltr" aria-label={`${t('forms.label')} (${t('common.nameEn')})`} placeholder={f?.name_en ?? ''} value={it.label_en ?? ''}
+                          <Input dir="ltr" aria-label={`${t('forms.label')} (${t('common.nameEn')})`} placeholder={f?.name_en || t('forms.phLabelEn')} value={it.label_en ?? ''}
                             onChange={(e) => patch(i, { label_en: e.target.value })} />
-                          <Textarea aria-label={`${t('forms.help')} (${t('common.nameFa')})`} rows={2} value={it.help_fa ?? ''}
+                          <Textarea aria-label={`${t('forms.help')} (${t('common.nameFa')})`} rows={2} placeholder={t('forms.phHelpFa')} value={it.help_fa ?? ''}
                             onChange={(e) => patch(i, { help_fa: e.target.value })} />
-                          <Textarea dir="ltr" aria-label={`${t('forms.help')} (${t('common.nameEn')})`} rows={2} value={it.help_en ?? ''}
+                          <Textarea dir="ltr" aria-label={`${t('forms.help')} (${t('common.nameEn')})`} rows={2} placeholder={t('forms.phHelpEn')} value={it.help_en ?? ''}
                             onChange={(e) => patch(i, { help_en: e.target.value })} />
                         </div>
                         <label className="flex min-h-9 items-center gap-2 text-sm">
