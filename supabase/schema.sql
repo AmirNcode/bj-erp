@@ -1989,7 +1989,7 @@ CREATE TABLE public.erp_fields (
     CONSTRAINT erp_fields_config_check CHECK ((jsonb_typeof(config) = 'object'::text)),
     CONSTRAINT erp_fields_name_en_check CHECK (((name_en IS NULL) OR ((char_length(name_en) >= 1) AND (char_length(name_en) <= 80)))),
     CONSTRAINT erp_fields_name_fa_check CHECK (((char_length(name_fa) >= 1) AND (char_length(name_fa) <= 80))),
-    CONSTRAINT erp_fields_type_check CHECK ((type = ANY (ARRAY['text'::text, 'long_text'::text, 'number'::text, 'money'::text, 'currency'::text, 'date'::text, 'single_select'::text, 'multi_select'::text, 'checkbox'::text, 'person'::text, 'auto_number'::text, 'link'::text, 'lookup'::text, 'rollup'::text])))
+    CONSTRAINT erp_fields_type_check CHECK ((type = ANY (ARRAY['text'::text, 'long_text'::text, 'number'::text, 'money'::text, 'currency'::text, 'date'::text, 'single_select'::text, 'multi_select'::text, 'checkbox'::text, 'person'::text, 'auto_number'::text, 'link'::text, 'lookup'::text, 'rollup'::text, 'formula'::text])))
 );
 
 
@@ -2019,7 +2019,7 @@ declare
   v_multi boolean; v_keep text[] := '{}';
 begin
   if not p_field.active then perform private.erp_invalid('retired', p_field.id); end if;
-  if p_field.type in ('link', 'lookup', 'rollup') then perform private.erp_invalid('bad_value', p_field.id); end if;
+  if p_field.type in ('link', 'lookup', 'rollup', 'formula') then perform private.erp_invalid('bad_value', p_field.id); end if;
   if p_field.type = 'auto_number' then perform private.erp_invalid('bad_value', p_field.id); end if;
   if p_value is null or v_t = 'null' then return null; end if;
 
@@ -2433,6 +2433,18 @@ $$;
 
 
 --
+-- Name: erp_date_add(date, numeric); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_date_add(p_d date, p_n numeric) RETURNS date
+    LANGUAGE sql IMMUTABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select case when abs(round(p_n)) <= 100000 then p_d + round(p_n)::int end;
+$$;
+
+
+--
 -- Name: erp_field_config(text, jsonb, jsonb, uuid, uuid); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -2446,8 +2458,34 @@ declare
   v_opts jsonb[] := '{}'; v_old jsonb; e jsonb; v_id text; v_fa text; v_en text; v_color text; v_act jsonb;
   v_ids text[] := '{}'; v_fas text[] := '{}'; v_ens text[] := '{}'; v_n int := 0; v_i int := 0;
   v_lf public.erp_fields; v_tf public.erp_fields; v_cf public.erp_fields; v_tt uuid; v_fn text; v_cond jsonb; v_conds jsonb;
+  v_names text[]; v_ast jsonb; v_chk jsonb; v_tk text;
 begin
-  if p_type in ('number','money') then
+  if p_type = 'formula' then
+    -- the tree comes from the new config, else the old one; kind / currency / reads are derived, never taken from the client
+    v_ast := case when p_in is not null and jsonb_typeof(p_in->'ast') is distinct from 'null' and p_in ? 'ast'
+                  then p_in->'ast' else p_old->'ast' end;
+    if jsonb_typeof(v_ast) is distinct from 'object' then
+      perform private.erp_invalid('bad_formula', p_self, null, array['bad_node']); end if;
+    v_src := coalesce(case when p_in is not null and p_in ? 'decimals' and jsonb_typeof(p_in->'decimals') <> 'null'
+                           then p_in->'decimals' end, p_old->'decimals', '0'::jsonb);
+    if jsonb_typeof(v_src) <> 'number' then perform private.erp_invalid('bad_value', p_self); end if;
+    v_dec := (v_src #>> '{}')::numeric;
+    if v_dec <> trunc(v_dec) or v_dec < 0 or v_dec > 4 then perform private.erp_invalid('bad_value', p_self); end if;
+    v_show := coalesce(case when p_in is not null and p_in ? 'show_rial' and jsonb_typeof(p_in->'show_rial') <> 'null'
+                            then p_in->'show_rial' end, p_old->'show_rial', 'false'::jsonb);
+    if jsonb_typeof(v_show) <> 'boolean' then perform private.erp_invalid('bad_value', p_self); end if;
+    v_chk := private.erp_formula_check(p_table, p_self, v_ast);
+    -- an edit that changes kind or currency while something reads this formula would break it (F11)
+    if p_old is not null and (v_chk->>'kind' is distinct from p_old->>'kind'
+        or v_chk->>'currency_field_id' is distinct from p_old->>'currency_field_id') then
+      v_names := private.erp_field_users(array[p_self]);
+      if v_names is not null then
+        perform private.erp_invalid('in_use', p_self, array_length(v_names, 1), v_names); end if;
+    end if;
+    return jsonb_build_object('ast', v_ast, 'decimals', v_dec::int, 'show_rial', v_show, 'kind', v_chk->>'kind',
+      'reads', v_chk->'reads') || case when v_chk ? 'currency_field_id'
+        then jsonb_build_object('currency_field_id', v_chk->'currency_field_id') else '{}'::jsonb end;
+  elsif p_type in ('number','money') then
     if v_src ? 'decimals' and jsonb_typeof(v_src->'decimals') <> 'number' then
       perform private.erp_invalid('bad_value', p_self); end if;
     v_dec := coalesce((v_src->>'decimals')::numeric, 0);
@@ -2461,6 +2499,15 @@ begin
       perform private.erp_invalid('bad_value', p_self); end if;
     v_show := coalesce(v_src->'show_rial', 'false'::jsonb);
     if jsonb_typeof(v_show) <> 'boolean' then perform private.erp_invalid('bad_value', p_self); end if;
+    -- an active formula reads this money field with its currency (F11): the currency field cannot change under it
+    if p_old is not null and v_cur is distinct from nullif(p_old->>'currency_field_id', '')::uuid then
+      select array_agg(t.name_fa || ' › ' || f.name_fa order by t.name_fa collate "C", f.id) into v_names
+        from public.erp_fields f join public.erp_tables t on t.id = f.table_id
+       where f.company_id = private.erp_company() and f.active and f.type = 'formula'
+         and jsonb_typeof(f.config->'reads') = 'array' and f.config->'reads' ? p_self::text;
+      if v_names is not null then
+        perform private.erp_invalid('in_use', p_self, array_length(v_names, 1), v_names); end if;
+    end if;
     return jsonb_build_object('decimals', v_dec::int, 'currency_field_id', v_cur, 'show_rial', v_show);
   elsif p_type in ('single_select','multi_select') then
     if v_src ? 'options' and jsonb_typeof(v_src->'options') <> 'array' then
@@ -2536,10 +2583,12 @@ begin
       select * into v_tf from public.erp_fields f
        where f.id = (v_src->>'target_field_id')::uuid and f.table_id = v_tt and f.active
          and f.type in ('text','long_text','number','money','currency','date','single_select','multi_select',
-                        'checkbox','person','auto_number');
+                        'checkbox','person','auto_number','formula');
       if not found then perform private.erp_invalid('link_target', p_self); end if;
-      if (v_fn = 'sum' and v_tf.type not in ('number', 'money')) or (v_fn = 'avg' and v_tf.type <> 'number')
-         or (v_fn in ('min', 'max') and v_tf.type not in ('number', 'date', 'auto_number')) then
+      -- a formula target counts as its result kind (number / money / date)
+      v_tk := case when v_tf.type = 'formula' then v_tf.config->>'kind' else v_tf.type end;
+      if (v_fn = 'sum' and v_tk not in ('number', 'money')) or (v_fn = 'avg' and v_tk <> 'number')
+         or (v_fn in ('min', 'max') and v_tk not in ('number', 'date', 'auto_number')) then
         perform private.erp_invalid('link_target', p_self); end if;
     end if;
     if p_type = 'lookup' then
@@ -2551,7 +2600,7 @@ begin
       if v_dec <> trunc(v_dec) or v_dec < 0 or v_dec > 4 then perform private.erp_invalid('bad_value', p_self); end if;
     else
       v_dec := case when v_fn = 'avg' then 2
-                    when v_fn in ('sum', 'min', 'max') and v_tf.type = 'number' then coalesce((v_tf.config->>'decimals')::int, 0)
+                    when v_fn in ('sum', 'min', 'max') and v_tk = 'number' then coalesce((v_tf.config->>'decimals')::int, 0)
                     else 0 end;
     end if;
     v_cond := v_src->'condition';
@@ -2616,11 +2665,13 @@ CREATE FUNCTION private.erp_field_users(p_ids uuid[]) RETURNS text[]
   hits as (
     select t.name_fa || ' › ' || f.name_fa as nm, f.id
       from public.erp_fields f join public.erp_tables t on t.id = f.table_id, ids
-     where f.company_id = private.erp_company() and f.active and f.type in ('lookup', 'rollup')
-       and (f.config->>'link_field_id' = any(ids.a) or f.config->>'target_field_id' = any(ids.a)
-            or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(f.config #> '{condition,conds}') = 'array'
-                                                               then f.config #> '{condition,conds}' else '[]'::jsonb end) c
-                        where c->>'field' = any(ids.a))))
+     where f.company_id = private.erp_company() and f.active
+       and ((f.type in ('lookup', 'rollup')
+             and (f.config->>'link_field_id' = any(ids.a) or f.config->>'target_field_id' = any(ids.a)
+                  or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(f.config #> '{condition,conds}') = 'array'
+                                                                     then f.config #> '{condition,conds}' else '[]'::jsonb end) c
+                              where c->>'field' = any(ids.a))))
+            or (f.type = 'formula' and jsonb_typeof(f.config->'reads') = 'array' and f.config->'reads' ?| ids.a)))
   select array_agg(h.nm order by h.nm collate "C", h.id) from hits h;
 $$;
 
@@ -2665,7 +2716,7 @@ begin
       if it ? 'required' and jsonb_typeof(it -> 'required') not in ('boolean', 'null') then
         perform private.erp_invalid('bad_item', v_fid); end if;
       if coalesce((it ->> 'required')::boolean, false)
-         and (v_f.type in ('lookup', 'rollup', 'auto_number') or coalesce(v_f.config ->> 'assign', 'false') = 'true') then
+         and (v_f.type in ('lookup', 'rollup', 'auto_number', 'formula') or coalesce(v_f.config ->> 'assign', 'false') = 'true') then
         perform private.erp_invalid('bad_item', v_fid); end if;
       v_n := v_n || jsonb_build_object('required', coalesce((it ->> 'required')::boolean, false));
     elsif v_t = 'heading' then
@@ -2753,11 +2804,364 @@ CREATE FUNCTION private.erp_form_missing(p_form public.erp_forms, p_row uuid) RE
    where t.e ->> 't' = 'field'
      and coalesce((t.e ->> 'required')::boolean, false)
      and f.active
-     and f.type not in ('lookup', 'rollup', 'auto_number')
+     and f.type not in ('lookup', 'rollup', 'auto_number', 'formula')
      and coalesce(f.config ->> 'assign', '') <> 'true'
      and case when f.type = 'link' then cardinality(private.erp_link_side(f, p_row)) = 0
               else not (r.cells ? (f.id)::text) end;
 $$;
+
+
+--
+-- Name: erp_formula_check(uuid, uuid, jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_formula_check(p_table uuid, p_self uuid, p_ast jsonb) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_sh int[]; v_k jsonb; v_reads uuid[]; v_cyc uuid[]; v_below int; v_above int; v_co uuid;
+begin
+  v_sh := private.erp_formula_shape(p_ast, p_self, 1);
+  if v_sh[1] > 100 then perform private.erp_invalid('bad_formula', p_self, null, array['too_long', 'nodes']); end if;
+  if v_sh[2] > 20 then perform private.erp_invalid('bad_formula', p_self, null, array['too_long', 'depth']); end if;
+  v_k := private.erp_formula_kind(p_table, p_self, p_ast);
+  select coalesce(array_agg(s.x order by s.o), '{}'::uuid[]) into v_reads
+    from (select t.x, min(t.o) as o from unnest(private.erp_formula_reads(p_ast)) with ordinality t(x, o) group by t.x) s;
+  select t.company_id into v_co from public.erp_tables t where t.id = p_table;
+
+  -- a loop back to this field through any chain of formulas
+  with recursive w(id, path) as (
+    select r.x, array[r.x] from unnest(v_reads) as r(x)
+    union all
+    select y::uuid, w.path || y::uuid
+      from w join public.erp_fields f on f.id = w.id and f.type = 'formula' and f.active and w.id <> p_self
+      cross join lateral jsonb_array_elements_text(coalesce(f.config -> 'reads', '[]'::jsonb)) as y
+     where y::uuid <> all (w.path) or y::uuid = p_self)
+  select w.path into v_cyc from w where w.id = p_self limit 1;
+  if v_cyc is not null then
+    perform private.erp_invalid('bad_formula', p_self, null, array['cycle'] || coalesce(
+      (select array_agg(n.name_fa order by n.o)
+         from (select coalesce((select f.name_fa from public.erp_fields f where f.id = p_self), '') as name_fa, 0 as o
+               union all
+               select f.name_fa, t.o from unnest(v_cyc) with ordinality t(x, o) join public.erp_fields f on f.id = t.x) n),
+      '{}'::text[]));
+  end if;
+
+  -- chain length: this formula + the longest chain it reads + the longest chain of formulas that read it
+  with recursive b(id, d) as (
+    select r.x, 1 from unnest(v_reads) as r(x) join public.erp_fields f on f.id = r.x and f.type = 'formula' and f.active
+    union all
+    select g.id, b.d + 1
+      from b join public.erp_fields f on f.id = b.id
+      cross join lateral jsonb_array_elements_text(coalesce(f.config -> 'reads', '[]'::jsonb)) as y
+      join public.erp_fields g on g.id = y::uuid and g.type = 'formula' and g.active
+     where b.d < 10)
+  select 1 + coalesce(max(b.d), 0) into v_below from b;
+  with recursive u(id, d) as (
+    select f.id, 1 from public.erp_fields f
+     where f.company_id = v_co and f.type = 'formula' and f.active and f.id <> p_self
+       and f.config -> 'reads' ? p_self::text
+    union all
+    select f.id, u.d + 1 from u join public.erp_fields f
+      on f.company_id = v_co and f.type = 'formula' and f.active and f.id <> p_self and f.config -> 'reads' ? u.id::text
+     where u.d < 10)
+  select coalesce(max(u.d), 0) into v_above from u;
+  if v_below + v_above > 5 then
+    perform private.erp_invalid('bad_formula', p_self, null, array['too_long', 'chain']); end if;
+
+  return jsonb_build_object('kind', v_k ->> 'k', 'reads', to_jsonb(v_reads))
+    || case when v_k ->> 'k' = 'money' then jsonb_build_object('currency_field_id', v_k -> 'c') else '{}'::jsonb end;
+end; $$;
+
+
+--
+-- Name: erp_formula_expr(uuid, jsonb, text, integer); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_formula_expr(p_company uuid, p_node jsonb, p_alias text, p_depth integer, OUT o_sql text, OUT o_kind text) RETURNS record
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare
+  v_f public.erp_fields; v_id text; v_a record; v_b record; v_op text; v_fn text; e jsonb; v_args text[] := '{}';
+  v_kinds text[] := '{}'; v_r record; v_n int;
+  c_today constant text := '(now() at time zone ''Asia/Tehran'')::date';
+begin
+  if p_node ? 'n' then
+    if (p_node ->> 'n') !~ '^[0-9]+(\.[0-9]+)?$' then o_sql := 'null::numeric'; o_kind := 'number'; return; end if;
+    o_sql := format('%L::numeric', p_node ->> 'n'); o_kind := 'number';
+  elsif p_node ? 'f' then
+    if lower(p_node ->> 'f') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      o_sql := 'null::numeric'; o_kind := 'number'; return; end if;
+    v_id := ((p_node ->> 'f')::uuid)::text;
+    select * into v_f from public.erp_fields f where f.id = v_id::uuid and f.company_id = p_company and f.active;
+    if not found then o_sql := 'null::numeric'; o_kind := 'number'; return; end if;
+    if v_f.type in ('number', 'money') then
+      o_sql := format('(case when jsonb_typeof(%s.cells -> %L) = ''number'' then (%s.cells ->> %L)::numeric end)',
+        p_alias, v_id, p_alias, v_id);
+      o_kind := v_f.type;
+    elsif v_f.type = 'date' then
+      o_sql := format('(case when jsonb_typeof(%s.cells -> %L) = ''string'' then (%s.cells ->> %L)::date end)',
+        p_alias, v_id, p_alias, v_id);
+      o_kind := 'date';
+    elsif v_f.type = 'auto_number' then
+      o_sql := format('(%s.auto_no)::numeric', p_alias); o_kind := 'number';
+    elsif v_f.type = 'formula' then
+      o_sql := '(' || private.erp_formula_sql(v_f.id, p_alias, p_depth + 1) || ')';
+      o_kind := v_f.config ->> 'kind';
+    else
+      o_sql := 'null::numeric'; o_kind := 'number';
+    end if;
+  elsif p_node ? 'neg' then
+    select * into v_a from private.erp_formula_expr(p_company, p_node -> 'neg', p_alias, p_depth);
+    o_sql := format('(-(%s))', v_a.o_sql); o_kind := v_a.o_kind;
+  elsif p_node ? 'op' then
+    v_op := p_node ->> 'op';
+    select * into v_a from private.erp_formula_expr(p_company, p_node -> 'a', p_alias, p_depth);
+    select * into v_b from private.erp_formula_expr(p_company, p_node -> 'b', p_alias, p_depth);
+    if v_op = '+' and v_a.o_kind = 'date' then
+      o_sql := format('private.erp_date_add(%s, %s)', v_a.o_sql, v_b.o_sql); o_kind := 'date';
+    elsif v_op = '-' and v_a.o_kind = 'date' and v_b.o_kind = 'date' then
+      o_sql := format('((%s) - (%s))::numeric', v_a.o_sql, v_b.o_sql); o_kind := 'number';
+    elsif v_op = '-' and v_a.o_kind = 'date' then
+      o_sql := format('private.erp_date_add(%s, -(%s))', v_a.o_sql, v_b.o_sql); o_kind := 'date';
+    elsif v_op = '*' then
+      o_sql := format('(%s * %s)', v_a.o_sql, v_b.o_sql);
+      o_kind := case when 'money' in (v_a.o_kind, v_b.o_kind) then 'money' else 'number' end;
+    elsif v_op = '/' then
+      o_sql := format('(%s / nullif(%s, 0))', v_a.o_sql, v_b.o_sql); o_kind := v_a.o_kind;
+    else
+      o_sql := format('(%s %s %s)', v_a.o_sql, v_op, v_b.o_sql); o_kind := v_a.o_kind;
+    end if;
+  elsif p_node ? 'fn' then
+    v_fn := p_node ->> 'fn';
+    for e in select x from jsonb_array_elements(p_node -> 'args') x loop
+      select * into v_r from private.erp_formula_expr(p_company, e, p_alias, p_depth);
+      v_args := v_args || v_r.o_sql; v_kinds := v_kinds || v_r.o_kind;
+    end loop;
+    if v_fn = 'TODAY' then o_sql := '(' || c_today || ')'; o_kind := 'date';
+    elsif v_fn = 'DAYS' then
+      o_sql := format('((%s) - %s)::numeric', v_args[1], c_today); o_kind := 'number';
+    elsif v_fn = 'WORKDAYS' then
+      o_sql := format('private.erp_workdays(%L::uuid, %s, %s)::numeric', p_company, c_today, v_args[1]); o_kind := 'number';
+    elsif v_fn = 'ROUND' then
+      v_n := ((p_node -> 'args' -> 1 ->> 'n')::numeric)::int;
+      o_sql := format('round(%s, %s)', v_args[1], v_n); o_kind := v_kinds[1];
+    elsif v_fn = 'ABS' then o_sql := format('abs(%s)', v_args[1]); o_kind := v_kinds[1];
+    elsif v_fn in ('MIN', 'MAX') then
+      o_sql := format('%s(%s)', case when v_fn = 'MIN' then 'least' else 'greatest' end, array_to_string(v_args, ', '));
+      o_kind := v_kinds[1];
+    else o_sql := 'null::numeric'; o_kind := 'number';
+    end if;
+  else
+    o_sql := 'null::numeric'; o_kind := 'number';
+  end if;
+end; $_$;
+
+
+--
+-- Name: erp_formula_kind(uuid, uuid, jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_formula_kind(p_table uuid, p_self uuid, p_node jsonb) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_f public.erp_fields; v_nm text; v_l jsonb; v_r jsonb; v_lk text; v_rk text; v_op text; v_fn text; e jsonb;
+  v_ks text[] := '{}'; v_cs text[] := '{}'; v_args jsonb[] := '{}'; v_i int; v_j int; v_n numeric;
+  function_list constant text[] := array['TODAY', 'DAYS', 'WORKDAYS', 'ROUND', 'ABS', 'MIN', 'MAX'];
+begin
+  if p_node ? 'n' then return jsonb_build_object('k', 'number', 'c', null);
+  elsif p_node ? 'f' then
+    select * into v_f from public.erp_fields f
+     where f.id = (p_node ->> 'f')::uuid and f.table_id = p_table and f.active;
+    if not found then
+      select f.name_fa into v_nm from public.erp_fields f
+       where f.id = (p_node ->> 'f')::uuid and f.company_id = private.erp_company();
+      perform private.erp_invalid('bad_formula', p_self, null,
+        array['unknown_field', coalesce(v_nm, ((p_node ->> 'f')::uuid)::text)]);
+    end if;
+    if v_f.type in ('number', 'auto_number') then return jsonb_build_object('k', 'number', 'c', null);
+    elsif v_f.type = 'money' then return jsonb_build_object('k', 'money', 'c', v_f.config -> 'currency_field_id');
+    elsif v_f.type = 'date' then return jsonb_build_object('k', 'date', 'c', null);
+    elsif v_f.type = 'formula' then
+      return jsonb_build_object('k', v_f.config -> 'kind', 'c', v_f.config -> 'currency_field_id');
+    end if;
+    perform private.erp_invalid('bad_formula', p_self, null, array['bad_kind', 'field', v_f.name_fa, v_f.type]);
+  elsif p_node ? 'neg' then
+    v_l := private.erp_formula_kind(p_table, p_self, p_node -> 'neg');
+    if v_l ->> 'k' = 'date' then
+      perform private.erp_invalid('bad_formula', p_self, null, array['bad_kind', 'neg', 'date']); end if;
+    return v_l;
+  elsif p_node ? 'op' then
+    v_op := p_node ->> 'op';
+    v_l := private.erp_formula_kind(p_table, p_self, p_node -> 'a');
+    v_r := private.erp_formula_kind(p_table, p_self, p_node -> 'b');
+    v_lk := v_l ->> 'k'; v_rk := v_r ->> 'k';
+    if v_op in ('+', '-') then
+      if v_lk = 'number' and v_rk = 'number' then return v_l;
+      elsif v_lk = 'money' and v_rk = 'money' then
+        if v_l ->> 'c' is distinct from v_r ->> 'c' then
+          perform private.erp_invalid('bad_formula', p_self, null, array['currency_mismatch',
+            (select f.name_fa from public.erp_fields f where f.id = (v_l ->> 'c')::uuid),
+            (select f.name_fa from public.erp_fields f where f.id = (v_r ->> 'c')::uuid)]);
+        end if;
+        return v_l;
+      elsif v_lk = 'date' and v_rk = 'date' and v_op = '-' then return jsonb_build_object('k', 'number', 'c', null);
+      elsif v_lk = 'date' and v_rk = 'number' then return v_l;
+      end if;
+    elsif v_op = '*' then
+      if v_lk = 'number' and v_rk = 'number' then return v_l;
+      elsif v_lk = 'money' and v_rk = 'number' then return v_l;
+      elsif v_lk = 'number' and v_rk = 'money' then return v_r;
+      end if;
+    else
+      if v_lk = 'number' and v_rk = 'number' then return v_l;
+      elsif v_lk = 'money' and v_rk = 'number' then return v_l;
+      end if;
+    end if;
+    perform private.erp_invalid('bad_formula', p_self, null, array['bad_kind', v_op, v_lk, v_rk]);
+  end if;
+
+  -- a call: its name first, then the arguments in order, then arity and kinds
+  v_fn := p_node ->> 'fn';
+  if not (v_fn = any (function_list)) then
+    perform private.erp_invalid('bad_formula', p_self, null, array['unknown_function', v_fn]); end if;
+  for e in select x from jsonb_array_elements(p_node -> 'args') x loop
+    v_r := private.erp_formula_kind(p_table, p_self, e);
+    v_ks := v_ks || (v_r ->> 'k'); v_cs := v_cs || coalesce(v_r ->> 'c', ''); v_args := v_args || e;
+  end loop;
+  v_i := coalesce(array_length(v_ks, 1), 0);
+  if v_fn = 'TODAY' then
+    if v_i = 0 then return jsonb_build_object('k', 'date', 'c', null); end if;
+  elsif v_fn in ('DAYS', 'WORKDAYS') then
+    if v_i = 1 and v_ks[1] = 'date' then return jsonb_build_object('k', 'number', 'c', null); end if;
+  elsif v_fn = 'ROUND' then
+    if v_i = 2 and v_ks[1] in ('number', 'money') and v_args[2] ? 'n' then
+      v_n := (v_args[2] ->> 'n')::numeric;
+      if v_n = trunc(v_n) and v_n between 0 and 4 then
+        return jsonb_build_object('k', v_ks[1], 'c', nullif(v_cs[1], '')); end if;
+    end if;
+  elsif v_fn = 'ABS' then
+    if v_i = 1 and v_ks[1] in ('number', 'money') then
+      return jsonb_build_object('k', v_ks[1], 'c', nullif(v_cs[1], '')); end if;
+  else
+    if v_i between 2 and 10 then
+      if v_ks = array_fill(v_ks[1], array[v_i]) and v_ks[1] in ('number', 'date') then
+        return jsonb_build_object('k', v_ks[1], 'c', null);
+      elsif v_ks = array_fill('money'::text, array[v_i]) then
+        for v_j in 2 .. v_i loop
+          if v_cs[v_j] <> v_cs[1] then
+            perform private.erp_invalid('bad_formula', p_self, null, array['currency_mismatch',
+              (select f.name_fa from public.erp_fields f where f.id = nullif(v_cs[1], '')::uuid),
+              (select f.name_fa from public.erp_fields f where f.id = nullif(v_cs[v_j], '')::uuid)]);
+          end if;
+        end loop;
+        return jsonb_build_object('k', 'money', 'c', nullif(v_cs[1], ''));
+      end if;
+    end if;
+  end if;
+  perform private.erp_invalid('bad_formula', p_self, null, array['bad_args', v_fn]);
+  return null;
+end; $$;
+
+
+--
+-- Name: erp_formula_reads(jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_formula_reads(p_node jsonb) RETURNS uuid[]
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v uuid[] := '{}'; e jsonb;
+begin
+  if p_node ? 'f' then return array[(p_node ->> 'f')::uuid];
+  elsif p_node ? 'op' then return private.erp_formula_reads(p_node -> 'a') || private.erp_formula_reads(p_node -> 'b');
+  elsif p_node ? 'neg' then return private.erp_formula_reads(p_node -> 'neg');
+  elsif p_node ? 'fn' then
+    for e in select x from jsonb_array_elements(p_node -> 'args') x loop v := v || private.erp_formula_reads(e); end loop;
+  end if;
+  return v;
+end; $$;
+
+
+--
+-- Name: erp_formula_shape(jsonb, uuid, integer); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_formula_shape(p_node jsonb, p_self uuid, p_depth integer) RETURNS integer[]
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare
+  v_keys text[]; v_n int := 1; v_d int := p_depth; v_r int[]; e jsonb;
+begin
+  if p_depth > 200 then perform private.erp_invalid('bad_formula', p_self, null, array['too_long', 'depth']); end if;
+  if jsonb_typeof(p_node) is distinct from 'object' then
+    perform private.erp_invalid('bad_formula', p_self, null, array['bad_node']); end if;
+  select array_agg(k order by k collate "C") into v_keys from jsonb_object_keys(p_node) k;
+  if v_keys = array['n'] then
+    if jsonb_typeof(p_node -> 'n') is distinct from 'string' or (p_node ->> 'n') !~ '^[0-9]+(\.[0-9]+)?$'
+       or char_length(p_node ->> 'n') > 20 then
+      perform private.erp_invalid('bad_formula', p_self, null, array['bad_node']); end if;
+  elsif v_keys = array['f'] then
+    if jsonb_typeof(p_node -> 'f') is distinct from 'string'
+       or lower(p_node ->> 'f') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      perform private.erp_invalid('bad_formula', p_self, null, array['bad_node']); end if;
+  elsif v_keys = array['a', 'b', 'op'] then
+    if jsonb_typeof(p_node -> 'op') is distinct from 'string' or (p_node ->> 'op') not in ('+', '-', '*', '/') then
+      perform private.erp_invalid('bad_formula', p_self, null, array['bad_node']); end if;
+    v_r := private.erp_formula_shape(p_node -> 'a', p_self, p_depth + 1);
+    v_n := v_n + v_r[1]; v_d := greatest(v_d, v_r[2]);
+    v_r := private.erp_formula_shape(p_node -> 'b', p_self, p_depth + 1);
+    v_n := v_n + v_r[1]; v_d := greatest(v_d, v_r[2]);
+  elsif v_keys = array['neg'] then
+    v_r := private.erp_formula_shape(p_node -> 'neg', p_self, p_depth + 1);
+    v_n := v_n + v_r[1]; v_d := greatest(v_d, v_r[2]);
+  elsif v_keys = array['args', 'fn'] then
+    if jsonb_typeof(p_node -> 'fn') is distinct from 'string' or jsonb_typeof(p_node -> 'args') is distinct from 'array' then
+      perform private.erp_invalid('bad_formula', p_self, null, array['bad_node']); end if;
+    for e in select x from jsonb_array_elements(p_node -> 'args') x loop
+      v_r := private.erp_formula_shape(e, p_self, p_depth + 1);
+      v_n := v_n + v_r[1]; v_d := greatest(v_d, v_r[2]);
+    end loop;
+  else
+    perform private.erp_invalid('bad_formula', p_self, null, array['bad_node']);
+  end if;
+  return array[v_n, v_d];
+end; $_$;
+
+
+--
+-- Name: erp_formula_sql(uuid, text, integer); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_formula_sql(p_field uuid, p_alias text, p_depth integer DEFAULT 0) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare
+  v_f public.erp_fields; v_e record; v_k text; v_dec int; v_r text;
+begin
+  if p_alias is null or p_alias !~ '^[a-z]{1,8}$' then perform private.erp_invalid('bad_value'); end if;
+  select * into v_f from public.erp_fields f where f.id = p_field and f.type = 'formula' and f.active;
+  if not found then return 'null::numeric'; end if;
+  v_k := v_f.config ->> 'kind';
+  if p_depth > 5 then return case when v_k = 'date' then 'null::date' else 'null::numeric' end; end if;
+  select * into v_e from private.erp_formula_expr(v_f.company_id, v_f.config -> 'ast', p_alias, p_depth);
+  if v_k = 'date' then return format('(%s)', v_e.o_sql); end if;
+  v_dec := coalesce((v_f.config ->> 'decimals')::int, 0);
+  if v_k = 'money' then
+    v_r := format('round(%s, coalesce((select cu.decimals from public.erp_currencies cu where cu.company_id = %L and cu.id::text = (%s.cells #>> array[%L, ''c'']))::int, %s))',
+      v_e.o_sql, v_f.company_id, p_alias, v_f.config ->> 'currency_field_id', v_dec);
+  else
+    v_r := format('round(%s, %s)', v_e.o_sql, v_dec);
+  end if;
+  return format('(select case when abs(s.v) < 1000000000000000 then s.v end from (select %s as v) s)', v_r);
+end; $_$;
 
 
 --
@@ -3768,6 +4172,24 @@ CREATE FUNCTION private.erp_uuids(p_arr jsonb) RETURNS uuid[]
    where jsonb_typeof(e) = 'string'
      and (e #>> '{}') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 $_$;
+
+
+--
+-- Name: erp_workdays(uuid, date, date); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_workdays(p_company uuid, p_from date, p_to date) RETURNS integer
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select case
+    when p_company is null or p_from is null or p_to is null or abs(p_to - p_from) > 3660 then null
+    when p_to > p_from then (select count(*)::int from generate_series(1, p_to - p_from) g
+                              where private.is_working_day(p_company, p_from + g))
+    when p_to < p_from then -(select count(*)::int from generate_series(0, p_from - p_to - 1) g
+                               where private.is_working_day(p_company, p_to + g))
+    else 0 end;
+$$;
 
 
 --
@@ -11472,7 +11894,7 @@ begin
       perform private.erp_invalid('retired'); end if;
     if not v_f.active then perform private.erp_invalid('retired', p_field); end if;
     -- links, lookups and rollups never change type, to or from (C5); a field a lookup / rollup reads keeps its type
-    if v_f.type in ('link', 'lookup', 'rollup') or p_type in ('link', 'lookup', 'rollup') then
+    if v_f.type in ('link', 'lookup', 'rollup', 'formula') or p_type in ('link', 'lookup', 'rollup', 'formula') then
       perform private.erp_invalid('type_unsupported', p_field); end if;
     v_names := private.erp_field_users(array[p_field]);
     if v_names is not null then perform private.erp_invalid('in_use', p_field, array_length(v_names, 1), v_names); end if;
@@ -11959,7 +12381,7 @@ declare
   v_co uuid := private.erp_company(); v_table uuid; v_f public.erp_fields; v_t public.erp_tables; v_names text[];
   v_ver int; v_oldj jsonb; v_cur uuid;
   v_peek public.erp_fields; v_other uuid; v_rid uuid; v_r public.erp_fields; v_rt public.erp_tables; v_rver int;
-  v_roldj jsonb; v_need uuid[];
+  v_roldj jsonb; v_need uuid[]; v_chk jsonb; v_cfg jsonb;
 begin
   if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   select * into v_peek from public.erp_fields where id = p_id and company_id = v_co;
@@ -12019,6 +12441,11 @@ begin
     if v_f.type = 'currency' then
       select array_agg(m.name_fa order by m.position, m.id) into v_names from public.erp_fields m
        where m.table_id = v_table and m.type = 'money' and m.active and m.config->>'currency_field_id' = p_id::text;
+      -- a money formula counts its currency field too
+      v_names := coalesce(v_names, '{}'::text[]) || coalesce((select array_agg(m.name_fa order by m.position, m.id)
+        from public.erp_fields m where m.table_id = v_table and m.type = 'formula' and m.active
+         and m.config->>'currency_field_id' = p_id::text), '{}'::text[]);
+      if cardinality(v_names) = 0 then v_names := null; end if;
       if v_names is not null then perform private.erp_invalid('currency_in_use', p_id, array_length(v_names, 1), v_names); end if;
     end if;
     v_names := private.erp_field_users(array[p_id]);
@@ -12044,10 +12471,23 @@ begin
                                                                      then v_f.config #> '{condition,conds}' else '[]'::jsonb end) c), '{}'::uuid[]);
       if exists (select 1 from public.erp_fields x where x.id = any(v_need) and not x.active) then
         perform private.erp_invalid('retired', p_id); end if;
+      -- its formula target may have changed kind while it was retired: validate it again as on save
+      perform private.erp_field_config(v_f.type, null, v_f.config, v_table, p_id);
+    end if;
+    if v_f.type = 'formula' then
+      -- every field it reads must be active; then re-derive kind / currency / reads from today's fields
+      if exists (select 1 from jsonb_array_elements_text(coalesce(v_f.config->'reads', '[]'::jsonb)) r
+                  join public.erp_fields x on x.id = r::uuid where not x.active) then
+        perform private.erp_invalid('retired', p_id); end if;
+      v_chk := private.erp_formula_check(v_table, p_id, v_f.config->'ast');
+      v_cfg := (v_f.config - 'currency_field_id') || jsonb_build_object('kind', v_chk->>'kind', 'reads', v_chk->'reads')
+        || case when v_chk ? 'currency_field_id' then jsonb_build_object('currency_field_id', v_chk->'currency_field_id')
+                else '{}'::jsonb end;
     end if;
   end if;
   v_oldj := private.erp_field_json(p_id);
-  update public.erp_fields set active = p_active, updated_at = now(), updated_by = auth.uid() where id = p_id;
+  update public.erp_fields set active = p_active, config = coalesce(v_cfg, config), updated_at = now(), updated_by = auth.uid()
+    where id = p_id;
   update public.erp_tables set schema_version = schema_version + 1, updated_at = now(), updated_by = auth.uid()
     where id = v_table returning schema_version into v_ver;
   perform private.erp_log('field', p_id, v_table, null, p_id, case when p_active then 'restore' else 'retire' end, v_ver,
@@ -12452,7 +12892,7 @@ begin
     else
       v_type := p->>'type';
       if v_type is null or v_type not in ('text','long_text','number','money','currency','date','single_select',
-          'multi_select','checkbox','person','auto_number','link','lookup','rollup') then
+          'multi_select','checkbox','person','auto_number','link','lookup','rollup','formula') then
         perform private.erp_invalid('bad_value'); end if;
     end if;
     v_fa := case when p ? 'name_fa' then btrim(coalesce(p->>'name_fa', '')) else coalesce(v_old.name_fa, '') end;
@@ -27570,6 +28010,13 @@ REVOKE ALL ON FUNCTION private.erp_currency_used(p_id uuid) FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION erp_date_add(p_d date, p_n numeric); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_date_add(p_d date, p_n numeric) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION erp_field_config(p_type text, p_in jsonb, p_old jsonb, p_table uuid, p_self uuid); Type: ACL; Schema: private; Owner: -
 --
 
@@ -27617,6 +28064,48 @@ GRANT ALL ON TABLE public.erp_forms TO service_role;
 --
 
 REVOKE ALL ON FUNCTION private.erp_form_missing(p_form public.erp_forms, p_row uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_formula_check(p_table uuid, p_self uuid, p_ast jsonb); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_formula_check(p_table uuid, p_self uuid, p_ast jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_formula_expr(p_company uuid, p_node jsonb, p_alias text, p_depth integer, OUT o_sql text, OUT o_kind text); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_formula_expr(p_company uuid, p_node jsonb, p_alias text, p_depth integer, OUT o_sql text, OUT o_kind text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_formula_kind(p_table uuid, p_self uuid, p_node jsonb); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_formula_kind(p_table uuid, p_self uuid, p_node jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_formula_reads(p_node jsonb); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_formula_reads(p_node jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_formula_shape(p_node jsonb, p_self uuid, p_depth integer); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_formula_shape(p_node jsonb, p_self uuid, p_depth integer) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_formula_sql(p_field uuid, p_alias text, p_depth integer); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_formula_sql(p_field uuid, p_alias text, p_depth integer) FROM PUBLIC;
 
 
 --
@@ -27835,6 +28324,13 @@ REVOKE ALL ON FUNCTION private.erp_table_json(p_id uuid) FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION private.erp_uuids(p_arr jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_workdays(p_company uuid, p_from date, p_to date); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_workdays(p_company uuid, p_from date, p_to date) FROM PUBLIC;
 
 
 --

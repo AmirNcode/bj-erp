@@ -243,7 +243,7 @@ select pg_temp.expect('field_types: multi_select client option ids',
 select pg_temp.expect('field_types: checkbox',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"checkbox","name_fa":"f_check"}')),'ok');
 select pg_temp.expect('field_types: person',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"person","name_fa":"f_person"}')),'ok');
 select pg_temp.expect('field_types: auto_number',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"auto_number","name_fa":"f_auto"}')),'ok');
-select pg_temp.expect('field_types: unknown type',pg_temp.sfd('admin','T','{"table_id":"%T","type":"formula","name_fa":"f_bad"}')->>'reason','bad_value');
+select pg_temp.expect('field_types: unknown type',pg_temp.sfd('admin','T','{"table_id":"%T","type":"gauge","name_fa":"f_bad"}')->>'reason','bad_value');
 select pg_temp.expect('field_types: decimals 5',pg_temp.sfd('admin','T','{"table_id":"%T","type":"number","name_fa":"f_n5","config":{"decimals":5}}')->>'reason','bad_value');
 select pg_temp.expect('field_types: decimals 1.5',pg_temp.sfd('admin','T','{"table_id":"%T","type":"number","name_fa":"f_n6","config":{"decimals":1.5}}')->>'reason','bad_value');
 select pg_temp.expect('field_types: money to a text field',
