@@ -37,3 +37,21 @@ describe('parseCellInput', () => {
     expect(parseCellInput(f('number'), true)).toEqual({ error: 'bad_value' });
   });
 });
+
+describe('parseCellInput person', () => {
+  const person = (multiple?: boolean): ErpField => ({ ...f('person'), config: { multiple } });
+  it('single keeps today rule and refuses 2+ ids', () => {
+    expect(parseCellInput(person(false), 'a')).toEqual({ value: 'a' });
+    expect(parseCellInput(person(false), ['a'])).toEqual({ value: 'a' });
+    expect(parseCellInput(person(false), ['a', 'b'])).toEqual({ error: 'person_single' });
+  });
+  it('multiple wraps, de-duplicates and caps at 50', () => {
+    expect(parseCellInput(person(true), 'a')).toEqual({ value: ['a'] });
+    expect(parseCellInput(person(true), ['b', 'a', 'b'])).toEqual({ value: ['b', 'a'] });
+    expect(parseCellInput(person(true), [])).toEqual({ value: null });
+    expect(parseCellInput(person(true), null)).toEqual({ value: null });
+    const many = Array.from({ length: 51 }, (_, i) => `p${i}`);
+    expect(parseCellInput(person(true), many)).toEqual({ error: 'too_many_people' });
+    expect(parseCellInput(person(true), many.slice(0, 50))).toEqual({ value: many.slice(0, 50) });
+  });
+});

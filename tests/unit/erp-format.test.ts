@@ -95,3 +95,12 @@ describe('displayCell', () => {
   });
   it('auto number', () => expect(displayCell(field({ type: 'auto_number' }), 1200, ctx())).toBe('1,200'));
 });
+
+describe('displayCell person array', () => {
+  const two: Record<string, Person> = { ...people, p2: { id: 'p2', full_name: 'Sara', active: true } };
+  it('joins known names per locale', () => {
+    const v = ['p1', 'nope', 'p2'];
+    expect(displayCell(field({ type: 'person' }), v, { locale: 'en', people: two, currencies: [] })).toBe('Ali Rezaei, Sara');
+    expect(displayCell(field({ type: 'person' }), v, { locale: 'fa', people: two, currencies: [] })).toBe('Ali Rezaei، Sara');
+  });
+});

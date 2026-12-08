@@ -86,3 +86,21 @@ describe('historyLine link fields', () => {
     expect(l.links?.added).toEqual([{ label: '—', deleted: false }]);
   });
 });
+
+describe('historyLine person arrays', () => {
+  const p = field('p', { type: 'person', config: { multiple: true } });
+  const pctx = { locale: 'en' as const, people: { a: { id: 'a', full_name: 'Ali', active: true } }, currencies: [] };
+  it('lists added and removed people', () => {
+    const l = historyLine(entry({ field_id: 'p', old: ['a'] as never, new: ['b'] as never }), [p], pctx);
+    expect(l.links).toEqual({ added: [{ label: '—', deleted: false }], removed: [{ label: 'Ali', deleted: false }], reordered: false });
+    expect(l.from).toBe('');
+  });
+  it('a string to a one-item array reads as no change', () => {
+    const l = historyLine(entry({ field_id: 'p', old: 'a', new: ['a'] as never }), [p], pctx);
+    expect(l.links).toEqual({ added: [], removed: [], reordered: false });
+  });
+  it('null counts as empty', () => {
+    const l = historyLine(entry({ field_id: 'p', old: null, new: ['a'] as never }), [p], pctx);
+    expect(l.links?.added).toEqual([{ label: 'Ali', deleted: false }]);
+  });
+});

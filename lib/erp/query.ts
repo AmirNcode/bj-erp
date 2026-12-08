@@ -1,5 +1,5 @@
 // Pure grid-query helpers (spec §9). No Next.js imports.
-import type { FieldType, FilterOp, GridPrefs, RowQuery } from '@/lib/erp/types';
+import type { ErpField, FieldType, FilterOp, GridPrefs, RowQuery } from '@/lib/erp/types';
 
 const TEXT: FilterOp[] = ['contains', 'not_contains', 'is', 'is_not', 'empty', 'not_empty'];
 const NUM: FilterOp[] = ['eq', 'ne', 'lt', 'lte', 'gt', 'gte', 'empty', 'not_empty'];
@@ -21,6 +21,14 @@ export const OPS_BY_TYPE: Record<FieldType, FilterOp[]> = {
   person: ['any_of', 'none_of', 'me', 'empty', 'not_empty'],
   currency: ['any_of', 'empty'],
 };
+
+/** Ops the UI offers for one field: `OPS_BY_TYPE`, plus `all_of` for a person field that holds several people. */
+export function opsForField(f: ErpField): FilterOp[] {
+  const ops = OPS_BY_TYPE[f.type];
+  if (f.type !== 'person' || !f.config?.multiple) return ops;
+  const i = ops.indexOf('any_of');
+  return [...ops.slice(0, i + 1), 'all_of', ...ops.slice(i + 1)];
+}
 
 const NO_VALUE: FilterOp[] = ['empty', 'not_empty', 'checked', 'not_checked', 'me'];
 

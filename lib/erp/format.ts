@@ -84,6 +84,9 @@ export function displayCell(f: ErpField, v: CellValue | undefined, ctx: Ctx): st
     case 'checkbox':
       return v === true ? '✓' : '';
     case 'person':
+      if (Array.isArray(v)) {
+        return v.flatMap((id) => (ctx.people[id] ? [ctx.people[id].full_name] : [])).join(locale === 'fa' ? '، ' : ', ');
+      }
       return typeof v === 'string' ? ctx.people[v]?.full_name ?? '' : '';
     case 'currency': {
       const id = typeof v === 'object' && !Array.isArray(v) ? v.c : undefined;

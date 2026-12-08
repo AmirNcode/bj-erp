@@ -10,9 +10,9 @@ import { requireCaller } from '@/lib/auth/context';
 import { parseErpError } from '@/lib/erp/errors';
 import type { Json } from '@/lib/supabase/types';
 import type {
-  Access, AccessRow, CellValue, CurrencyInput, ErpBootstrap, ErpCurrency, ErpField, ErpModule, ErpResult,
-  ErpRow, ErpTable, ErpTableSummary, FieldConfig, FieldInput, FieldType, GridPrefs, HistoryEntry, LinkDelta, LinkOption, ModuleInput,
-  Person, RowDetail, RowLinks, RowQuery, RowsPage, TableInput, TypeChangePreview,
+  Access, AccessRow, CellValue, CurrencyInput, ErpBootstrap, ErpCurrency, ErpField, ErpForm, ErpFormDef, ErpModule, ErpResult,
+  ErpRow, ErpTable, ErpTableSummary, FieldConfig, FieldInput, FieldType, FormInput, FormRowOption, GridPrefs, HistoryEntry, LinkDelta, LinkOption, ModuleInput,
+  MyRow, Person, RowDetail, RowLinks, RowQuery, RowsPage, TableInput, TypeChangePreview,
 } from '@/lib/erp/types';
 
 type Rpc = { data: unknown; error: { message?: string; code?: string; details?: string | null } | null };
@@ -203,4 +203,61 @@ export async function erpRowLinks(ids: string[]): Promise<ErpResult<RowLinks>> {
   const c = await requireCaller();
   if (!c.ok) return denied;
   return done(await c.supabase.rpc('app_erp_row_links', { p_ids: ids }));
+}
+
+export async function saveForm(p: FormInput): Promise<ErpResult<ErpFormDef>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_save_form', { p: json({ client_op: op(), ...p }) }));
+}
+
+export async function retireForm(id: string, active: boolean): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_retire_form', { p_id: id, p_active: active }));
+}
+
+export async function listForms(tableId: string): Promise<ErpResult<ErpFormDef[]>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_forms', { p_table: tableId }));
+}
+
+export async function loadForm(formId: string): Promise<ErpResult<ErpForm>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_form', { p_form: formId }));
+}
+
+/** `clientOp` is chosen by the caller and kept across a retry of the same attempt. */
+export async function submitForm(a: {
+  formId: string; formVersion: number; schemaVersion: number; cells: Record<string, CellValue | LinkDelta | null>;
+  rowId?: string | null; baseVersion?: number | null; clientOp: string;
+}): Promise<ErpResult<ErpRow>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_submit_form', {
+    p_form: a.formId, p_form_version: a.formVersion, p_schema_version: a.schemaVersion, p_cells: json(a.cells),
+    p_row: a.rowId ?? null, p_base_version: a.baseVersion ?? null, p_client_op: a.clientOp,
+  }));
+}
+
+export async function formRows(
+  formId: string, search: string, offset: number
+): Promise<ErpResult<{ rows: FormRowOption[]; total: number }>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_form_rows', {
+    p_form: formId, p_search: search, p_offset: offset, p_limit: 20,
+  }));
+}
+
+export async function myRows(
+  tableId: string | null, search: string, offset: number
+): Promise<ErpResult<{ rows: MyRow[]; total: number }>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_my_rows', {
+    p_table: tableId, p_search: search, p_offset: offset, p_limit: 50,
+  }));
 }

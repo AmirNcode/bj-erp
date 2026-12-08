@@ -59,8 +59,21 @@ export function parseCellInput(f: ErpField, raw: CellRaw): CellParse {
       const ok = d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
       return ok ? { value: s } : bad;
     }
-    case 'single_select':
     case 'person': {
+      if (raw === null) return { value: null };
+      if (f.config?.multiple) {
+        const list = typeof raw === 'string' ? [raw] : Array.isArray(raw) ? raw : null;
+        if (!list) return bad;
+        const ids = [...new Set(list.map((x) => (typeof x === 'string' ? x.trim() : '')).filter((x) => x !== ''))];
+        if (ids.length > 50) return { error: 'too_many_people' };
+        return ids.length ? { value: ids } : { value: null };
+      }
+      if (Array.isArray(raw) && raw.length > 1) return { error: 'person_single' };
+      const one = Array.isArray(raw) ? raw[0] ?? '' : raw;
+      if (typeof one !== 'string') return bad;
+      return one.trim() ? { value: one.trim() } : { value: null };
+    }
+    case 'single_select': {
       if (raw === null) return { value: null };
       const one = Array.isArray(raw) ? (raw.length <= 1 ? raw[0] ?? '' : null) : raw;
       if (typeof one !== 'string') return bad;

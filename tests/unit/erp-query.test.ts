@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { OPS_BY_TYPE, emptyPrefs, filterable, normaliseDigits, opNeedsValue, sortable, toQuery } from '@/lib/erp/query';
+import { OPS_BY_TYPE, emptyPrefs, filterable, normaliseDigits, opNeedsValue, opsForField, sortable, toQuery } from '@/lib/erp/query';
+import type { ErpField } from '@/lib/erp/types';
 
 describe('OPS_BY_TYPE', () => {
   it('matches the SQL table', () => {
@@ -58,5 +59,15 @@ describe('sortable / filterable', () => {
     expect(filterable('rollup')).toBe(false);
     expect(filterable('link')).toBe(true);
     expect(filterable('date')).toBe(true);
+  });
+});
+
+describe('opsForField', () => {
+  const f = (type: ErpField['type'], config: ErpField['config'] = {}): ErpField => ({
+    id: 'f', table_id: 't', type, name_fa: 'ف', name_en: null, config, position: 0, active: true });
+  it('adds all_of right after any_of only for a multiple person field', () => {
+    expect(opsForField(f('person', { multiple: true }))).toEqual(['any_of', 'all_of', 'none_of', 'me', 'empty', 'not_empty']);
+    expect(opsForField(f('person'))).toEqual(OPS_BY_TYPE.person);
+    expect(opsForField(f('text'))).toEqual(OPS_BY_TYPE.text);
   });
 });
