@@ -976,6 +976,27 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
 - **Reads:** `app_erp_forms`, `app_erp_form`, `app_erp_form_rows` (update picker), `app_erp_my_rows`
   (backend for a later "assigned to me" screen); bootstrap adds `forms`; history entries add `form`.
 
+## FR-102 (c) ERP formulas (2026-12-08, migrations `20261208140000`–`140002`, branch only)
+
+- Field type `formula` (CHECK re-created). Never stored in `erp_rows.cells`: the value is computed on
+  every read by `private.erp_computed` into `row.computed[field_id]` (number → number, date →
+  `'YYYY-MM-DD'`, money → `{v, c, rial?}`); empty or bad input = key absent.
+- Config: `ast` (tree with field **ids**: `{n}` literal as string, `{f}` field, `{op,a,b}`, `{neg}`,
+  `{fn,args}`), `decimals` 0–4, `show_rial`; derived by SQL on every save (client values ignored):
+  `kind` number|money|date, `currency_field_id` (money), `reads` (direct field ids, first-use order).
+  The formula text is rebuilt in the browser (`formulaText`), not stored.
+- `private.erp_formula_check(table, self, ast)` validates (shape → size → kinds → cycle → chain ≤ 5 →
+  expanded size ≤ 1000 nodes, both for this formula and every active formula reading it);
+  `private.erp_formula_sql(field, alias)` compiles the tree to a rounded SQL expression over `r.cells`
+  (money rounds to the row's currency decimals; capped at 200 000 characters, read paths treat an
+  over-limit formula as empty). Errors: reason `bad_formula`, `names = [code, detail…]`.
+- `private.erp_workdays(company, from, to)`: signed count of working days in (from, to]
+  (`private.is_working_day`: company weekend + `holidays`), null past 3660 days.
+  `private.erp_date_add(date, numeric)` rounds the days half away from zero, null past ±100 000.
+- Fields a formula reads are `in_use` (no type change, no retire); a money field's `currency_field_id`
+  can't change while a formula reads it; a formula's kind / currency can't change while a lookup or
+  rollup reads it. Rollup `sum` takes number / money formulas, `avg` number, `min` / `max` number / date.
+
 ## FR-94 ERP › Sales module (2026-11-16, not deployed)
 
 Module-owned tables; all have RLS on and **no client policy or grant** (function-only, like

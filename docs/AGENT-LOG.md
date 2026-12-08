@@ -5,6 +5,27 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-08 — ERP tables engine: (c) Formulas built (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + Sonnet task-implementers (Tasks 1–6) · **Branch / HEAD at start:** `feat/tables-engine` @ 929486b (worktree `../bj-tables`)
+**Trigger:** owner: form-builder placeholders, then (c) Formulas through the Large pipeline; check the whiteboard workflow (Inquiries → Sales → Catalog / Parts …) is feasible.
+
+**Decisions (owner, 2026-12-08)** Formulas for line totals and deadline days only (no margins / cost); language approach A; DAYS = calendar days, WORKDAYS = working days; spec approved; plan approved with the rule **every formula error is a readable sentence naming what is wrong**. Next sub-projects in order: Items field (hidden rows, admin template) → automation (status → linked row) → Specs templates per product kind (JSON, read on product page; Parts shared by products) → (d) views.
+
+**What changed**
+- Placeholders on the form builder's heading / label / help inputs (1e101fe).
+- Spec `docs/specs/2026-12-08-erp-formulas-design.md` (spec-builder-check: 8 points settled) · plan `docs/plans/2026-12-08-erp-formulas.md` (plan-reviewer rewrite; lead added the readable-error rule: `names[1…]` details, `formulaErrorText`).
+- Task 0 lead: types, fa/en copy, fixture `tests/fixtures/erp-formula-cases.json`, Grid / query / format / cellInput stubs (56bbde1) · Task 1 SQL save / validate / protect, migrations `20261208140000`–`140001` (32631ad) · Task 3 `lib/erp/formula.ts` + `formulaErrors.ts` (33511c7) · Task 2 SQL reads, migration `20261208140002`, incl. expanded-size cap 1000 nodes (both directions) + 200 000-char compiled cap after a security review flagged exponential inlining (88ec59b) · Task 4 display (8cdba27) · Task 5 builder `FormulaConfig` (61f2e3d) · Task 6 demo seed + `tests/e2e/erp-formulas.spec.ts` (9128a71).
+- Lead: `tests/sql/erp-core-schema.sql` used `formula` as its "unknown type" sample → `gauge`; schema.sql patched twice (ff21aed, 26c1b36); docs REQUIREMENTS / DATA_MODEL / CHANGELOG / TASKS, CLAUDE.md gotcha.
+
+**Actions outside the repo**
+- db `erp`: `stack.sh migrate formulas1` and `formulas2` (pre-dumps kept by the script). Demo seed run by Task 6 (twice, second created 0). `:3502` rebuilt once (`stack.sh build`), `docker builder prune -f` freed 1.8 GB. Dry-run clones made and dropped by the implementers.
+
+**Verification**
+- SQL on clones: erp-formulas-schema 130, erp-formulas-reads 49, and all earlier erp-*.sql pass (core-query 212, core-rows 142, core-schema 190, core-type-change 128, forms-schema 110, forms-submit 89, links-reads 147, links-rows 111, links-schema 135, person-multi 95).
+- Unit: erp-formula 61, erp-field-form 25, erp-links + erp-forms 47; `tsc` + lint clean. e2e erp-core / links / forms / formulas on `:3502`: 4 passed.
+- Not checked: editing an existing formula, phone width, a server-side `bad_formula` message by eye; the lead's own signed-in browser pass was blocked (credential lookup refused by the permission classifier) — owner to test.
+
 ## 2026-12-08 — ERP tables engine: (g) Forms built (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code (lead) + Sonnet task-implementers (Tasks 0–8) · **Branch / HEAD at start:** `feat/tables-engine` @ 59a3f08 (worktree `../bj-tables`)

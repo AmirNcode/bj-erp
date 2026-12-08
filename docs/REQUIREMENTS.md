@@ -445,6 +445,16 @@ Validation/release status stays in `docs/TASKS.md`.
   assignment"; only editors set them). Person fields can hold **several people**. History shows each
   change made through a form ("via form …"). Signed-in company users only, no public links. Spec
   `docs/specs/2026-12-07-erp-forms-design.md`; row-level visibility and an "assigned to me" screen later.
+- **FR-102 (c)** ◐ **ERP tables engine — formulas.** A **Formula** field computes a number, amount or
+  date from other fields of the same row: `{Qty} * {Unit price}`, `+ − × ÷`, brackets, and the functions
+  TODAY, DAYS (calendar days to a date, negative once overdue), WORKDAYS (working days, company weekend
+  + holidays), ROUND (0–4), ABS, MIN, MAX. Formulas read number, amount, date, auto-number and other
+  formula fields; an amount stays in the row's currency (amounts of different currency fields can't be
+  combined) and can show its Rial value. Values are computed on every read, never stored; rollups and
+  lookups can read formulas; formulas can't be sorted, filtered or searched. The builder suggests
+  fields after `{`, checks the formula live and previews the first rows; **every error is a full
+  sentence naming the field, operation or function at fault** (owner 2026-12-08). Fields a formula
+  reads can't change type or be retired. Spec `docs/specs/2026-12-08-erp-formulas-design.md`.
 - **FR-100** ☐ **ERP › Sales record fields: table editing + Excel import / export.** Settings ›
   **Fields** lists every record field: 36 built-in (read-only) and the company's own. **Edit** turns
   the table into edit mode: Farsi / English name, type (fixed once any record, deleted included, holds

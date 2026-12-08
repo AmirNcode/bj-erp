@@ -9,6 +9,13 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP tables engine (FR-102) — (c) Formulas — 2026-12-08, branch `feat/tables-engine`
+
+- New field type **Formula**: computes a number, amount or date from the row's fields, e.g. line total `{Qty} * {Unit price}`, days left `DAYS({Deadline})`, working days left `WORKDAYS({Deadline})` (company weekend and holidays). Also TODAY, ROUND, ABS, MIN, MAX.
+- The field dialog suggests fields after `{`, checks the formula as you type and previews the first rows. Every mistake is explained in a full sentence (which field, which operation, how to write the function).
+- Amounts stay in the row's currency and can show their Rial value; rollups and lookups can read formulas (e.g. a bid total that sums line totals).
+- Fields a formula uses can't change type or be retired while it uses them.
+
 ### ERP tables engine (FR-102) — (g) Forms — 2026-12-08, branch `feat/tables-engine`
 
 - Admins build **forms** on a table (Table menu › Forms…): pick fields, order them, add headings, help text and required fields. Add forms create a row; update forms change a row.
