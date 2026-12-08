@@ -912,6 +912,11 @@ Finance's `finance_forms` is read-only, shown as Yes/No and dependent on `financ
   company. Errors: `erp: forbidden` 42501, `erp: not found` P0002, `erp: invalid input` 22023 (JSON
   detail `{reason,…}`), `erp: conflict` **PT409** (HTTP 409; never 40001 — PostgREST retries it forever).
 - View as: writes fail read-only (25006); the UI hides write controls.
+- **Links (FR-102 b), interim rule:** any ERP reader (`erp_reader()`) may read any row (`app_erp_row`),
+  its History, link picker options and every linked value (names, lookups, rollups), whatever the
+  per-table access rows say. Saving still needs `edit` on the table of the field being saved; a save
+  also changes the reverse field on rows of the other table. Must be tightened (per-field hiding)
+  before Sales data moves onto the engine.
 
 ## ERP › Sales (FR-94, 2026-11-16, not deployed)
 

@@ -936,6 +936,25 @@ Migration `20261108200021_approvals_finance_usability.sql` adds the catalog perm
 
 Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, drop marks / tatweel / ZWNJ / non-letters; explicit Latin + Arabic-script ranges, so it does not depend on the DB ctype) for word search; `sales_name_key` stays the uniqueness key.
 
+## FR-102 (b) ERP links (2026-12-07, migrations `20261207120000`–`120003`, branch only)
+
+- Field types `link`, `lookup`, `rollup` (CHECK re-created). None is ever stored in `erp_rows.cells`.
+- **Link pair:** creating a link makes two `erp_fields` rows; config `{target_table_id, reverse_field_id,
+  multiple, owner}`. `owner = true` on the field the admin created.
+- **`erp_links`** (id, company_id, field_id = **owner** field, from_row (owner table), to_row (target),
+  position, created_*, deleted_at/by). Soft delete only; one live edge per (field, from, to). Function-only,
+  no client grants. Owner side ordered by `position`; reverse side by `created_at, from_row`.
+- **Writes:** `app_erp_save_row` / `create_row` accept a link key as a full id list (owner side) or
+  `{added, removed}` (reverse side, whose cell holds only 50 rows); ≤ 1 000 requested ids. Every other-side
+  row gaining / losing an edge gets `version + 1` and a log entry (owner side: id arrays; reverse side:
+  `{added, removed}`). Deleting a row soft-deletes its edges and logs the other side.
+- **Reads:** lookup / rollup / link values are computed on read (`private.erp_computed`, one statement per
+  field per page) and returned in `row.computed`; `app_erp_table` adds `linked` (target tables' primary +
+  read fields). Rollup `fn`: count, count_filled, sum, avg, min, max; money sums = `{subtotals, rial,
+  missing_rate}`. `app_erp_link_options` (picker), `app_erp_row_links` (delete warning).
+- Lookup / rollup / link fields have no type changes; a field read by an active lookup / rollup /
+  condition cannot be retired or change type (`in_use`).
+
 ## FR-94 ERP › Sales module (2026-11-16, not deployed)
 
 Module-owned tables; all have RLS on and **no client policy or grant** (function-only, like

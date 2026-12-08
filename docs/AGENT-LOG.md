@@ -149,6 +149,16 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-12-07 — ERP (b) Links build finished: Tasks 7–9 (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + task-implementers · **Branch:** feat/tables-engine @ aad6276
+- Task 7 6632c0b (row panel stack, link lists, history lines, `onOpenLinked` wired). Task 8 68e072b (seed: Records.Customer ↔ Customers, Records.Products ↔ Products, lookup "Customer city", rollups "Records count" / "Won total"; e2e `tests/e2e/erp-links.spec.ts`).
+- `:3502` app rebuilt by the Task 8 implementer (`stack.sh build`, health 200); seed run twice (`created 205`, then `created 0`).
+- Task 9 checks: `npm run lint` clean, `tsc` clean, unit 1915 pass; fresh clone with every ERP migration: all `erp-*` (7 files), `sales*` (14), `request-edit` SQL tests pass; e2e `erp-core` + `erp-links` 2 passed (Task 8 run). `npm run build` not run locally (the `:3502` image build compiles it).
+- **Not done:** signed-in browser pass by the lead (credential lookup blocked by the permission classifier); `/web-design review` (needs owner approval step). `npm run cleanup:e2e` cannot sign in on this stack; the spec's own cleanup left 0 `999…` users, retired "E2E link module" modules remain.
+- Docs: REQUIREMENTS FR-102 (b), DATA_MODEL, PERMISSIONS interim rule, TASKS, CHANGELOG, CLAUDE.md (2 gotchas).
+- Nothing pushed.
+
 ## 2026-12-07 — ERP (b) Links build: Tasks 0–6 done, 7–9 left (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code (lead) + task-implementer subagents

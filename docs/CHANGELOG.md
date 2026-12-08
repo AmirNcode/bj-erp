@@ -9,6 +9,12 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP tables engine (FR-102) — (b) Links, lookups, rollups — 2026-12-07, branch `feat/tables-engine`
+
+- New field types **Link** (with an automatic reverse field), **Lookup** and **Rollup** (count, sum, average, min, max; optional condition; money per currency + Rial).
+- Linked rows show as chips; clicking one opens it over the current panel, with Back.
+- Deleting rows that other tables link to lists those links first and asks to confirm.
+
 ### ERP tables engine (FR-102) — owner feedback round 1 — 2026-12-03, branch `feat/tables-engine`
 - A thin line now separates every column, in the header and the rows, so the resize edge is easy to find.
 - Column headers always sit at the start side (left in English, right in Farsi); number and money values stay at the end.

@@ -428,6 +428,14 @@ Validation/release status stays in `docs/TASKS.md`.
   client-generatable ids) for the later offline desktop app. Local only until the core is complete;
   old Sales stays. *(2026-12-01; spec `2026-12-01-erp-tables-core-design.md`; branch
   `feat/tables-engine`.)*
+- **FR-102 (b)** ◐ **ERP tables engine — links.** A **Link** field picks rows of another table (any
+  module; "Allow several rows" switch, off by default) and adds a **reverse field** to that table;
+  a **Lookup** shows one field of the linked rows; a **Rollup** counts / sums / averages / takes the
+  min or max of the linked rows, optionally only rows matching a condition (money: one subtotal per
+  currency + Rial total). Values are live and read-only; lookup / rollup columns cannot be sorted or
+  filtered yet. Clicking a linked row opens it over the current panel (Back returns). Deleting rows
+  that other tables link to first lists those links and asks to confirm. For now every ERP user sees
+  all linked data (spec `docs/specs/2026-12-07-erp-links-design.md` L4; to settle before Sales moves).
 - **FR-100** ☐ **ERP › Sales record fields: table editing + Excel import / export.** Settings ›
   **Fields** lists every record field: 36 built-in (read-only) and the company's own. **Edit** turns
   the table into edit mode: Farsi / English name, type (fixed once any record, deleted included, holds

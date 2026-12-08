@@ -258,6 +258,8 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
 - **A DB restored with `--no-owner` breaks GoTrue** (it must own the `auth` tables): copy the `auth` owners from db `postgres` (done for `erp`, 2026-12-02).
 - **Docker VM (2 GB) cannot build the app while both app stacks run:** the build swaps at "Running TypeScript", every container stalls and `:3501` restarts. Stop the running app containers first (`docker stop bj-erp-tables-eapp-1`, and `:3501`'s app if it is up), then build; never two builds at once.
 - **Screenshots / e2e in a set locale:** an unprefixed URL follows the `bj-locale` cookie, then the token's `app_locale`; `/fa/...` redirects to the unprefixed path. To force Farsi for an admin whose language is English, set cookie `bj-locale=fa`.
+- **ERP links (FR-102 b) live in `erp_links` (edge `field_id` = the owner-side field), never in `erp_rows.cells`;** link / lookup / rollup values are computed on read (`private.erp_computed`, set-based per page). Reverse-side saves send `{added, removed}` (the reverse cell carries only 50 rows); a full list there replaces every edge.
+- **ERP linked data is open to every ERP reader for now (links spec L4):** `app_erp_row`, its History, link options and lookups ignore per-table access. Settle (per-field hiding) before Sales data moves onto the engine.
 - More: `docs/MEMORY.md`.
 
 ## Working agreements
