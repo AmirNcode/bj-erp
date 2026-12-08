@@ -2750,25 +2750,28 @@ CREATE FUNCTION private.erp_link_touch(p_field public.erp_fields, p_row uuid, p_
     AS $$
 declare
   v_cur uuid[] := private.erp_link_side(p_field, p_row);
-  v_req uuid[];
-  v_out uuid[];
+  v_add uuid[];
+  v_rem uuid[];
   v_co uuid := private.erp_company();
   v_target uuid := (p_field.config->>'target_table_id')::uuid;
 begin
   if jsonb_typeof(p_val) = 'object' then
-    v_req := private.erp_uuids(p_val->'added') || private.erp_uuids(p_val->'removed');
-    if coalesce(array_length(v_req, 1), 0) > 1000 then
+    v_add := private.erp_uuids(p_val->'added');
+    v_rem := private.erp_uuids(p_val->'removed');
+    if coalesce(array_length(v_add, 1), 0) + coalesce(array_length(v_rem, 1), 0) > 1000 then
       perform private.erp_invalid('too_many_links', p_field.id); end if;
-    v_out := array(select distinct x from unnest(v_req) x);
+    v_add := array(select x from unnest(v_add) x where x <> all(v_cur));
+    v_rem := array(select x from unnest(v_rem) x where x = any(v_cur));
   else
-    v_req := case when jsonb_typeof(p_val) = 'array' then private.erp_uuids(p_val) else '{}'::uuid[] end;
-    if coalesce(array_length(v_req, 1), 0) > 1000 then
+    v_add := case when jsonb_typeof(p_val) = 'array' then private.erp_uuids(p_val) else '{}'::uuid[] end;
+    if coalesce(array_length(v_add, 1), 0) > 1000 then
       perform private.erp_invalid('too_many_links', p_field.id); end if;
-    v_out := array(select x from unnest(v_cur) x where x <> all(v_req)
-                   union select x from unnest(v_req) x where x <> all(v_cur));
+    v_rem := array(select x from unnest(v_cur) x where x <> all(v_add));
+    v_add := array(select x from unnest(v_add) x where x <> all(v_cur));
   end if;
   return array(select r.id from public.erp_rows r
-                where r.id = any(v_out) and r.company_id = v_co and r.table_id = v_target);
+                where r.company_id = v_co and r.table_id = v_target
+                  and ((r.id = any(v_add) and r.deleted_at is null) or r.id = any(v_rem)));
 end; $$;
 
 
