@@ -71,6 +71,12 @@ export function RowHistory({ ctx, rowId, version }: { ctx: TableCtx; rowId: stri
                 {line.kind === 'delete' && t('row.deleted', { name: e.actor_name })}
                 {line.kind === 'update' && t('row.changed', { name: e.actor_name, field })}
               </p>
+              {e.form && (
+                <p className="text-xs text-muted-foreground">
+                  {t('row.viaForm', { name: ctx.locale === 'en' ? e.form.name_en || e.form.name_fa : e.form.name_fa })}
+                  {!e.form.active && ` ${t('row.retiredForm')}`}
+                </p>
+              )}
               {line.links && (
                 <p className="whitespace-normal break-words">
                   {[

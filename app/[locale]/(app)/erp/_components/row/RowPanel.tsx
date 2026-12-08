@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
+import { DropdownMenu } from 'radix-ui';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -114,6 +115,10 @@ export function RowPanel({ ctx, rowId, onClose }: { ctx: TableCtx; rowId: string
   const rowName = row && ectx ? rowTitle(ectx, row) || t('row.untitled') : t('row.untitled');
   const title = foreign ? `${tableName} · ${rowName}` : rowName;
   const BackIcon = rawLocale === 'fa' ? ArrowRight : ArrowLeft;
+  const rowTable = detail ? boot.tables.find((x) => x.id === detail.table.id) : undefined;
+  const updateForms = row && detail && viewAs === null && (boot.caps.build || rowTable?.access === 'form' || rowTable?.access === 'edit')
+    ? boot.forms.filter((f) => f.table_id === detail.table.id && f.active && f.kind === 'update').sort((a, b) => a.position - b.position)
+    : [];
   const canOpenTable = foreign && detail !== null && boot.tables.some((x) => x.id === detail.table.id);
 
   const pick = (next: Tab) => {
@@ -136,7 +141,7 @@ export function RowPanel({ ctx, rowId, onClose }: { ctx: TableCtx; rowId: string
         className="inset-y-0 end-0 start-auto top-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 border-s border-border p-0 shadow-none rtl:translate-x-0 sm:max-w-none md:max-w-lg data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100"
       >
         <DialogHeader className="gap-1 px-4 pb-3 pe-12 pt-4 text-start">
-          {(stack.length > 1 || canOpenTable) && (
+          {(stack.length > 1 || canOpenTable || updateForms.length > 0) && (
             <div className="flex flex-wrap items-center gap-2">
               {stack.length > 1 && (
                 <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={back}>
@@ -151,6 +156,27 @@ export function RowPanel({ ctx, rowId, onClose }: { ctx: TableCtx; rowId: string
                     <LinkPending />
                   </Link>
                 </Button>
+              )}
+              {row && updateForms.length > 0 && (
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger asChild>
+                    <Button type="button" variant="outline" size="sm" className="max-md:h-11">{t('forms.updateWith')}</Button>
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content align="start" sideOffset={4} className="z-[60] min-w-48 rounded-lg border bg-popover p-1 text-popover-foreground">
+                      {updateForms.map((f) => (
+                        <DropdownMenu.Item key={f.id} asChild>
+                          <Link
+                            href={`/${rawLocale}/erp/f/${f.id}?row=${row.id}`}
+                            className="flex min-h-10 cursor-pointer items-center rounded-md px-3 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
+                          >
+                            {ctx.locale === 'en' ? f.name_en || f.name_fa : f.name_fa}
+                          </Link>
+                        </DropdownMenu.Item>
+                      ))}
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
               )}
             </div>
           )}

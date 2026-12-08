@@ -46,6 +46,11 @@ export function ErpHome({ hasSales }: { hasSales: boolean }) {
   const tablesOf = (m: ErpModule) =>
     boot.tables.filter((x) => x.module_id === m.id && (build || !x.retired)).sort((a, b) => a.position - b.position);
 
+  const formsOf = (tableId: string) =>
+    boot.forms
+      .filter((f) => f.table_id === tableId && f.active)
+      .sort((a, b) => Number(a.kind === 'update') - Number(b.kind === 'update') || a.position - b.position);
+
   const done = async (r: ErpResult<unknown>) => {
     if (r.ok) router.refresh();
     return r;
@@ -112,9 +117,23 @@ export function ErpHome({ hasSales }: { hasSales: boolean }) {
                           <LinkPending />
                         </Link>
                         {x.retired && <span className={`${tag} ms-2`}>{t('common.retired')}</span>}
+                        {formsOf(x.id).length > 0 && (
+                          <div role="group" aria-label={t('home.forms')} className="mt-1 flex flex-wrap gap-1.5">
+                            {formsOf(x.id).map((f) => (
+                              <Link
+                                key={f.id}
+                                href={`/${rawLocale}/erp/f/${f.id}`}
+                                className="relative inline-flex h-7 items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-md:h-9"
+                              >
+                                {fieldName(f, locale)}
+                                <LinkPending />
+                              </Link>
+                            ))}
+                          </div>
+                        )}
                       </td>
                       <td className="w-40 whitespace-nowrap">
-                        <span className={tag}>{t(x.access === 'edit' ? 'home.accessEdit' : 'home.accessView')}</span>
+                        <span className={tag}>{t(x.access === 'edit' ? 'home.accessEdit' : x.access === 'form' ? 'home.accessForm' : 'home.accessView')}</span>
                       </td>
                     </tr>
                   ))}
