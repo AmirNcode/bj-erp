@@ -67,7 +67,9 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     let live = true;
     void erpRow(rowId).then((r) => {
       if (!live) return;
-      if (r.ok) { applyRow(r.data, initialRef.current); setRowState('ready'); }
+      // A row of another table can't be updated with this form (SQL refuses it): treat it as missing.
+      if (r.ok && r.data.table.id !== initialRef.current.table.id) setRowState('missing');
+      else if (r.ok) { applyRow(r.data, initialRef.current); setRowState('ready'); }
       else setRowState(r.code === 'not_found' ? 'missing' : 'failed');
     });
     return () => { live = false; };
@@ -133,12 +135,20 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     if (isUpdate && Object.keys(cells).length === 0) { setNote(true); return; }
     if (isUpdate && !d) return;
     setPending(true);
-    const r = await submitForm({
-      formId: form.id, formVersion: form.version, schemaVersion: form.table.schema_version, cells,
-      rowId: isUpdate ? d!.row.id : attempt.current.rowId,
-      baseVersion: isUpdate ? d!.row.version : null,
-      clientOp: attempt.current.op,
-    });
+    let r: Awaited<ReturnType<typeof submitForm>>;
+    try {
+      r = await submitForm({
+        formId: form.id, formVersion: form.version, schemaVersion: form.table.schema_version, cells,
+        rowId: isUpdate ? d!.row.id : attempt.current.rowId,
+        baseVersion: isUpdate ? d!.row.version : null,
+        clientOp: attempt.current.op,
+      });
+    } catch {
+      // The request never came back (network): keep this attempt's row id and op so a retry is idempotent.
+      setPending(false);
+      setAlertText(t('errors.unknown'));
+      return;
+    }
     setPending(false);
     if (r.ok) {
       setSaved({ row: r.data, people: isUpdate ? people : {}, changed: isUpdate ? Object.keys(cells) : null });
