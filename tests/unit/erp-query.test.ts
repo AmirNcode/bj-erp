@@ -9,7 +9,7 @@ describe('OPS_BY_TYPE', () => {
     expect(OPS_BY_TYPE).toEqual({
       text, long_text: text, number: num, money: num,
       auto_number: ['eq', 'ne', 'lt', 'lte', 'gt', 'gte'],
-      link: ['empty', 'not_empty', 'any_of'], lookup: [], rollup: [],
+      link: ['empty', 'not_empty', 'any_of'], lookup: [], rollup: [], formula: [],
       date: ['is', 'before', 'after', 'on_or_before', 'on_or_after', 'empty', 'not_empty'],
       single_select: ['any_of', 'none_of', 'empty', 'not_empty'],
       multi_select: ['any_of', 'all_of', 'none_of', 'empty', 'not_empty'],
@@ -59,6 +59,11 @@ describe('sortable / filterable', () => {
     expect(filterable('rollup')).toBe(false);
     expect(filterable('link')).toBe(true);
     expect(filterable('date')).toBe(true);
+  });
+  it('formula is neither sortable nor filterable and has no filter ops', () => {
+    expect(sortable('formula')).toBe(false);
+    expect(filterable('formula')).toBe(false);
+    expect(OPS_BY_TYPE.formula).toEqual([]);
   });
 });
 

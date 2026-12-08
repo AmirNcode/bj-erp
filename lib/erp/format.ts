@@ -98,6 +98,7 @@ export function displayCell(f: ErpField, v: CellValue | undefined, ctx: Ctx): st
     case 'link':
     case 'lookup':
     case 'rollup':
+    case 'formula':
       return '';
   }
 }

@@ -2,7 +2,7 @@
 // Spec: docs/specs/2026-12-01-erp-tables-core-design.md. Written by the lead; implementers import, never edit.
 
 export type FieldType = 'text' | 'long_text' | 'number' | 'money' | 'currency' | 'date'
-  | 'single_select' | 'multi_select' | 'checkbox' | 'person' | 'auto_number' | 'link' | 'lookup' | 'rollup';
+  | 'single_select' | 'multi_select' | 'checkbox' | 'person' | 'auto_number' | 'link' | 'lookup' | 'rollup' | 'formula';
 export type RollupFn = 'count' | 'count_filled' | 'sum' | 'avg' | 'min' | 'max';
 export type OptionColor = 'gray' | 'blue' | 'green' | 'yellow' | 'orange' | 'red' | 'purple';
 export type ListOption = { id: string; name_fa: string; name_en: string | null; color: OptionColor; active: boolean };
@@ -14,7 +14,9 @@ export type FieldConfig = { decimals?: number; currency_field_id?: string; show_
   // lookup + rollup
   link_field_id?: string; target_field_id?: string;
   // rollup
-  fn?: RollupFn; condition?: RowFilter };
+  fn?: RollupFn; condition?: RowFilter;
+  // formula (kind / reads / currency_field_id derived by SQL; the client sends only ast, decimals, show_rial)
+  ast?: FormulaNode; kind?: FormulaKind; reads?: string[] };
 /** Non-builders get retired fields only as {id, name_fa, name_en, type, active:false} (A7): read config / position only when active. */
 export type ErpField = { id: string; table_id: string; type: FieldType; name_fa: string; name_en: string | null;
   config: FieldConfig; position: number; active: boolean };
@@ -27,7 +29,14 @@ export type LinkRef = { id: string; p: CellValue | null; auto_no?: number | null
 export type LinkValue = { rows: LinkRef[]; total: number };
 export type LookupItem = { row: string; v: CellValue; c?: string | null; rial?: string };
 export type MoneyRollup = { subtotals: { c: string | null; amount: number }[]; rial: string | null; missing_rate: boolean };
-export type ComputedValue = LinkValue | LookupItem[] | number | string | MoneyRollup;
+export type ComputedValue = LinkValue | LookupItem[] | number | string | MoneyRollup | FormulaMoney;
+export type FormulaFn = 'TODAY' | 'DAYS' | 'WORKDAYS' | 'ROUND' | 'ABS' | 'MIN' | 'MAX';
+export type FormulaNode =
+  | { n: string } | { f: string } | { op: '+' | '-' | '*' | '/'; a: FormulaNode; b: FormulaNode }
+  | { neg: FormulaNode } | { fn: FormulaFn; args: FormulaNode[] };
+export type FormulaKind = 'number' | 'money' | 'date';
+/** computed[formulaFieldId]: number kind → number; date → 'YYYY-MM-DD'; money → FormulaMoney. Key absent = empty. */
+export type FormulaMoney = { v: number; c: string | null; rial?: string };
 /** Reverse-side link save value and reverse-side log entry: both keys always present. */
 export type LinkDelta = { added: string[]; removed: string[] };
 export type ErpRow = { id: string; version: number; auto_no: number | null; cells: Cells;
@@ -85,7 +94,8 @@ export type ErpReason = 'name_required' | 'name_taken' | 'too_long' | 'bad_value
   | 'bad_person' | 'too_many_fields' | 'too_many_options' | 'primary_retire' | 'primary_type' | 'currency_in_use'
   | 'iso_locked' | 'auto_exists' | 'type_unsupported' | 'convert_failed' | 'use_change_type' | 'bad_query' | 'retired'
   | 'link_single' | 'too_many_links' | 'in_use' | 'link_target'
-  | 'person_single' | 'too_many_people' | 'required' | 'bad_item' | 'too_many_forms';
+  | 'person_single' | 'too_many_people' | 'required' | 'bad_item' | 'too_many_forms'
+  | 'bad_formula';
 export type ConflictItem = { field_id: string; value: CellValue | null; actor_name: string; at: string };
 export type ErpError = { code: 'not_found' | 'forbidden' | 'invalid' | 'conflict' | 'read_only' | 'unknown';
   reason?: ErpReason | 'cell' | 'schema' | 'busy' | 'form'; field_id?: string; count?: number; names?: string[]; conflicts?: ConflictItem[] };

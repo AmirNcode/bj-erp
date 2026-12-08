@@ -27,6 +27,7 @@ export function parseCellInput(f: ErpField, raw: CellRaw): CellParse {
     case 'link':
     case 'lookup':
     case 'rollup':
+    case 'formula':
       return bad;
     case 'text':
     case 'long_text': {

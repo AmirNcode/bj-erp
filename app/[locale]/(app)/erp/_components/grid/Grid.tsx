@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   AlignLeft, ArrowUpRight, Banknote, CalendarDays, CircleChevronDown, Coins, Hash, Link2, ListChecks, ListOrdered, Maximize2, Sigma,
-  SquareCheck, Type, User,
+  SquareCheck, SquareFunction, Type, User,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { moveTarget } from '@/lib/erp/columnMove';
@@ -17,7 +17,7 @@ import type { CellPos, GridExtensions, TableCtx } from './types';
 const ICONS: Record<FieldType, React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>> = {
   text: Type, long_text: AlignLeft, number: Hash, money: Banknote, currency: Coins, date: CalendarDays,
   single_select: CircleChevronDown, multi_select: ListChecks, checkbox: SquareCheck, person: User, auto_number: ListOrdered,
-  link: Link2, lookup: ArrowUpRight, rollup: Sigma,
+  link: Link2, lookup: ArrowUpRight, rollup: Sigma, formula: SquareFunction,
 };
 
 type Props = {
@@ -36,6 +36,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
   const tEdit = useTranslations('erp.edit');
   const tRow = useTranslations('erp.row');
   const tLinks = useTranslations('erp.links');
+  const tFormulas = useTranslations('erp.formulas');
   const { table, rows, locale, selected, setSelected } = ctx;
   const rtl = locale === 'fa';
   const primary = table.fields.find((f) => f.id === table.primary_field_id);
@@ -196,7 +197,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                     scope="col"
                     role="columnheader"
                     aria-sort={sortDir === 'asc' ? 'ascending' : sortDir === 'desc' ? 'descending' : undefined}
-                    aria-description={f.type === 'lookup' || f.type === 'rollup' ? tLinks('computed') : undefined}
+                    aria-description={f.type === 'lookup' || f.type === 'rollup' ? tLinks('computed') : f.type === 'formula' ? tFormulas('computed') : undefined}
                     // Headers always sit at the start side (owner, 2026-12-02); number cells stay at the end.
                     className={cn(
                       'sticky top-0 z-20 whitespace-nowrap text-start',

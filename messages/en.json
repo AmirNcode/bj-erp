@@ -3951,7 +3951,8 @@
       "auto_number": "Auto-number",
       "link": "Link",
       "lookup": "Lookup",
-      "rollup": "Rollup"
+      "rollup": "Rollup",
+      "formula": "Formula"
     },
     "ops": {
       "contains": "contains",
@@ -4013,7 +4014,8 @@
       "bad_item": "This form item is not valid. Check it and save again.",
       "too_many_forms": "A table can have at most 50 forms, retired ones included.",
       "required": "Required. Fill this in to continue.",
-      "form": "This form was changed. Reload it; your entries are kept where the fields still exist."
+      "form": "This form was changed. Reload it; your entries are kept where the fields still exist.",
+      "bad_formula": "The formula has a problem."
     },
     "home": {
       "newModule": "New module",
@@ -4368,6 +4370,45 @@
       "viewAs": "Viewing as someone else: forms are read-only.",
       "updateWith": "Update with form",
       "title": "Forms"
+    },
+    "formulas": {
+      "label": "Formula",
+      "help": "Use '{field name}', + − × ÷ and TODAY(), DAYS(date), WORKDAYS(date), ROUND(x, n), ABS(x), MIN(…), MAX(…).",
+      "suggest": "Fields",
+      "preview": "Preview",
+      "previewEmpty": "No rows to preview.",
+      "afterSave": "Computed after save",
+      "ok": "Result: {kind}",
+      "kind_number": "number",
+      "kind_money": "amount",
+      "kind_date": "date",
+      "computed": "Calculated from this row",
+      "usedBy": "Used by formulas: {names}",
+      "err_syntax_unclosed_brace": "The field name that starts at character {at} has no closing brace.",
+      "err_syntax_unclosed_paren": "The bracket opened at character {at} is never closed.",
+      "err_syntax_missing_value": "A value is missing after “{near}” (character {at}).",
+      "err_syntax_unexpected": "“{near}” at character {at} doesn't belong here.",
+      "err_unknown_field": "No field named {name}.",
+      "err_ambiguous_field": "Two fields are named {name}; rename one.",
+      "err_bad_kind_field": "{name} is a {type} field. Formulas can use numbers, amounts, dates, auto-numbers and other formulas.",
+      "err_bad_kind_op": "Can't do {left} {op} {right}. Allowed: number with number, amount × or ÷ number, amount + or − amount, date + or − number, date − date.",
+      "err_bad_kind_neg": "A minus sign can't go before a {left}.",
+      "err_currency_mismatch": "{a} and {b} are different currency fields, so their amounts can't be combined.",
+      "err_unknown_function": "There is no function {name}. Use TODAY, DAYS, WORKDAYS, ROUND, ABS, MIN or MAX.",
+      "err_bad_args": "{name} is written wrong. It takes {usage}.",
+      "usage_TODAY": "no values: TODAY()",
+      "usage_DAYS": "one date: DAYS('{Deadline}')",
+      "usage_WORKDAYS": "one date: WORKDAYS('{Deadline}')",
+      "usage_ROUND": "a number or amount, then a whole number 0–4: ROUND(x, 2)",
+      "usage_ABS": "one number or amount: ABS(x)",
+      "usage_MIN": "two or more values of the same kind: MIN(a, b)",
+      "usage_MAX": "two or more values of the same kind: MAX(a, b)",
+      "err_too_long_nodes": "The formula has too many parts (100 at most).",
+      "err_too_long_depth": "Too many brackets inside brackets (20 levels at most).",
+      "err_too_long_chain": "Too many formulas build on each other (5 in a row at most).",
+      "err_too_long_text": "The formula is longer than 500 characters.",
+      "err_cycle": "This formula would end up using itself: {chain}.",
+      "err_bad_node": "The formula could not be read. Type it again."
     }
   }
 }

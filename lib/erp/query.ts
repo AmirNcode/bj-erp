@@ -14,6 +14,7 @@ export const OPS_BY_TYPE: Record<FieldType, FilterOp[]> = {
   link: ['empty', 'not_empty', 'any_of'],
   lookup: [],
   rollup: [],
+  formula: [],
   date: ['is', 'before', 'after', 'on_or_before', 'on_or_after', 'empty', 'not_empty'],
   single_select: ['any_of', 'none_of', 'empty', 'not_empty'],
   multi_select: ['any_of', 'all_of', 'none_of', 'empty', 'not_empty'],
@@ -56,8 +57,8 @@ export function normaliseDigits(s: string): string {
     .replace(/٫/g, '.');
 }
 
-/** Link, lookup and rollup values are computed: the database refuses them in `sort`. */
-export const sortable = (t: FieldType): boolean => t !== 'link' && t !== 'lookup' && t !== 'rollup';
+/** Link, lookup, rollup and formula values are computed: the database refuses them in `sort`. */
+export const sortable = (t: FieldType): boolean => t !== 'link' && t !== 'lookup' && t !== 'rollup' && t !== 'formula';
 
-/** Lookup and rollup never filter; a link filters only with `empty`, `not_empty`, `any_of`. */
-export const filterable = (t: FieldType): boolean => t !== 'lookup' && t !== 'rollup';
+/** Lookup, rollup and formula never filter; a link filters only with `empty`, `not_empty`, `any_of`. */
+export const filterable = (t: FieldType): boolean => t !== 'lookup' && t !== 'rollup' && t !== 'formula';
