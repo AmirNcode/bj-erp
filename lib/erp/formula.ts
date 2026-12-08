@@ -314,7 +314,7 @@ export function checkFormula(
         return { k: 'number', c: null };
       case 'ROUND': {
         const lit = node.args[1];
-        if (n !== 2 || ks[0].k === 'date' || !('n' in lit) || !/^[0-4](\.0+)?$/.test(lit.n)) throw argErr();
+        if (n !== 2 || ks[0].k === 'date' || !('n' in lit) || !/^0*[0-4](\.0+)?$/.test(lit.n)) throw argErr();
         return ks[0];
       }
       case 'ABS':

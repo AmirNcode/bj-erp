@@ -134,6 +134,12 @@ describe('checkFormula details', () => {
       .toEqual({ ok: false, code: 'too_long', args: ['expanded', 'C3'] });
     expect(checkFormula({ f: 'f-Qty' }, [...fs, c3], 'f-C1')).toMatchObject({ ok: true });
   });
+  it('ROUND digits as SQL reads them (a whole number 0–4)', () => {
+    expect(chk('ROUND({Qty}, 04)')).toMatchObject({ ok: true });
+    expect(chk('ROUND({Qty}, 2.00)')).toMatchObject({ ok: true });
+    expect(chk('ROUND({Qty}, 2.5)')).toEqual({ code: 'bad_args', args: ['ROUND'] });
+    expect(chk('ROUND({Qty}, 05)')).toEqual({ code: 'bad_args', args: ['ROUND'] });
+  });
   it('number literal over 20 digits', () => {
     expect(parse('123456789012345678901')).toMatchObject({ ok: false, code: 'too_long', args: ['number'], at: 0 });
     expect(parse('12345678901234567890')).toMatchObject({ ok: true });
