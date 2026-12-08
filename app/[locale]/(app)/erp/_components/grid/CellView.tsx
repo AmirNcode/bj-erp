@@ -5,7 +5,8 @@ import { Check } from 'lucide-react';
 import { displayCell, fieldName, formatRial, optionDotClass } from '@/lib/erp/format';
 import { formatNumber } from '@/lib/i18n/format';
 import { formatNumber as formatCount } from '@/lib/erp/format';
-import { isComputed, linkRefLabel, lookupDisplay, rollupDisplay } from '@/lib/erp/links';
+import { asValueField } from '@/lib/erp/formula';
+import { formulaDisplay, isComputed, linkRefLabel, lookupDisplay, rollupDisplay } from '@/lib/erp/links';
 import type {
   CurrencyCell, ErpCurrency, ErpField, ErpRow, LinkValue, LinkedTable, LookupItem, Person,
 } from '@/lib/erp/types';
@@ -14,7 +15,8 @@ import { cn } from '@/lib/utils';
 type Locale = 'fa' | 'en';
 
 export const isNumeric = (f: ErpField): boolean =>
-  f.type === 'number' || f.type === 'money' || f.type === 'auto_number';
+  f.type === 'number' || f.type === 'money' || f.type === 'auto_number'
+  || (f.type === 'formula' && (f.config.kind === 'number' || f.config.kind === 'money'));
 
 const Empty = () => <span className="text-muted-foreground">—</span>;
 
@@ -100,6 +102,18 @@ function ComputedView({ row, field, locale, people, currencies, fields, linked, 
     );
   }
 
+  if (field.type === 'formula') {
+    const out = formulaDisplay(field, v, lctx);
+    if (!out.main) return <Empty />;
+    const numeric = isNumeric(field);
+    return (
+      <div className={cn('text-muted-foreground', numeric && 'text-end tabular-nums')}>
+        <div>{out.main}</div>
+        {out.rial && <div className="text-xs">{t('inRials', { value: out.rial })}</div>}
+      </div>
+    );
+  }
+
   if (field.type === 'lookup') {
     const items = Array.isArray(v) ? (v as LookupItem[]) : [];
     if (!targetField || items.length === 0) return <Empty />;
@@ -111,7 +125,7 @@ function ComputedView({ row, field, locale, people, currencies, fields, linked, 
     if (!text) return <Empty />;
     return (
       <span
-        className={cn('block truncate text-muted-foreground', targetField.type === 'money' && 'text-end tabular-nums')}
+        className={cn('block truncate text-muted-foreground', asValueField(targetField).type === 'money' && 'text-end tabular-nums')}
         title={text}
       >
         {text}

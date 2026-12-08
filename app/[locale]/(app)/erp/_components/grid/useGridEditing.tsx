@@ -71,7 +71,7 @@ export function useGridEditing(ctx: TableCtx): Editing {
 
   const startEdit = (pos: CellPos) => {
     const f = table.fields.find((x) => x.id === pos.fieldId);
-    if (!f || !f.active || f.type === 'auto_number' || f.type === 'checkbox' || f.type === 'lookup' || f.type === 'rollup') return;
+    if (!f || !f.active || f.type === 'auto_number' || f.type === 'checkbox' || f.type === 'lookup' || f.type === 'rollup' || f.type === 'formula') return;
     rs.dismiss(cellKey(pos.rowId, pos.fieldId));
     ctx.setSelected(pos);
     setEditing(pos);
@@ -87,7 +87,7 @@ export function useGridEditing(ctx: TableCtx): Editing {
       void doSave(row, field.id, row.cells[field.id] === true ? null : true);
       return true;
     }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && (field.type === 'link' || field.type === 'lookup' || field.type === 'rollup')) {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && (field.type === 'link' || field.type === 'lookup' || field.type === 'rollup' || field.type === 'formula')) {
       e.preventDefault(); // computed values and link lists are not cleared by a key
       return true;
     }

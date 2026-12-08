@@ -32,6 +32,7 @@ describe('isEmptyValue / isInputItem', () => {
   it('refuses computed fields and assignment fields without the right', () => {
     expect(isInputItem(fld('a', 'lookup'), true)).toBe(false);
     expect(isInputItem(fld('a', 'rollup'), true)).toBe(false);
+    expect(isInputItem(fld('a', 'formula'), true)).toBe(false);
     expect(isInputItem(fld('a', 'auto_number'), true)).toBe(false);
     const as = fld('p', 'person', { config: { assign: true } });
     expect(isInputItem(as, false)).toBe(false);
@@ -44,7 +45,7 @@ describe('missingRequired', () => {
   const fields = [
     fld('t', 'text'), fld('c', 'checkbox'), fld('l', 'link', { config: { owner: true, multiple: true } }),
     fld('m', 'person', { config: { multiple: true } }), fld('as', 'person', { config: { assign: true } }),
-    fld('lk', 'lookup'),
+    fld('lk', 'lookup'), fld('fx', 'formula'),
   ];
   const f = form(fields, fields.map((x) => item(x.id, { required: true })));
   it('lists empties in form order, skipping assignment and read-only fields', () => {

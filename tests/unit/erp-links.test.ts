@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyPick, deleteWarningLines, isComputed, linkIdsFromValue, linkRefLabel, linkSaveValue, lookupDisplay,
+  applyPick, deleteWarningLines, formulaDisplay, isComputed, linkIdsFromValue, linkRefLabel, linkSaveValue, lookupDisplay,
   lookupTargets, rollupDisplay, rollupTargets,
 } from '@/lib/erp/links';
+import { formatJalali, formatNumber, formatRial } from '@/lib/erp/format';
 import type { ErpCurrency, ErpField, RowLinkGroup, RowLinks } from '@/lib/erp/types';
 
 const f = (id: string, type: ErpField['type'], over: Partial<ErpField> = {}): ErpField => ({
@@ -127,5 +128,31 @@ describe('deleteWarningLines', () => {
     const out = deleteWarningLines({ r1: [group('a', 2, 2)] }, ['r1'], ctx);
     expect(out.cut).toBe(0);
     expect(out.lines[0].names).toEqual(['a0', 'a1']);
+  });
+});
+
+describe('formulas', () => {
+  const fm = (id: string, kind: string, extra = {}) => f(id, 'formula', { config: { kind, decimals: 2, ...extra } as ErpField['config'] });
+  it('isComputed', () => expect(isComputed('formula')).toBe(true));
+  it('money shows symbol, 2 decimals and the rial line', () => {
+    const out = formulaDisplay(fm('m', 'money', { currency_field_id: 'cur' }), { v: 100.01, c: 'eur', rial: '60006000' }, ctx);
+    expect(out.main).toBe('€ 100.01');
+    expect(out.rial).toBe(formatRial('60006000', 'en'));
+  });
+  it('number', () => {
+    expect(formulaDisplay(fm('n', 'number', { decimals: 0 }), -3, { ...ctx, locale: 'fa' }).main).toBe(formatNumber(-3, 0, 'fa'));
+  });
+  it('date', () => expect(formulaDisplay(fm('d', 'date'), '2026-12-08', ctx).main).toBe(formatJalali('2026-12-08', 'en')));
+  it('empty', () => expect(formulaDisplay(fm('n', 'number'), undefined, ctx)).toEqual({ main: '' }));
+  it('lookupTargets / rollupTargets', () => {
+    const all = [fm('n', 'number'), fm('m', 'money', { currency_field_id: 'c' }), fm('d', 'date')];
+    expect(lookupTargets(all).map((x) => x.id)).toEqual(['n', 'm', 'd']);
+    expect(rollupTargets('sum', all).map((x) => x.id)).toEqual(['n', 'm']);
+    expect(rollupTargets('min', all).map((x) => x.id)).toEqual(['n', 'd']);
+    expect(rollupTargets('avg', all).map((x) => x.id)).toEqual(['n']);
+    expect(rollupTargets('count_filled', all).length).toBe(3);
+  });
+  it('lookup of a money formula carries the currency', () => {
+    expect(lookupDisplay([{ row: '1', v: 5, c: 'eur' }], fm('m', 'money', { currency_field_id: 'c' }), ctx)).toBe('€ 5.00');
   });
 });

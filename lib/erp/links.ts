@@ -1,7 +1,8 @@
 // Pure helpers for link / lookup / rollup values (spec §6, §7). No Next.js imports.
+import { asValueField } from '@/lib/erp/formula';
 import { displayCell, formatJalali, formatMoney, formatNumber, formatRial } from '@/lib/erp/format';
 import type {
-  ComputedValue, ErpCurrency, ErpField, FieldType, LinkDelta, LinkRef, LinkValue, LookupItem, MoneyRollup,
+  ComputedValue, ErpCurrency, ErpField, FieldType, FormulaMoney, LinkDelta, LinkRef, LinkValue, LookupItem, MoneyRollup,
   Person, RollupFn, RowLinkGroup, RowLinks,
 } from '@/lib/erp/types';
 
@@ -9,7 +10,7 @@ export type LinkCtx = {
   locale: 'fa' | 'en'; people: Record<string, Person>; currencies: ErpCurrency[]; unknownCurrency?: string;
 };
 
-export const isComputed = (t: FieldType): boolean => t === 'link' || t === 'lookup' || t === 'rollup';
+export const isComputed = (t: FieldType): boolean => t === 'link' || t === 'lookup' || t === 'rollup' || t === 'formula';
 
 export function linkRefLabel(ref: LinkRef, primary: ErpField | undefined, ctx: LinkCtx): string {
   let out = '';
@@ -23,7 +24,8 @@ export function linkRefLabel(ref: LinkRef, primary: ErpField | undefined, ctx: L
 
 const sep = (locale: 'fa' | 'en') => (locale === 'fa' ? '، ' : ', ');
 
-export function lookupDisplay(items: LookupItem[], target: ErpField, ctx: LinkCtx): string {
+export function lookupDisplay(items: LookupItem[], rawTarget: ErpField, ctx: LinkCtx): string {
+  const target = asValueField(rawTarget);
   const curField = target.type === 'money' ? target.config.currency_field_id : undefined;
   return items
     .map((it) =>
@@ -32,9 +34,24 @@ export function lookupDisplay(items: LookupItem[], target: ErpField, ctx: LinkCt
     .join(sep(ctx.locale));
 }
 
+/** A formula's value as its kind shows it; money carries its row's currency in the value. */
+export function formulaDisplay(
+  f: ErpField, v: ComputedValue | undefined, ctx: LinkCtx,
+): { main: string; rial?: string } {
+  if (v === undefined || v === null) return { main: '' };
+  if (typeof v === 'number') return { main: formatNumber(v, f.config.decimals ?? 0, ctx.locale) };
+  if (typeof v === 'string') return { main: formatJalali(v, ctx.locale) };
+  if (Array.isArray(v) || !('v' in v) || typeof v.v !== 'number') return { main: '' };
+  const m = v as FormulaMoney;
+  const cur = f.config.currency_field_id;
+  const main = displayCell(asValueField(f), m.v, { ...ctx, cells: cur ? { [cur]: { c: m.c ?? '', r: null } } : undefined });
+  return m.rial !== undefined ? { main, rial: formatRial(m.rial, ctx.locale) } : { main };
+}
+
 export function rollupDisplay(
-  f: ErpField, v: ComputedValue | undefined, target: ErpField | undefined, ctx: LinkCtx,
+  f: ErpField, v: ComputedValue | undefined, rawTarget: ErpField | undefined, ctx: LinkCtx,
 ): { main: string; rial?: string; missing?: boolean } {
+  const target = rawTarget && asValueField(rawTarget);
   if (v === undefined || v === null) return { main: '' };
   if (typeof v === 'number') return { main: formatNumber(v, f.config.decimals ?? 0, ctx.locale) };
   if (typeof v === 'string') return { main: formatJalali(v, ctx.locale) };
@@ -68,10 +85,10 @@ const ROLLUP_TYPES: Record<RollupFn, FieldType[]> = {
 };
 
 export const lookupTargets = (fields: ErpField[]): ErpField[] =>
-  fields.filter((f) => f.active && LOOKUP_TYPES.includes(f.type));
+  fields.filter((f) => f.active && (f.type === 'formula' || LOOKUP_TYPES.includes(f.type)));
 
 export const rollupTargets = (fn: RollupFn, fields: ErpField[]): ErpField[] =>
-  fields.filter((f) => f.active && ROLLUP_TYPES[fn].includes(f.type));
+  fields.filter((f) => f.active && (f.type === 'formula' ? fn === 'count_filled' || ROLLUP_TYPES[fn].includes(asValueField(f).type) : ROLLUP_TYPES[fn].includes(f.type)));
 
 export const linkIdsFromValue = (v: LinkValue | undefined): string[] => (v?.rows ?? []).map((r) => r.id);
 

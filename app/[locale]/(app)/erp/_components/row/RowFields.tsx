@@ -73,7 +73,7 @@ export function RowFields({ ctx, row, onRow, onDeleted, onOpenLinked }: {
             </div>
           );
         }
-        if (f.type === 'lookup' || f.type === 'rollup') {
+        if (f.type === 'lookup' || f.type === 'rollup' || f.type === 'formula') {
           return (
             <div key={f.id} className="grid gap-1.5">
               <span className="text-sm font-medium">{name}</span>
@@ -81,7 +81,7 @@ export function RowFields({ ctx, row, onRow, onDeleted, onOpenLinked }: {
                 <CellView row={row} field={f} locale={ctx.locale} people={ctx.people} currencies={ctx.currencies}
                   fields={table.fields} linked={table.linked} onOpenLinked={onOpenLinked} />
               </div>
-              <p className="text-xs text-muted-foreground">{t('links.computed')}</p>
+              <p className="text-xs text-muted-foreground">{f.type === 'formula' ? t('formulas.computed') : t('links.computed')}</p>
             </div>
           );
         }

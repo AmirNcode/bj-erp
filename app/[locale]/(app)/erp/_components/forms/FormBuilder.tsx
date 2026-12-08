@@ -25,7 +25,7 @@ import { PageHeader } from '../../../_components/PageHeader';
 import { FormFields } from './FormFields';
 
 type FieldItem = Extract<FormItem, { t: 'field' }>;
-const SYSTEM_TYPES: ErpField['type'][] = ['lookup', 'rollup', 'auto_number'];
+const SYSTEM_TYPES: ErpField['type'][] = ['lookup', 'rollup', 'formula', 'auto_number'];
 const menuItem =
   'flex min-h-10 cursor-pointer items-center rounded-md px-3 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground';
 const itemKey = (it: FormItem) => (it.t === 'field' ? it.field_id : it.id);

@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { displayCell } from '@/lib/erp/format';
-import { isComputed, linkRefLabel, lookupDisplay, rollupDisplay, type LinkCtx } from '@/lib/erp/links';
+import { formulaDisplay, isComputed, linkRefLabel, lookupDisplay, rollupDisplay, type LinkCtx } from '@/lib/erp/links';
 import type { ErpCurrency, ErpField, ErpRow, LinkValue, LinkedTable, LookupItem, Person } from '@/lib/erp/types';
 import { fieldName } from '@/lib/erp/format';
 import { resolveComputed } from './CellView';
@@ -16,6 +16,7 @@ function computedText(row: ErpRow, f: ErpField, fields: ErpField[], linked: Reco
     const val = v && typeof v === 'object' && !Array.isArray(v) && 'rows' in v ? (v as LinkValue) : undefined;
     return (val?.rows ?? []).map((r) => linkRefLabel(r, primary, ctx)).join(sep);
   }
+  if (f.type === 'formula') return formulaDisplay(f, v, ctx).main;
   if (f.type === 'lookup') return targetField && Array.isArray(v) ? lookupDisplay(v as LookupItem[], targetField, ctx) : '';
   return rollupDisplay(f, v, targetField, ctx).main;
 }
