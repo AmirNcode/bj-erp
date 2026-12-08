@@ -180,6 +180,7 @@ const TABLES = {
       { key: 'total', type: 'money', fa: 'قیمت کل ما', en: 'Our total price', config: { decimals: 2, show_rial: true, currencyKey: 'currency' } },
       { key: 'tags', type: 'multi_select', fa: 'برچسب‌ها', en: 'Tags', config: { options: TAGS } },
       { key: 'notes', type: 'long_text', fa: 'توضیحات', en: 'Notes' },
+      { key: 'in-charge', type: 'person', fa: 'مسئولان پیگیری', en: 'In charge', config: { multiple: true, assign: true } },
     ],
   },
 };
@@ -338,6 +339,28 @@ await ensureField('customers', L.won, { type: 'rollup', name_fa: 'جمع سوا�
       created++;
     }
     if (offset + 100 >= page.total) break;
+  }
+}
+
+// ---- forms (FR-102 g) -------------------------------------------------------------------------------
+{
+  const haveForms = new Set((await rpc('app_erp_forms', { p_table: info.records.id })).map((f) => f.id));
+  const R = info.records.f;
+  const item = (field_id, required = false) => ({ t: 'field', field_id, required });
+  const FORMS = [
+    { key: 'new-inquiry', kind: 'create', name_fa: 'ثبت استعلام جدید', name_en: 'New inquiry',
+      intro_fa: 'اطلاعات استعلام را وارد کنید.', intro_en: 'Enter the inquiry details.',
+      items: [item(info.records.primary, true), item(L.customer, true), item(R.stage), item(R.received), item(R.currency),
+        item(R.total), item(R['in-charge']), item(L.city)] },
+    { key: 'update-stage', kind: 'update', name_fa: 'به‌روزرسانی مرحله', name_en: 'Update stage',
+      items: [item(R.stage, true), item(R.currency), item(R.total)] },
+  ];
+  for (const f of FORMS) {
+    const id = uid('form', `records:${f.key}`);
+    if (haveForms.has(id)) continue;
+    const { key, ...rest } = f;
+    await rpc('app_erp_save_form', { p: { id, table_id: info.records.id, client_op: op(`form:${key}`), ...rest } });
+    created++;
   }
 }
 

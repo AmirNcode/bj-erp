@@ -198,12 +198,12 @@ function FieldInput({ field, value, row, values, id, label, invalid, describedBy
     case 'multi_select':
       return (
         <ListEditor options={field.config?.options ?? []} value={draft as string[]} multiple={field.type === 'multi_select'}
-          label={label} locale={locale} onChange={edit} />
+          label={label} locale={locale} invalid={invalid} describedBy={describedBy} onChange={edit} />
       );
     case 'person':
       return (
         <PersonEditor value={draft as string[]} multiple={!!field.config?.multiple} label={label} people={people}
-          onPeople={onPeople} onChange={edit} />
+          onPeople={onPeople} invalid={invalid} describedBy={describedBy} onChange={edit} />
       );
     case 'currency': {
       const d = draft as CurrencyDraft;

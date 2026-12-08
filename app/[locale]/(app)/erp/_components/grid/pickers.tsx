@@ -58,8 +58,10 @@ const triggerClass =
   'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-start text-base outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm max-md:h-11';
 
 /** One combobox for lists, people and currencies: trigger + listbox, Up / Down / Enter / Escape. */
-function Picker({ label, display, items, multiple, onPick, search, onOpenChange }: {
+function Picker({ label, display, items, multiple, onPick, search, onOpenChange, invalid, describedBy }: {
   label: string;
+  invalid?: boolean;
+  describedBy?: string;
   display: string;
   items: PickItem[];
   multiple: boolean;
@@ -109,6 +111,8 @@ function Picker({ label, display, items, multiple, onPick, search, onOpenChange 
           aria-controls={open ? listId : undefined}
           aria-activedescendant={open && !search && items[at] ? optId(at) : undefined}
           aria-label={display ? `${label}: ${display}` : label}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
           className={triggerClass}
           onKeyDown={onKey}
         >
@@ -174,8 +178,9 @@ const toggle = (value: string[], id: string, multiple: boolean): string[] =>
   value.includes(id) ? value.filter((v) => v !== id) : multiple ? [...value, id] : [id];
 
 /** Active options, plus the current value's retired ones shown greyed. */
-export function OptionPicker({ options, value, onChange, multiple, label, locale }: {
+export function OptionPicker({ options, value, onChange, multiple, label, locale, invalid, describedBy }: {
   options: ListOption[]; value: string[]; onChange: (v: string[]) => void; multiple: boolean; label: string; locale: Locale;
+  invalid?: boolean; describedBy?: string;
 }) {
   const t = useTranslations('erp.grid');
   const name = (o: ListOption) => fieldName(o, locale);
@@ -190,13 +195,14 @@ export function OptionPicker({ options, value, onChange, multiple, label, locale
     }));
   const display = options.filter((o) => value.includes(o.id)).map(name).join(joiner(locale));
   return (
-    <Picker label={label} display={display} items={items} multiple={multiple}
+    <Picker label={label} display={display} items={items} multiple={multiple} invalid={invalid} describedBy={describedBy}
       onPick={(id) => onChange(toggle(value, id, multiple))} />
   );
 }
 
 /** Searches `erpPeople` (debounced 250 ms, 20 results); `onPeople` should be a stable callback. */
-export function PersonPicker({ value, onChange, multiple, label, people, onPeople }: {
+export function PersonPicker({ value, onChange, multiple, label, people, onPeople, invalid, describedBy }: {
+  invalid?: boolean; describedBy?: string;
   value: string[]; onChange: (v: string[]) => void; multiple: boolean; label: string;
   people: Record<string, Person>; onPeople?: (p: Record<string, Person>) => void;
 }) {
@@ -232,6 +238,8 @@ export function PersonPicker({ value, onChange, multiple, label, people, onPeopl
       display={chosen.map((p) => p.full_name).join(joiner(locale))}
       items={items}
       multiple={multiple}
+      invalid={invalid}
+      describedBy={describedBy}
       onPick={(id) => onChange(toggle(value, id, multiple))}
       search={{ value: query, onChange: setQuery, label: t('searchPeople') }}
       onOpenChange={setOpen}
