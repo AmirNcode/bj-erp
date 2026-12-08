@@ -19,6 +19,8 @@ const MAX_TEXT = 500;
 const MAX_NODES = 100;
 const MAX_DEPTH = 20;
 const MAX_CHAIN = 5;
+const MAX_EXPANDED = 1000;
+const MAX_NUMBER = 20;
 const NUMBER_RE = /^[0-9]+(\.[0-9]+)?$/;
 
 const fail = (code: string, args: string[] = [], extra: Partial<FormulaError> = {}): FormulaFail =>
@@ -163,6 +165,7 @@ export function parseFormula(
   const primary = (prev: number): FormulaNode => {
     const tok = toks[p];
     if (tok.t === 'num') {
+      if (tok.v.length > MAX_NUMBER) throw new ParseStop(fail('too_long', ['number'], { at: tok.at }));
       p++;
       return { n: tok.v };
     }
@@ -342,7 +345,71 @@ export function checkFormula(
     const chain = chainLength(self, reads, fields);
     if (chain > MAX_CHAIN) return fail('too_long', ['chain']);
   }
+  // every reference inlined in full (SQL private.erp_formula_expanded): this formula, then each formula that reads it
+  if (expandedSize(ast, fields) > MAX_EXPANDED) return fail('too_long', ['expanded']);
+  if (self) {
+    for (const dep of dependents(self, fields)) {
+      if (dep.config.ast && expandedSize(dep.config.ast, fields, { id: self, ast }) > MAX_EXPANDED) {
+        return fail('too_long', ['expanded', dep.name_fa]);
+      }
+    }
+  }
   return { ok: true, kind: top.k, currencyFieldId: top.k === 'money' ? top.c : null, reads };
+}
+
+function nodeCount(node: unknown): number {
+  if (!isObj(node)) return 0;
+  let n = 1;
+  if ('op' in node) n += nodeCount(node.a) + nodeCount(node.b);
+  else if ('neg' in node) n += nodeCount(node.neg);
+  else if ('fn' in node && Array.isArray(node.args)) for (const a of node.args) n += nodeCount(a);
+  return n;
+}
+
+/** Field ids a tree reads, with repeats (SQL `erp_formula_reads`). */
+function refsOf(node: unknown, out: string[] = []): string[] {
+  if (!isObj(node)) return out;
+  if ('f' in node && typeof node.f === 'string') out.push(node.f);
+  else if ('op' in node) { refsOf(node.a, out); refsOf(node.b, out); }
+  else if ('neg' in node) refsOf(node.neg, out);
+  else if ('fn' in node && Array.isArray(node.args)) for (const a of node.args) refsOf(a, out);
+  return out;
+}
+
+/** Nodes once every active formula it reads is inlined (each reference counted), level by level as SQL does. */
+function expandedSize(ast: FormulaNode, fields: ErpField[], over?: { id: string; ast: FormulaNode }): number {
+  const byId = new Map(activeFormulas(fields).map((f) => [f.id, f]));
+  const treeOf = (id: string) => (over && id === over.id ? over.ast : byId.get(id)?.config.ast);
+  const level = (pairs: [unknown, number][]) => {
+    const next = new Map<string, number>();
+    for (const [tree, m] of pairs) {
+      for (const id of refsOf(tree)) if (byId.has(id)) next.set(id, (next.get(id) ?? 0) + m);
+    }
+    return next;
+  };
+  let total = nodeCount(ast);
+  let refs = level([[ast, 1]]);
+  for (let i = 0; i < 8 && refs.size > 0 && total <= MAX_EXPANDED; i++) {
+    for (const [id, m] of refs) total += m * nodeCount(treeOf(id));
+    if (total > MAX_EXPANDED) break;
+    refs = level([...refs].map(([id, m]) => [treeOf(id), m] as [unknown, number]));
+  }
+  return total;
+}
+
+/** Active formulas that read `self`, directly or through other formulas, in id order (SQL check order). */
+function dependents(self: string, fields: ErpField[]): ErpField[] {
+  const fs = activeFormulas(fields).filter((f) => f.id !== self);
+  const found = new Map<string, ErpField>();
+  let wave = [self];
+  for (let d = 0; d < 10 && wave.length > 0; d++) {
+    const next: string[] = [];
+    for (const f of fs) {
+      if (!found.has(f.id) && (f.config.reads ?? []).some((r) => wave.includes(r))) { found.set(f.id, f); next.push(f.id); }
+    }
+    wave = next;
+  }
+  return [...found.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 const activeFormulas = (fields: ErpField[]) => fields.filter((f) => f.active && f.type === 'formula');
@@ -449,8 +516,12 @@ function roundHalfAway(x: number, d: number): number {
 
 const dayNumber = (iso: string): number => {
   const [y, m, d] = iso.split('-').map(Number);
-  return Math.round(Date.UTC(y, m - 1, d) / 86400000);
+  const t = new Date(Date.UTC(2000, m - 1, d));
+  t.setUTCFullYear(y);                                       // Date.UTC maps years 0–99 to 1900–1999
+  return Math.round(t.getTime() / 86400000);
 };
+const FIRST_DAY = dayNumber('0001-01-01');
+const LAST_DAY = dayNumber('9999-12-31');
 const dayIso = (n: number): string => new Date(n * 86400000).toISOString().slice(0, 10);
 
 type Val = number | string | null;
@@ -513,9 +584,10 @@ export function previewFormula(
       if (a === null || b === null) return null;
       if (typeof a === 'string') {
         if (typeof b === 'string') return dayNumber(a) - dayNumber(b);
-        if (Math.abs(b) > 100000) return null;
         const days = Math.sign(b) * Math.round(Math.abs(b));
-        return dayIso(dayNumber(a) + (node.op === '-' ? -days : days));
+        if (Math.abs(days) > 100000) return null;
+        const out = dayNumber(a) + (node.op === '-' ? -days : days);
+        return out < FIRST_DAY || out > LAST_DAY ? null : dayIso(out);
       }
       if (typeof b === 'string') return null;
       let r: number;

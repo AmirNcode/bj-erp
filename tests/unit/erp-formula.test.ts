@@ -119,6 +119,25 @@ describe('checkFormula details', () => {
     expect(chk('{F5} + 1', [...fs, x], 'f-X')).toEqual({ code: 'too_long', args: ['chain'] });
     expect(chk('{F4} + 1', [...fs, x], 'f-X')).toMatchObject({ ok: true });
   });
+  it('expanded size (SQL erp_formula_expanded)', () => {
+    const sumOf = (id: string, n: number): FormulaNode =>
+      Array.from({ length: n - 1 }).reduce<FormulaNode>((acc) => ({ op: '+', a: acc, b: { f: id } }), { f: id });
+    const qty = mk('Qty', 'number');
+    const c1 = mk('C1', 'formula', { kind: 'number', ast: { f: 'f-Qty' }, reads: ['f-Qty'] });
+    const c2 = mk('C2', 'formula', { kind: 'number', ast: sumOf('f-C1', 50), reads: ['f-C1'] });
+    const fs = [qty, c1, c2];
+    expect(checkFormula(sumOf('f-C2', 6), fs, 'f-new')).toMatchObject({ ok: true });            // 11 + 6 × 149 = 905
+    expect(checkFormula(sumOf('f-C2', 7), fs, 'f-new')).toEqual({ ok: false, code: 'too_long', args: ['expanded'] });
+    // a dependent: C3 = 6 × C2 is fine today; C1 growing by one node pushes it over
+    const c3 = mk('C3', 'formula', { kind: 'number', ast: sumOf('f-C2', 6), reads: ['f-C2'] });
+    expect(checkFormula({ op: '+', a: { f: 'f-Qty' }, b: { f: 'f-Qty' } }, [...fs, c3], 'f-C1'))
+      .toEqual({ ok: false, code: 'too_long', args: ['expanded', 'C3'] });
+    expect(checkFormula({ f: 'f-Qty' }, [...fs, c3], 'f-C1')).toMatchObject({ ok: true });
+  });
+  it('number literal over 20 digits', () => {
+    expect(parse('123456789012345678901')).toMatchObject({ ok: false, code: 'too_long', args: ['number'], at: 0 });
+    expect(parse('12345678901234567890')).toMatchObject({ ok: true });
+  });
   it('bad_node and limits', () => {
     expect(checkFormula({ n: '1);drop' } as FormulaNode, fxFields)).toMatchObject({ code: 'bad_node' });
     expect(READABLE_TYPES).toContain('formula');
@@ -147,6 +166,9 @@ describe('error_text', () => {
       [{ code: 'too_long', args: ['depth'] }, 'err_too_long_depth'],
       [{ code: 'too_long', args: ['chain'] }, 'err_too_long_chain'],
       [{ code: 'too_long', args: ['text'] }, 'err_too_long_text'],
+      [{ code: 'too_long', args: ['expanded'] }, 'err_too_long_expanded'],
+      [{ code: 'too_long', args: ['expanded', 'C3'] }, 'err_too_long_expanded_dep'],
+      [{ code: 'too_long', args: ['number'] }, 'err_too_long_number'],
       [{ code: 'cycle', args: ['A', 'B', 'A'] }, 'err_cycle'],
       [{ code: 'bad_node', args: [] }, 'err_bad_node'],
     ];
@@ -234,6 +256,14 @@ describe('preview', () => {
   it('preview_div_zero', () => expect(run('{Qty} / 0', { 'f-Qty': 4 })).toBeNull());
   it('preview_days', () => expect(run('DAYS({Deadline})', { 'f-Deadline': '2026-12-05' })).toBe(-3));
   it('preview_date_plus', () => expect(run('{Deadline} + 1.5', { 'f-Deadline': '2026-12-05' })).toBe('2026-12-07'));
+  it('preview_date_range', () => {
+    expect(run('{Deadline} + 100000.4', { 'f-Deadline': '2026-12-05' })).toBe('2300-09-20');   // SQL: round first, then the 100000 cap
+    expect(run('{Deadline} + 100000.5', { 'f-Deadline': '2026-12-05' })).toBeNull();
+    expect(run('{Deadline} - 100000 - 100000 - 100000 - 100000 - 100000 - 100000 - 100000 - 100000', { 'f-Deadline': '2026-12-05' }))
+      .toBeNull();                                                                               // before 0001-01-01
+    expect(run('{Deadline} - 1', { 'f-Deadline': '0001-01-02' })).toBe('0001-01-01');
+    expect(run('{Deadline} + 1', { 'f-Deadline': '9999-12-31' })).toBeNull();
+  });
   it('preview_date_diff', () => expect(run('{Deadline} - TODAY()', { 'f-Deadline': '2026-12-10' })).toBe(2));
   it('preview_workdays', () => {
     expect(run('WORKDAYS({Deadline})', { 'f-Deadline': '2026-12-10' })).toBe('workdays');

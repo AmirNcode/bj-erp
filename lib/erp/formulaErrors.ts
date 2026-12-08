@@ -60,7 +60,9 @@ export function formulaErrorText(
       return t('formulas.err_bad_args', { name: fn, usage: t(`formulas.usage_${fn}`) });
     }
     case 'too_long':
-      return ['nodes', 'depth', 'chain', 'text'].includes(args[0]) ? t(`formulas.err_too_long_${args[0]}`) : generic();
+      if (args[0] === 'expanded' && args[1]) return t('formulas.err_too_long_expanded_dep', { name: label(args[1]) });
+      return ['nodes', 'depth', 'chain', 'text', 'expanded', 'number'].includes(args[0])
+        ? t(`formulas.err_too_long_${args[0]}`) : generic();
     case 'cycle':
       return t('formulas.err_cycle', { chain: args.map(label).join(' → ') });
     case 'bad_node':
