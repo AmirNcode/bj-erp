@@ -17,6 +17,7 @@ import { AccessDialog } from './AccessDialog';
 import { ChangeTypeDialog } from './ChangeTypeDialog';
 import { ColumnMenu, type ColumnAction } from './ColumnMenu';
 import { FieldDialog } from './FieldDialog';
+import { FormsList } from './FormsList';
 import { RetiredFields } from './RetiredFields';
 import { TableMenu, type TableAction } from './TableMenu';
 
@@ -25,7 +26,7 @@ type Dlg =
   | { kind: 'edit-field'; f: ErpField }
   | { kind: 'change-type'; f: ErpField }
   | { kind: 'retire-field'; f: ErpField }
-  | { kind: 'rename-table' | 'access' | 'retired-fields' | 'retire-table' };
+  | { kind: 'rename-table' | 'access' | 'forms' | 'retired-fields' | 'retire-table' };
 
 export type BuilderUi = {
   tableMenu: React.ReactNode;
@@ -63,7 +64,7 @@ export function useBuilderUi(ctx: TableCtx): BuilderUi {
 
   const onTable = (a: TableAction) => {
     if (a === 'restore') void retireTable(table.id, false).then(async (r) => { await afterWrite(r); router.refresh(); });
-    else setDlg({ kind: a === 'rename' ? 'rename-table' : a === 'access' ? 'access' : a === 'retired-fields' ? 'retired-fields' : 'retire-table' });
+    else setDlg({ kind: a === 'rename' ? 'rename-table' : a === 'access' ? 'access' : a === 'forms' ? 'forms' : a === 'retired-fields' ? 'retired-fields' : 'retire-table' });
   };
 
   const tableMenu = (
@@ -95,6 +96,7 @@ export function useBuilderUi(ctx: TableCtx): BuilderUi {
         <ChangeTypeDialog key={dlg.f.id} open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} field={dlg.f} />
       )}
       {dlg?.kind === 'access' && <AccessDialog open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
+      {dlg?.kind === 'forms' && <FormsList open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
       <RetiredFields open={dlg?.kind === 'retired-fields'} onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />
       <NameDialog
         key={`rename-${table.schema_version}`}

@@ -9,7 +9,7 @@ import type { TableCtx } from './types';
 
 /** Someone else changed this cell first: shows their value and lets the user keep it or re-apply their own. */
 export function ConflictNote({ item, field, ctx, onKeepTheirs, onUseMine }: {
-  item: ConflictItem; field: ErpField; ctx: TableCtx; onKeepTheirs: () => void; onUseMine: () => void;
+  item: ConflictItem; field: ErpField; ctx: Pick<TableCtx, 'locale' | 'people' | 'currencies'>; onKeepTheirs: () => void; onUseMine: () => void;
 }) {
   const t = useTranslations('erp.edit');
   const tLinks = useTranslations('erp.links');
