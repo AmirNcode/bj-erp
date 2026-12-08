@@ -26,6 +26,12 @@ left the next agent blind.
 - `npx tsc --noEmit` clean, `npm run lint` clean, unit 1935 passed / 5 skipped. `tests/e2e/erp-forms.spec.ts` on `:3502` after the rebuild with the FormFill fix: PASS (16.9 s). `:3502` health 200, VM disk 65 % after prune.
 - Not checked: a signed-in browser pass by eye; `npm run cleanup:e2e` cannot sign in on `:3502` (the specs clean up themselves). The background security review of one commit did not run (API 429).
 
+**Wrap-up review (owner: "wrap-up with no PR, no merge")** — one Opus review agent over `59a3f08..HEAD`, no push. No high-severity hole (levels, assignment / delete rules, `erp.form_id`, person shapes all hold). Fixed:
+- Client (agent, commits a690688 / f62120d / 2a3fdca / ffd0cc4): Keep theirs / Use mine / Reload no longer resend stale untouched values (`rebaseValues`, unit-tested); `FormFill` keyed by `?row=`; a thrown submit shows the unknown error instead of spinning forever; a row of another table shows "not found"; "Update with form" only on rows a form holder may update.
+- SQL (lead): new migration `20261208120000_erp_forms_submit_fixes` — `client_op` replay returns before the form checks (a lost-response retry after a form change no longer conflicts or duplicates a create), `erp_row_mine` rechecked after `erp_row_save` holds the row lock, a retired field's key is skipped (spec G8) instead of `bad_value`. `tests/sql/erp-forms-submit.sql` updated (89). Dry run on clone `erpg10` of db `erp`: every `erp-*.sql` passes; clone dropped. Applied to db `erp` with `stack.sh migrate g4-submit-fixes` (pre-dump by the script); `schema.sql` patched from `pg_dump -s -O` before / after.
+- Left: `app_erp_my_rows` checks access per row (fine at today's sizes); a form holder's link from their own row writes the reverse side on rows outside F5 without the target table's access check (same as edit holders, links L4) — both in TASKS.
+- `:3502` rebuilt with these fixes; forms e2e rerun after it.
+
 **State left behind**
 - Committed on `feat/tables-engine`; push only on the owner's word. No PR, nothing on Liara. Next: owner tests Forms + Links on `:3502`, then (c) Formulas.
 
