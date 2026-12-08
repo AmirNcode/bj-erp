@@ -54,6 +54,21 @@ export function rowValues(form: ErpForm, row: ErpRow): FormValues {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
+/**
+ * Values after the row was reloaded: the fresh row's values plus only what the person edited
+ * (fields where `values` differs from the old `before`). Untouched fields take the new row's value,
+ * so a later save never sends a stale copy of someone else's change.
+ */
+export function rebaseValues(oldBefore: FormValues, values: FormValues, newBefore: FormValues): FormValues {
+  const out: FormValues = { ...newBefore };
+  for (const k of new Set([...Object.keys(oldBefore), ...Object.keys(values)])) {
+    if (same(values[k], oldBefore[k])) continue;
+    if (values[k] === undefined) delete out[k];
+    else out[k] = values[k];
+  }
+  return out;
+}
+
 /** Only input items whose value changed. Cleared = `null`. For a create form pass `before = {}`. */
 export function changedCells(
   form: ErpForm, before: FormValues, after: FormValues, canAssign: boolean,

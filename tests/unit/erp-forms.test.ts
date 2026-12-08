@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  changedCells, isEmptyValue, isInputItem, itemHelp, itemLabel, missingRequired, moveItem, rowValues, visibleItems,
+  changedCells, isEmptyValue, isInputItem, itemHelp, itemLabel, missingRequired, moveItem, rebaseValues, rowValues, visibleItems,
 } from '@/lib/erp/forms';
 import type { ErpField, ErpForm, ErpRow, FormItem } from '@/lib/erp/types';
 
@@ -120,5 +120,17 @@ describe('moveItem', () => {
       expect(ids(r)).toBe('abcd');
       expect(r).not.toBe(a);
     }
+  });
+});
+
+describe('rebaseValues', () => {
+  it('keeps only the edits and takes everything else from the reloaded row', () => {
+    const oldBefore = { a: 'x', b: 'old b', c: ['r1'] };
+    const values = { a: 'mine', b: 'old b', c: ['r1'], d: 5 };
+    const newBefore = { a: 'theirs', b: 'their b', c: ['r1', 'r2'] };
+    expect(rebaseValues(oldBefore, values, newBefore)).toEqual({ a: 'mine', b: 'their b', c: ['r1', 'r2'], d: 5 });
+  });
+  it('a value the person cleared stays cleared', () => {
+    expect(rebaseValues({ a: 'x' }, { a: null }, { a: 'y' })).toEqual({ a: null });
   });
 });

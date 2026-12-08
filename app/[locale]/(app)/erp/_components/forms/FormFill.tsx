@@ -10,7 +10,7 @@ import { erpRow, loadForm, submitForm } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { displayCell, fieldName } from '@/lib/erp/format';
 import {
-  changedCells, itemLabel, missingRequired, rowValues, visibleItems, type FormValues,
+  changedCells, itemLabel, missingRequired, rebaseValues, rowValues, visibleItems, type FormValues,
 } from '@/lib/erp/forms';
 import type {
   CellValue, ConflictItem, ErpError, ErpField, ErpForm, ErpReason, ErpRow, LinkValue, Person, RowDetail,
@@ -157,18 +157,22 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     setDetail(d);
     setBefore(b);
     setPeople(d.people);
-    setValues((v) => ({ ...v, [fid]: b[fid] ?? null }));
+    // Only the person's own edits survive the reload; untouched fields take the fresh row's values.
+    setValues({ ...rebaseValues(before, values, b), [fid]: b[fid] ?? null });
     setConflicts((c) => { const n = { ...c }; delete n[fid]; return n; });
   };
 
   const applyMine = async (fid: string) => {
     const d = await reloadRow();
     if (!d) return;
+    const b = rowValues(form, d.row);
+    const vals = rebaseValues(before, values, b);
     setDetail(d);
-    setBefore(rowValues(form, d.row));
+    setBefore(b);
+    setValues(vals);
     setPeople(d.people);
     setConflicts((c) => { const n = { ...c }; delete n[fid]; return n; });
-    await submit(d, values, rowValues(form, d.row));
+    await submit(d, vals, b);
   };
 
   const reloadForm = async () => {
@@ -176,7 +180,9 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     if (!r.ok) { setAlertText(erpErrorText(t, r)); return; }
     const f = r.data;
     const visible = new Set(visibleItems(f).flatMap((it) => (it.t === 'field' ? [it.field_id] : [])));
-    const keep = Object.fromEntries(Object.entries(values).filter(([k]) => visible.has(k)));
+    // Update forms keep only the person's edits (the row is reloaded below); create forms keep every entry.
+    const mine = isUpdate ? rebaseValues(before, values, {}) : values;
+    const keep = Object.fromEntries(Object.entries(mine).filter(([k]) => visible.has(k)));
     setForm(f);
     setChangedBanner(false);
     setErrors({});
