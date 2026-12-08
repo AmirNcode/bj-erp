@@ -116,7 +116,14 @@ export function RowPanel({ ctx, rowId, onClose }: { ctx: TableCtx; rowId: string
   const title = foreign ? `${tableName} · ${rowName}` : rowName;
   const BackIcon = rawLocale === 'fa' ? ArrowRight : ArrowLeft;
   const rowTable = detail ? boot.tables.find((x) => x.id === detail.table.id) : undefined;
-  const updateForms = row && detail && viewAs === null && (boot.caps.build || rowTable?.access === 'form' || rowTable?.access === 'edit')
+  // Form holders may update only rows they created or are assigned to (SQL erp_row_mine); edit holders any row.
+  const mine = !!row && !!detail && (row.created_by === boot.me || detail.table.fields.some((f) => {
+    if (f.type !== 'person' || !f.active || !f.config?.assign) return false;
+    const v = row.cells[f.id];
+    return v === boot.me || (Array.isArray(v) && (v as string[]).includes(boot.me));
+  }));
+  const updateForms = row && detail && viewAs === null
+    && (boot.caps.build || rowTable?.access === 'edit' || (rowTable?.access === 'form' && mine))
     ? boot.forms.filter((f) => f.table_id === detail.table.id && f.active && f.kind === 'update').sort((a, b) => a.position - b.position)
     : [];
   const canOpenTable = foreign && detail !== null && boot.tables.some((x) => x.id === detail.table.id);
