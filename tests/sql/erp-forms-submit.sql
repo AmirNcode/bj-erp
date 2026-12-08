@@ -1,5 +1,5 @@
 -- ERP tables engine (FR-102 g) Task 3: form submit, row pickers, history.
--- Run ONLY in a disposable database clone (every ERP migration up to 20261207130002 applied), as supabase_admin.
+-- Run ONLY in a disposable database clone (every ERP migration up to 20261208120000 applied), as supabase_admin.
 -- Starts and rolls back its own transaction; fails on the first incorrect assertion.
 \set ON_ERROR_STOP on
 begin;
@@ -381,6 +381,15 @@ select pg_temp.expect('client_op_replay second',pg_temp.rr(pg_temp.sm('u_form','
   '{"{f_name}":"Rep","{f_stage}":"won","{f_conf}":true,"{f_cust}":["{row_c1}"],"{f_help}":["{p_a}"]}',null,null,pg_temp.fx('op_rp')::text,null)),'ok');
 select pg_temp.expect('client_op_replay one set of entries',(select count(*)::text from public.erp_changes where client_op=pg_temp.fx('op_rp')),:'n1');
 select pg_temp.expect('client_op_replay one row',(select count(*)::text from public.erp_rows where cells->>(pg_temp.fx('f_name')::text)='Rep'),'1');
+-- client_op_replay_after_form_change: a lost-response retry gets its result back, not a form conflict
+select pg_temp.fv('fm_new') as v_rp \gset
+select pg_temp.as_scalar('admin',format('select public.app_erp_save_form(%L::jsonb)::text',
+  jsonb_build_object('id',pg_temp.fx('fm_new'),'intro_fa','changed for replay')::text));
+select pg_temp.expect('client_op_replay_after_form_change',pg_temp.rr(pg_temp.sm('u_form','fm_new',
+  '{"{f_name}":"Rep","{f_stage}":"won","{f_conf}":true,"{f_cust}":["{row_c1}"],"{f_help}":["{p_a}"]}',null,null,pg_temp.fx('op_rp')::text,:'v_rp')),'ok');
+select pg_temp.expect('client_op_replay_after_form_change one row',(select count(*)::text from public.erp_rows where cells->>(pg_temp.fx('f_name')::text)='Rep'),'1');
+select pg_temp.expect('client_op_replay_after_form_change other user conflict',pg_temp.rr(pg_temp.sm('u_edit','fm_new',
+  '{"{f_name}":"Rep2"}',null,null,pg_temp.fx('op_rp')::text,:'v_rp')),'form');
 -- form_id_everywhere / form_id_cleared
 select pg_temp.expect('form_id_everywhere row entries',(select count(*)::text from public.erp_changes
   where row_id=pg_temp.fx('row_a') and entity='row' and op='create' and form_id is distinct from pg_temp.fx('fm_new')),'0');
@@ -428,7 +437,8 @@ select pg_temp.expect('keep_inactive_person add',pg_temp.s('u_edit','row_k','{"{
 -- retired_field_skipped
 select pg_temp.expect('retired_field retire',pg_temp.det('admin',format('select public.app_erp_retire_field(%L,false)',pg_temp.fx('f_amount'))),'{"ok": true}'::jsonb);
 select pg_temp.expect('retired_field_skipped ok',pg_temp.rr(pg_temp.su('u_edit','fm_upd','row_k','{"{f_stage}":"won"}')),'ok');
-select pg_temp.expect('retired_field_skipped key',pg_temp.fid(pg_temp.su('u_edit','fm_upd','row_k','{"{f_amount}":1}')),'f_amount');
+select pg_temp.expect('retired_field_skipped key',pg_temp.rr(pg_temp.su('u_edit','fm_upd','row_k','{"{f_amount}":1}')),'ok');
+select pg_temp.expect('retired_field_skipped not written',(select (cells->>(pg_temp.fx('f_amount')::text)) is distinct from '1' from public.erp_rows where id=pg_temp.fx('row_k'))::text,'true');
 -- retired_form
 select pg_temp.mkform('fm_ret','T1',jsonb_build_object('kind','create','name_fa','Retire me','items',jsonb_build_array(pg_temp.fi('f_name',false))));
 select pg_temp.as_scalar('admin',format('select public.app_erp_retire_form(%L,false)::text',pg_temp.fx('fm_ret')));
