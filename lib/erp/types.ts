@@ -7,6 +7,8 @@ export type RollupFn = 'count' | 'count_filled' | 'sum' | 'avg' | 'min' | 'max';
 export type OptionColor = 'gray' | 'blue' | 'green' | 'yellow' | 'orange' | 'red' | 'purple';
 export type ListOption = { id: string; name_fa: string; name_en: string | null; color: OptionColor; active: boolean };
 export type FieldConfig = { decimals?: number; currency_field_id?: string; show_rial?: boolean; options?: ListOption[];
+  // person: `multiple` = "Allow several people", `assign` = "Counts as assignment"
+  assign?: boolean;
   // link
   target_table_id?: string; reverse_field_id?: string; multiple?: boolean; owner?: boolean;
   // lookup + rollup
@@ -32,7 +34,7 @@ export type ErpRow = { id: string; version: number; auto_no: number | null; cell
   rial?: Record<string, string>; computed?: Record<string, ComputedValue>;
   created_at: string; created_by: string | null; updated_at: string; updated_by: string | null };
 export type RowsPage = { rows: ErpRow[]; total: number; people: Record<string, Person> };
-export type Access = 'view' | 'edit';
+export type Access = 'view' | 'form' | 'edit';
 export type ErpModule = { id: string; name_fa: string; name_en: string | null; position: number; retired: boolean };
 export type ErpTableSummary = { id: string; module_id: string; name_fa: string; name_en: string | null; position: number;
   retired: boolean; access: Access };
@@ -60,20 +62,40 @@ export type ErpCurrency = { id: string; iso_code: string; name_fa: string; name_
   decimals: number; general_rate: string | null; rate_updated_at: string | null; rate_updated_by_name: string | null;
   active: boolean; position: number; used: boolean };
 export type ErpBootstrap = { caps: { build: boolean }; me: string; modules: ErpModule[]; tables: ErpTableSummary[];
-  currencies: ErpCurrency[] };
+  currencies: ErpCurrency[]; forms: ErpFormSummary[] };
+export type FormKind = 'create' | 'update';
+export type FormItem =
+  | { t: 'field'; field_id: string; label_fa?: string; label_en?: string; help_fa?: string; help_en?: string; required: boolean }
+  | { t: 'heading'; id: string; text_fa: string; text_en?: string };
+/** Bootstrap `forms` entry. */
+export type ErpFormSummary = { id: string; table_id: string; kind: FormKind; name_fa: string; name_en: string | null;
+  position: number; active: boolean };
+/** `private.erp_form_json`: returned by app_erp_save_form and app_erp_forms. */
+export type ErpFormDef = ErpFormSummary & { intro_fa: string | null; intro_en: string | null; items: FormItem[];
+  version: number; created_at: string; created_by: string | null; updated_at: string; updated_by: string | null };
+/** app_erp_form: the definition plus what the fill page needs. */
+export type ErpForm = ErpFormDef & {
+  table: { id: string; name_fa: string; name_en: string | null; schema_version: number; access: Access; primary_field_id: string };
+  fields: ErpField[]; linked: Record<string, LinkedTable> };
+export type FormInput = { id?: string; table_id?: string; kind?: FormKind; name_fa?: string; name_en?: string | null;
+  intro_fa?: string | null; intro_en?: string | null; items?: FormItem[]; position?: number; client_op?: string };
+export type FormRowOption = { id: string; p: CellValue | null; auto_no: number | null; updated_at: string };
+export type MyRow = FormRowOption & { table_id: string; created: boolean; assigned: boolean };
 export type ErpReason = 'name_required' | 'name_taken' | 'too_long' | 'bad_value' | 'bad_option' | 'bad_currency'
   | 'bad_person' | 'too_many_fields' | 'too_many_options' | 'primary_retire' | 'primary_type' | 'currency_in_use'
   | 'iso_locked' | 'auto_exists' | 'type_unsupported' | 'convert_failed' | 'use_change_type' | 'bad_query' | 'retired'
-  | 'link_single' | 'too_many_links' | 'in_use' | 'link_target';
+  | 'link_single' | 'too_many_links' | 'in_use' | 'link_target'
+  | 'person_single' | 'too_many_people' | 'required' | 'bad_item' | 'too_many_forms';
 export type ConflictItem = { field_id: string; value: CellValue | null; actor_name: string; at: string };
 export type ErpError = { code: 'not_found' | 'forbidden' | 'invalid' | 'conflict' | 'read_only' | 'unknown';
-  reason?: ErpReason | 'cell' | 'schema' | 'busy'; field_id?: string; count?: number; names?: string[]; conflicts?: ConflictItem[] };
+  reason?: ErpReason | 'cell' | 'schema' | 'busy' | 'form'; field_id?: string; count?: number; names?: string[]; conflicts?: ConflictItem[] };
 export type ErpResult<T> = { ok: true; data: T } | ({ ok: false } & ErpError);
 /** create / delete entries carry old = new = null (the line reads "created / deleted the row"). */
 /** Link entries: old / new are id arrays (owner side) or a LinkDelta (reverse side); `refs` labels those ids. */
 export type HistoryEntry = { seq: string; at: string; actor_name: string; op: 'create' | 'update' | 'delete';
   field_id: string | null; old: CellValue | LinkDelta | null; new: CellValue | LinkDelta | null;
-  refs?: Record<string, { p: CellValue | null; auto_no?: number | null; deleted: boolean }> };
+  refs?: Record<string, { p: CellValue | null; auto_no?: number | null; deleted: boolean }>;
+  form?: { id: string; name_fa: string; name_en: string | null; active: boolean } };
 export type TypeChangePreview = { convertible: number; failing_count: number; failing: { row_id: string; value: CellValue }[] };
 export type AccessRow = { role_id: string; name: string; erp: boolean; level: Access | null };
 export type ModuleInput = { id?: string; name_fa: string; name_en?: string | null; position?: number; client_op?: string };

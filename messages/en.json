@@ -4007,7 +4007,13 @@
       "too_many_links": "A cell can link up to 1,000 rows.",
       "in_use": "Used by: {names}",
       "link_target": "That table or field can't be used here.",
-      "busy": "Someone else was saving the same rows. Try again."
+      "busy": "Someone else was saving the same rows. Try again.",
+      "person_single": "{count} rows have more than one person. Leave one person in each first.",
+      "too_many_people": "At most 50 people. Remove some and try again.",
+      "bad_item": "This form item is not valid. Check it and save again.",
+      "too_many_forms": "A table can have at most 50 forms, retired ones included.",
+      "required": "Required. Fill this in to continue.",
+      "form": "This form was changed. Reload it; your entries are kept where the fields still exist."
     },
     "home": {
       "newModule": "New module",
@@ -4036,7 +4042,9 @@
       "renameTableTitle": "Rename table",
       "create": "Create",
       "moduleExample": "e.g. Sales",
-      "tableExample": "e.g. Customers"
+      "tableExample": "e.g. Customers",
+      "forms": "Forms",
+      "accessForm": "Forms"
     },
     "settings": {
       "title": "ERP settings",
@@ -4169,7 +4177,9 @@
       "noHistory": "No changes yet. Edits to this row will be listed here.",
       "autoNumber": "Assigned automatically",
       "close": "Close row",
-      "loadError": "This row could not load."
+      "loadError": "This row could not load.",
+      "viaForm": "via form «{name}»",
+      "retiredForm": "(retired)"
     },
     "build": {
       "addField": "Add field",
@@ -4261,7 +4271,16 @@
       "needLink": "Add a Link field to this table first.",
       "bothSides": "(both sides)",
       "targetReadOnly": "Linked to {table}",
-      "linkSingleCount": "{count} rows link to more than one row. Remove the extra links first."
+      "linkSingleCount": "{count} rows link to more than one row. Remove the extra links first.",
+      "personMultiple": "Allow several people",
+      "personAssign": "Counts as assignment",
+      "personAssignHint": "People in this field can update the row through update forms. Only editors set it.",
+      "levelForm": "Forms",
+      "levelNoneHint": "None: the table is hidden.",
+      "levelViewHint": "View: sees rows, changes nothing.",
+      "levelFormHint": "Forms: sees rows; adds and changes them only through forms.",
+      "levelEditHint": "Edit: edits in the grid and uses every form.",
+      "forms": "Forms…"
     },
     "rollup": {
       "count": "Count",
@@ -4300,6 +4319,49 @@
       "removed": "removed {names}",
       "reordered": "changed the order",
       "deletedRow": "(deleted)"
+    },
+    "forms": {
+      "newCreate": "New add form",
+      "newUpdate": "New update form",
+      "nameExample": "e.g. New inquiry",
+      "kindCreate": "Adds a row",
+      "kindUpdate": "Updates a row",
+      "edit": "Edit form",
+      "builderTitle": "Edit form “{name}”",
+      "backToTable": "Back to the table",
+      "retireTitle": "Retire form “{name}”?",
+      "retireBody": "Nobody can open it until you restore it. Rows and History stay as they are.",
+      "intro": "Intro text",
+      "addField": "Add field",
+      "addHeading": "Add heading",
+      "headingText": "Heading",
+      "remove": "Remove",
+      "inputs": "Input",
+      "readOnly": "Read-only",
+      "label": "Label",
+      "help": "Help text",
+      "required": "Required",
+      "requiredNo": "Can't be required: filled by the system or by an editor.",
+      "preview": "Preview",
+      "empty": "No forms yet. Add one so people can enter rows step by step.",
+      "noItems": "Add the fields people should fill.",
+      "autoOnSave": "Assigned on save",
+      "nameTaken": "Another form of this table has this name. Pick a different name.",
+      "submit": "Submit",
+      "saveChanges": "Save changes",
+      "saved": "Saved",
+      "noChanges": "Nothing changed yet.",
+      "fillAgain": "Fill again",
+      "viewRow": "View row",
+      "backToList": "Back to list",
+      "pickRow": "Choose a row to update",
+      "search": "Search rows",
+      "noRows": "No rows you can update. Rows you added or are assigned to show here.",
+      "changed": "This form was changed. Reload it; your entries are kept where the fields still exist.",
+      "reload": "Reload",
+      "viewAs": "Viewing as someone else: forms are read-only.",
+      "updateWith": "Update with form",
+      "title": "Forms"
     }
   }
 }
