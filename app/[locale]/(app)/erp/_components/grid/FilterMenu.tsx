@@ -9,7 +9,7 @@ import { dateObjectToGregorian, gregorianToPersianDateObject } from '@/lib/leave
 import { nativeSelectClass } from '@/lib/native-select';
 import { fieldName } from '@/lib/erp/format';
 import { activeFilter, MAX_CONDS, type PrefsChange } from '@/lib/erp/prefs';
-import { filterable, normaliseDigits, OPS_BY_TYPE, opNeedsValue } from '@/lib/erp/query';
+import { filterable, normaliseDigits, opNeedsValue, opsForField } from '@/lib/erp/query';
 import type { ErpCurrency, ErpField, FilterCond, FilterOp, GridPrefs, Person } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 import { LinkPicker } from './editors/LinkPicker';
@@ -176,7 +176,7 @@ export function FilterPanel({ fields, prefs, locale, currencies, people, addPeop
 
   const add = () => {
     if (!first) return;
-    onChange({ kind: 'filter_add', cond: { field: first.id, op: OPS_BY_TYPE[first.type][0] } });
+    onChange({ kind: 'filter_add', cond: { field: first.id, op: opsForField(first)[0] } });
   };
   const remove = (i: number) => { setRev((r) => r + 1); onChange({ kind: 'filter_remove', index: i }); };
 
@@ -202,7 +202,7 @@ export function FilterPanel({ fields, prefs, locale, currencies, people, addPeop
               value={c.field}
               onChange={(e) => {
                 const f = usable.find((x) => x.id === e.target.value);
-                if (f) onChange({ kind: 'filter_set', index: i, cond: { field: f.id, op: OPS_BY_TYPE[f.type][0] } });
+                if (f) onChange({ kind: 'filter_set', index: i, cond: { field: f.id, op: opsForField(f)[0] } });
               }}
               className={cn(nativeSelectClass, 'md:w-44 md:shrink-0 max-md:h-11')}
             >
@@ -220,7 +220,7 @@ export function FilterPanel({ fields, prefs, locale, currencies, people, addPeop
                   }}
                   className={cn(nativeSelectClass, 'md:w-44 md:shrink-0 max-md:h-11')}
                 >
-                  {OPS_BY_TYPE[field.type].map((op) => <option key={op} value={op}>{tOps(op)}</option>)}
+                  {opsForField(field).map((op) => <option key={op} value={op}>{tOps(op)}</option>)}
                 </select>
                 <div className="min-w-0 md:flex-1">
                   {opNeedsValue(c.op) && (

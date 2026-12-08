@@ -8,7 +8,7 @@ import { PersianDateField } from '@/components/PersianDateField';
 import { dateObjectToGregorian, gregorianToPersianDateObject } from '@/lib/leave/dateConvert';
 import { nativeSelectClass } from '@/lib/native-select';
 import { fieldName } from '@/lib/erp/format';
-import { normaliseDigits, OPS_BY_TYPE, opNeedsValue } from '@/lib/erp/query';
+import { normaliseDigits, opNeedsValue, opsForField } from '@/lib/erp/query';
 import { isComputed } from '@/lib/erp/links';
 import type { ErpCurrency, ErpField, FilterCond, FilterOp, Person, RowFilter } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
@@ -17,7 +17,7 @@ import { CurrencyPicker, OptionPicker, PersonPicker } from '../grid/pickers';
 const MAX = 10;
 const inputClass =
   'h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm max-md:h-11';
-const opsOf = (f: ErpField): FilterOp[] => OPS_BY_TYPE[f.type].filter((o) => o !== 'me');
+const opsOf = (f: ErpField): FilterOp[] => opsForField(f).filter((o) => o !== 'me');
 const withValue = (c: FilterCond, value: FilterCond['value']): FilterCond =>
   value === undefined ? { field: c.field, op: c.op } : { ...c, value };
 

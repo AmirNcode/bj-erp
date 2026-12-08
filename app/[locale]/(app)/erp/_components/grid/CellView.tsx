@@ -138,6 +138,7 @@ export function CellView({ row, field, locale, people, currencies, fields, linke
   fields?: ErpField[]; linked?: Record<string, LinkedTable>; onOpenLinked?: (rowId: string, tableId: string) => void;
 }) {
   const t = useTranslations('erp.grid');
+  const tl = useTranslations('erp.links');
   if (isComputed(field.type)) {
     return <ComputedView {...{ row, field, locale, people, currencies, fields, linked, onOpenLinked }} />;
   }
@@ -211,6 +212,28 @@ export function CellView({ row, field, locale, people, currencies, fields, linke
     }
 
     case 'person': {
+      if (Array.isArray(v)) {
+        const list = (v as string[]).flatMap((id) => (people[id] ? [people[id]] : []));
+        if (list.length === 0) return <Empty />;
+        const shown = list.slice(0, 3);
+        return (
+          <div className="flex flex-nowrap items-center gap-1">
+            {shown.map((p) => (
+              <span
+                key={p.id}
+                className={cn('max-w-40 shrink-0 truncate rounded-sm bg-secondary px-1.5 py-0.5 text-xs', !p.active && 'text-muted-foreground')}
+              >
+                {p.active ? p.full_name : t('inactivePerson', { name: p.full_name })}
+              </span>
+            ))}
+            {list.length > shown.length && (
+              <span className="shrink-0 rounded-sm bg-secondary px-1.5 py-0.5 text-xs text-muted-foreground">
+                {tl('more', { n: formatCount(list.length - shown.length, 0, locale) })}
+              </span>
+            )}
+          </div>
+        );
+      }
       const p = typeof v === 'string' ? people[v] : undefined;
       if (!p) return <Empty />;
       return p.active

@@ -55,7 +55,7 @@ function Form({ ctx, onClose }: { ctx: TableCtx; onClose: () => void }) {
   }
 
   const name = fieldName(ctx.table, ctx.locale);
-  const opts: { v: Level; k: string }[] = [{ v: 'none', k: 'levelNone' }, { v: 'view', k: 'levelView' }, { v: 'edit', k: 'levelEdit' }];
+  const opts: { v: Level; k: string }[] = [{ v: 'none', k: 'levelNone' }, { v: 'view', k: 'levelView' }, { v: 'form', k: 'levelForm' }, { v: 'edit', k: 'levelEdit' }];
 
   return (
     <div className="grid gap-4">
@@ -107,6 +107,9 @@ function Form({ ctx, onClose }: { ctx: TableCtx; onClose: () => void }) {
           </table>
         </div>
       )}
+      <ul className="grid max-w-prose gap-1 text-sm text-muted-foreground">
+        {opts.map((o) => <li key={o.v}>{t(`build.${o.k}Hint`)}</li>)}
+      </ul>
       {!rows && !alert && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
 
       {alert && <p role="alert" className="text-sm text-destructive">{alert}</p>}

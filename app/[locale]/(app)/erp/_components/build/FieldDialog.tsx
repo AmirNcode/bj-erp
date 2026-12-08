@@ -114,7 +114,8 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
   const [showRial, setShowRial] = useState(field?.config.show_rial ?? false);
   const [options, setOptions] = useState<ListOption[]>(field?.config.options ?? []);
   const [targetTable, setTargetTable] = useState(field?.config.target_table_id ?? '');
-  const [multiple, setMultiple] = useState(field?.config.multiple ?? true);
+  const [multiple, setMultiple] = useState(field?.config.multiple ?? (field?.type === 'person' ? false : true));
+  const [assign, setAssign] = useState(field?.config.assign ?? false);
   const [linkFieldId, setLinkFieldId] = useState(field?.config.link_field_id ?? '');
   const [targetFieldId, setTargetFieldId] = useState(field?.config.target_field_id ?? '');
   const [fn, setFn] = useState<RollupFn | ''>(field?.config.fn ?? '');
@@ -134,6 +135,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
 
   const config = (): FieldConfig | undefined => {
     if (type === 'link') return edit ? { multiple } : { target_table_id: targetTable || undefined, multiple };
+    if (type === 'person') return { multiple, assign };
     if (type === 'lookup') return { link_field_id: linkFieldId || undefined, target_field_id: targetFieldId || undefined };
     if (type === 'rollup') {
       return {
@@ -181,6 +183,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     const text = erpErrorText(t, r);
     const reason = r.reason;
     if (reason === 'link_single') return setMultipleError(text);
+    if (reason === 'person_single' && type === 'person') return setErrs({ config: text });
     if (reason === 'in_use' || reason === 'link_target') return setErrs({ config: text });
     if (reason === 'name_required' || reason === 'name_taken' || reason === 'too_long') setErrs({ name_fa: text });
     else if (reason === 'auto_exists' || reason === 'use_change_type') setErrs({ type: text });
@@ -268,6 +271,20 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
         <div className="grid gap-1.5">
           <span className={label}>{t('build.options')}</span>
           <OptionsEditor value={options} onChange={setOptions} savedIds={savedIds} error={errs.config} errorId={`${id}-config-err`} />
+        </div>
+      )}
+      {type === 'person' && (
+        <div className="grid gap-1.5">
+          <label className="flex min-h-9 items-center gap-2 text-sm max-md:min-h-11">
+            <input type="checkbox" className="size-4 accent-primary" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} />
+            {t('build.personMultiple')}
+          </label>
+          <label className="flex min-h-9 items-center gap-2 text-sm max-md:min-h-11">
+            <input type="checkbox" className="size-4 accent-primary" checked={assign}
+              aria-describedby={`${id}-assign-hint`} onChange={(e) => setAssign(e.target.checked)} />
+            {t('build.personAssign')}
+          </label>
+          <p id={`${id}-assign-hint`} className="max-w-prose text-sm text-muted-foreground">{t('build.personAssignHint')}</p>
         </div>
       )}
       {type !== 'money' && !isList(type) && type !== 'link' && type !== 'lookup' && type !== 'rollup' && errs.config && err('config')}

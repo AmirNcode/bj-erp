@@ -3,12 +3,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { applyTodayRate } from '@/lib/actions/erp';
-import { parseCellInput, type CellParse, type CellRaw } from '@/lib/erp/cellInput';
+import { parseCellInput, type CellParse } from '@/lib/erp/cellInput';
 import { fieldName } from '@/lib/erp/format';
-import { normaliseDigits } from '@/lib/erp/query';
 import type { CellValue, CurrencyCell, ErpField, ErpRow } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 import type { TableCtx } from './types';
+import { initDraft, toRaw, type Draft } from './cellDraft';
 import { CurrencyEditor, type CurrencyDraft } from './editors/CurrencyEditor';
 import { DateEditor } from './editors/DateEditor';
 import { ListEditor } from './editors/ListEditor';
@@ -18,39 +18,9 @@ import { NumberEditor } from './editors/NumberEditor';
 import { PersonEditor } from './editors/PersonEditor';
 import { TextEditor } from './editors/TextEditor';
 
-type Draft = string | string[] | boolean | CurrencyDraft;
 type Move = 'next' | 'prev' | null;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-
-function initDraft(field: ErpField, v: CellValue | undefined): Draft {
-  switch (field.type) {
-    case 'single_select':
-    case 'person':
-      return typeof v === 'string' ? [v] : [];
-    case 'multi_select':
-      return Array.isArray(v) ? v : [];
-    case 'checkbox':
-      return v === true;
-    case 'currency': {
-      const c = v && typeof v === 'object' && !Array.isArray(v) ? (v as CurrencyCell) : null;
-      return { c: c?.c ?? '', r: c?.r == null ? '' : String(c.r) };
-    }
-    default:
-      return v === undefined || v === null ? '' : String(v);
-  }
-}
-
-function toRaw(field: ErpField, d: Draft): CellRaw | 'bad' {
-  if (field.type === 'currency') {
-    const { c, r } = d as CurrencyDraft;
-    if (!c) return r.trim() ? 'bad' : null;
-    if (!r.trim()) return { c, r: null };
-    const n = Number(normaliseDigits(r.trim()));
-    return Number.isFinite(n) ? { c, r: n } : 'bad';
-  }
-  return d as CellRaw;
-}
 
 const OUTSIDE_OK = '.rmdp-portal, [data-radix-popper-content-wrapper], [role="listbox"]';
 
@@ -254,17 +224,20 @@ export function CellEditor({ row, field, ctx, variant, save, onRow, onDone }: {
       );
       break;
     }
-    case 'person':
+    case 'person': {
+      const multiple = !!field.config?.multiple;
       control = (
         <PersonEditor
           value={draft as string[]}
+          multiple={multiple}
           label={ariaName}
           people={ctx.people}
           onPeople={ctx.addPeople}
-          onChange={(v) => { setDraft(v); commit(v); }}
+          onChange={(v) => { setDraft(v); if (!multiple) commit(v); }}
         />
       );
       break;
+    }
     case 'currency': {
       const saved = cur && typeof cur === 'object' && !Array.isArray(cur) ? (cur as CurrencyCell).c : null;
       control = (
