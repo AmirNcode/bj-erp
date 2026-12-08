@@ -9,5 +9,7 @@ export default async function FormFillPage({
   const { row } = await searchParams;
   const r = await loadForm(formId);
   if (!r.ok) notFound();
-  return <FormFill form={r.data} rowId={typeof row === 'string' && row ? row : null} />;
+  const rowId = typeof row === 'string' && row ? row : null;
+  // Keyed by row: moving between the row list and a row (same route, new ?row=) starts a fresh fill.
+  return <FormFill key={rowId ?? ''} form={r.data} rowId={rowId} />;
 }
