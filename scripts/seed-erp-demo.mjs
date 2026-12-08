@@ -287,4 +287,58 @@ await seedRows('records', 200, (i, r, f) => {
   return c;
 });
 
+// ---- links, lookup, rollups (FR-102 b) --------------------------------------------------------
+async function ensureField(tableKey, fid, p) {
+  const t = await rpc('app_erp_table', { p_table: info[tableKey].id });
+  if (t.fields.some((f) => f.id === fid)) return;
+  await rpc('app_erp_save_field', { p: { id: fid, table_id: info[tableKey].id, client_op: op(`field:${tableKey}:${fid}`), ...p } });
+  created++;
+}
+const L = {
+  customer: uid('field', 'records:customer'), customerRev: uid('field', 'customers:records'),
+  products: uid('field', 'records:products'), productsRev: uid('field', 'products:records'),
+  city: uid('field', 'records:customer-city'), count: uid('field', 'customers:records-count'), won: uid('field', 'customers:won-total'),
+};
+await ensureField('records', L.customer, { reverse_id: L.customerRev, type: 'link', name_fa: 'مشتری', name_en: 'Customer',
+  config: { target_table_id: info.customers.id, multiple: false } });
+await ensureField('records', L.products, { reverse_id: L.productsRev, type: 'link', name_fa: 'محصولات', name_en: 'Products',
+  config: { target_table_id: info.products.id, multiple: true } });
+await ensureField('records', L.city, { type: 'lookup', name_fa: 'شهر مشتری', name_en: 'Customer city',
+  config: { link_field_id: L.customer, target_field_id: info.customers.f.city } });
+await ensureField('customers', L.count, { type: 'rollup', name_fa: 'تعداد سوابق', name_en: 'Records count',
+  config: { link_field_id: L.customerRev, fn: 'count' } });
+await ensureField('customers', L.won, { type: 'rollup', name_fa: 'جمع سوابق برنده', name_en: 'Won total',
+  config: { link_field_id: L.customerRev, fn: 'sum', target_field_id: info.records.f.total,
+    condition: { mode: 'and', conds: [{ field: info.records.f.stage, op: 'any_of', value: ['won'] }] } } });
+
+{
+  const rt = await rpc('app_erp_table', { p_table: info.records.id });
+  const recordIndex = new Map(Array.from({ length: 200 }, (_, i) => [uid('row', `records:${i}`), i]));
+  const customerIds = Array.from({ length: 40 }, (_, i) => uid('row', `customers:${i}`));
+  const productIds = Array.from({ length: 30 }, (_, i) => uid('row', `products:${i}`));
+  for (let offset = 0; ; offset += 100) {
+    const page = await rpc('app_erp_rows', { p_table: info.records.id, p_query: { sort: [], filter: { mode: 'and', conds: [] }, search: '', offset, limit: 100 } });
+    for (const row of page.rows) {
+      const n = recordIndex.get(row.id);
+      if (n === undefined) continue;
+      const r = rng(n + 7000);
+      const want = {
+        [L.customer]: [customerIds[n % 35]],
+        [L.products]: [...new Set(Array.from({ length: 1 + Math.floor(r() * 3) }, () => productIds[Math.floor(r() * 30)]))],
+      };
+      const cells = {};
+      for (const [fid, ids] of Object.entries(want)) {
+        const cur = (row.computed?.[fid]?.rows ?? []).map((x) => x.id);
+        if (cur.length === ids.length && ids.every((x) => cur.includes(x))) continue;
+        cells[fid] = ids;
+      }
+      if (!Object.keys(cells).length) continue;
+      await rpc('app_erp_save_row', { p_row: row.id, p_base_version: row.version, p_schema_version: rt.schema_version,
+        p_cells: cells, p_client_op: op(`links:${n}:v${row.version}`) });
+      created++;
+    }
+    if (offset + 100 >= page.total) break;
+  }
+}
+
 console.log(`created ${created}`);
