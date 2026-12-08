@@ -430,6 +430,13 @@ select pg_temp.expect('workdays_window: backward',pg_temp.cv('T1','r_pb','f_wd')
 select pg_temp.expect('workdays_window: today is 0',coalesce(pg_temp.cv('T1','r_z0','f_wd')::text,'absent'),'0');
 select pg_temp.expect('date_plus',pg_temp.cv('T1','r_fx','f_dp'),'"2026-12-23"'::jsonb);
 select pg_temp.expect('date_plus: 1.5 rounds to 2',pg_temp.cv('T1','r_fx','f_dp2'),'"2026-12-22"'::jsonb);
+-- date_range: a date past 0001-01-01 .. 9999-12-31 is empty, never a read error (10 steps of -100000 days: before year 1)
+select pg_temp.mkl('f_dr','DR',(select string_agg('{"op":"-","a":','')||'{"f":"{f_dl}"}'||string_agg(',"b":{"n":"100000"}}','')
+  from generate_series(1,10)));
+select pg_temp.expect('date_range: far past reads as empty, rows still load',
+  coalesce(pg_temp.cv('T1','r_fx','f_dr')::text,'absent')||'/'||(pg_temp.cv('T1','r_fx','f_dp')#>>'{}'),'absent/2026-12-23');
+select pg_temp.expect('date_range: 9999-12-31 + 1 is empty',coalesce(private.erp_date_add('9999-12-31',1)::text,'null'),'null');
+select pg_temp.expect('date_range: 0001-01-01 is kept',private.erp_date_add('0001-01-02',-1)::text,'0001-01-01');
 -- ================================================================ formula_of_formula (B reads L's finished value)
 select pg_temp.mkl('f_b','B',pg_temp.a_op('*',pg_temp.a_f('f_l'),pg_temp.a_n('3')));
 select pg_temp.item('r_e','1','0.335','cur_eur');
@@ -521,21 +528,24 @@ select pg_temp.mkl('f_c2','C2',pg_temp.sumof('f_c1',50));
 select pg_temp.expect('cap: 6 refs of the 149-node formula (905 nodes) is allowed',
   pg_temp.rs(pg_temp.sff('C3',pg_temp.sumof('f_c2',6))),'ok');
 select pg_temp.expect('cap: 7 refs (1056 nodes) refused',pg_temp.fc(pg_temp.sff('C3b',pg_temp.sumof('f_c2',7))),'bad_formula:too_long');
-select pg_temp.expect('cap: 7 refs names',pg_temp.sff('C3b',pg_temp.sumof('f_c2',7))->'names','["too_long","nodes"]'::jsonb);
+select pg_temp.expect('cap: 7 refs names',pg_temp.sff('C3b',pg_temp.sumof('f_c2',7))->'names','["too_long","expanded"]'::jsonb);
 select pg_temp.expect('cap: 50 refs refused',pg_temp.fc(pg_temp.sff('C3c',pg_temp.sumof('f_c2',50))),'bad_formula:too_long');
 select pg_temp.mkl('f_c3','C3x',pg_temp.sumof('f_c2',5));
 select pg_temp.expect('cap: compiled text of a 905-node formula stays under 200000 characters',
   (char_length(private.erp_formula_sql(pg_temp.fx('f_c3'),'r'))<200000)::text,'true');
-select pg_temp.expect('cap: reverse, an edit that grows C1 would push C3x over 1000',
-  pg_temp.sfe('admin','T1','f_c1',jsonb_build_object('config',jsonb_build_object('ast',pg_temp.sub(pg_temp.a_op('+',pg_temp.a_f('f_qty'),pg_temp.a_f('f_qty')))::jsonb)))->'names',
-  '["too_long","nodes"]'::jsonb);
+-- (C3 and C3x both read C2: names[2] is whichever comes first by id)
+select pg_temp.expect('cap: reverse, an edit that grows C1 would push C3 / C3x over 1000',
+  (select (n - 2) || jsonb_build_array(n->>2 in ('C3','C3x'))
+     from (select pg_temp.sfe('admin','T1','f_c1',jsonb_build_object('config',jsonb_build_object('ast',
+             pg_temp.sub(pg_temp.a_op('+',pg_temp.a_f('f_qty'),pg_temp.a_f('f_qty')))::jsonb)))->'names' as n) q),
+  '["too_long","expanded",true]'::jsonb);
 select pg_temp.expect('cap: reverse refusal leaves C1 unchanged',pg_temp.cfg('f_c1')->'ast',pg_temp.sub(pg_temp.a_f('f_qty'))::jsonb);
 select pg_temp.expect('cap: reverse, a same-size edit is fine',pg_temp.rs(pg_temp.el('f_c1',pg_temp.a_f('f_no'))),'ok');
 -- read path: a stored formula whose compiled text is over the limit reads as empty, the page still loads
 select pg_temp.try(format($s$update public.erp_fields set config=jsonb_set(config,'{ast}',%L::jsonb) where id=%L$s$,
   pg_temp.sub(pg_temp.sumof('f_c2',50)),pg_temp.fx('f_c3')));
 select pg_temp.expect('cap: over-limit formula is refused by the compiler',
-  (select pg_temp.pdet(format('select private.erp_formula_sql(%L,%L)',pg_temp.fx('f_c3'),'r'))->'names'),'["too_long","nodes"]'::jsonb);
+  (select pg_temp.pdet(format('select private.erp_formula_sql(%L,%L)',pg_temp.fx('f_c3'),'r'))->'names'),'["too_long","expanded"]'::jsonb);
 select pg_temp.expect('cap: over-limit formula reads as empty, rows still load',
   coalesce(pg_temp.cv('T1','r_a','f_c3')::text,'absent')||'/'||(pg_temp.cv('T1','r_a','f_l')->>'v'),'absent/133.34');
 
