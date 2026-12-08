@@ -33,15 +33,24 @@ export function ThroughSelect({ id, links, value, onChange, locale, error }: {
   id: string; links: ErpField[]; value: string; onChange: (v: string) => void; locale: 'fa' | 'en'; error?: string | null;
 }) {
   const t = useTranslations('erp.build');
-  if (links.length === 0) return <p className="text-sm text-muted-foreground">{t('needLink')}</p>;
+  if (links.length === 0) {
+    return (
+      <div className="grid gap-1.5">
+        <p className="text-sm text-muted-foreground">{t('needLink')}</p>
+        {error && <p id={`${id}-through-err`} className="text-sm text-destructive">{error}</p>}
+      </div>
+    );
+  }
   return (
     <div className="grid gap-1.5">
       <label htmlFor={`${id}-through`} className="text-sm font-medium">{t('through')}</label>
       <select id={`${id}-through`} value={value} onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined} className={`${nativeSelectClass} ${FIELD_W.name} max-md:h-11`}>
+        aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-through-err` : undefined}
+        className={`${nativeSelectClass} ${FIELD_W.name} max-md:h-11`}>
         <option value="">—</option>
         {links.map((f) => <option key={f.id} value={f.id}>{fieldName(f, locale)}</option>)}
       </select>
+      {error && <p id={`${id}-through-err`} className="text-sm text-destructive">{error}</p>}
     </div>
   );
 }
@@ -80,7 +89,8 @@ export function LookupConfig({ id, links, linkId, onLink, targetId, onTarget, lo
   const { fields, error: loadError } = useTargetFields(link);
   return (
     <>
-      <ThroughSelect id={id} links={links} value={linkId} onChange={(v) => { onLink(v); onTarget(''); }} locale={locale} />
+      <ThroughSelect id={id} links={links} value={linkId} onChange={(v) => { onLink(v); onTarget(''); }} locale={locale}
+        error={link ? null : error} />
       {link && (
         <TargetSelect id={`${id}-show`} label={t('show')} options={lookupTargets(fields ?? [])} loading={!fields && !loadError}
           loadError={loadError} value={targetId} onChange={onTarget} locale={locale} error={error} />

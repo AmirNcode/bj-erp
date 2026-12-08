@@ -16,7 +16,7 @@ may be in the same module or another one.
 | # | Topic | Decision |
 |---|---|---|
 | L1 | Model | Airtable model: a **Link** field picks rows of another table; a **Lookup** field shows one field of the linked rows; a **Rollup** field summarises the linked rows. Lookup / rollup need a link field in the same table. |
-| L2 | One or many | Each link field has an **"Allow several rows"** switch. Off by default on the field the admin creates. |
+| L2 | One or many | Each link field has an **"Allow several rows"** switch. On by default on the field the admin creates (owner, 2026-12-07; was off). |
 | L3 | Two-way | Creating a link field also creates its **reverse field** in the other table (Customers gets "Records" listing the records that point at it). |
 | L4 | Permissions | **Kept simple for now:** anyone with **ERP access** (`erp` read) sees everything linked: linked row names, lookups, rollups, and the full panel of any linked row, whatever the per-table access lists say. The per-table **edit** level from the core still decides who may change a table's rows. Tighter rules come after the functionality is done (and before (h), §9). |
 | L5 | Sort / filter | Lookup and rollup columns **show values only** this round: no sort, no filter, not in search. |

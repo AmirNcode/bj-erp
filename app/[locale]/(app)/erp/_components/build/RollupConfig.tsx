@@ -33,17 +33,19 @@ export function RollupConfig({ id, links, linkId, onLink, fn, onFn, targetId, on
 
   return (
     <>
-      <ThroughSelect id={id} links={links} value={linkId} locale={locale}
+      <ThroughSelect id={id} links={links} value={linkId} locale={locale} error={link ? null : error}
         onChange={(v) => { onLink(v); onTarget(''); onCondition(undefined); setShowCond(false); }} />
       {link && (
         <>
           <div className="grid gap-1.5">
             <label htmlFor={`${id}-fn`} className="text-sm font-medium">{t('build.summary')}</label>
             <select id={`${id}-fn`} value={fn} className={`${nativeSelectClass} ${FIELD_W.shortSelect} max-md:h-11`}
+              aria-invalid={!fn && error ? true : undefined} aria-describedby={!fn && error ? `${id}-fn-err` : undefined}
               onChange={(e) => { onFn(e.target.value as RollupFn | ''); onTarget(''); }}>
               <option value="">—</option>
               {ROLLUP_FNS.map((f) => <option key={f} value={f}>{t(`rollup.${f}`)}</option>)}
             </select>
+            {!fn && error && <p id={`${id}-fn-err`} className="text-sm text-destructive">{error}</p>}
           </div>
           <TargetSelect id={`${id}-of`} label={t('build.of')} options={fn ? rollupTargets(fn, fields ?? []) : []}
             loading={!fields && !loadError} loadError={loadError} value={targetId} onChange={onTarget} locale={locale}

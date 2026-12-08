@@ -149,6 +149,17 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-12-07 — ERP (b) Links: design review parked, W2 fix, branch pushed (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** feat/tables-engine @ baecec7
+**Trigger:** owner: run `/web-design review` (report only) while they test `:3502`; then "UI not final — park the findings, fix W2, skip W1, commit + push the branch, no PR / review / merge".
+- Code-only design review → `docs/design-review/2026-12-07/report.md` (W1–W11, no screenshots: agent cannot sign in). Owner put UI polish on hold until the UI/UX is shaped around users' tasks; TASKS line ⊘.
+- W1 skipped: owner keeps "Allow several rows" **on** by default; spec L2 updated to match (code already `?? true`).
+- W2 fixed: `build/LookupConfig.tsx` (`ThroughSelect` now shows its own error, also under the "needs a link field" note) and `build/RollupConfig.tsx` (error goes to Through when no link, to Summary when no function, else Of / count line). Before, saving with Through or Summary empty showed nothing.
+- Checks: tsc + lint clean, unit 1915 pass. Not checked in a browser.
+- **Actions outside the repo:** `git push origin feat/tables-engine` (first push of the links commits; a branch push does not deploy). No PR.
+- **Next agent:** phase (g) Forms — core spec `docs/specs/2026-12-01-erp-tables-core-design.md` §2 roadmap; open decision: forms for signed-in users only or public links.
+
 ## 2026-12-07 — ERP (b) Links build finished: Tasks 7–9 (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code (lead) + task-implementers · **Branch:** feat/tables-engine @ aad6276
