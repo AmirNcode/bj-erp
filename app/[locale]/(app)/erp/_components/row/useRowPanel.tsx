@@ -9,7 +9,7 @@ import { RowPanel } from './RowPanel';
  * The open row lives in the URL (`?row=<id>`), so the browser's back button closes the panel.
  * Closing goes back when this page opened it, else drops the param in place.
  */
-export function useRowPanel(ctx: TableCtx): { open: (rowId: string) => void; sheet: React.ReactNode } {
+export function useRowPanel(ctx: TableCtx): { open: (rowId: string) => void; openLinked: (rowId: string, tableId: string) => void; sheet: React.ReactNode } {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -36,5 +36,8 @@ export function useRowPanel(ctx: TableCtx): { open: (rowId: string) => void; she
     } else router.replace(url(null), { scroll: false });
   }, [router, url]);
 
-  return { open, sheet: rowId ? <RowPanel key={rowId} ctx={ctx} rowId={rowId} onClose={close} /> : null };
+  // A linked row opens the same way, whatever its table: the panel learns the table from the row.
+  const openLinked = useCallback((id: string) => open(id), [open]);
+
+  return { open, openLinked, sheet: rowId ? <RowPanel key={rowId} ctx={ctx} rowId={rowId} onClose={close} /> : null };
 }

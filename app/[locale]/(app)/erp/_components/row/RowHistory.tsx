@@ -54,7 +54,10 @@ export function RowHistory({ ctx, rowId, version }: { ctx: TableCtx; rowId: stri
   if (!entries) return <ListSkeleton />;
   if (entries.length === 0) return <p className="max-w-prose text-sm text-muted-foreground">{t('row.noHistory')}</p>;
 
-  const lctx = { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies };
+  const lctx = { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, linked: ctx.table.linked };
+  const sep = ctx.locale === 'fa' ? '، ' : ', ';
+  const names = (xs: { label: string; deleted: boolean }[]) =>
+    xs.map((x) => (x.deleted ? `${x.label} ${t('links.deletedRow')}` : x.label)).join(sep);
   return (
     <div className="grid gap-4">
       <ol className="divide-y divide-border border-b border-border">
@@ -68,7 +71,16 @@ export function RowHistory({ ctx, rowId, version }: { ctx: TableCtx; rowId: stri
                 {line.kind === 'delete' && t('row.deleted', { name: e.actor_name })}
                 {line.kind === 'update' && t('row.changed', { name: e.actor_name, field })}
               </p>
-              {line.kind === 'update' && (
+              {line.links && (
+                <p className="whitespace-normal break-words">
+                  {[
+                    line.links.added.length > 0 && t('links.added', { names: names(line.links.added) }),
+                    line.links.removed.length > 0 && t('links.removed', { names: names(line.links.removed) }),
+                    line.links.reordered && t('links.reordered'),
+                  ].filter(Boolean).join(' · ')}
+                </p>
+              )}
+              {line.kind === 'update' && !line.links && (
                 <p className="whitespace-normal break-words">{t('row.change', { from: line.from, to: line.to })}</p>
               )}
               <p className="text-xs text-muted-foreground">{formatPersianConsentTimestamp(e.at, ctx.locale)}</p>

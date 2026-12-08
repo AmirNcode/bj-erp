@@ -10,6 +10,7 @@ export function useTableExtensions(ctx: TableCtx): GridExtensions {
   const build = useBuilderUi(ctx);
   return {
     onOpenRow: panel.open,
+    onOpenLinked: panel.openLinked,
     editing: edit.editing,
     startEdit: edit.startEdit,
     renderEditor: edit.renderEditor,

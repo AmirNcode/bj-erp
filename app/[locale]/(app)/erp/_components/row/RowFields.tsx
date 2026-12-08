@@ -4,15 +4,17 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { deleteRows } from '@/lib/actions/erp';
 import { displayCell, fieldName, formatRial } from '@/lib/erp/format';
-import type { CellValue, ErpError, ErpRow } from '@/lib/erp/types';
+import { isComputed } from '@/lib/erp/links';
+import type { CellValue, ErpRow, LinkDelta } from '@/lib/erp/types';
 import { CellEditor } from '../grid/CellEditor';
+import { CellView } from '../grid/CellView';
+import { DeleteRowsDialog } from '../grid/DeleteRowsDialog';
 import { ConflictNote } from '../grid/ConflictNote';
 import type { TableCtx } from '../grid/types';
 import { cellKey, useRowSave } from '../grid/useRowSave';
-import { ModalContent } from '../ErpModal';
+import { LinkList } from './LinkList';
 
 /** Text of the row's primary value, for the panel title and the delete confirm. */
 export function rowTitle(ctx: TableCtx, row: ErpRow): string {
@@ -22,41 +24,36 @@ export function rowTitle(ctx: TableCtx, row: ErpRow): string {
   return displayCell(f, row.cells[f.id], { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, cells: row.cells });
 }
 
-const errorText = (t: ReturnType<typeof useTranslations>, e: ErpError) =>
-  e.reason && e.reason !== 'cell' && e.reason !== 'schema' ? t(`errors.${e.reason}`)
-    : e.code === 'forbidden' || e.code === 'not_found' || e.code === 'read_only' ? t(`errors.${e.code}`)
-      : t('errors.unknown');
-
 /** Every active field as a labelled form row; saves per field like the grid. */
-export function RowFields({ ctx, row, onRow, onDeleted }: {
+export function RowFields({ ctx, row, onRow, onDeleted, onOpenLinked }: {
   ctx: TableCtx; row: ErpRow; onRow: (row: ErpRow) => void; onDeleted: () => void;
+  onOpenLinked: (rowId: string, tableId: string) => void;
 }) {
   const t = useTranslations('erp');
   const { canEdit, table } = ctx;
   const mine = useRef<Record<string, CellValue | null>>({});
   const rs = useRowSave({ schemaVersion: table.schema_version, onRow, onSchemaChanged: () => void ctx.reloadTable() });
   const [confirm, setConfirm] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [alert, setAlert] = useState<string | null>(null);
+  const linkMine = useRef<Record<string, string[] | LinkDelta>>({});
 
   const doSave = useCallback(async (fieldId: string, value: CellValue | null) => {
     const outcome = await rs.save(row, fieldId, value);
     if (outcome === 'conflict') mine.current[cellKey(row.id, fieldId)] = value;
   }, [rs, row]);
 
-  const remove = async () => {
-    setDeleting(true);
-    setAlert(null);
+  const saveLink = useCallback(async (fieldId: string, value: string[] | LinkDelta) => {
+    const outcome = await rs.save(row, fieldId, value, { link: true });
+    if (outcome === 'conflict') linkMine.current[cellKey(row.id, fieldId)] = value;
+  }, [rs, row]);
+
+  const confirmDelete = async () => {
     const r = await deleteRows([row.id]);
-    setDeleting(false);
-    if (!r.ok) {
-      setAlert(errorText(t, r));
-      return;
+    if (r.ok) {
+      ctx.setRows((rows) => rows.filter((x) => x.id !== row.id));
+      ctx.refetch();
+      onDeleted();
     }
-    ctx.setRows((rows) => rows.filter((x) => x.id !== row.id));
-    ctx.refetch();
-    setConfirm(false);
-    onDeleted();
+    return r;
   };
 
   const fields = table.fields.filter((f) => f.active).sort((a, b) => a.position - b.position);
@@ -73,6 +70,43 @@ export function RowFields({ ctx, row, onRow, onDeleted }: {
               <span className="text-sm font-medium">{name}</span>
               <p className="text-sm tabular-nums">{row.auto_no ?? '—'}</p>
               <p className="text-xs text-muted-foreground">{t('row.autoNumber')}</p>
+            </div>
+          );
+        }
+        if (f.type === 'lookup' || f.type === 'rollup') {
+          return (
+            <div key={f.id} className="grid gap-1.5">
+              <span className="text-sm font-medium">{name}</span>
+              <div className="text-sm">
+                <CellView row={row} field={f} locale={ctx.locale} people={ctx.people} currencies={ctx.currencies}
+                  fields={table.fields} linked={table.linked} onOpenLinked={onOpenLinked} />
+              </div>
+              <p className="text-xs text-muted-foreground">{t('links.computed')}</p>
+            </div>
+          );
+        }
+        if (isComputed(f.type)) {
+          const lk = cellKey(row.id, f.id);
+          const lconflict = rs.conflicts[lk];
+          const lerr = rs.errors[lk];
+          return (
+            <div key={f.id} className="grid gap-1">
+              <LinkList row={row} field={f} ctx={ctx} readOnly={!canEdit} saving={rs.pending.has(lk)}
+                save={(v) => saveLink(f.id, v)} onOpenLinked={onOpenLinked} />
+              {lconflict && (
+                <ConflictNote
+                  item={lconflict}
+                  field={f}
+                  ctx={ctx}
+                  onKeepTheirs={() => rs.keepTheirs(row, f.id)}
+                  onUseMine={() => void rs.retryMine(row, f.id, linkMine.current[lk] ?? [], { link: true })}
+                />
+              )}
+              {lerr && !lconflict && (
+                <p role="alert" className="text-sm text-destructive">
+                  {lerr === 'unknown' ? t('edit.saveFailed') : t(`errors.${lerr}`)}
+                </p>
+              )}
             </div>
           );
         }
@@ -130,29 +164,19 @@ export function RowFields({ ctx, row, onRow, onDeleted }: {
 
       {canEdit && (
         <div className="mt-2 border-t border-border pt-5">
-          <Button type="button" variant="outline" className="text-destructive max-md:h-11" onClick={() => { setAlert(null); setConfirm(true); }}>
+          <Button type="button" variant="outline" className="text-destructive max-md:h-11" onClick={() => setConfirm(true)}>
             {t('row.deleteRow')}
           </Button>
         </div>
       )}
 
-      <Dialog open={confirm} onOpenChange={(o) => { if (!deleting) setConfirm(o); }}>
-        <ModalContent>
-          <DialogHeader>
-            <DialogTitle>{t('row.deleteRowTitle', { name: rowTitle(ctx, row) || t('row.untitled') })}</DialogTitle>
-            <DialogDescription>{t('row.deleteRowBody')}</DialogDescription>
-          </DialogHeader>
-          {alert && <p role="alert" className="text-sm text-destructive">{alert}</p>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setConfirm(false)} disabled={deleting}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="button" variant="destructive" pending={deleting} onClick={remove}>
-              {t('row.deleteRow')}
-            </Button>
-          </DialogFooter>
-        </ModalContent>
-      </Dialog>
+      <DeleteRowsDialog
+        open={confirm}
+        onOpenChange={setConfirm}
+        ids={[row.id]}
+        rowName={() => rowTitle(ctx, row) || t('row.untitled')}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }
