@@ -194,6 +194,10 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     if (reason === 'link_single') return setMultipleError(text);
     if (reason === 'person_single' && type === 'person') return setErrs({ config: text });
     if (reason === 'bad_formula' && type === 'formula') return setFormulaError(text);
+    // F11: a kind / currency change while other fields read this formula (the formula box has no config error slot)
+    if (reason === 'in_use' && type === 'formula') {
+      return setFormulaError(t('formulas.err_in_use', { names: (r.names ?? []).join(ctx.locale === 'fa' ? '، ' : ', ') }));
+    }
     if (reason === 'in_use' || reason === 'link_target') return setErrs({ config: text });
     if (reason === 'name_required' || reason === 'name_taken' || reason === 'too_long') setErrs({ name_fa: text });
     else if (reason === 'auto_exists' || reason === 'use_change_type') setErrs({ type: text });

@@ -24,7 +24,22 @@ export function RetiredFields({ open, onOpenChange, ctx }: Props) {
     const r = await retireField(id, true);
     if (r.ok) await ctx.reloadTable();
     setBusy(null);
-    if (!r.ok) setErrors((e) => ({ ...e, [id]: erpErrorText(t, r) }));
+    if (!r.ok) setErrors((e) => ({ ...e, [id]: restoreError(id, r) }));
+  }
+
+  /** A formula refused because a field it reads is retired names those fields (the generic `retired` text does not). */
+  function restoreError(id: string, r: Parameters<typeof erpErrorText>[1]): string {
+    const fields = ctx.table.fields;
+    const f = fields.find((x) => x.id === id);
+    if (r.reason === 'retired' && f?.type === 'formula') {
+      const off = (f.config.reads ?? []).map((rid) => fields.find((x) => x.id === rid)).filter((x) => x && !x.active);
+      if (off.length > 0) {
+        return t('formulas.err_restore_retired', {
+          names: off.map((x) => fieldName(x!, ctx.locale)).join(ctx.locale === 'fa' ? '، ' : ', '),
+        });
+      }
+    }
+    return erpErrorText(t, r, fields, ctx.locale);
   }
 
   return (
