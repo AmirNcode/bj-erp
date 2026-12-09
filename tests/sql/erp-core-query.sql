@@ -293,7 +293,7 @@ select pg_temp.expect('table_retired_fields: active field is full for u_view',
 select pg_temp.expect('table_retired_fields: fields ordered by position (primary first)',
   (select j->'fields'->0->>'id' from tb where k='view'),(select primary_field_id::text from public.erp_tables where id=pg_temp.fx('T')));
 select pg_temp.expect('table_retired_fields: default prefs',(select (j->'prefs')::text from tb where k='view'),
-  '{"sort": [], "filter": {"mode": "and", "conds": []}, "hidden": [], "widths": {}}');
+  '{"sort": [], "shown": [], "filter": {"mode": "and", "conds": []}, "hidden": [], "widths": {}}');
 select pg_temp.expect('table_retired_fields: build flag',(select (j->>'build')||'/'||(j->>'access') from tb where k='view'),'false/view');
 select pg_temp.expect('table_retired_fields: T2 forbidden for u_view',
   pg_temp.as_scalar('u_view',format('select public.app_erp_table(%L)::text',pg_temp.fx('T2'))),'ERROR 42501 erp: forbidden');
