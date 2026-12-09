@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { PersianDateField } from '@/components/PersianDateField';
 import { dateObjectToGregorian, gregorianToPersianDateObject } from '@/lib/leave/dateConvert';
 import { nativeSelectClass } from '@/lib/native-select';
+import { parseCellInput } from '@/lib/erp/cellInput';
 import { fieldName } from '@/lib/erp/format';
 import { activeFilter, MAX_CONDS, type PrefsChange } from '@/lib/erp/prefs';
 import { filterable, normaliseDigits, opNeedsValue, opsForField } from '@/lib/erp/query';
@@ -106,9 +107,22 @@ function CondValue({ field, cond, onCond, locale, currencies, people, addPeople,
   const t = useTranslations('erp.grid');
   const list = Array.isArray(cond.value) ? cond.value : [];
   switch (field.type) {
+    case 'duration':
+      return (
+        <DebouncedInput
+          label={label}
+          value={typeof cond.value === 'number' ? `${Math.floor(cond.value / 60)}:${String(Math.round(cond.value) % 60).padStart(2, '0')}` : ''}
+          onCommit={(raw) => {
+            const p = parseCellInput(field, raw);
+            onCond(withValue(cond, 'value' in p && typeof p.value === 'number' ? p.value : undefined));
+          }}
+        />
+      );
     case 'number':
     case 'money':
     case 'auto_number':
+    case 'percent':
+    case 'rating':
       return (
         <DebouncedInput
           label={label}
@@ -121,7 +135,9 @@ function CondValue({ field, cond, onCond, locale, currencies, people, addPeople,
           }}
         />
       );
-    case 'date': {
+    case 'date':
+    case 'created_at':
+    case 'updated_at': {
       const iso = typeof cond.value === 'string' ? cond.value : '';
       return (
         <div aria-label={label} role="group">
@@ -141,6 +157,8 @@ function CondValue({ field, cond, onCond, locale, currencies, people, addPeople,
           value={list} onChange={(v) => onCond(withValue(cond, v))} />
       );
     case 'person':
+    case 'created_by':
+    case 'updated_by':
       return (
         <PersonPicker multiple label={`${label} (${t('pickPeople')})`} people={people} onPeople={addPeople}
           value={list} onChange={(v) => onCond(withValue(cond, v))} />

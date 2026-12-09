@@ -20,6 +20,11 @@ export function initDraft(field: ErpField, v: CellValue | undefined): Draft {
       const c = v && typeof v === 'object' && !Array.isArray(v) ? (v as CurrencyCell) : null;
       return { c: c?.c ?? '', r: c?.r == null ? '' : String(c.r) };
     }
+    case 'percent':
+      // Full precision (never the display rounding), so saving an untouched cell changes nothing.
+      return typeof v === 'number' ? String(Number((v * 100).toFixed(4))) : '';
+    case 'duration':
+      return typeof v === 'number' ? `${Math.floor(v / 60)}:${String(Math.round(v) % 60).padStart(2, '0')}` : '';
     default:
       return v === undefined || v === null ? '' : String(v);
   }

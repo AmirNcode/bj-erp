@@ -4,13 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { erpRow, saveRow } from '@/lib/actions/erp';
-import { linkTakenText } from '@/lib/erp/fieldForm';
+import { erpErrorText } from '@/lib/erp/fieldForm';
 import { mergeAfterSave } from '@/lib/erp/rowMerge';
-import type { CellValue, ConflictItem, ErpReason, ErpRow, LinkDelta } from '@/lib/erp/types';
+import type { CellValue, ConflictItem, ErpField, ErpReason, ErpRow, LinkDelta } from '@/lib/erp/types';
 
 export const cellKey = (rowId: string, fieldId: string): string => `${rowId}:${fieldId}`;
 
-type Opts = { schemaVersion: number; onRow: (row: ErpRow) => void; onSchemaChanged: () => void };
+type Opts = { schemaVersion: number; fields?: ErpField[]; onRow: (row: ErpRow) => void; onSchemaChanged: () => void };
 export type SaveOutcome = 'ok' | 'error' | 'conflict';
 export type SaveValue = CellValue | LinkDelta | null;
 export type SaveError = ErpReason | 'busy' | 'unknown';
@@ -32,7 +32,7 @@ const withCell = (row: ErpRow, fieldId: string, value: CellValue | null | undefi
  * Optimistic single-cell saves with per-cell pending / error / conflict state (spec §8, D14).
  * Keys of `pending`, `errors` and `conflicts` are `${rowId}:${fieldId}`. The row panel reuses this hook.
  */
-export function useRowSave({ schemaVersion, onRow, onSchemaChanged }: Opts) {
+export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged }: Opts) {
   const t = useTranslations('erp');
   const locale = useLocale();
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
@@ -41,8 +41,8 @@ export function useRowSave({ schemaVersion, onRow, onSchemaChanged }: Opts) {
   const [conflicts, setConflicts] = useState<Readonly<Record<string, ConflictItem>>>({});
   const pendingRef = useRef<Set<string>>(new Set());
   const latest = useRef<Map<string, ErpRow>>(new Map()); // newest row this hook has emitted, by id
-  const opts = useRef({ schemaVersion, onRow, onSchemaChanged });
-  useEffect(() => { opts.current = { schemaVersion, onRow, onSchemaChanged }; });
+  const opts = useRef({ schemaVersion, fields, onRow, onSchemaChanged });
+  useEffect(() => { opts.current = { schemaVersion, fields, onRow, onSchemaChanged }; });
 
   const emit = useCallback((row: ErpRow) => {
     latest.current.set(row.id, row);
@@ -116,8 +116,10 @@ export function useRowSave({ schemaVersion, onRow, onSchemaChanged }: Opts) {
     }
     const reason = r.code === 'invalid' && r.reason && r.reason !== 'cell' && r.reason !== 'schema' && r.reason !== 'busy' && r.reason !== 'form' ? r.reason : 'unknown';
     setErrors((e) => ({ ...e, [key]: reason }));
-    const named = r.code === 'invalid' ? linkTakenText(t, r, locale) : null;
-    if (named) setTexts((x) => ({ ...x, [key]: named }));
+    if (r.code === 'invalid' && reason !== 'unknown') {
+      const text = erpErrorText(t, r, opts.current.fields, locale);
+      setTexts((x) => ({ ...x, [key]: text }));
+    }
     return 'error';
   }, [emit, mark, pendingFields, t, locale]);
 

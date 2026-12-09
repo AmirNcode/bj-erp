@@ -9,7 +9,8 @@ import { LinkPending } from '@/components/LinkPending';
 import { FormSkeleton } from '@/components/Skeletons';
 import { erpRow, loadForm, submitForm } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
-import { displayCell, fieldName } from '@/lib/erp/format';
+import { cellOf, displayCell, fieldName } from '@/lib/erp/format';
+import { cellErrorText } from '@/lib/erp/fieldForm';
 import { linkRefLabel } from '@/lib/erp/links';
 import {
   changedCells, itemLabel, missingRequired, rebaseValues, rowValues, visibleItems, type FormValues,
@@ -87,12 +88,15 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
   };
 
+  const parseText = (f: ErpField | undefined, reason: ErpReason): string =>
+    f ? cellErrorText(t, reason, f, locale) : t(`errors.${reason}`);
+
   const onChange = (fid: string, value: CellValue | null, parseError: ErpReason | null) => {
     setValues((v) => ({ ...v, [fid]: value }));
     setNote(false);
     if (parseError) {
       parseErrs.current.add(fid);
-      setErrors((e) => ({ ...e, [fid]: t(`errors.${parseError}`) }));
+      setErrors((e) => ({ ...e, [fid]: parseText(form.fields.find((f) => f.id === fid), parseError) }));
     } else {
       parseErrs.current.delete(fid);
       setErrors((e) => { if (!(fid in e)) return e; const n = { ...e }; delete n[fid]; return n; });
@@ -105,7 +109,10 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     const k = `${did}:${fid}`;
     if (parseError) {
       draftParseErrs.current.add(k);
-      setDraftErrors((e) => ({ ...e, [did]: { ...e[did], [fid]: t(`errors.${parseError}`) } }));
+      setDraftErrors((e) => ({
+        ...e,
+        [did]: { ...e[did], [fid]: parseText(form.subforms?.[drafts.find((d) => d.id === did)?.formId ?? '']?.fields.find((f) => f.id === fid), parseError) },
+      }));
     } else {
       draftParseErrs.current.delete(k);
       setDraftErrors((e) => {
@@ -167,8 +174,8 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
       const e: Record<string, string> = {};
       let toAlert: string | null = null;
       if (r.reason === 'required') for (const n of r.names ?? []) e[n] = t('errors.required');
-      else if (inChild(r.field_id)) e[r.field_id!] = erpErrorText(t, r, undefined, locale);
-      else toAlert = erpErrorText(t, r, undefined, locale);
+      else if (inChild(r.field_id)) e[r.field_id!] = erpErrorText(t, r, sub?.fields, locale);
+      else toAlert = erpErrorText(t, r, form.fields, locale);
       setOpenDraft(bad.id);
       setDraftErrors({ [bad.id]: e });
       setErrors({ [bad.fieldId]: t('forms.checkNewRow', { name: (sub && draftLabel(sub, bad)) || t('forms.newUnnamed') }) });
@@ -182,10 +189,10 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
       setErrors(e);
       focusFirstError();
     } else if (r.code === 'invalid' && r.field_id) {
-      setErrors({ [r.field_id]: erpErrorText(t, r, undefined, locale) });
+      setErrors({ [r.field_id]: erpErrorText(t, r, form.fields, locale) });
       focusFirstError();
     } else if (r.code === 'forbidden' && r.field_id) {
-      setErrors({ [r.field_id]: erpErrorText(t, r, undefined, locale) });
+      setErrors({ [r.field_id]: erpErrorText(t, r, form.fields, locale) });
       focusFirstError();
     } else if (r.code === 'conflict' && r.reason === 'cell') {
       const c: Record<string, ConflictItem> = {};
@@ -195,7 +202,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
       setChangedBanner(true);
     } else if (r.reason === 'busy') {
       setAlertText(t('errors.busy'));
-    } else setAlertText(erpErrorText(t, r, undefined, locale));
+    } else setAlertText(erpErrorText(t, r, form.fields, locale));
   };
 
   const submit = async (d: RowDetail | null = detail, vals: FormValues = values, base: FormValues = before) => {
@@ -343,7 +350,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
         const v = row.computed?.[f.id] as LinkValue | undefined;
         return v && typeof v === 'object' && 'rows' in v ? String(v.total) : '';
       }
-      return displayCell(f, row.cells[f.id], ctx);
+      return displayCell(f, cellOf(f, row), ctx);
     };
     const title = primary ? displayCell(primary, row.cells[primary.id], ctx) : '';
     body = (

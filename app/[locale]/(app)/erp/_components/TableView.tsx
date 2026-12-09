@@ -8,9 +8,9 @@ import { LinkPending } from '@/components/LinkPending';
 import { TableSkeleton } from '@/components/Skeletons';
 import { erpTable, saveGridPrefs } from '@/lib/actions/erp';
 import { fieldName } from '@/lib/erp/format';
-import { activeFilter, applyPrefsChange, changesRows, type PrefsChange } from '@/lib/erp/prefs';
+import { activeFilter, applyPrefsChange, changesRows, visibleFields, type PrefsChange } from '@/lib/erp/prefs';
 import { emptyPrefs } from '@/lib/erp/query';
-import type { ErpTable, GridPrefs } from '@/lib/erp/types';
+import { isAutomatic, type ErpTable, type GridPrefs } from '@/lib/erp/types';
 import { PageHeader } from '../../_components/PageHeader';
 import { useViewAs } from '../../_components/ViewAsContext';
 import { useErpBoot } from './ErpBootContext';
@@ -46,11 +46,7 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
     [table.fields],
   );
   const primaryId = table.primary_field_id;
-  const visible = useMemo(() => {
-    const primary = fields.find((f) => f.id === primaryId);
-    const rest = fields.filter((f) => f.id !== primaryId && !prefs.hidden.includes(f.id));
-    return primary ? [primary, ...rest] : rest;
-  }, [fields, primaryId, prefs.hidden]);
+  const visible = useMemo(() => visibleFields(fields, prefs, primaryId), [fields, prefs, primaryId]);
 
   const commit = useCallback((next: GridPrefs) => {
     prefsRef.current = next;
@@ -98,7 +94,10 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
     setSelected,
     canEdit,
     canBuild: table.build && !viewAs,
-    hideField: (id) => change({ kind: 'hide_toggle', field: id }),
+    hideField: (id) => {
+      const f = table.fields.find((x) => x.id === id);
+      change({ kind: 'hide_toggle', field: id, automatic: f ? isAutomatic(f.type) : false });
+    },
   };
   const ext = useTableExtensions(ctx);
 

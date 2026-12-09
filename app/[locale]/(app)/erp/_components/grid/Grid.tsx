@@ -2,23 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import {
-  AlignLeft, ArrowUpRight, Banknote, CalendarDays, CircleChevronDown, Coins, Hash, Link2, ListChecks, ListOrdered, Maximize2, Sigma,
-  SquareCheck, SquareFunction, Type, User,
-} from 'lucide-react';
+import { Maximize2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { moveTarget } from '@/lib/erp/columnMove';
 import { displayCell, fieldName } from '@/lib/erp/format';
-import type { ErpField, FieldType, GridPrefs } from '@/lib/erp/types';
+import { TYPE_ICONS } from '@/lib/erp/fieldTypes';
+import type { ErpField, GridPrefs } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 import { CellView, isNumeric } from './CellView';
 import type { CellPos, GridExtensions, TableCtx } from './types';
-
-const ICONS: Record<FieldType, React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>> = {
-  text: Type, long_text: AlignLeft, number: Hash, money: Banknote, currency: Coins, date: CalendarDays,
-  single_select: CircleChevronDown, multi_select: ListChecks, checkbox: SquareCheck, person: User, auto_number: ListOrdered,
-  link: Link2, lookup: ArrowUpRight, rollup: Sigma, formula: SquareFunction,
-};
 
 type Props = {
   ctx: TableCtx;
@@ -181,7 +173,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                 </span>
               </th>
               {fields.map((f, ci) => {
-                const Icon = ICONS[f.type];
+                const Icon = TYPE_ICONS[f.type];
                 const isPrimary = f.id === table.primary_field_id;
                 const sortDir = sortedBy?.field === f.id ? sortedBy.dir : null;
                 const movable = !!ext.moveColumn && !isPrimary;

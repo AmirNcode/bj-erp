@@ -5,11 +5,11 @@ import { useTranslations } from 'next-intl';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { deleteRows } from '@/lib/actions/erp';
-import { displayCell, fieldName, formatRial } from '@/lib/erp/format';
+import { cellOf, displayCell, fieldName, formatRial } from '@/lib/erp/format';
 import { isComputed } from '@/lib/erp/links';
-import type { CellValue, ErpRow, LinkDelta } from '@/lib/erp/types';
+import { isAutomatic, type CellValue, type ErpRow, type LinkDelta } from '@/lib/erp/types';
 import { CellEditor } from '../grid/CellEditor';
-import { CellView } from '../grid/CellView';
+import { CellView, RatingStars, TextLink } from '../grid/CellView';
 import { DeleteRowsDialog } from '../grid/DeleteRowsDialog';
 import { ConflictNote } from '../grid/ConflictNote';
 import type { TableCtx } from '../grid/types';
@@ -21,7 +21,7 @@ export function rowTitle(ctx: TableCtx, row: ErpRow): string {
   const f = ctx.table.fields.find((x) => x.id === ctx.table.primary_field_id);
   if (!f) return '';
   if (f.type === 'auto_number') return row.auto_no === null ? '' : String(row.auto_no);
-  return displayCell(f, row.cells[f.id], { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, cells: row.cells });
+  return displayCell(f, cellOf(f, row), { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, cells: row.cells });
 }
 
 /** Every active field as a labelled form row; saves per field like the grid. */
@@ -32,7 +32,7 @@ export function RowFields({ ctx, row, onRow, onDeleted, onOpenLinked }: {
   const t = useTranslations('erp');
   const { canEdit, table } = ctx;
   const mine = useRef<Record<string, CellValue | null>>({});
-  const rs = useRowSave({ schemaVersion: table.schema_version, onRow, onSchemaChanged: () => void ctx.reloadTable() });
+  const rs = useRowSave({ schemaVersion: table.schema_version, fields: table.fields, onRow, onSchemaChanged: () => void ctx.reloadTable() });
   const [confirm, setConfirm] = useState(false);
   const linkMine = useRef<Record<string, string[] | LinkDelta>>({});
 
@@ -110,7 +110,33 @@ export function RowFields({ ctx, row, onRow, onDeleted, onOpenLinked }: {
             </div>
           );
         }
+        if (isAutomatic(f.type)) {
+          return (
+            <div key={f.id} className="grid gap-1.5">
+              <span className="text-sm font-medium">{name}</span>
+              <p className="text-sm tabular-nums">{displayCell(f, cellOf(f, row), dctx) || '—'}</p>
+              <p className="text-xs text-muted-foreground">{t('build.automaticNote')}</p>
+            </div>
+          );
+        }
         if (!canEdit) {
+          const raw = row.cells[f.id];
+          if ((f.type === 'email' || f.type === 'url' || f.type === 'phone') && typeof raw === 'string' && raw) {
+            return (
+              <div key={f.id} className="grid gap-1.5">
+                <span className="text-sm font-medium">{name}</span>
+                <div className="text-sm"><TextLink type={f.type} value={raw} /></div>
+              </div>
+            );
+          }
+          if (f.type === 'rating' && typeof raw === 'number') {
+            return (
+              <div key={f.id} className="grid gap-1.5">
+                <span className="text-sm font-medium">{name}</span>
+                <div><RatingStars value={raw} max={f.config?.max ?? 5} locale={ctx.locale} /></div>
+              </div>
+            );
+          }
           const text = f.type === 'checkbox'
             ? (row.cells[f.id] === true ? t('grid.checked') : t('grid.unchecked'))
             : displayCell(f, row.cells[f.id], dctx);

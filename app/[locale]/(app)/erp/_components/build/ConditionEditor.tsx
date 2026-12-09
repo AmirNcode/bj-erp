@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { PersianDateField } from '@/components/PersianDateField';
 import { dateObjectToGregorian, gregorianToPersianDateObject } from '@/lib/leave/dateConvert';
 import { nativeSelectClass } from '@/lib/native-select';
+import { parseCellInput } from '@/lib/erp/cellInput';
 import { fieldName } from '@/lib/erp/format';
 import { normaliseDigits, opNeedsValue, opsForField } from '@/lib/erp/query';
 import { isComputed } from '@/lib/erp/links';
@@ -28,7 +29,16 @@ function Value({ field, cond, onCond, label, locale, currencies, people, addPeop
   { field: ErpField; cond: FilterCond; onCond: (c: FilterCond) => void; label: string } & Common) {
   const list = Array.isArray(cond.value) ? cond.value : [];
   switch (field.type) {
-    case 'number': case 'money': case 'auto_number':
+    case 'duration':
+      return (
+        <input aria-label={label} inputMode="numeric" dir="ltr" className={inputClass}
+          defaultValue={typeof cond.value === 'number' ? `${Math.floor(cond.value / 60)}:${String(Math.round(cond.value) % 60).padStart(2, '0')}` : ''}
+          onBlur={(e) => {
+            const p = parseCellInput(field, e.target.value);
+            onCond(withValue(cond, 'value' in p && typeof p.value === 'number' ? p.value : undefined));
+          }} />
+      );
+    case 'number': case 'money': case 'auto_number': case 'percent': case 'rating':
       return (
         <input aria-label={label} inputMode="decimal" className={inputClass}
           defaultValue={cond.value === undefined ? '' : String(cond.value)}
@@ -38,7 +48,7 @@ function Value({ field, cond, onCond, label, locale, currencies, people, addPeop
             onCond(withValue(cond, s === '' || !Number.isFinite(n) ? undefined : n));
           }} />
       );
-    case 'date': {
+    case 'date': case 'created_at': case 'updated_at': {
       const iso = typeof cond.value === 'string' ? cond.value : '';
       return (
         <div aria-label={label} role="group">
@@ -50,7 +60,7 @@ function Value({ field, cond, onCond, label, locale, currencies, people, addPeop
     case 'single_select': case 'multi_select':
       return <OptionPicker multiple label={label} locale={locale} options={field.config?.options ?? []} value={list}
         onChange={(v) => onCond(withValue(cond, v))} />;
-    case 'person':
+    case 'person': case 'created_by': case 'updated_by':
       return <PersonPicker multiple label={label} people={people} onPeople={addPeople} value={list}
         onChange={(v) => onCond(withValue(cond, v))} />;
     case 'currency':

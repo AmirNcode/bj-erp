@@ -11,8 +11,9 @@ import { linkRefLabel } from '@/lib/erp/links';
 import {
   MAX_NEW_ROWS, addDraft, draftHasEntries, draftLabel, dropUnlinkedDrafts, mergePick, removeDraft, type NewRowDraft,
 } from '@/lib/erp/subforms';
-import type {
-  CellValue, ConflictItem, CurrencyCell, ErpField, ErpForm, ErpReason, ErpRow, LinkRef, LinkValue, Person,
+import {
+  isAutomatic, type CellValue, type ConflictItem, type CurrencyCell, type ErpField, type ErpForm, type ErpReason, type ErpRow, type LinkRef,
+  type LinkValue, type Person,
 } from '@/lib/erp/types';
 import { newId } from '@/lib/erp/uuid';
 import { cn } from '@/lib/utils';
@@ -29,6 +30,7 @@ import { LongTextEditor } from '../grid/editors/LongTextEditor';
 import { MoneyEditor } from '../grid/editors/MoneyEditor';
 import { NumberEditor } from '../grid/editors/NumberEditor';
 import { PersonEditor } from '../grid/editors/PersonEditor';
+import { RatingEditor } from '../grid/editors/RatingEditor';
 import { TextEditor } from '../grid/editors/TextEditor';
 import { SubformPanel } from './SubformPanel';
 
@@ -101,7 +103,7 @@ export function FormFields(props: FormFieldsProps) {
                     <CellView row={row} field={field} locale={locale} people={people} currencies={boot.currencies}
                       fields={form.fields} linked={form.linked} />
                   )
-                ) : field.type === 'auto_number' ? t('forms.autoOnSave') : '—'}
+                ) : field.type === 'auto_number' || isAutomatic(field.type) ? t('forms.autoOnSave') : '—'}
               </div>
               {help && <p className="text-xs text-muted-foreground">{help}</p>}
             </div>
@@ -209,6 +211,19 @@ function FieldInput({ field, value, row, values, id, label, invalid, describedBy
         ? boot.currencies.find((c) => c.id === (link as CurrencyCell).c) : undefined;
       return <MoneyEditor {...common} value={draft as string} onChange={edit} currencyLabel={entry ? entry.symbol || entry.iso_code : ''} />;
     }
+    case 'email':
+    case 'url':
+    case 'phone':
+      return <TextEditor {...common} value={draft as string} onChange={edit} ltr inputMode={field.type === 'phone' ? 'tel' : field.type === 'email' ? 'email' : 'url'} />;
+    case 'percent':
+      return <TextEditor {...common} value={draft as string} onChange={edit} ltr inputMode="decimal" suffix={locale === 'fa' ? '٪' : '%'} />;
+    case 'duration':
+      return <TextEditor {...common} value={draft as string} onChange={edit} ltr inputMode="numeric" suffix="h:mm" />;
+    case 'rating':
+      return (
+        <RatingEditor value={draft as string} saved={draft as string} max={field.config?.max ?? 5} label={label}
+          invalid={invalid} describedBy={describedBy} onChange={edit} onPick={edit} onClear={() => edit('')} />
+      );
     case 'date':
       return <DateEditor id={id} locale={locale} value={draft as string} onChange={edit} onClear={() => edit('')} />;
     case 'single_select':

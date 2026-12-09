@@ -6,8 +6,9 @@ import { Loader2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { createRow, deleteRows } from '@/lib/actions/erp';
+import { erpErrorText } from '@/lib/erp/fieldForm';
 import { formatNumber } from '@/lib/erp/format';
-import type { ErpError, ErpField, ErpRow, LinkValue } from '@/lib/erp/types';
+import { isAutomatic, type ErpField, type ErpRow, type LinkValue } from '@/lib/erp/types';
 import { CellEditor } from './CellEditor';
 import { ConflictNote } from './ConflictNote';
 import { DeleteRowsDialog } from './DeleteRowsDialog';
@@ -43,7 +44,7 @@ export function useGridEditing(ctx: TableCtx): Editing {
     (row: ErpRow) => setRows((rows) => rows.map((r) => (r.id === row.id ? row : r))),
     [setRows],
   );
-  const rs = useRowSave({ schemaVersion: table.schema_version, onRow, onSchemaChanged: () => void ctx.reloadTable() });
+  const rs = useRowSave({ schemaVersion: table.schema_version, fields: table.fields, onRow, onSchemaChanged: () => void ctx.reloadTable() });
 
   const doSave = useCallback(async (row: ErpRow, fieldId: string, value: SaveValue, o?: { link?: boolean }) => {
     const outcome = await rs.save(row, fieldId, value, o);
@@ -71,7 +72,7 @@ export function useGridEditing(ctx: TableCtx): Editing {
 
   const startEdit = (pos: CellPos) => {
     const f = table.fields.find((x) => x.id === pos.fieldId);
-    if (!f || !f.active || f.type === 'auto_number' || f.type === 'checkbox' || f.type === 'lookup' || f.type === 'rollup' || f.type === 'formula') return;
+    if (!f || !f.active || f.type === 'auto_number' || isAutomatic(f.type) || f.type === 'checkbox' || f.type === 'lookup' || f.type === 'rollup' || f.type === 'formula') return;
     rs.dismiss(cellKey(pos.rowId, pos.fieldId));
     ctx.setSelected(pos);
     setEditing(pos);
@@ -91,7 +92,7 @@ export function useGridEditing(ctx: TableCtx): Editing {
       e.preventDefault(); // computed values and link lists are not cleared by a key
       return true;
     }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && field.type !== 'auto_number') {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && field.type !== 'auto_number' && !isAutomatic(field.type)) {
       e.preventDefault();
       if (row.cells[field.id] !== undefined) void doSave(row, field.id, null);
       return true;
@@ -161,7 +162,7 @@ export function useGridEditing(ctx: TableCtx): Editing {
     const r = await createRow(table.id, {}, newId());
     setAdding(false);
     if (!r.ok) {
-      toast.error(errorText(t, r));
+      toast.error(erpErrorText(t, r, table.fields, ctx.locale));
       return;
     }
     setRows((rows) => [r.data, ...rows]);
@@ -258,10 +259,4 @@ function LinkCellEditor({ row, field, ctx, onSave, onDone }: {
       }}
     />
   );
-}
-
-function errorText(t: ReturnType<typeof useTranslations>, e: ErpError): string {
-  if (e.reason && e.reason !== 'cell' && e.reason !== 'schema') return t(`errors.${e.reason}`);
-  if (e.code === 'forbidden' || e.code === 'not_found' || e.code === 'read_only') return t(`errors.${e.code}`);
-  return t('errors.unknown');
 }

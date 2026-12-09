@@ -1,8 +1,9 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Check } from 'lucide-react';
-import { displayCell, fieldName, formatRial, optionDotClass } from '@/lib/erp/format';
+import { Check, Star } from 'lucide-react';
+import { cellOf, displayCell, fieldName, formatRial, optionDotClass } from '@/lib/erp/format';
+import { tidyText } from '@/lib/erp/cellInput';
 import { formatNumber } from '@/lib/i18n/format';
 import { formatNumber as formatCount } from '@/lib/erp/format';
 import { asValueField } from '@/lib/erp/formula';
@@ -16,9 +17,36 @@ type Locale = 'fa' | 'en';
 
 export const isNumeric = (f: ErpField): boolean =>
   f.type === 'number' || f.type === 'money' || f.type === 'auto_number'
+  || f.type === 'percent' || f.type === 'duration' || f.type === 'rating'
   || (f.type === 'formula' && (f.config.kind === 'number' || f.config.kind === 'money'));
 
 const Empty = () => <span className="text-muted-foreground">—</span>;
+
+/** Email / url / phone as a tappable link (always left-to-right); text that does not tidy to itself stays plain. */
+export function TextLink({ type, value }: { type: 'email' | 'url' | 'phone'; value: string }) {
+  const link = 'block truncate text-primary underline-offset-4 hover:underline';
+  if (tidyText(type, value) !== value) return <span className="block truncate" dir="ltr" title={value}>{value}</span>;
+  if (type === 'email') return <a href={`mailto:${value}`} dir="ltr" title={value} onClick={(e) => e.stopPropagation()} className={link}>{value}</a>;
+  if (type === 'phone') return <a href={`tel:${value.replace(/\s/g, '')}`} dir="ltr" title={value} onClick={(e) => e.stopPropagation()} className={link}>{value}</a>;
+  let shown = value;
+  try {
+    const u = new URL(value);
+    shown = `${u.host}${u.pathname === '/' ? '' : u.pathname}${u.search}`;
+  } catch { /* shown stays the whole text */ }
+  return <a href={value} target="_blank" rel="noopener noreferrer" dir="ltr" title={value} onClick={(e) => e.stopPropagation()} className={link}>{shown}</a>;
+}
+
+/** Filled and empty stars; the label says "n of max" for screen readers. */
+export function RatingStars({ value, max, locale }: { value: number; max: number; locale: Locale }) {
+  const t = useTranslations('erp.grid');
+  return (
+    <span className="inline-flex items-center gap-0.5" role="img" aria-label={t('ratingOf', { n: formatCount(value, 0, locale), max: formatCount(max, 0, locale) })}>
+      {Array.from({ length: max }, (_, i) => (
+        <Star key={i} className={cn('size-4', i < value ? 'fill-current text-amber-500' : 'text-muted-foreground')} aria-hidden="true" />
+      ))}
+    </span>
+  );
+}
 
 /** The linked table, its primary field and (lookup / rollup) the field read from it, for a computed field. */
 export function resolveComputed(field: ErpField, fields: ErpField[] | undefined, linked: Record<string, LinkedTable> | undefined): {
@@ -156,7 +184,7 @@ export function CellView({ row, field, locale, people, currencies, fields, linke
   if (isComputed(field.type)) {
     return <ComputedView {...{ row, field, locale, people, currencies, fields, linked, onOpenLinked }} />;
   }
-  const v = field.type === 'auto_number' ? row.auto_no ?? undefined : row.cells[field.id];
+  const v = cellOf(field, row);
   if (v === undefined || v === null || v === false || (Array.isArray(v) && v.length === 0)) return <Empty />;
   const ctx = { locale, people, currencies, cells: row.cells };
 
@@ -182,6 +210,26 @@ export function CellView({ row, field, locale, people, currencies, fields, linke
     case 'auto_number': {
       const text = displayCell(field, v, ctx);
       return text ? <span className="block text-end tabular-nums">{text}</span> : <Empty />;
+    }
+
+    case 'percent':
+    case 'duration': {
+      const text = displayCell(field, v, ctx);
+      return text ? <span className="block text-end tabular-nums">{text}</span> : <Empty />;
+    }
+
+    case 'rating':
+      return typeof v === 'number' ? <RatingStars value={v} max={field.config?.max ?? 5} locale={locale} /> : <Empty />;
+
+    case 'email':
+    case 'url':
+    case 'phone':
+      return typeof v === 'string' && v ? <TextLink type={field.type} value={v} /> : <Empty />;
+
+    case 'created_at':
+    case 'updated_at': {
+      const text = displayCell(field, v, ctx);
+      return text ? <span className="block truncate tabular-nums">{text}</span> : <Empty />;
     }
 
     case 'currency': {

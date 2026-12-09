@@ -4,8 +4,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { applyTodayRate } from '@/lib/actions/erp';
 import { parseCellInput, type CellParse } from '@/lib/erp/cellInput';
-import { fieldName } from '@/lib/erp/format';
-import type { CellValue, CurrencyCell, ErpField, ErpRow } from '@/lib/erp/types';
+import { cellErrorText, erpErrorText } from '@/lib/erp/fieldForm';
+import { displayCell, fieldName } from '@/lib/erp/format';
+import { isAutomatic, type CellValue, type CurrencyCell, type ErpField, type ErpRow } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 import type { TableCtx } from './types';
 import { initDraft, toRaw, type Draft } from './cellDraft';
@@ -16,6 +17,7 @@ import { LongTextEditor } from './editors/LongTextEditor';
 import { MoneyEditor } from './editors/MoneyEditor';
 import { NumberEditor } from './editors/NumberEditor';
 import { PersonEditor } from './editors/PersonEditor';
+import { RatingEditor } from './editors/RatingEditor';
 import { TextEditor } from './editors/TextEditor';
 
 type Move = 'next' | 'prev' | null;
@@ -68,7 +70,7 @@ export function CellEditor({ row, field, ctx, variant, save, onRow, onDone }: {
     const raw = toRaw(field, override ?? draft);
     const parsed: CellParse = raw === 'bad' ? { error: 'bad_value' } : parseCellInput(field, raw);
     if ('error' in parsed) {
-      setError(t(`errors.${parsed.error}`));
+      setError(cellErrorText(t, parsed.error, field, ctx.locale));
       return false;
     }
     setError(null);
@@ -144,7 +146,7 @@ export function CellEditor({ row, field, ctx, variant, save, onRow, onDone }: {
       return;
     }
     if (r.code === 'conflict') setError(t('errors.conflict_cell'));
-    else setError(t(`errors.${r.reason && r.reason !== 'cell' && r.reason !== 'schema' ? r.reason : 'unknown'}`));
+    else setError(erpErrorText(t, r, ctx.table.fields, ctx.locale));
   };
 
   if (field.type === 'auto_number') {
@@ -152,6 +154,20 @@ export function CellEditor({ row, field, ctx, variant, save, onRow, onDone }: {
       <div className="grid gap-1.5">
         <span className="text-sm font-medium">{name}</span>
         <p className="text-sm tabular-nums">{row.auto_no ?? '—'}</p>
+      </div>
+    );
+  }
+
+  if (isAutomatic(field.type)) {
+    if (grid) return null;
+    const text = displayCell(field, field.type === 'created_at' ? row.created_at : field.type === 'updated_at' ? row.updated_at
+      : field.type === 'created_by' ? row.created_by ?? undefined : row.updated_by ?? undefined,
+      { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, cells: row.cells });
+    return (
+      <div className="grid gap-1.5">
+        <span className="text-sm font-medium">{name}</span>
+        <p className="text-sm tabular-nums">{text || '—'}</p>
+        <p className="text-xs text-muted-foreground">{t('build.automaticNote')}</p>
       </div>
     );
   }
@@ -194,6 +210,32 @@ export function CellEditor({ row, field, ctx, variant, save, onRow, onDone }: {
       break;
     case 'number':
       control = <NumberEditor {...common} value={draft as string} onChange={setDraft} />;
+      break;
+    case 'email':
+    case 'url':
+    case 'phone':
+      control = <TextEditor {...common} value={draft as string} onChange={setDraft} ltr inputMode={field.type === 'phone' ? 'tel' : field.type === 'email' ? 'email' : 'url'} />;
+      break;
+    case 'percent':
+      control = <TextEditor {...common} value={draft as string} onChange={setDraft} ltr inputMode="decimal" suffix={ctx.locale === 'fa' ? '٪' : '%'} />;
+      break;
+    case 'duration':
+      control = <TextEditor {...common} value={draft as string} onChange={setDraft} ltr inputMode="numeric" suffix="h:mm" />;
+      break;
+    case 'rating':
+      control = (
+        <RatingEditor
+          value={draft as string}
+          saved={cur === undefined || cur === null ? '' : String(cur)}
+          max={field.config?.max ?? 5}
+          label={ariaName}
+          onChange={setDraft}
+          onPick={(v) => { setDraft(v); commit(v); }}
+          onClear={() => { setDraft(''); commit(''); }}
+          invalid={invalid}
+          describedBy={describedBy}
+        />
+      );
       break;
     case 'money':
       control = <MoneyEditor {...common} value={draft as string} onChange={setDraft} currencyLabel={money} />;
