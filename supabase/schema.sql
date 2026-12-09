@@ -2789,6 +2789,16 @@ begin
          and (v_f.type in ('lookup', 'rollup', 'auto_number', 'formula') or coalesce(v_f.config ->> 'assign', 'false') = 'true') then
         perform private.erp_invalid('bad_item', v_fid); end if;
       v_n := v_n || jsonb_build_object('required', coalesce((it ->> 'required')::boolean, false));
+      if it ? 'new_form' and jsonb_typeof(it -> 'new_form') <> 'null' then
+        if jsonb_typeof(it -> 'new_form') <> 'string' or lower(it ->> 'new_form') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           or v_f.type <> 'link' then
+          perform private.erp_invalid('bad_item', v_fid); end if;
+        if not exists (select 1 from public.erp_forms o
+                        where o.id = (it ->> 'new_form')::uuid and o.company_id = private.erp_company()
+                          and o.kind = 'create' and o.table_id = (v_f.config ->> 'target_table_id')::uuid) then
+          perform private.erp_invalid('bad_item', v_fid); end if;
+        v_n := v_n || jsonb_build_object('new_form', (it ->> 'new_form')::uuid);
+      end if;
     elsif v_t = 'heading' then
       if jsonb_typeof(it -> 'id') is distinct from 'string' or (it ->> 'id') !~ '^[A-Za-z0-9_-]{1,40}$'
          or (it ->> 'id') = any(v_hseen) then perform private.erp_invalid('bad_item'); end if;
@@ -2879,6 +2889,49 @@ CREATE FUNCTION private.erp_form_missing(p_form public.erp_forms, p_row uuid) RE
      and case when f.type = 'link' then cardinality(private.erp_link_side(f, p_row)) = 0
               else not (r.cells ? (f.id)::text) end;
 $$;
+
+
+--
+-- Name: erp_form_read(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_form_read(p_form uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_co uuid := private.erp_company(); v_f public.erp_forms; v_t public.erp_tables; v_admin boolean; v_fields jsonb;
+  v_tt uuid[]; v_ids uuid[];
+begin
+  if v_co is null or not private.erp_reader() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  select * into v_f from public.erp_forms f where f.id = p_form and f.company_id = v_co;
+  if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+  v_admin := private.erp_can_build();
+  if not v_admin and not (v_f.active and private.erp_can(v_f.table_id, 'form')) then
+    raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  select * into v_t from public.erp_tables t where t.id = v_f.table_id;
+  select coalesce(array_agg((e ->> 'field_id')::uuid), '{}') into v_ids
+    from jsonb_array_elements(v_f.items) e where e ->> 't' = 'field';
+  select coalesce(jsonb_agg(private.erp_field_json(x.id) order by x.position, x.created_at, x.id), '[]'::jsonb) into v_fields
+    from public.erp_fields x
+   where x.table_id = v_t.id and (v_admin or (x.active and (x.id = any(v_ids) or x.id = v_t.primary_field_id)));
+  -- tables the form's link / lookup / rollup items reach
+  select coalesce(array_agg(distinct tt), '{}') into v_tt from (
+    select (x.config ->> 'target_table_id')::uuid as tt
+      from public.erp_fields x where x.id = any(v_ids) and x.type = 'link'
+    union
+    select (l.config ->> 'target_table_id')::uuid
+      from public.erp_fields x join public.erp_fields l on l.id::text = x.config ->> 'link_field_id'
+     where x.id = any(v_ids) and x.type in ('lookup', 'rollup')) s where tt is not null;
+  return private.erp_form_json(p_form) || jsonb_build_object(
+    'table', jsonb_build_object('id', v_t.id, 'name_fa', v_t.name_fa, 'name_en', v_t.name_en,
+      'schema_version', v_t.schema_version,
+      'access', case when private.erp_can(v_t.id, 'edit') then 'edit' when private.erp_can(v_t.id, 'form') then 'form' else 'view' end,
+      'primary_field_id', v_t.primary_field_id),
+    'fields', v_fields,
+    'linked', coalesce((select jsonb_object_agg(k.key, k.value) from jsonb_each(private.erp_linked_defs(v_t.id)) k
+                         where v_admin or k.key::uuid = any(v_tt)), '{}'::jsonb));
+end; $$;
 
 
 --
@@ -3354,7 +3407,7 @@ CREATE FUNCTION private.erp_link_set(p_field public.erp_fields, p_row uuid, p_va
 declare
   v_co uuid := private.erp_company(); v_is_owner boolean; v_owner uuid; v_opp public.erp_fields; v_target uuid;
   v_cur uuid[]; v_new uuid[]; v_add uuid[]; v_rem uuid[]; v_x uuid; v_xver int; v_xtab uuid;
-  v_old jsonb := '{}'::jsonb; v_xo uuid[]; v_xn uuid[]; v_in uuid[]; v_n int;
+  v_old jsonb := '{}'::jsonb; v_xo uuid[]; v_xn uuid[]; v_in uuid[]; v_n int; v_h uuid;
 begin
   if not p_field.active then perform private.erp_invalid('retired', p_field.id); end if;
   v_is_owner := coalesce((p_field.config->>'owner')::boolean, false);
@@ -3398,14 +3451,30 @@ begin
     if not v_is_owner then
       if (select count(*) from public.erp_links l where l.field_id = v_owner and l.from_row = v_x and l.deleted_at is null) >= 1000 then
         perform private.erp_invalid('too_many_links', p_field.id); end if;
-      if not coalesce((v_opp.config->>'multiple')::boolean, false)
-         and exists (select 1 from public.erp_links l where l.field_id = v_owner and l.from_row = v_x and l.deleted_at is null) then
-        perform private.erp_invalid('link_single', p_field.id); end if;
+      if not coalesce((v_opp.config->>'multiple')::boolean, false) then
+        v_h := null;
+        select l.to_row into v_h from public.erp_links l
+         where l.field_id = v_owner and l.from_row = v_x and l.deleted_at is null order by l.created_at limit 1;
+        if v_h is not null then
+          raise exception 'erp: invalid input' using errcode = '22023', detail = jsonb_strip_nulls(jsonb_build_object(
+            'reason', 'link_single', 'field_id', p_field.id, 'clash_field_id', v_opp.id,
+            'clash_name_fa', v_opp.name_fa, 'clash_name_en', v_opp.name_en,
+            'names', jsonb_build_array(private.erp_row_title(v_x), private.erp_row_title(v_h))))::text;
+        end if;
+      end if;
     else
-      if not coalesce((v_opp.config->>'multiple')::boolean, false)
-         and exists (select 1 from public.erp_links l where l.field_id = v_owner and l.to_row = v_x
-                       and l.from_row <> p_row and l.deleted_at is null) then
-        perform private.erp_invalid('link_single', p_field.id); end if;
+      if not coalesce((v_opp.config->>'multiple')::boolean, false) then
+        v_h := null;
+        select l.from_row into v_h from public.erp_links l
+         where l.field_id = v_owner and l.to_row = v_x and l.from_row <> p_row and l.deleted_at is null
+         order by l.created_at limit 1;
+        if v_h is not null then
+          raise exception 'erp: invalid input' using errcode = '22023', detail = jsonb_strip_nulls(jsonb_build_object(
+            'reason', 'link_single', 'field_id', p_field.id, 'clash_field_id', v_opp.id,
+            'clash_name_fa', v_opp.name_fa, 'clash_name_en', v_opp.name_en,
+            'names', jsonb_build_array(private.erp_row_title(v_x), private.erp_row_title(v_h))))::text;
+        end if;
+      end if;
     end if;
   end loop;
   -- owner lists of the other rows before the write (when they hold the owner side)
@@ -4282,6 +4351,24 @@ begin
     raise exception 'erp: conflict' using errcode = 'PT409', detail = '{"reason":"busy","conflicts":[]}';
   end;
 end; $$;
+
+
+--
+-- Name: erp_row_title(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_row_title(p_row uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select coalesce((
+    select coalesce(
+      nullif(btrim(case when jsonb_typeof(r.cells -> t.primary_field_id::text) in ('string', 'number')
+                        then r.cells -> t.primary_field_id::text #>> '{}' end), ''),
+      case when r.auto_no is not null then '#' || r.auto_no::text end)
+      from public.erp_rows r join public.erp_tables t on t.id = r.table_id
+     where r.id = p_row), '—');
+$$;
 
 
 --
@@ -12245,37 +12332,37 @@ CREATE FUNCTION public.app_erp_form(p_form uuid) RETURNS jsonb
     SET search_path TO ''
     AS $$
 declare
-  v_co uuid := private.erp_company(); v_f public.erp_forms; v_t public.erp_tables; v_admin boolean; v_fields jsonb;
-  v_tt uuid[]; v_ids uuid[];
+  v_out jsonb := private.erp_form_read(p_form); v_f public.erp_forms; v_subs jsonb := '{}'::jsonb;
+  r record; v_child jsonb;
 begin
-  if v_co is null or not private.erp_reader() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
-  select * into v_f from public.erp_forms f where f.id = p_form and f.company_id = v_co;
-  if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
-  v_admin := private.erp_can_build();
-  if not v_admin and not (v_f.active and private.erp_can(v_f.table_id, 'form')) then
-    raise exception 'erp: forbidden' using errcode = '42501'; end if;
-  select * into v_t from public.erp_tables t where t.id = v_f.table_id;
-  select coalesce(array_agg((e ->> 'field_id')::uuid), '{}') into v_ids
-    from jsonb_array_elements(v_f.items) e where e ->> 't' = 'field';
-  select coalesce(jsonb_agg(private.erp_field_json(x.id) order by x.position, x.created_at, x.id), '[]'::jsonb) into v_fields
-    from public.erp_fields x
-   where x.table_id = v_t.id and (v_admin or (x.active and (x.id = any(v_ids) or x.id = v_t.primary_field_id)));
-  -- tables the form's link / lookup / rollup items reach
-  select coalesce(array_agg(distinct tt), '{}') into v_tt from (
-    select (x.config ->> 'target_table_id')::uuid as tt
-      from public.erp_fields x where x.id = any(v_ids) and x.type = 'link'
-    union
-    select (l.config ->> 'target_table_id')::uuid
-      from public.erp_fields x join public.erp_fields l on l.id::text = x.config ->> 'link_field_id'
-     where x.id = any(v_ids) and x.type in ('lookup', 'rollup')) s where tt is not null;
-  return private.erp_form_json(p_form) || jsonb_build_object(
-    'table', jsonb_build_object('id', v_t.id, 'name_fa', v_t.name_fa, 'name_en', v_t.name_en,
-      'schema_version', v_t.schema_version,
-      'access', case when private.erp_can(v_t.id, 'edit') then 'edit' when private.erp_can(v_t.id, 'form') then 'form' else 'view' end,
-      'primary_field_id', v_t.primary_field_id),
-    'fields', v_fields,
-    'linked', coalesce((select jsonb_object_agg(k.key, k.value) from jsonb_each(private.erp_linked_defs(v_t.id)) k
-                         where v_admin or k.key::uuid = any(v_tt)), '{}'::jsonb));
+  select * into v_f from public.erp_forms f where f.id = p_form;
+  for r in
+    select (it ->> 'new_form')::uuid as cid, array_agg((fl.config ->> 'reverse_field_id')::uuid) as rev
+      from jsonb_array_elements(v_f.items) it
+      join public.erp_fields fl on fl.id = (it ->> 'field_id')::uuid
+     where it ->> 't' = 'field' and it ? 'new_form' and fl.table_id = v_f.table_id and fl.type = 'link' and fl.active
+     group by 1
+  loop
+    if exists (select 1 from public.erp_forms cf
+                 join public.erp_tables t on t.id = cf.table_id
+                where cf.id = r.cid and cf.company_id = v_f.company_id and cf.active and cf.kind = 'create'
+                  and t.retired_at is null
+                  and not exists (select 1 from public.erp_modules m where m.id = t.module_id and m.retired_at is not null)
+                  and cf.table_id in (select (fl.config ->> 'target_table_id')::uuid from public.erp_fields fl
+                                       where fl.table_id = v_f.table_id and fl.type = 'link' and fl.active
+                                         and fl.id in (select (i2 ->> 'field_id')::uuid
+                                                         from jsonb_array_elements(v_f.items) i2
+                                                        where i2 ->> 't' = 'field' and i2 ->> 'new_form' = r.cid::text))
+                  and private.erp_can(cf.table_id, 'form')) then
+      v_child := private.erp_form_read(r.cid);
+      v_child := v_child || jsonb_build_object('items', coalesce((
+        select jsonb_agg(i - 'new_form' order by o)
+          from jsonb_array_elements(v_child -> 'items') with ordinality t(i, o)
+         where (i ->> 'field_id') is null or (i ->> 'field_id')::uuid <> all(r.rev)), '[]'::jsonb));
+      v_subs := v_subs || jsonb_build_object(r.cid::text, v_child);
+    end if;
+  end loop;
+  return v_out || jsonb_build_object('subforms', v_subs);
 end; $$;
 
 
@@ -28207,6 +28294,13 @@ REVOKE ALL ON FUNCTION private.erp_form_missing(p_form public.erp_forms, p_row u
 
 
 --
+-- Name: FUNCTION erp_form_read(p_form uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_form_read(p_form uuid) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION erp_formula_check(p_table uuid, p_self uuid, p_ast jsonb); Type: ACL; Schema: private; Owner: -
 --
 
@@ -28457,6 +28551,13 @@ REVOKE ALL ON FUNCTION private.erp_row_out(r public.erp_rows) FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION private.erp_row_save(p_row uuid, p_base_version integer, p_schema_version integer, p_cells jsonb, p_client_op uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_row_title(p_row uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_row_title(p_row uuid) FROM PUBLIC;
 
 
 --
