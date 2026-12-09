@@ -5,6 +5,30 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-08 — ERP tables engine: sub-forms in link fields (FR-102 g2) built (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + Sonnet task-implementers (Tasks 1–6) · **Branch / HEAD at start:** `feat/tables-engine` @ 266a8b9 (worktree `../bj-tables`)
+**Trigger:** owner: continue FR-102; picked the sub-form in a link field first, through the Large pipeline.
+
+**Decisions (owner, 2026-12-08)** S1 add new linked rows inline on forms, saved with Submit · S2 approach A (one submit call) · S3 Previous company = a second link field · S4 no inline editing of existing linked rows · S5 a contact already at another company → refused with a sentence naming both (no auto-move). Spec approved, plan approved.
+
+**What changed**
+- Spec `docs/specs/2026-12-08-erp-link-subforms-design.md` (spec-builder-check: 5 points → A17–A21) · plan `docs/plans/2026-12-08-erp-link-subforms.md` (plan-reviewer rewrite: `new_form` must go through `private.erp_form_items`; `app_erp_form` recursion → `private.erp_form_read`; `clash_name_*` keys; grid task added). Lead calls: one child form under two links hides both back-links; seed name "Contact people" (old text field kept).
+- Task 0 lead types / copy / error keys (88f379b) · Task 1 migration `20261208150000_erp_subforms_schema` (b0caaec) · Task 3 `lib/erp/subforms.ts` + `linkTakenText` (d00722b) · Task 2 migration `20261208150001_erp_subforms_submit`, 8-arg submit with `p_new` (82dc9f5) · Task 5 grid / row panel sentence (abb2705) · Task 4 builder select, inline `SubformPanel`, fill wiring (9e58434) · Task 6 demo seed (Contacts, «New contact», «Add customer») + `tests/e2e/erp-subforms.spec.ts` (142708c). schema.sql patched per migration (7689ec3, 6b02552). Docs (d3ad0d1).
+- Review (one Opus reviewer, read-only): fixed a client_op retry that overlapped a still-running first submit (failed `bad_value` on the committed new row, then every submit failed) → new migration `20261208150002_erp_subforms_replay_fix` rechecks the replay after the table locks (d06bd08); Keep theirs on a link field now drops its unlinked new rows; `SubformPanel` keyed per draft (86ba486). Left (low): `reloadForm` with a failed row reload may keep dropped draft ids in an update form's value; an update form with new rows locks the parent table `for no key update` (contention with grid saves, not a deadlock); `app_erp_link_options` lists any table's primary values to any ERP reader (pre-existing, broader than the new refusal names).
+
+**Actions outside the repo**
+- db `erp`: `stack.sh migrate subforms1`, `subforms2`, `subforms3` (pre-dumps by the script). Demo seed run twice by Task 6 (12 created, then 0). `:3502` rebuilt twice; `docker builder prune -f` after each. Dry-run clones `x_erps1`, `x_erps2`, `x_erpsr` made and dropped.
+
+**Verification**
+- SQL on clone `x_erpsr` with every ERP migration incl. 150002: all 14 `erp-*.sql` pass (subforms-schema 38, subforms-submit 67, the rest unchanged counts).
+- tsc + lint clean; unit 2034 passed / 5 skipped. e2e `erp-subforms.spec.ts` + `erp-forms.spec.ts` on `:3502`: passed (Task 6; again after the review fixes and a `:3502` rebuild: 2 passed, 23.7 s).
+- `npm run cleanup:e2e` cannot run from this worktree (no `.env.local`); the specs clean up their own users / role / module.
+- Not checked: a signed-in pass by eye (fa / en); the builder's "New rows use form" select in a browser (e2e builds forms through SQL); the grid refusal sentence (no automated test); a true two-session race (static checks only).
+
+**State left behind**
+- Committed on `feat/tables-engine` (local only: no push, no PR, nothing on Liara). Next: owner tests on `:3502`, then Items field.
+
 ## 2026-12-08 — ERP forms: saved dialog + back button; sub-form question (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`)
