@@ -4,14 +4,20 @@ import { useId, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseCellInput } from '@/lib/erp/cellInput';
 import { isInputItem, itemHelp, itemLabel, visibleItems, type FormValues } from '@/lib/erp/forms';
 import { linkRefLabel } from '@/lib/erp/links';
+import {
+  MAX_NEW_ROWS, addDraft, draftHasEntries, draftLabel, dropUnlinkedDrafts, mergePick, removeDraft, type NewRowDraft,
+} from '@/lib/erp/subforms';
 import type {
   CellValue, ConflictItem, CurrencyCell, ErpField, ErpForm, ErpReason, ErpRow, LinkRef, LinkValue, Person,
 } from '@/lib/erp/types';
+import { newId } from '@/lib/erp/uuid';
 import { cn } from '@/lib/utils';
 import { useErpBoot } from '../ErpBootContext';
+import { ModalContent } from '../ErpModal';
 import { initDraft, toRaw, type Draft } from '../grid/cellDraft';
 import { CellView } from '../grid/CellView';
 import { ConflictNote } from '../grid/ConflictNote';
@@ -24,6 +30,7 @@ import { MoneyEditor } from '../grid/editors/MoneyEditor';
 import { NumberEditor } from '../grid/editors/NumberEditor';
 import { PersonEditor } from '../grid/editors/PersonEditor';
 import { TextEditor } from '../grid/editors/TextEditor';
+import { SubformPanel } from './SubformPanel';
 
 export type FormFieldsProps = {
   form: ErpForm; values: FormValues; row?: ErpRow | null; // row: update forms (current cells, auto_no, computed)
@@ -34,6 +41,14 @@ export type FormFieldsProps = {
   onUseMine?: (fieldId: string) => void;
   canAssign: boolean; people: Record<string, Person>; onPeople: (p: Record<string, Person>) => void;
   preview?: boolean; readOnly?: boolean; // both: every input disabled, nothing calls onChange
+  // Sub-forms (new rows of a link field): drafts live in the fill page; absent = links work as before.
+  drafts?: NewRowDraft[];
+  onDrafts?: (drafts: NewRowDraft[], values: FormValues) => void;
+  onDraftChange?: (draftId: string, fieldId: string, value: CellValue | null, parseError: ErpReason | null) => void;
+  onDraftDone?: (draftId: string) => void;
+  draftErrors?: Record<string, Record<string, string>>; // draft id -> field id -> message
+  openDraft?: string | null;
+  onOpenDraft?: (id: string | null) => void;
 };
 
 type Locale = 'fa' | 'en';
@@ -106,6 +121,7 @@ export function FormFields(props: FormFieldsProps) {
                   locale={locale} people={people} labels={labels}
                   onLabels={(l) => setLabels((x) => ({ ...x, ...l }))}
                   onPick={(ids) => props.onChange(field.id, ids, null)}
+                  newForm={it.new_form} values={values} preview={!!preview} props={props}
                 />
               ) : (
                 <FieldInput
@@ -230,25 +246,59 @@ function FieldInput({ field, value, row, values, id, label, invalid, describedBy
   }
 }
 
-/** Chips of the chosen rows + a button that opens the row picker. */
-function LinkInput({ field, form, row, value, label, id, locale, people, labels, onLabels, onPick }: {
+/** Chips of the chosen rows + a button that opens the row picker (+ new rows typed inline when the item has a sub-form). */
+function LinkInput({ field, form, row, value, label, id, locale, people, labels, onLabels, onPick, newForm, values, preview, props }: {
   field: ErpField; form: ErpForm; row: ErpRow | null; value: string[]; label: string; id: string; locale: Locale;
   people: Record<string, Person>; labels: Record<string, string>; onLabels: (l: Record<string, string>) => void;
   onPick: (ids: string[]) => void;
+  newForm?: string; values: FormValues; preview: boolean; props: FormFieldsProps;
 }) {
   const t = useTranslations('erp');
   const boot = useErpBoot();
   const [adding, setAdding] = useState(false);
+  const [discard, setDiscard] = useState<{ name: string; run: () => void } | null>(null);
   const target = field.config.target_table_id ? form.linked[field.config.target_table_id] : undefined;
   const primary = target?.fields.find((f) => f.id === target.primary_field_id);
   const lctx = { locale, people, currencies: boot.currencies };
   const raw = row?.computed?.[field.id];
   const held: LinkRef[] = raw && typeof raw === 'object' && !Array.isArray(raw) && 'rows' in raw ? (raw as LinkValue).rows : [];
+  const multiple = field.config.multiple === true;
+
+  const { drafts, onDrafts, draftErrors, openDraft, onOpenDraft } = props;
+  const sub = newForm ? form.subforms?.[newForm] : undefined;
+  const live = !!(sub && newForm && onDrafts && drafts);
+  const mine = (drafts ?? []).filter((d) => d.fieldId === field.id);
+  const draftIds = mine.map((d) => d.id);
+  const draftOf = (rid: string) => mine.find((d) => d.id === rid);
+  const draftName = (d: NewRowDraft) => (sub && draftLabel(sub, d)) || t('forms.newUnnamed');
+
   const nameOf = (rid: string): string => {
     const ref = held.find((r) => r.id === rid);
     return labels[rid] ?? (ref ? linkRefLabel(ref, primary, lctx) : '—');
   };
-  const known = Object.fromEntries(value.map((rid) => [rid, nameOf(rid)]));
+  const known = Object.fromEntries(value.filter((rid) => !draftOf(rid)).map((rid) => [rid, nameOf(rid)]));
+
+  const apply = (next: string[]) => {
+    if (live) onDrafts(dropUnlinkedDrafts(drafts, field.id, next), { ...values, [field.id]: next });
+    else onPick(next);
+  };
+  // A draft with entries is never dropped without asking.
+  const guarded = (lost: NewRowDraft[], run: () => void) => {
+    const worth = lost.find(draftHasEntries);
+    if (worth) setDiscard({ name: draftName(worth), run }); else run();
+  };
+  const dropDraft = (d: NewRowDraft) => {
+    if (openDraft === d.id) onOpenDraft?.(null);
+    const r = removeDraft(values, drafts ?? [], d.id);
+    onDrafts?.(r.drafts, r.values);
+  };
+
+  const addName = (() => {
+    if (!newForm) return '';
+    const s = sub ?? boot.forms.find((x) => x.id === newForm);
+    return s ? (locale === 'en' ? s.name_en || s.name_fa : s.name_fa) : '';
+  })();
+  const open = openDraft ? mine.find((d) => d.id === openDraft) : undefined;
 
   return (
     <div className="grid gap-1.5">
@@ -256,34 +306,71 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
         <p className="text-sm text-muted-foreground">—</p>
       ) : (
         <ul className="flex flex-wrap gap-1.5">
-          {value.map((rid) => (
-            <li key={rid} className={cn('inline-flex items-center rounded-sm bg-secondary ps-2 text-sm', target?.retired && 'text-muted-foreground')}>
-              <span className="max-w-[16rem] truncate">{nameOf(rid)}</span>
-              <button
-                type="button"
-                aria-label={t('links.remove', { name: nameOf(rid) })}
-                onClick={() => onPick(value.filter((x) => x !== rid))}
-                className="inline-flex size-8 items-center justify-center rounded-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-md:size-11"
-              >
-                <X className="size-3.5" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
+          {value.map((rid) => {
+            const d = draftOf(rid);
+            const text = d ? t('forms.newChip', { name: draftName(d) }) : nameOf(rid);
+            return (
+              <li key={rid} className={cn('inline-flex items-center rounded-sm bg-secondary ps-2 text-sm', target?.retired && 'text-muted-foreground')}>
+                {d ? (
+                  <button
+                    type="button"
+                    aria-label={t('forms.newEdit', { name: draftName(d) })}
+                    onClick={() => onOpenDraft?.(d.id)}
+                    className="max-w-[16rem] truncate text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 max-md:min-h-11"
+                  >
+                    {text}
+                  </button>
+                ) : (
+                  <span className="max-w-[16rem] truncate">{text}</span>
+                )}
+                <button
+                  type="button"
+                  aria-label={t('links.remove', { name: d ? draftName(d) : nameOf(rid) })}
+                  onClick={() => (d ? guarded([d], () => dropDraft(d)) : apply(value.filter((x) => x !== rid)))}
+                  className="inline-flex size-8 items-center justify-center rounded-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-md:size-11"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
       {!adding ? (
-        <Button id={id} type="button" variant="outline" size="sm" aria-label={`${label}: ${t('links.add')}`}
-          onClick={() => setAdding(true)} className="justify-self-start max-md:h-11">
-          {t('links.add')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button id={id} type="button" variant="outline" size="sm" aria-label={`${label}: ${t('links.add')}`}
+            onClick={() => setAdding(true)} className="justify-self-start max-md:h-11">
+            {t('links.add')}
+          </Button>
+          {preview && newForm && addName && (
+            <Button type="button" variant="outline" size="sm" disabled className="max-md:h-11">
+              {t('forms.addNew', { name: addName })}
+            </Button>
+          )}
+          {live && (drafts.length >= MAX_NEW_ROWS ? (
+            <p className="text-sm text-muted-foreground">{t('forms.newCap')}</p>
+          ) : (
+            <Button type="button" variant="outline" size="sm" className="max-md:h-11"
+              onClick={() => {
+                const nid = newId();
+                const r = addDraft(values, drafts, field, newForm!, nid);
+                if (r.drafts === drafts) return;
+                // A single link swaps its picked rows / earlier draft for the new one.
+                const replaced = drafts.filter((x) => x.fieldId === field.id && !r.drafts.includes(x));
+                guarded(replaced, () => { onDrafts(r.drafts, r.values); onOpenDraft?.(nid); });
+              }}>
+              {t('forms.addNew', { name: addName })}
+            </Button>
+          ))}
+        </div>
       ) : (
         <LinkPicker
           field={field}
           target={target}
           rowId={row?.id ?? null}
-          selected={value.map((rid) => ({ id: rid, p: null }))}
+          selected={value.filter((rid) => !draftOf(rid)).map((rid) => ({ id: rid, p: null }))}
           labels={known}
-          multiple={field.config.multiple === true}
+          multiple={multiple}
           locale={locale}
           people={people}
           currencies={boot.currencies}
@@ -292,10 +379,40 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
             setAdding(false);
             onLabels(r.labels);
             if (r.added.length === 0 && r.removed.length === 0) return;
-            onPick(r.ids);
+            if (!live) { onPick(r.ids); return; }
+            const next = mergePick(value, draftIds, r.ids, multiple);
+            const lost = mine.filter((d) => !next.includes(d.id));
+            guarded(lost, () => apply(next));
           }}
         />
       )}
+      {live && sub && open && (
+        <SubformPanel
+          sub={sub}
+          draft={open}
+          canAssign={boot.caps.build || sub.table.access === 'edit'}
+          people={people}
+          onPeople={props.onPeople}
+          errors={draftErrors?.[open.id] ?? {}}
+          onChange={(fid, v, reason) => props.onDraftChange?.(open.id, fid, v, reason)}
+          onDone={() => props.onDraftDone?.(open.id)}
+          onRemove={() => guarded([open], () => dropDraft(open))}
+        />
+      )}
+      <Dialog open={discard !== null} onOpenChange={(o) => { if (!o) setDiscard(null); }}>
+        <ModalContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('forms.newDiscardTitle')}</DialogTitle>
+            <DialogDescription>{t('forms.newDiscardBody', { name: discard?.name ?? '' })}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setDiscard(null)} className="max-md:h-11">{t('common.cancel')}</Button>
+            <Button type="button" onClick={() => { const run = discard?.run; setDiscard(null); run?.(); }} className="max-md:h-11">
+              {t('forms.newDiscard')}
+            </Button>
+          </DialogFooter>
+        </ModalContent>
+      </Dialog>
     </div>
   );
 }

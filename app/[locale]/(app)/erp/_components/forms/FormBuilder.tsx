@@ -23,6 +23,7 @@ import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { cn } from '@/lib/utils';
 import { useViewAs } from '../../../_components/ViewAsContext';
 import { PageHeader } from '../../../_components/PageHeader';
+import { useErpBoot } from '../ErpBootContext';
 import { ModalContent } from '../ErpModal';
 import { FormFields } from './FormFields';
 
@@ -42,6 +43,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
   const locale = rawLocale === 'en' ? 'en' : 'fa';
   const router = useRouter();
   const viewAs = useViewAs();
+  const boot = useErpBoot();
   const uid = useId();
   const [def, setDef] = useState<ErpFormDef>(initial);
   const [nameFa, setNameFa] = useState(initial.name_fa);
@@ -102,6 +104,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
         ...(it.label_en?.trim() ? { label_en: it.label_en.trim() } : {}),
         ...(it.help_fa?.trim() ? { help_fa: it.help_fa.trim() } : {}),
         ...(it.help_en?.trim() ? { help_en: it.help_en.trim() } : {}),
+        ...(it.new_form ? { new_form: it.new_form } : {}),
       };
     });
     if (Object.keys(errs).length) { setItemErrors(errs); return; }
@@ -285,6 +288,29 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
                           {t('forms.required')}
                         </label>
                         {f && cannotRequire(f) && <p id={`${id}-req-no`} className="text-xs text-muted-foreground">{t('forms.requiredNo')}</p>}
+                        {f?.type === 'link' && (() => {
+                          const formName = (x: { name_fa: string; name_en: string | null }) => (locale === 'en' ? x.name_en || x.name_fa : x.name_fa);
+                          const options = boot.forms.filter((x) => x.kind === 'create' && x.active && x.table_id === f.config?.target_table_id);
+                          const stale = it.new_form && !options.some((x) => x.id === it.new_form)
+                            ? boot.forms.find((x) => x.id === it.new_form) : undefined;
+                          return (
+                            <label className="grid gap-1 text-sm">
+                              {t('forms.newRowsUse')}
+                              <select
+                                value={it.new_form ?? ''}
+                                disabled={!!viewAs}
+                                onChange={(e) => patch(i, { new_form: e.target.value || undefined })}
+                                className={cn('h-9 rounded-md border border-input bg-background px-2 text-sm max-md:h-11', FIELD_W.shortSelect)}
+                              >
+                                <option value="">{t('forms.newRowsNone')}</option>
+                                {options.map((x) => <option key={x.id} value={x.id}>{formName(x)}</option>)}
+                                {it.new_form && !options.some((x) => x.id === it.new_form) && (
+                                  <option value={it.new_form}>{t('forms.newRowsStale', { name: stale ? formName(stale) : it.new_form })}</option>
+                                )}
+                              </select>
+                            </label>
+                          );
+                        })()}
                       </>
                     )}
                     {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
