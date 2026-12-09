@@ -303,7 +303,7 @@ select pg_temp.as_scalar('admin',format('select public.app_erp_retire_table(%L,f
 insert into public.erp_fields(id,company_id,table_id,type,name_fa,position)
   select gen_random_uuid(),pg_temp.fx('company'),pg_temp.fx('T4'),'text','fill '||g,g from generate_series(1,199) g;
 select pg_temp.expect('field_cap_both_tables: Full table holds 200 fields',
-  (select count(*)::text from public.erp_fields where table_id=pg_temp.fx('T4')),'200');
+  (select count(*)::text from public.erp_fields where table_id=pg_temp.fx('T4')),'204');
 select pg_temp.expect('field_cap_both_tables: target full',
   pg_temp.sfr('admin','T1','link','ToFull',jsonb_build_object('target_table_id',pg_temp.fx('T4'))),'too_many_fields');
 select pg_temp.expect('field_cap_both_tables: host full',

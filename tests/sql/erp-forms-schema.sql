@@ -342,7 +342,7 @@ select pg_temp.expect('read u_form table access',pg_temp.rf('u_form','fm1')->'ta
 select pg_temp.expect('read u_form field count',jsonb_array_length(pg_temp.rf('u_form','fm1')->'fields')::text,'2');
 select pg_temp.expect('read u_form no other fields',(select count(*)::text from jsonb_array_elements(pg_temp.rf('u_form','fm1')->'fields') e
   where e->>'id' in (pg_temp.fx('f_owner')::text,pg_temp.fx('f_no')::text)),'0');
-select pg_temp.expect('read admin fields all',jsonb_array_length(pg_temp.rf('admin','fm1')->'fields')::text,'6');
+select pg_temp.expect('read admin fields all',jsonb_array_length(pg_temp.rf('admin','fm1')->'fields')::text,'10');
 select pg_temp.expect('read table primary',pg_temp.rf('u_form','fm1')->'table'->>'primary_field_id',pg_temp.fx('f_name')::text);
 select pg_temp.expect('read retired u_form',pg_temp.rf('u_form','fm2')->>'error','42501 erp: forbidden');
 select pg_temp.expect('read retired admin',pg_temp.rf('admin','fm2')->>'active','false');

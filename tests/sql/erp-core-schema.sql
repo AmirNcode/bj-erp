@@ -165,14 +165,14 @@ insert into sl_fx select 'T4',(pg_temp.as_json('admin',
   format($q$select public.app_erp_save_table('{"module_id":"%s","name_fa":"حد","name_en":"Limits"}')$q$,pg_temp.fx('M')))->>'id')::uuid;
 
 -- ================================================================ table_create_primary
-select pg_temp.expect('table_create_primary: one field',(select count(*)::text from public.erp_fields where table_id=pg_temp.fx('T')),'1');
+select pg_temp.expect('table_create_primary: one field',(select count(*)::text from public.erp_fields where table_id=pg_temp.fx('T') and type not in ('created_at','created_by','updated_at','updated_by')),'1');
 select pg_temp.expect('table_create_primary: text Name / نام',
-  (select type||'|'||name_en||'|'||name_fa from public.erp_fields where table_id=pg_temp.fx('T')),'text|Name|نام');
+  (select type||'|'||name_en||'|'||name_fa from public.erp_fields where table_id=pg_temp.fx('T') and type not in ('created_at','created_by','updated_at','updated_by')),'text|Name|نام');
 select pg_temp.expect('table_create_primary: it is the primary field',
-  (select (primary_field_id=(select id from public.erp_fields where table_id=pg_temp.fx('T')))::text from public.erp_tables where id=pg_temp.fx('T')),'true');
+  (select (primary_field_id=(select id from public.erp_fields where table_id=pg_temp.fx('T') and type not in ('created_at','created_by','updated_at','updated_by')))::text from public.erp_tables where id=pg_temp.fx('T')),'true');
 select pg_temp.expect('table_create_primary: starts at schema_version 1',pg_temp.sv('T'),'1');
 select pg_temp.expect('table_create_primary: table and field logged',
-  (select count(*)::text from public.erp_changes where table_id=pg_temp.fx('T') and op='create'),'2');
+  (select count(*)::text from public.erp_changes where table_id=pg_temp.fx('T') and op='create'),'6');
 select pg_temp.expect('table_create_primary: no access rows yet',(select count(*)::text from public.erp_table_access where table_id=pg_temp.fx('T')),'0');
 
 -- ================================================================ access_matrix
@@ -318,7 +318,7 @@ begin
     perform public.app_erp_save_field(jsonb_build_object('table_id',pg_temp.fx('T4'),'type','text','name_fa','lim'||i));
   end loop;
 end $$;
-select pg_temp.expect('limits: 200 fields exist',(select count(*)::text from public.erp_fields where table_id=pg_temp.fx('T4')),'200');
+select pg_temp.expect('limits: 200 fields exist',(select count(*)::text from public.erp_fields where table_id=pg_temp.fx('T4') and type not in ('created_at','created_by','updated_at','updated_by')),'200');
 select pg_temp.expect('limits: 201st field',pg_temp.sfd('admin','T4','{"table_id":"%T","type":"text","name_fa":"lim200"}')->>'reason','too_many_fields');
 select pg_temp.expect('limits: retire one',
   pg_temp.msg(pg_temp.as_scalar('admin',format('select public.app_erp_retire_field(%L,false)::text',
