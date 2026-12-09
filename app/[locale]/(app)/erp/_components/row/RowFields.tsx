@@ -104,7 +104,7 @@ export function RowFields({ ctx, row, onRow, onDeleted, onOpenLinked }: {
               )}
               {lerr && !lconflict && (
                 <p role="alert" className="text-sm text-destructive">
-                  {lerr === 'unknown' ? t('edit.saveFailed') : t(`errors.${lerr}`)}
+                  {rs.texts[lk] ?? (lerr === 'unknown' ? t('edit.saveFailed') : t(`errors.${lerr}`))}
                 </p>
               )}
             </div>
@@ -149,7 +149,7 @@ export function RowFields({ ctx, row, onRow, onDeleted, onOpenLinked }: {
             )}
             {err && !conflict && (
               <p role="alert" className="text-sm text-destructive">
-                {err === 'unknown' ? t('edit.saveFailed') : t(`errors.${err}`)}
+                {rs.texts[key] ?? (err === 'unknown' ? t('edit.saveFailed') : t(`errors.${err}`))}
               </p>
             )}
             {rs.pending.has(key) && (

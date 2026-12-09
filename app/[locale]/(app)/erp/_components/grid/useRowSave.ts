@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { erpRow, saveRow } from '@/lib/actions/erp';
+import { linkTakenText } from '@/lib/erp/fieldForm';
 import { mergeAfterSave } from '@/lib/erp/rowMerge';
 import type { CellValue, ConflictItem, ErpReason, ErpRow, LinkDelta } from '@/lib/erp/types';
 
@@ -33,8 +34,10 @@ const withCell = (row: ErpRow, fieldId: string, value: CellValue | null | undefi
  */
 export function useRowSave({ schemaVersion, onRow, onSchemaChanged }: Opts) {
   const t = useTranslations('erp');
+  const locale = useLocale();
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
   const [errors, setErrors] = useState<Readonly<Record<string, SaveError>>>({});
+  const [texts, setTexts] = useState<Readonly<Record<string, string>>>({});
   const [conflicts, setConflicts] = useState<Readonly<Record<string, ConflictItem>>>({});
   const pendingRef = useRef<Set<string>>(new Set());
   const latest = useRef<Map<string, ErpRow>>(new Map()); // newest row this hook has emitted, by id
@@ -77,6 +80,7 @@ export function useRowSave({ schemaVersion, onRow, onSchemaChanged }: Opts) {
     const optimistic = link ? current : withCell(current, fieldId, value as CellValue | null);
     mark(key, true);
     setErrors((e) => without(e, key));
+    setTexts((x) => without(x, key));
     setConflicts((c) => without(c, key));
     if (!link) emit(optimistic);
 
@@ -112,8 +116,10 @@ export function useRowSave({ schemaVersion, onRow, onSchemaChanged }: Opts) {
     }
     const reason = r.code === 'invalid' && r.reason && r.reason !== 'cell' && r.reason !== 'schema' && r.reason !== 'busy' && r.reason !== 'form' ? r.reason : 'unknown';
     setErrors((e) => ({ ...e, [key]: reason }));
+    const named = r.code === 'invalid' ? linkTakenText(t, r, locale) : null;
+    if (named) setTexts((x) => ({ ...x, [key]: named }));
     return 'error';
-  }, [emit, mark, pendingFields, t]);
+  }, [emit, mark, pendingFields, t, locale]);
 
   const keepTheirs = useCallback((row: ErpRow, fieldId: string) => {
     const key = cellKey(row.id, fieldId);
@@ -138,8 +144,9 @@ export function useRowSave({ schemaVersion, onRow, onSchemaChanged }: Opts) {
 
   const dismiss = useCallback((key: string) => {
     setErrors((e) => without(e, key));
+    setTexts((x) => without(x, key));
     setConflicts((c) => without(c, key));
   }, []);
 
-  return { save, pending, errors, conflicts, keepTheirs, retryMine, dismiss };
+  return { save, pending, errors, texts, conflicts, keepTheirs, retryMine, dismiss };
 }

@@ -141,7 +141,8 @@ export function useGridEditing(ctx: TableCtx): Editing {
     if (err) {
       return (
         <p role="alert" className="mt-1 whitespace-normal text-xs text-destructive">
-          {err === 'unknown' ? t('edit.saveFailed') : t(`errors.${err}`)}        </p>
+          {rs.texts[key] ?? (err === 'unknown' ? t('edit.saveFailed') : t(`errors.${err}`))}
+        </p>
       );
     }
     if (rs.pending.has(key)) {
