@@ -33,7 +33,7 @@ export function tidyText(type: 'email' | 'url' | 'phone', raw: string): string |
   const s = raw.trim();
   if (!s) return '';
   if (type === 'email') {
-    return s.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? s : null;
+    return s.length <= 254 && /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(s) ? s : null;
   }
   let u = s;
   if (!/^https?:\/\//i.test(u)) {

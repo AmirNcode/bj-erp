@@ -26,7 +26,7 @@ const Empty = () => <span className="text-muted-foreground">—</span>;
 export function TextLink({ type, value }: { type: 'email' | 'url' | 'phone'; value: string }) {
   const link = 'block truncate text-primary underline-offset-4 hover:underline';
   if (tidyText(type, value) !== value) return <span className="block truncate" dir="ltr" title={value}>{value}</span>;
-  if (type === 'email') return <a href={`mailto:${value}`} dir="ltr" title={value} onClick={(e) => e.stopPropagation()} className={link}>{value}</a>;
+  if (type === 'email') return <a href={`mailto:${encodeURIComponent(value).replace('%40', '@')}`} dir="ltr" title={value} onClick={(e) => e.stopPropagation()} className={link}>{value}</a>;
   if (type === 'phone') return <a href={`tel:${value.replace(/\s/g, '')}`} dir="ltr" title={value} onClick={(e) => e.stopPropagation()} className={link}>{value}</a>;
   let shown = value;
   try {

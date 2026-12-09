@@ -155,3 +155,13 @@ describe('picker', () => {
     }
   });
 });
+
+describe('email mailto injection', () => {
+  it('refuses characters that would add mailto: parameters', async () => {
+    const { tidyText } = await import('@/lib/erp/cellInput');
+    for (const v of ['a@b.com?cc=x@y.com', 'a,b@c.com', 'a%40@b.com', 'a@b.com#x', 'a&b@c.com', 'a=b@c.com']) {
+      expect(tidyText('email', v)).toBeNull();
+    }
+    expect(tidyText('email', 'ali.rezaei+sales@pars-steel.co.ir')).toBe('ali.rezaei+sales@pars-steel.co.ir');
+  });
+});
