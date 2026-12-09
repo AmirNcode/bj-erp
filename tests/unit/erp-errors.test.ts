@@ -39,3 +39,18 @@ describe('busy conflict', () => {
     expect(e).toEqual({ code: 'conflict', reason: 'busy', conflicts: [] });
   });
 });
+
+describe('sub-form and link clash keys', () => {
+  it('copies new_row and clash keys', () => {
+    const e = parseErpError({ message: 'erp: invalid input', details: JSON.stringify({
+      reason: 'link_single', field_id: 'f', names: ['C1', 'A'], new_row: 'n1',
+      clash_field_id: 'g', clash_name_fa: 'شرکت فعلی', clash_name_en: 'Current company' }) });
+    expect(e).toEqual({ code: 'invalid', reason: 'link_single', field_id: 'f', names: ['C1', 'A'], new_row: 'n1',
+      clash_field_id: 'g', clash_name_fa: 'شرکت فعلی', clash_name_en: 'Current company' });
+  });
+  it('drops a null clash name', () => {
+    const e = parseErpError({ message: 'erp: invalid input', details: JSON.stringify({
+      reason: 'link_single', clash_field_id: 'g', clash_name_fa: 'x', clash_name_en: null }) });
+    expect(e).toEqual({ code: 'invalid', reason: 'link_single', clash_field_id: 'g', clash_name_fa: 'x' });
+  });
+});

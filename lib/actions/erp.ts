@@ -11,7 +11,7 @@ import { parseErpError } from '@/lib/erp/errors';
 import type { Json } from '@/lib/supabase/types';
 import type {
   Access, AccessRow, CellValue, CurrencyInput, ErpBootstrap, ErpCurrency, ErpField, ErpForm, ErpFormDef, ErpModule, ErpResult,
-  ErpRow, ErpTable, ErpTableSummary, FieldConfig, FieldInput, FieldType, FormInput, FormRowOption, GridPrefs, HistoryEntry, LinkDelta, LinkOption, ModuleInput,
+  ErpRow, ErpTable, ErpTableSummary, FieldConfig, FieldInput, FieldType, FormInput, FormRowOption, GridPrefs, HistoryEntry, LinkDelta, LinkOption, ModuleInput, NewRowInput, SubmitResult,
   MyRow, Person, RowDetail, RowLinks, RowQuery, RowsPage, TableInput, TypeChangePreview,
 } from '@/lib/erp/types';
 
@@ -232,13 +232,14 @@ export async function loadForm(formId: string): Promise<ErpResult<ErpForm>> {
 /** `clientOp` is chosen by the caller and kept across a retry of the same attempt. */
 export async function submitForm(a: {
   formId: string; formVersion: number; schemaVersion: number; cells: Record<string, CellValue | LinkDelta | null>;
-  rowId?: string | null; baseVersion?: number | null; clientOp: string;
-}): Promise<ErpResult<ErpRow>> {
+  rowId?: string | null; baseVersion?: number | null; clientOp: string; newRows?: NewRowInput[];
+}): Promise<ErpResult<SubmitResult>> {
   const c = await requireCaller();
   if (!c.ok) return denied;
   return done(await c.supabase.rpc('app_erp_submit_form', {
     p_form: a.formId, p_form_version: a.formVersion, p_schema_version: a.schemaVersion, p_cells: json(a.cells),
     p_row: a.rowId ?? null, p_base_version: a.baseVersion ?? null, p_client_op: a.clientOp,
+    p_new: a.newRows && a.newRows.length ? json(a.newRows) : null,
   }));
 }
 

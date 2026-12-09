@@ -4015,7 +4015,9 @@
       "too_many_forms": "A table can have at most 50 forms, retired ones included.",
       "required": "Required. Fill this in to continue.",
       "form": "This form was changed. Reload it; your entries are kept where the fields still exist.",
-      "bad_formula": "The formula has a problem."
+      "bad_formula": "The formula has a problem.",
+      "link_taken": "«{row}» already has «{holder}» in {field}. An editor must change it there first.",
+      "too_many_new": "A form can add up to 20 new rows at once."
     },
     "home": {
       "newModule": "New module",
@@ -4374,7 +4376,22 @@
       "reload": "Reload",
       "viewAs": "Viewing as someone else: forms are read-only.",
       "updateWith": "Update with form",
-      "title": "Forms"
+      "title": "Forms",
+      "newRowsUse": "New rows use form",
+      "newRowsNone": "None",
+      "newRowsStale": "{name} (no longer usable)",
+      "addNew": "+ {name}",
+      "newChip": "New: {name}",
+      "newUnnamed": "New row",
+      "newDone": "Done",
+      "newRemove": "Remove",
+      "newEdit": "Edit {name}",
+      "newCap": "You can add up to 20 new rows in one form.",
+      "newDiscardTitle": "Discard the new row?",
+      "newDiscardBody": "«{name}» has entries that will be lost.",
+      "newDiscard": "Discard",
+      "checkNewRow": "Check the new row «{name}».",
+      "alsoAdded": "Also added: {names}"
     },
     "formulas": {
       "label": "Formula",

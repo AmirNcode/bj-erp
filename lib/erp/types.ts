@@ -74,7 +74,8 @@ export type ErpBootstrap = { caps: { build: boolean }; me: string; modules: ErpM
   currencies: ErpCurrency[]; forms: ErpFormSummary[] };
 export type FormKind = 'create' | 'update';
 export type FormItem =
-  | { t: 'field'; field_id: string; label_fa?: string; label_en?: string; help_fa?: string; help_en?: string; required: boolean }
+  | { t: 'field'; field_id: string; label_fa?: string; label_en?: string; help_fa?: string; help_en?: string; required: boolean;
+      new_form?: string }
   | { t: 'heading'; id: string; text_fa: string; text_en?: string };
 /** Bootstrap `forms` entry. */
 export type ErpFormSummary = { id: string; table_id: string; kind: FormKind; name_fa: string; name_en: string | null;
@@ -85,7 +86,13 @@ export type ErpFormDef = ErpFormSummary & { intro_fa: string | null; intro_en: s
 /** app_erp_form: the definition plus what the fill page needs. */
 export type ErpForm = ErpFormDef & {
   table: { id: string; name_fa: string; name_en: string | null; schema_version: number; access: Access; primary_field_id: string };
-  fields: ErpField[]; linked: Record<string, LinkedTable> };
+  fields: ErpField[]; linked: Record<string, LinkedTable>;
+  /** Child create forms of link items with `new_form` (sub-forms), keyed by child form id; absent / {} when none usable. */
+  subforms?: Record<string, ErpForm> };
+/** One new row of a sub-form submit (`p_new`). */
+export type NewRowInput = { id: string; form: string; form_version: number; field: string;
+  cells: Record<string, CellValue | LinkDelta | null> };
+export type NewRowResult = { id: string; table_id: string; p: CellValue | null; auto_no: number | null };
 export type FormInput = { id?: string; table_id?: string; kind?: FormKind; name_fa?: string; name_en?: string | null;
   intro_fa?: string | null; intro_en?: string | null; items?: FormItem[]; position?: number; client_op?: string };
 export type FormRowOption = { id: string; p: CellValue | null; auto_no: number | null; updated_at: string };
@@ -95,10 +102,12 @@ export type ErpReason = 'name_required' | 'name_taken' | 'too_long' | 'bad_value
   | 'iso_locked' | 'auto_exists' | 'type_unsupported' | 'convert_failed' | 'use_change_type' | 'bad_query' | 'retired'
   | 'link_single' | 'too_many_links' | 'in_use' | 'link_target'
   | 'person_single' | 'too_many_people' | 'required' | 'bad_item' | 'too_many_forms'
-  | 'bad_formula';
+  | 'bad_formula' | 'too_many_new';
 export type ConflictItem = { field_id: string; value: CellValue | null; actor_name: string; at: string };
 export type ErpError = { code: 'not_found' | 'forbidden' | 'invalid' | 'conflict' | 'read_only' | 'unknown';
-  reason?: ErpReason | 'cell' | 'schema' | 'busy' | 'form'; field_id?: string; count?: number; names?: string[]; conflicts?: ConflictItem[] };
+  reason?: ErpReason | 'cell' | 'schema' | 'busy' | 'form'; field_id?: string; count?: number; names?: string[]; conflicts?: ConflictItem[];
+  /** Sub-forms: the new row the error is about; link_single: the clashing field (other side) and its names. */
+  new_row?: string; clash_field_id?: string; clash_name_fa?: string; clash_name_en?: string };
 export type ErpResult<T> = { ok: true; data: T } | ({ ok: false } & ErpError);
 /** create / delete entries carry old = new = null (the line reads "created / deleted the row"). */
 /** Link entries: old / new are id arrays (owner side) or a LinkDelta (reverse side); `refs` labels those ids. */
@@ -114,3 +123,6 @@ export type FieldInput = { id?: string; table_id: string; type?: FieldType; name
   config?: FieldConfig; client_op?: string };
 export type CurrencyInput = { id?: string; iso_code: string; name_fa: string; name_en?: string | null; symbol?: string | null;
   decimals: number; general_rate?: string | null; position?: number; client_op?: string };
+
+/** app_erp_submit_form result: the row plus the rows its sub-forms created. */
+export type SubmitResult = ErpRow & { new_rows?: NewRowResult[] };

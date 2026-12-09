@@ -29,6 +29,9 @@ export function parseErpError(e: RpcError): ErpError {
   if (typeof x.field_id === 'string') out.field_id = x.field_id;
   if (typeof x.count === 'number') out.count = x.count;
   if (Array.isArray(x.names)) out.names = x.names.map(String);
+  for (const k of ['new_row', 'clash_field_id', 'clash_name_fa', 'clash_name_en'] as const) {
+    if (typeof x[k] === 'string') out[k] = x[k] as string;
+  }
   if (Array.isArray(x.conflicts)) out.conflicts = x.conflicts as ErpError['conflicts'];
   return out;
 }
