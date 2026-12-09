@@ -16,6 +16,7 @@ left the next agent blind.
 - `node scripts/audit-gate.mjs` failed on a new `dompurify` ≤ 3.4.18 advisory (via `jspdf`) → `npm update dompurify` (3.5.1, lockfile only), gate ok. Would have blocked the deploy.
 - `npm run test:deploy` ok; lint, tsc, unit (2066) ok; `:3502` image builds (production `next build`). ERP e2e on `:3502`: 5/6 first pass; `erp-formulas` flaky (7 of 9 runs pass, TASKS).
 **Not run on `:3501`** — the shared local `postgres` DB was left on `main`'s schema (applying the branch freezes it); the owner tests on `:3502`.
+**PR #46 + review** — pr-reviewer (Opus, high): nothing that can hurt the live site; removed 8 design-review screenshots (`docs/design-review/2026-12-02/screenshots/*/row-panel-*`) showing a real employee's name (0cde78f). The repo is **public** and the blobs stay in the branch history → owner chose **squash merge** (2026-12-09); delete the remote branch after merging (owner's yes), GitHub Support can purge the PR's old commits. Merge waits for the owner's weekend handoff session (fresh SSH backup → verified restore → `gh pr merge 46 --squash` → watch deploy).
 
 ## 2026-12-09 — ERP sub-forms: clearer "new rows" setting, Add vs an open draft (Claude, lead)
 
