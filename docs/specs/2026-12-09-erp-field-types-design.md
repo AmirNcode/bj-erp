@@ -32,13 +32,14 @@ types (Deep match, Generate content, custom agent) are out.
 
 | # | Topic | Call |
 |---|---|---|
-| B1 | Name clash in the migration | An existing table with an active field already named like an automatic column (fa or en key) gets the automatic one with " 2" / « ۲» added, as reverse link names do. |
+| B1 | Name clash in the migration (owner, 2026-12-09) | An existing table with an active field already named like an automatic column (fa or en key) gets **no second column**: that field **becomes** the automatic column (keeps its id, name, position, form items and lookups pointing at it; its type changes). Its old cell values are replaced by the system's values; each replaced value is logged in the row's history (old → new, as a type change does) so nothing is lost. If that field is the table's primary field, it is left alone and the automatic column is added with " 2" / « ۲». |
 | B2 | Field limit | The four automatic columns do not count toward the 200-fields-per-table limit. |
 | B3 | Rollup display | sum / avg / min / max of percent, duration and rating show in the source type's display (12.5 %, 1:30); avg of rating shows one decimal. A rollup's `decimals` applies to the shown percent. |
+| B10 | Blocked type change (owner, 2026-12-09) | When values block a change, the dialog says so plainly before anything is saved: how many rows fail, then a list (first 50) of each row's name, its value and why it fails («Ali Rezaei: "ali@" is not a complete email address.»), with a link that opens the row. The Change button stays off until the dry run finds no failures. Applies to every type change, old and new. |
 | B4 | Type change tidy-up | The dry run tidies values the way input does (trim, Persian digits → ASCII, `https://` added) before checking, so only values input would refuse fail. percent / duration / rating → text writes the plain display (`12.5%`, `1:30`, `4`), ASCII digits, as numbers do today. |
 | B5 | Lowering Rating max | Refused with a count when cells hold a higher rating (as the person "several people" switch is): «3 rows have a rating above 3.» |
 | B6 | Percent range | Any number, negative allowed (a discount of −5 %); stored fraction limited like `number`. |
-| B7 | Time filters | The existing date operators (is, before, after, on or before, on or after), on the Tehran day; no new "between"; "empty" not offered on the two time columns (always filled). Created by / Last modified by offer the person operators incl. empty. |
+| B7 | Time filters | The existing date operators (is, before, after, on or before, on or after), on the GMT+03:30 day; no new "between"; "empty" not offered on the two time columns (always filled). Created by / Last modified by offer the person operators incl. empty. |
 | B8 | Formulas | Email / URL / Phone stay unreadable in formulas this round (formulas read no text). §5.5 reads: percent, duration, rating, the two times. |
 | B9 | Primary field | Unchanged this round: only text / number / date / autonumber can be primary. |
 
@@ -67,7 +68,7 @@ Stored values live in `erp_rows.cells` like today unless marked "row column".
 | `percent` | Percent / درصد | number, the **fraction** (12.5 % → `0.125`) | typed as the percent (`12.5`, `12.5%`); config `decimals` 0–2 (default 0) | `12.5%` (fa: Persian digits, `٪`) |
 | `duration` | Duration / مدت | integer **minutes** | `h:mm` (`1:30`), or a whole number = hours (`2` → 2:00); 0 … 9999:59 | `1:30` |
 | `rating` | Rating / امتیاز | integer 1 … max, empty = none | stars; config `max` 3–10 (default 5); pressing the current star clears it | stars (filled / empty), keyboard: arrows + numbers |
-| `created_at` | Created time / زمان ایجاد | row column `created_at` | read-only | Jalali date + `HH:mm`, Asia/Tehran |
+| `created_at` | Created time / زمان ایجاد | row column `created_at` | read-only | `YYYY-MM-DD hh:mm:ss`, GMT+03:30 in the **Jalali** calendar (e.g. `1405-09-18 14:30:05`; owner, 2026-12-09); stored as `timestamptz` (Gregorian) like every date |
 | `created_by` | Created by / ایجادکننده | row column `created_by` | read-only | person name (as `person`) |
 | `updated_at` | Last modified time / زمان آخرین تغییر | row column `updated_at` | read-only | as `created_at` |
 | `updated_by` | Last modified by / آخرین تغییردهنده | row column `updated_by` | read-only | as `created_by` |
@@ -87,12 +88,12 @@ with http:// or https://.»), through the usual `bad_value` path.
 3. **Read-only everywhere.** Like Autonumber: never in `p_cells` (`bad_value`), never editable
    in the grid / row panel; on forms they may be placed as read-only items (forms `READ_ONLY`).
 4. **Filters / sort / search.** Times: the date operators (on, before, after, between, empty)
-   on the Tehran calendar day. People: the `person` operators. Email / URL / Phone: the text
+   on the GMT+03:30 calendar day. People: the `person` operators. Email / URL / Phone: the text
    operators. Percent / Duration / Rating: the number operators (Percent compares the shown
    percent: "> 10" means > 10 %). All sortable. Quick search covers Email / URL / Phone. Operators
    per B7.
 5. **Formulas.** `percent` reads as its fraction, `duration` as minutes, `rating` as a number,
-   `created_at` / `updated_at` as dates (the Tehran day). Email / URL / Phone are not readable
+   `created_at` / `updated_at` as dates (the GMT+03:30 day). Email / URL / Phone are not readable
    (B8). Formulas' `READABLE_TYPES` and the SQL evaluator get the same cases.
 6. **Lookup / Rollup.** Lookups show any of the new types in their own display. Rollup `sum` /
    `avg` / `min` / `max` accept percent, duration, rating; `min` / `max` accept the two times.
