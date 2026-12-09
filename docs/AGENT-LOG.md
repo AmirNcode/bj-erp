@@ -5,6 +5,22 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-09 — ERP tables engine: field types, automatic columns, type picker, English names (FR-102 h) (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + Sonnet task-implementers · **Branch:** `feat/tables-engine` (worktree `../bj-tables`), 34e1e80 → aa6abbe + this entry
+**Trigger:** owner, 2026-12-08: build Airtable's standard field types (from a screenshot) + a picker, automatic columns on every table; Autonumber "Next number"; later: English names required, Farsi optional (fields, tables, forms, modules). Also asked for a CEO-meeting question sheet (claude.ai Doc "Sales workflow — questions for the CEO meeting") and agreed the order: field types → Files → Bid automation (after the CEO meeting; Items field also waits on it). Whiteboard table names with a "Table" suffix saved to memory.
+
+**Decisions (owner)** F1–F7 + B1/B10 in `docs/specs/2026-12-09-erp-field-types-design.md`: automatic columns hidden in the grid by default; Last modified moves only for edits to the row's cells (incl. links from the other side, linked-row delete), never for builder column rewrites; an existing column named like an automatic one is taken over (not duplicated); blocked type changes list each row + reason; times shown `YYYY-MM-DD hh:mm:ss` Jalali at GMT+3:30; Next number must be above the highest number ever used (deleted rows count). Lead calls: takeover skips primary / link / computed / currency / autonumber / fields read by formulas, rollups or money (adds " 2"); percent stores 6 places, decimals display only.
+
+**What changed** spec 34e1e80/821155b · plan f80f761 (+ Task 8 3f592f2, ba2b2aa) · T0 c52f335 · T1 a8453d8 (migration `20261209100000_erp_field_types_writes`) · T3 ed90160 · T4 e5a0b88 · T5 65b85b6 · T2 d4821d5 (`20261209100001_erp_field_types_reads`, incl. strict email) · T6 a9d85c9 (Next number prefill race; new row's Created by name) + ad2a4a8 (seed + `erp-field-types.spec.ts`, formulas spec uses the picker) · T8 003be34 (`20261209100002_erp_field_names_en`, `erpLabel`) · schema.sql b3e5d12, c3d7857, 0269e83 · review fixes 6703aa3 (email mailto injection: strict rule + encoded href; security-review finding), 31dc185 (rating Persian digit keys) · docs aa6abbe.
+
+**Actions outside the repo** db `erp`: `stack.sh migrate fieldtypes1`, `fieldtypes2`, `namesen` (pre-dumps by the script). `:3502` rebuilt 3× (+ once more by Task 6 per app fix), `docker builder prune -f` after each. Demo seed run by Task 6 (created 13, then 0). Dry-run clones `x_erpft*` made and dropped by implementers.
+
+**Verification** All 17 `tests/sql/erp-*.sql` pass on a clone with every migration (field-names 31, field-types-writes 85, field-types-reads 42, others unchanged counts). tsc + lint clean; unit 2058+ pass. All 6 ERP e2e specs pass on `:3502` after the last rebuild (51.5 s). Code review (Opus, read-only): no high-severity bug; fixed rating digits; two low items to TASKS (prefs clean vs taken-over field filters; takeover lock order — both matter only where takeover ran, i.e. `:3502`; Liara has no ERP tables). Earlier flakes: one 502 from the gateway after a rest restart, one slow formulas run — both passed on rerun.
+- Not checked: signed-in look by eye (fa / en); the picker on a real phone; Persian keyboard on the rating editor.
+
+**State left behind** All committed on `feat/tables-engine` (local only: no push, no PR, nothing on Liara). Owner to test on `:3502`. Next: Files (Attachment field), then Bid automation after the CEO meeting.
+
 ## 2026-12-08 — ERP sub-forms: one open at a time (owner feedback) (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`)
