@@ -5,6 +5,15 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-08 — ERP forms: saved dialog + back button; sub-form question (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`)
+**Trigger:** owner after testing forms on `:3502`: Save in the form builder gave no feedback; the fill page had no way back to ERP; asked whether a link field can embed a "new contact" sub-form.
+
+**What changed** (a457446) — Form builder Save opens a "Form saved" dialog (Keep editing / Open the form → `/erp/f/<id>`); fill page has an "ERP home" button beside the title (`FormBuilder.tsx`, `FormFill.tsx`, `erp.forms.savedTitle/savedBody/keepEditing/openForm/backToErp` fa + en). `erp-forms.spec.ts` checks the dialog.
+**Checks** — tsc + lint clean, unit 2015 passed; `:3502` rebuilt (health 200); `erp-forms.spec.ts` on `:3502` PASS. `npm run cleanup:e2e` fails with `E2E_BASE_URL` (known gotcha). Not checked by eye.
+**Open** — sub-form in a link field ("Add new contact" inside the customer form): design answer given to the owner, nothing built; waits for the owner's choices.
+
 ## 2026-12-08 — ERP tables engine: (c) Formulas built (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code (lead) + Sonnet task-implementers (Tasks 1–6) · **Branch / HEAD at start:** `feat/tables-engine` @ 929486b (worktree `../bj-tables`)
