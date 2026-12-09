@@ -2064,8 +2064,8 @@ CREATE TABLE public.erp_fields (
     company_id uuid NOT NULL,
     table_id uuid NOT NULL,
     type text NOT NULL,
-    name_fa text NOT NULL,
-    name_en text,
+    name_fa text,
+    name_en text NOT NULL,
     config jsonb DEFAULT '{}'::jsonb NOT NULL,
     "position" integer DEFAULT 0 NOT NULL,
     active boolean DEFAULT true NOT NULL,
@@ -2756,7 +2756,7 @@ begin
     if jsonb_typeof(v_show) <> 'boolean' then perform private.erp_invalid('bad_value', p_self); end if;
     -- an active formula reads this money field with its currency (F11): the currency field cannot change under it
     if p_old is not null and v_cur is distinct from nullif(p_old->>'currency_field_id', '')::uuid then
-      select array_agg(t.name_fa || ' › ' || f.name_fa order by t.name_fa collate "C", f.id) into v_names
+      select array_agg(coalesce(t.name_fa, t.name_en) || ' › ' || coalesce(f.name_fa, f.name_en) order by coalesce(t.name_fa, t.name_en) collate "C", f.id) into v_names
         from public.erp_fields f join public.erp_tables t on t.id = f.table_id
        where f.company_id = private.erp_company() and f.active and f.type = 'formula'
          and jsonb_typeof(f.config->'reads') = 'array' and f.config->'reads' ? p_self::text;
@@ -2923,7 +2923,7 @@ CREATE FUNCTION private.erp_field_users(p_ids uuid[]) RETURNS text[]
     AS $$
   with ids as (select coalesce(array_agg(v.fid::text), '{}'::text[]) as a from unnest(p_ids) as v(fid)),
   hits as (
-    select t.name_fa || ' › ' || f.name_fa as nm, f.id
+    select coalesce(t.name_fa, t.name_en) || ' › ' || coalesce(f.name_fa, f.name_en) as nm, f.id
       from public.erp_fields f join public.erp_tables t on t.id = f.table_id, ids
      where f.company_id = private.erp_company() and f.active
        and ((f.type in ('lookup', 'rollup')
@@ -2945,8 +2945,8 @@ CREATE TABLE public.erp_forms (
     company_id uuid NOT NULL,
     table_id uuid NOT NULL,
     kind text NOT NULL,
-    name_fa text NOT NULL,
-    name_en text,
+    name_fa text,
+    name_en text NOT NULL,
     intro_fa text,
     intro_en text,
     items jsonb DEFAULT '[]'::jsonb NOT NULL,
@@ -3183,9 +3183,9 @@ begin
   if v_cyc is not null then
     perform private.erp_invalid('bad_formula', p_self, null, array['cycle'] || coalesce(
       (select array_agg(n.name_fa order by n.o)
-         from (select coalesce((select f.name_fa from public.erp_fields f where f.id = p_self), '') as name_fa, 0 as o
+         from (select coalesce((select coalesce(f.name_fa, f.name_en) from public.erp_fields f where f.id = p_self), '') as name_fa, 0 as o
                union all
-               select f.name_fa, t.o from unnest(v_cyc) with ordinality t(x, o) join public.erp_fields f on f.id = t.x) n),
+               select coalesce(f.name_fa, f.name_en), t.o from unnest(v_cyc) with ordinality t(x, o) join public.erp_fields f on f.id = t.x) n),
       '{}'::text[]));
   end if;
 
@@ -3218,7 +3218,7 @@ begin
   for v_dep in select d.x from unnest(v_deps) d(x) order by d.x loop
     if private.erp_formula_expanded((select g.config -> 'ast' from public.erp_fields g where g.id = v_dep), p_self, p_ast) > 1000 then
       perform private.erp_invalid('bad_formula', p_self, null,
-        array['too_long', 'expanded', (select g.name_fa from public.erp_fields g where g.id = v_dep)]); end if;
+        array['too_long', 'expanded', (select coalesce(g.name_fa, g.name_en) from public.erp_fields g where g.id = v_dep)]); end if;
   end loop;
 
   return jsonb_build_object('kind', v_k ->> 'k', 'reads', to_jsonb(v_reads))
@@ -3369,7 +3369,7 @@ begin
     select * into v_f from public.erp_fields f
      where f.id = (p_node ->> 'f')::uuid and f.table_id = p_table and f.active;
     if not found then
-      select f.name_fa into v_nm from public.erp_fields f
+      select coalesce(f.name_fa, f.name_en) into v_nm from public.erp_fields f
        where f.id = (p_node ->> 'f')::uuid and f.company_id = private.erp_company();
       perform private.erp_invalid('bad_formula', p_self, null,
         array['unknown_field', coalesce(v_nm, ((p_node ->> 'f')::uuid)::text)]);
@@ -3382,7 +3382,7 @@ begin
     elsif v_f.type = 'formula' then
       return jsonb_build_object('k', v_f.config -> 'kind', 'c', v_f.config -> 'currency_field_id');
     end if;
-    perform private.erp_invalid('bad_formula', p_self, null, array['bad_kind', 'field', v_f.name_fa, v_f.type]);
+    perform private.erp_invalid('bad_formula', p_self, null, array['bad_kind', 'field', coalesce(v_f.name_fa, v_f.name_en), v_f.type]);
   elsif p_node ? 'neg' then
     v_l := private.erp_formula_kind(p_table, p_self, p_node -> 'neg');
     if v_l ->> 'k' = 'date' then
@@ -3398,8 +3398,8 @@ begin
       elsif v_lk = 'money' and v_rk = 'money' then
         if v_l ->> 'c' is distinct from v_r ->> 'c' then
           perform private.erp_invalid('bad_formula', p_self, null, array['currency_mismatch',
-            (select f.name_fa from public.erp_fields f where f.id = (v_l ->> 'c')::uuid),
-            (select f.name_fa from public.erp_fields f where f.id = (v_r ->> 'c')::uuid)]);
+            (select coalesce(f.name_fa, f.name_en) from public.erp_fields f where f.id = (v_l ->> 'c')::uuid),
+            (select coalesce(f.name_fa, f.name_en) from public.erp_fields f where f.id = (v_r ->> 'c')::uuid)]);
         end if;
         return v_l;
       elsif v_lk = 'date' and v_rk = 'date' and v_op = '-' then return jsonb_build_object('k', 'number', 'c', null);
@@ -3448,8 +3448,8 @@ begin
         for v_j in 2 .. v_i loop
           if v_cs[v_j] <> v_cs[1] then
             perform private.erp_invalid('bad_formula', p_self, null, array['currency_mismatch',
-              (select f.name_fa from public.erp_fields f where f.id = nullif(v_cs[1], '')::uuid),
-              (select f.name_fa from public.erp_fields f where f.id = nullif(v_cs[v_j], '')::uuid)]);
+              (select coalesce(f.name_fa, f.name_en) from public.erp_fields f where f.id = nullif(v_cs[1], '')::uuid),
+              (select coalesce(f.name_fa, f.name_en) from public.erp_fields f where f.id = nullif(v_cs[v_j], '')::uuid)]);
           end if;
         end loop;
         return jsonb_build_object('k', 'money', 'c', nullif(v_cs[1], ''));
@@ -3694,7 +3694,7 @@ begin
         if v_h is not null then
           raise exception 'erp: invalid input' using errcode = '22023', detail = jsonb_strip_nulls(jsonb_build_object(
             'reason', 'link_single', 'field_id', p_field.id, 'clash_field_id', v_opp.id,
-            'clash_name_fa', v_opp.name_fa, 'clash_name_en', v_opp.name_en,
+            'clash_name_fa', coalesce(v_opp.name_fa, v_opp.name_en), 'clash_name_en', v_opp.name_en,
             'names', jsonb_build_array(private.erp_row_title(v_x), private.erp_row_title(v_h))))::text;
         end if;
       end if;
@@ -3707,7 +3707,7 @@ begin
         if v_h is not null then
           raise exception 'erp: invalid input' using errcode = '22023', detail = jsonb_strip_nulls(jsonb_build_object(
             'reason', 'link_single', 'field_id', p_field.id, 'clash_field_id', v_opp.id,
-            'clash_name_fa', v_opp.name_fa, 'clash_name_en', v_opp.name_en,
+            'clash_name_fa', coalesce(v_opp.name_fa, v_opp.name_en), 'clash_name_en', v_opp.name_en,
             'names', jsonb_build_array(private.erp_row_title(v_x), private.erp_row_title(v_h))))::text;
         end if;
       end if;
@@ -12980,12 +12980,12 @@ begin
          or exists (select 1 from public.erp_modules m where m.id in (v_t.module_id, v_rt.module_id) and m.retired_at is not null) then
         perform private.erp_invalid('retired', p_id); end if;
       if exists (select 1 from public.erp_fields f where f.table_id = v_table and f.active and f.id <> p_id
-                  and (private.erp_name_key(f.name_fa) in (private.erp_name_key(v_f.name_fa), nullif(private.erp_name_key(v_f.name_en), ''))
-                       or private.erp_name_key(f.name_en) in (private.erp_name_key(v_f.name_fa), nullif(private.erp_name_key(v_f.name_en), '')))) then
+                  and (private.erp_name_key(f.name_fa) in (nullif(private.erp_name_key(v_f.name_fa), ''), nullif(private.erp_name_key(v_f.name_en), ''))
+                       or private.erp_name_key(f.name_en) in (nullif(private.erp_name_key(v_f.name_fa), ''), nullif(private.erp_name_key(v_f.name_en), '')))) then
         perform private.erp_invalid('name_taken', p_id); end if;
       if exists (select 1 from public.erp_fields f where f.table_id = v_other and f.active and f.id <> v_rid
-                  and (private.erp_name_key(f.name_fa) in (private.erp_name_key(v_r.name_fa), nullif(private.erp_name_key(v_r.name_en), ''))
-                       or private.erp_name_key(f.name_en) in (private.erp_name_key(v_r.name_fa), nullif(private.erp_name_key(v_r.name_en), '')))) then
+                  and (private.erp_name_key(f.name_fa) in (nullif(private.erp_name_key(v_r.name_fa), ''), nullif(private.erp_name_key(v_r.name_en), ''))
+                       or private.erp_name_key(f.name_en) in (nullif(private.erp_name_key(v_r.name_fa), ''), nullif(private.erp_name_key(v_r.name_en), '')))) then
         perform private.erp_invalid('name_taken', v_rid); end if;
     end if;
     v_oldj := private.erp_field_json(p_id); v_roldj := private.erp_field_json(v_rid);
@@ -13005,10 +13005,10 @@ begin
   if not p_active then
     if v_t.primary_field_id = p_id then perform private.erp_invalid('primary_retire', p_id); end if;
     if v_f.type = 'currency' then
-      select array_agg(m.name_fa order by m.position, m.id) into v_names from public.erp_fields m
+      select array_agg(coalesce(m.name_fa, m.name_en) order by m.position, m.id) into v_names from public.erp_fields m
        where m.table_id = v_table and m.type = 'money' and m.active and m.config->>'currency_field_id' = p_id::text;
       -- a money formula counts its currency field too
-      v_names := coalesce(v_names, '{}'::text[]) || coalesce((select array_agg(m.name_fa order by m.position, m.id)
+      v_names := coalesce(v_names, '{}'::text[]) || coalesce((select array_agg(coalesce(m.name_fa, m.name_en) order by m.position, m.id)
         from public.erp_fields m where m.table_id = v_table and m.type = 'formula' and m.active
          and m.config->>'currency_field_id' = p_id::text), '{}'::text[]);
       if cardinality(v_names) = 0 then v_names := null; end if;
@@ -13018,8 +13018,8 @@ begin
     if v_names is not null then perform private.erp_invalid('in_use', p_id, array_length(v_names, 1), v_names); end if;
   else
     if exists (select 1 from public.erp_fields f where f.table_id = v_table and f.active and f.id <> p_id
-                and (private.erp_name_key(f.name_fa) in (private.erp_name_key(v_f.name_fa), nullif(private.erp_name_key(v_f.name_en), ''))
-                     or private.erp_name_key(f.name_en) in (private.erp_name_key(v_f.name_fa), nullif(private.erp_name_key(v_f.name_en), '')))) then
+                and (private.erp_name_key(f.name_fa) in (nullif(private.erp_name_key(v_f.name_fa), ''), nullif(private.erp_name_key(v_f.name_en), ''))
+                     or private.erp_name_key(f.name_en) in (nullif(private.erp_name_key(v_f.name_fa), ''), nullif(private.erp_name_key(v_f.name_en), '')))) then
       perform private.erp_invalid('name_taken', p_id); end if;
     if v_f.type = 'money' then
       v_cur := (v_f.config->>'currency_field_id')::uuid;
@@ -13465,13 +13465,13 @@ begin
           'email','url','phone','percent','duration','rating') then
         perform private.erp_invalid('bad_value'); end if;
     end if;
-    v_fa := case when p ? 'name_fa' then btrim(coalesce(p->>'name_fa', '')) else coalesce(v_old.name_fa, '') end;
+    v_fa := case when p ? 'name_fa' then nullif(btrim(coalesce(p->>'name_fa', '')), '') else v_old.name_fa end;
     v_en := case when p ? 'name_en' then nullif(btrim(coalesce(p->>'name_en', '')), '') else v_old.name_en end;
-    if char_length(v_fa) = 0 then perform private.erp_invalid('name_required', v_id); end if;
+    if v_en is null then perform private.erp_invalid('name_required', v_id); end if;
     if char_length(v_fa) > 80 or char_length(coalesce(v_en, '')) > 80 then perform private.erp_invalid('too_long', v_id); end if;
     v_active := case when v_exists then v_old.active else true end;
     if v_active then
-      v_kfa := private.erp_name_key(v_fa); v_ken := nullif(private.erp_name_key(v_en), '');
+      v_kfa := nullif(private.erp_name_key(v_fa), ''); v_ken := nullif(private.erp_name_key(v_en), '');
       if exists (select 1 from public.erp_fields f
                   where f.table_id = v_table and f.active and f.id <> v_id
                     and (private.erp_name_key(f.name_fa) in (v_kfa, v_ken)
@@ -13503,12 +13503,12 @@ begin
       loop
         exit when not exists (select 1 from public.erp_fields f
                                where f.table_id = v_other and f.active
-                                 and (private.erp_name_key(f.name_fa) in (private.erp_name_key(v_rfa), nullif(private.erp_name_key(v_ren), ''))
-                                      or private.erp_name_key(f.name_en) in (private.erp_name_key(v_rfa), nullif(private.erp_name_key(v_ren), ''))));
+                                 and (private.erp_name_key(f.name_fa) in (nullif(private.erp_name_key(v_rfa), ''), nullif(private.erp_name_key(v_ren), ''))
+                                      or private.erp_name_key(f.name_en) in (nullif(private.erp_name_key(v_rfa), ''), nullif(private.erp_name_key(v_ren), ''))));
         v_i := v_i + 1;
-        v_rfa := left(v_tbl.name_fa, 80 - char_length(' ' || v_i)) || ' ' || v_i;
-        v_ren := case when v_tbl.name_en is null then null
-                      else left(v_tbl.name_en, 80 - char_length(' ' || v_i)) || ' ' || v_i end;
+        v_rfa := case when v_tbl.name_fa is null then null
+                      else left(v_tbl.name_fa, 80 - char_length(' ' || v_i)) || ' ' || v_i end;
+        v_ren := left(v_tbl.name_en, 80 - char_length(' ' || v_i)) || ' ' || v_i;
       end loop;
       insert into public.erp_fields(id, company_id, table_id, type, name_fa, name_en, config, position, created_by, updated_by)
         values (v_id, v_co, v_table, 'link', v_fa, v_en,
@@ -13583,7 +13583,7 @@ begin
                                                                           then f.config #> '{condition,conds}' else '[]'::jsonb end) c
                                    where c->>'field' = v_id::text and c->>'op' = 'all_of')) then
           perform private.erp_invalid('in_use', v_id, null, (
-            select array_agg(t.name_fa || ' › ' || f.name_fa order by t.name_fa collate "C", f.id)
+            select array_agg(coalesce(t.name_fa, t.name_en) || ' › ' || coalesce(f.name_fa, f.name_en) order by coalesce(t.name_fa, t.name_en) collate "C", f.id)
               from public.erp_fields f join public.erp_tables t on t.id = f.table_id
              where f.company_id = v_co and f.active and f.type = 'rollup'
                and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(f.config #> '{condition,conds}') = 'array'
@@ -13680,11 +13680,11 @@ begin
       perform private.erp_invalid('retired'); end if;
     v_kind := case when p ? 'kind' then p->>'kind' else v_old.kind end;
     if v_kind is null or v_kind not in ('create', 'update') then perform private.erp_invalid('bad_value'); end if;
-    v_fa := case when p ? 'name_fa' then btrim(coalesce(p->>'name_fa', '')) else coalesce(v_old.name_fa, '') end;
+    v_fa := case when p ? 'name_fa' then nullif(btrim(coalesce(p->>'name_fa', '')), '') else v_old.name_fa end;
     v_en := case when p ? 'name_en' then nullif(btrim(coalesce(p->>'name_en', '')), '') else v_old.name_en end;
     v_ifa := case when p ? 'intro_fa' then nullif(btrim(coalesce(p->>'intro_fa', '')), '') else v_old.intro_fa end;
     v_ien := case when p ? 'intro_en' then nullif(btrim(coalesce(p->>'intro_en', '')), '') else v_old.intro_en end;
-    if char_length(v_fa) = 0 then perform private.erp_invalid('name_required'); end if;
+    if v_en is null then perform private.erp_invalid('name_required'); end if;
     if char_length(v_fa) > 80 or char_length(coalesce(v_en, '')) > 80
        or char_length(coalesce(v_ifa, '')) > 2000 or char_length(coalesce(v_ien, '')) > 2000 then
       perform private.erp_invalid('too_long'); end if;
@@ -13792,9 +13792,9 @@ begin
     select * into v_old from public.erp_modules where id = v_id for update;
     v_exists := found;
     if v_exists and v_old.company_id <> v_co then raise exception 'erp: forbidden' using errcode = '42501'; end if;
-    v_fa := case when p ? 'name_fa' then btrim(coalesce(p->>'name_fa', '')) else coalesce(v_old.name_fa, '') end;
+    v_fa := case when p ? 'name_fa' then nullif(btrim(coalesce(p->>'name_fa', '')), '') else v_old.name_fa end;
     v_en := case when p ? 'name_en' then nullif(btrim(coalesce(p->>'name_en', '')), '') else v_old.name_en end;
-    if char_length(v_fa) = 0 then perform private.erp_invalid('name_required'); end if;
+    if v_en is null then perform private.erp_invalid('name_required'); end if;
     if char_length(v_fa) > 80 or char_length(coalesce(v_en, '')) > 80 then perform private.erp_invalid('too_long'); end if;
     v_pos := case when nullif(p->>'position', '') is not null then (p->>'position')::int
                   when v_exists then v_old.position
@@ -13869,9 +13869,9 @@ begin
     if v_exists then
       select * into v_old from public.erp_tables where id = v_id for update;
     end if;
-    v_fa := case when p ? 'name_fa' then btrim(coalesce(p->>'name_fa', '')) else coalesce(v_old.name_fa, '') end;
+    v_fa := case when p ? 'name_fa' then nullif(btrim(coalesce(p->>'name_fa', '')), '') else v_old.name_fa end;
     v_en := case when p ? 'name_en' then nullif(btrim(coalesce(p->>'name_en', '')), '') else v_old.name_en end;
-    if char_length(v_fa) = 0 then perform private.erp_invalid('name_required'); end if;
+    if v_en is null then perform private.erp_invalid('name_required'); end if;
     if char_length(v_fa) > 80 or char_length(coalesce(v_en, '')) > 80 then perform private.erp_invalid('too_long'); end if;
     v_pos := case when nullif(p->>'position', '') is not null then (p->>'position')::int
                   when v_exists then v_old.position
@@ -22551,8 +22551,8 @@ CREATE TABLE public.erp_links (
 CREATE TABLE public.erp_modules (
     id uuid NOT NULL,
     company_id uuid NOT NULL,
-    name_fa text NOT NULL,
-    name_en text,
+    name_fa text,
+    name_en text NOT NULL,
     "position" integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     created_by uuid,
@@ -22598,8 +22598,8 @@ CREATE TABLE public.erp_tables (
     id uuid NOT NULL,
     company_id uuid NOT NULL,
     module_id uuid NOT NULL,
-    name_fa text NOT NULL,
-    name_en text,
+    name_fa text,
+    name_en text NOT NULL,
     primary_field_id uuid,
     "position" integer DEFAULT 0 NOT NULL,
     schema_version integer DEFAULT 1 NOT NULL,
