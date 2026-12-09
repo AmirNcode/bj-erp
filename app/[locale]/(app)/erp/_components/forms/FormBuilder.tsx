@@ -72,6 +72,8 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
     setItems((cur) => cur.map((it, k) => (k === i ? ({ ...it, ...p } as FormItem) : it)));
   const move = (from: number, to: number) => setItems((cur) => moveItem(cur, from, to));
   const addField = (f: ErpField) => setItems((cur) => [...cur, { t: 'field', field_id: f.id, required: false }]);
+  // Every input field not on the form yet, in table order; automatic / computed fields stay out.
+  const addAll = () => setItems((cur) => [...cur, ...inputs.map((f): FormItem => ({ t: 'field', field_id: f.id, required: false }))]);
 
   // The preview shows what is being edited, not what was last saved.
   const preview: ErpForm = useMemo(
@@ -209,6 +211,10 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
                     </DropdownMenu.Content>
                   </DropdownMenu.Portal>
                 </DropdownMenu.Root>
+                <Button type="button" variant="outline" disabled={inputs.length === 0} onClick={addAll} className="max-md:h-11">
+                  <Plus aria-hidden="true" />
+                  {t('forms.addAll')}
+                </Button>
                 <Button type="button" variant="outline" className="max-md:h-11"
                   onClick={() => setItems((cur) => [...cur, { t: 'heading', id: newId(), text_fa: '' }])}>
                   <Plus aria-hidden="true" />
@@ -304,7 +310,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
                                 className={cn('h-9 rounded-md border border-input bg-background px-2 text-sm max-md:h-11', FIELD_W.shortSelect)}
                               >
                                 <option value="">{t('forms.newRowsNone')}</option>
-                                {options.map((x) => <option key={x.id} value={x.id}>{formName(x)}</option>)}
+                                {options.map((x) => <option key={x.id} value={x.id}>{t('forms.newRowsWith', { name: formName(x) })}</option>)}
                                 {it.new_form && !options.some((x) => x.id === it.new_form) && (
                                   <option value={it.new_form}>{t('forms.newRowsStale', { name: stale ? formName(stale) : it.new_form })}</option>
                                 )}

@@ -171,6 +171,16 @@ test('ERP forms: build, fill (phone), assignment, update via form, history', asy
     await dialog(adminPage).getByRole('button', { name: exact('forms.keepEditing') }).click();
     await expect(dialog(adminPage)).toHaveCount(0);
 
+    // "Add all fields" adds every input field (Name, Stage, Crew), never the automatic ones (owner 2026-12-09).
+    await newForm(adminPage, T, 'create', `E2E every field ${tag}`);
+    await adminPage.getByRole('button', { name: exact('forms.addAll') }).click();
+    await expect(adminPage.getByRole('checkbox', { name: M('forms.required') })).toHaveCount(3); // Name, Stage, Crew
+    await expect(adminPage.getByRole('button', { name: exact('forms.addAll') })).toBeDisabled();
+    await adminPage.getByRole('button', { name: M('forms.addField') }).click();
+    await expect(adminPage.getByRole('menuitem', { name: 'Name' })).toHaveCount(0);
+    await expect(adminPage.getByRole('menuitem', { name: /Created time|زمان ایجاد/ })).toBeVisible();
+    await adminPage.keyboard.press('Escape');
+
     await newForm(adminPage, T, 'update', updateName);
     await addItem(adminPage, 'Stage');
     await adminPage.getByRole('checkbox', { name: M('forms.required') }).check();

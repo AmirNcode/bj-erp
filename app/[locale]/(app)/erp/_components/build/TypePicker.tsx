@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChevronDown, Search } from 'lucide-react';
+import { Popover } from 'radix-ui';
 import { filterTypes, TYPE_ICONS } from '@/lib/erp/fieldTypes';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import type { FieldType } from '@/lib/erp/types';
@@ -13,7 +14,11 @@ type Props = {
   disabled: Partial<Record<FieldType, string>>;
 };
 
-/** Searchable, grouped field-type picker (combobox + listbox). Escape closes the panel, never the dialog. */
+/**
+ * Searchable, grouped field-type picker (combobox + listbox). The panel is a portaled popover so a
+ * scrolling dialog cannot cut it off; `modal` lets it take the wheel from the dialog's scroll lock.
+ * Escape closes the panel, never the dialog.
+ */
 export function TypePicker({ id, value, onChange, disabled }: Props) {
   const t = useTranslations('erp');
   const uid = useId();
@@ -23,23 +28,11 @@ export function TypePicker({ id, value, onChange, disabled }: Props) {
   const [active, setActive] = useState<FieldType | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
-  const root = useRef<HTMLDivElement>(null);
 
   const groups = useMemo(() => filterTypes(q, (x) => `${t(`types.${x}`)} ${t(`typeDesc.${x}`)}`), [q, t]);
   const enabled = groups.flatMap((g) => g.types).filter((x) => !disabled[x]);
   const Icon = TYPE_ICONS[value];
   const optId = (x: FieldType) => `${uid}-o-${x}`;
-
-  useEffect(() => {
-    if (open) search.current?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('pointerdown', away);
-    return () => document.removeEventListener('pointerdown', away);
-  }, [open]);
 
   const close = (focus: boolean) => {
     setOpen(false);
@@ -66,26 +59,36 @@ export function TypePicker({ id, value, onChange, disabled }: Props) {
   }
 
   return (
-    <div ref={root} className={`${FIELD_W.name} relative grid gap-1.5`}>
-      <button
-        ref={button}
-        id={id}
-        type="button"
-        role="combobox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-haspopup="listbox"
-        aria-label={t('build.fieldType')}
-        onClick={() => setOpen((o) => !o)}
-        onKeyDown={(e) => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) { e.preventDefault(); setOpen(true); } }}
-        className="flex min-h-9 w-full items-center gap-2 rounded-md border border-input bg-background px-3 text-sm max-md:h-11"
-      >
-        <Icon className="size-4 shrink-0" aria-hidden="true" />
-        <span className="flex-1 truncate text-start">{t(`types.${value}`)}</span>
-        <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
-      </button>
-      {open && (
-        <div className="z-50 grid gap-2 rounded-lg border bg-popover p-2 text-popover-foreground md:absolute md:start-0 md:top-full md:mt-1 md:w-[min(92vw,26rem)]" onKeyDown={onKey}>
+    <Popover.Root modal open={open} onOpenChange={(o) => (o ? setOpen(true) : close(false))}>
+      <div className={`${FIELD_W.name} grid gap-1.5`}>
+        <Popover.Trigger asChild>
+          <button
+            ref={button}
+            id={id}
+            type="button"
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-haspopup="listbox"
+            aria-label={t('build.fieldType')}
+            onKeyDown={(e) => { if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) { e.preventDefault(); setOpen(true); } }}
+            className="flex min-h-9 w-full items-center gap-2 rounded-md border border-input bg-background px-3 text-sm max-md:h-11"
+          >
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            <span className="flex-1 truncate text-start">{t(`types.${value}`)}</span>
+            <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+          </button>
+        </Popover.Trigger>
+      </div>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          sideOffset={4}
+          collisionPadding={8}
+          onOpenAutoFocus={(e) => { e.preventDefault(); search.current?.focus(); }}
+          onKeyDown={onKey}
+          className="z-[60] grid w-[min(92vw,26rem)] gap-2 rounded-lg border bg-popover p-2 text-popover-foreground outline-none"
+        >
           <div className="relative">
             <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <input
@@ -101,7 +104,7 @@ export function TypePicker({ id, value, onChange, disabled }: Props) {
               className="min-h-9 w-full rounded-md border border-input bg-background ps-8 pe-2 text-sm max-md:h-11"
             />
           </div>
-          <div id={listId} role="listbox" aria-label={t('build.fieldType')} className="max-h-72 overflow-y-auto">
+          <div id={listId} role="listbox" aria-label={t('build.fieldType')} className="max-h-[min(18rem,calc(var(--radix-popover-content-available-height)-4rem))] overflow-y-auto">
             {groups.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">{t('build.noTypes')}</p>}
             {groups.map((g) => (
               <div key={g.key} role="group" aria-label={t(`typeGroups.${g.key}`)}>
@@ -133,8 +136,8 @@ export function TypePicker({ id, value, onChange, disabled }: Props) {
               </div>
             ))}
           </div>
-        </div>
-      )}
-    </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

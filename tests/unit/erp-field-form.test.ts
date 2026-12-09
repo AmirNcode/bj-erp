@@ -74,6 +74,8 @@ describe('validateFieldForm link / lookup / rollup', () => {
     expect(v({ type: 'link', config: {} }).config).toBe('link_target');
     expect(v({ type: 'link', config: { target_table_id: 'T2' } }).config).toBeUndefined();
   });
+  it('an edited link sends no target and passes (switching "several rows" off)', () =>
+    expect(v({ id: 'L1', type: 'link', config: { multiple: false } }).config).toBeUndefined());
   it('lookup needs link and target field', () => {
     expect(v({ type: 'lookup', config: { link_field_id: 'x' } }).config).toBe('bad_value');
     expect(v({ type: 'lookup', config: { target_field_id: 'x' } }).config).toBe('bad_value');

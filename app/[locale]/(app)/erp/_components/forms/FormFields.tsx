@@ -274,6 +274,7 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
   const boot = useErpBoot();
   const [adding, setAdding] = useState(false);
   const [discard, setDiscard] = useState<{ name: string; run: () => void } | null>(null);
+  const [addBlocked, setAddBlocked] = useState(false);
   const target = field.config.target_table_id ? form.linked[field.config.target_table_id] : undefined;
   const primary = target?.fields.find((f) => f.id === target.primary_field_id);
   const lctx = { locale, people, currencies: boot.currencies };
@@ -358,13 +359,24 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
       {!adding ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button id={id} type="button" variant="outline" size="sm" aria-label={`${label}: ${t('links.add')}`}
-            onClick={() => setAdding(true)} className="justify-self-start max-md:h-11">
+            onClick={() => {
+              // Adding an existing row cancels an empty open "New …" draft; a draft with entries must be finished or removed first.
+              if (open) {
+                if (draftHasEntries(open)) { setAddBlocked(true); return; }
+                dropDraft(open);
+              }
+              setAddBlocked(false);
+              setAdding(true);
+            }} className="justify-self-start max-md:h-11">
             {t('links.add')}
           </Button>
           {preview && newForm && addName && (
             <Button type="button" variant="outline" size="sm" disabled className="max-md:h-11">
               {t('forms.addNew', { name: addName })}
             </Button>
+          )}
+          {addBlocked && open && draftHasEntries(open) && (
+            <p role="alert" className="basis-full text-sm text-destructive">{t('forms.finishNewFirst', { name: draftName(open) })}</p>
           )}
           {live && (drafts.length >= MAX_NEW_ROWS ? (
             <p className="text-sm text-muted-foreground">{t('forms.newCap')}</p>

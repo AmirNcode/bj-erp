@@ -183,9 +183,19 @@ test('ERP sub-forms: new linked contact on a form, taken contact refused', async
     await expect(uPage.getByRole('button', { name: new RegExp([en, fa].map((r) => esc(lookup(r, 'erp.forms.newEdit')
       .replace('{name}', lookup(r, 'erp.forms.newUnnamed')))).join('|')) })).toHaveCount(1);
     await nameOf(panel).fill(newContact);
+    // Add while the open draft has entries: refused with a sentence, the draft stays (owner 2026-12-09, rule c).
+    await uPage.getByRole('button', { name: new RegExp(`Contact people: ${esc(lookup(en, 'erp.links.add'))}|Contact people: ${esc(lookup(fa, 'erp.links.add'))}`) }).click();
+    await expect(uPage.getByRole('alert').filter({ hasText: M('forms.finishNewFirst', { name: newContact }) })).toBeVisible();
+    await expect(panel).toBeVisible();
     await panel.getByRole('button', { name: exact('forms.newDone') }).click();
     await expect(uPage.getByRole('button', { name: M('forms.newEdit', { name: newContact }) })).toBeVisible();
+    // Add while an empty draft is open: the empty draft is dropped and the picker opens.
+    await uPage.getByRole('button', { name: M('forms.addNew', { name: childForm }) }).click();
+    await expect(uPage.getByRole('group', { name: childForm })).toBeVisible();
     await uPage.getByRole('button', { name: new RegExp(`Contact people: ${esc(lookup(en, 'erp.links.add'))}|Contact people: ${esc(lookup(fa, 'erp.links.add'))}`) }).click();
+    await expect(uPage.getByRole('group', { name: childForm })).toHaveCount(0);
+    await expect(uPage.getByRole('button', { name: new RegExp([en, fa].map((r) => esc(lookup(r, 'erp.forms.newEdit')
+      .replace('{name}', lookup(r, 'erp.forms.newUnnamed')))).join('|')) })).toHaveCount(0);
     await uPage.getByRole('combobox', { name: M('links.search', { table: contTable }) }).last().click();
     await uPage.getByRole('option', { name: cFree }).click();
     await uPage.getByRole('button', { name: exact('links.done') }).click();

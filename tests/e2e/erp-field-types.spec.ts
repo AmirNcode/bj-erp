@@ -135,8 +135,13 @@ test('ERP field types: email, rating, created by, next number', async ({ browser
       await dlg.getByLabel(M('common.nameFa')).fill(name);
       await dlg.getByLabel(M('common.nameEn')).fill(name);
       await dlg.getByRole('combobox', { name: M('build.fieldType') }).click();
-      await dlg.getByRole('searchbox').fill(search);
-      await dlg.getByRole('searchbox').press('Enter');
+      // The list sits outside the dialog: the mouse wheel must still scroll it (dialog scroll lock).
+      const list = page.getByRole('listbox', { name: M('build.fieldType') });
+      await list.hover();
+      await page.mouse.wheel(0, 400);
+      await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await page.getByRole('searchbox', { name: M('build.searchTypes') }).fill(search);
+      await page.getByRole('searchbox', { name: M('build.searchTypes') }).press('Enter');
       await dlg.getByRole('button', { name: M('common.save') }).click();
       await expect(dlg).toBeHidden();
     };

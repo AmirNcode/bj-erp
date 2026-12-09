@@ -37,7 +37,8 @@ export function validateFieldForm(input: FieldInput, fields: ErpField[]): Errors
     const id = input.config?.currency_field_id;
     if (!id || !fields.some((f) => f.id === id && f.active && f.type === 'currency')) out.config = 'bad_value';
   }
-  if (input.type === 'link' && !input.config?.target_table_id) out.config = 'link_target';
+  // An existing link keeps its target (the edit sends only `multiple`); only a new link must name one.
+  if (input.type === 'link' && !input.id && !input.config?.target_table_id) out.config = 'link_target';
   if (input.type === 'lookup' && (!input.config?.link_field_id || !input.config?.target_field_id)) out.config = 'bad_value';
   if (input.type === 'rollup') {
     const c = input.config ?? {};

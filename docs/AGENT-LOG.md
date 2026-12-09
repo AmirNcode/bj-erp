@@ -5,6 +5,25 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-09 — ERP sub-forms: clearer "new rows" setting, Add vs an open draft (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`), uncommitted
+**Trigger:** owner testing a Sales Table form whose Records link opens a «New inquiry» sub-form: (1) Sales Engineering must not create inquiries, (2) Add opened the picker while a new-inquiry draft was open, (3) Records must take one inquiry only.
+**Findings** — (1) already possible: form item "New rows use form" = None; (3) already built: link field option "Allow several rows" (`config.multiple`, enforced in `private.erp_link_set`, per side; single pick replaces). Owner: one inquiry may lead to several sales (reverse side stays multiple).
+**What changed** — builder label → "Create new rows from this form": "Not allowed (pick existing rows only)" / "Allowed, with form «…»" (fa + en). Form link item Add (owner rule c): an empty open draft is dropped and the picker opens; a draft with entries blocks Add with "Finish or remove «…» before adding an existing row." (`FormFields.tsx`). `erp-subforms.spec.ts` covers both cases.
+**Checks** — tsc + eslint clean; `:3502` rebuilt; `erp-subforms` + `erp-forms` PASS. Playwright's Chromium had vanished from the cache after the laptop restart (`npx playwright install chromium`).
+**Bug fix (owner)** — editing any existing link field (e.g. unticking "Allow several rows" on Sales items › Records) failed with "This value is not valid…": `validateFieldForm` demanded `target_table_id`, which an edit never sends. Now only new links need one (`lib/erp/fieldForm.ts`, unit test added). SQL path checked in a rolled-back call; `:3502` rebuilt.
+**Add all fields (owner)** — form builder button «Add all fields» adds every input field not yet on the form, in table order; automatic (Created/Last modified), Autonumber, formula, lookup and rollup fields stay out (they remain in Add field › Read-only). `erp-forms.spec.ts` covers it; PASS on `:3502`.
+**Also** — after the restart the Mac's DHCP address moved to .92; owner set Wi-Fi to a manual .85 (`networksetup -setmanualwithdhcprouter`), stacks unchanged.
+
+## 2026-12-09 — ERP type picker no longer cut off by the field dialog (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`), uncommitted
+**Trigger:** owner screenshot: the field-type list in Add field was clipped by the dialog (`ModalContent` has `overflow-y-auto`).
+**What changed** — `build/TypePicker.tsx` panel is now a portaled Radix `Popover` (same pattern as `grid/pickers.tsx`): flips above/below, list height capped by `--radix-popover-content-available-height`; the hand-rolled outside-click listener is gone. e2e `erp-field-types` / `erp-formulas` find the type searchbox on the page, not inside the dialog.
+**Checks** — tsc + eslint clean; `:3502` rebuilt (`stack.sh build`, builder pruned); both specs PASS; screenshot shows the list drawn past the dialog edge.
+**Follow-up (owner)** — the wheel did not scroll the portaled list: the dialog's scroll lock (react-remove-scroll) swallows wheel events outside its content. Fix: `Popover.Root modal` (its own lock becomes the top one). `erp-field-types.spec.ts` now wheels the list and asserts `scrollTop > 0`; rebuilt, both specs PASS.
+
 ## 2026-12-09 — ERP tables engine: field types, automatic columns, type picker, English names (FR-102 h) (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code (lead) + Sonnet task-implementers · **Branch:** `feat/tables-engine` (worktree `../bj-tables`), 34e1e80 → aa6abbe + this entry

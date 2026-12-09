@@ -92,8 +92,8 @@ async function addFormulaField(page: Page, name: string): Promise<{ formula: Loc
   await dlg.getByLabel(M('common.nameFa')).fill(name);
   await dlg.getByLabel(M('common.nameEn')).fill(name);
   await dlg.getByRole('combobox', { name: M('build.fieldType') }).click();
-  await dlg.getByRole('searchbox').fill('formula');
-  await dlg.getByRole('searchbox').press('Enter');
+  await page.getByRole('searchbox', { name: M('build.searchTypes') }).fill('formula');
+  await page.getByRole('searchbox', { name: M('build.searchTypes') }).press('Enter');
   return { formula: dlg.getByRole('combobox', { name: M('formulas.label') }), save: dlg.getByRole('button', { name: M('common.save') }) };
 }
 
