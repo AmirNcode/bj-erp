@@ -137,7 +137,7 @@ $$;
 create function pg_temp.sfr(p_user text,p_table text,p_type text,p_name text,p_cfg jsonb) returns text language sql as $$
   select coalesce(d->>'reason',d->>'error','ok') from (select pg_temp.det(p_user,
     format('select public.app_erp_save_field(%L::jsonb)',
-      jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'config',p_cfg)::text)) d) x;
+      jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'name_en',p_name,'config',p_cfg)::text)) d) x;
 $$;
 -- save_field edit of an existing field (p_extra merged in); full error detail
 create function pg_temp.sfe(p_user text,p_table text,p_key text,p_extra jsonb) returns jsonb language sql as $$
@@ -148,7 +148,7 @@ $$;
 create function pg_temp.mkx(p_key text,p_table text,p_type text,p_name text,p_cfg jsonb) returns void language plpgsql as $$
 begin
   insert into sl_fx values(p_key,(pg_temp.as_json('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'config',p_cfg)::text))->>'id')::uuid);
+    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'name_en',p_name,'config',p_cfg)::text))->>'id')::uuid);
 end; $$;
 -- the reverse field of an owner link field, kept under p_rkey
 create function pg_temp.keyrev(p_rkey text,p_key text) returns void language plpgsql as $$
@@ -258,7 +258,7 @@ end; $$;
 -- save a formula on Items as the admin from a tree (jsonb): the new field or the error detail
 create function pg_temp.sffj(p_name text,p_ast jsonb,p_extra jsonb default '{}') returns jsonb language sql as $$
   select pg_temp.rd('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx('T1'),'type','formula','name_fa',p_name,
+    jsonb_build_object('table_id',pg_temp.fx('T1'),'type','formula','name_fa',p_name,'name_en',p_name,
       'config',jsonb_build_object('ast',p_ast)||p_extra)::text));
 $$;
 create function pg_temp.sff(p_name text,p_ast text,p_extra jsonb default '{}') returns jsonb language sql as $$
@@ -296,7 +296,7 @@ $$;
 -- rollup / lookup save on Records as the admin: the new field or the error detail
 create function pg_temp.mkr(p_name text,p_type text,p_fn text,p_target text) returns jsonb language sql as $$
   select pg_temp.rd('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx('T2'),'type',p_type,'name_fa',p_name,
+    jsonb_build_object('table_id',pg_temp.fx('T2'),'type',p_type,'name_fa',p_name,'name_en',p_name,
       'config',jsonb_build_object('link_field_id',pg_temp.fx('f_items'),'target_field_id',pg_temp.fx(p_target))
         ||case when p_fn is null then '{}'::jsonb else jsonb_build_object('fn',p_fn) end)::text));
 $$;
@@ -1785,7 +1785,7 @@ select pg_temp.expect('formula_key_refused: save',
   pg_temp.rs(pg_temp.srd('admin','row_i1',pg_temp.ver('row_i1')::int,'1000000','{"{f_keep}":5}')),'bad_value');
 select pg_temp.expect('formula_key_refused: not in cells',(select (cells ? pg_temp.fx('f_keep')::text)::text
   from public.erp_rows where id=pg_temp.fx('row_i1')),'false');
-select pg_temp.mkform('fm_c','T1',jsonb_build_object('kind','create','name_fa','Create','items',
+select pg_temp.mkform('fm_c','T1',jsonb_build_object('kind','create','name_fa','Create','name_en','Create','items',
   jsonb_build_array(pg_temp.fi('f_note',false),pg_temp.fi('f_keep',false))));
 select pg_temp.expect('formula_key_refused: form submit',pg_temp.rs(pg_temp.rd('admin',format(
   'select public.app_erp_submit_form(%L,%s,1000000,%L::jsonb,null,null,null)',pg_temp.fx('fm_c'),
@@ -1797,7 +1797,7 @@ select pg_temp.expect('formula_key_refused: form submit without it',pg_temp.rs(p
 
 -- ================================================================ form_required_refused
 select pg_temp.expect('form_required_refused',pg_temp.rs(pg_temp.rd('admin',format('select public.app_erp_save_form(%L::jsonb)',
-  jsonb_build_object('table_id',pg_temp.fx('T1'),'kind','create','name_fa','Req','items',
+  jsonb_build_object('table_id',pg_temp.fx('T1'),'kind','create','name_fa','Req','name_en','Req','items',
     jsonb_build_array(pg_temp.fi('f_keep',true)))::text))),'bad_item');
 
 -- ================================================================ error_details
@@ -1849,5 +1849,5 @@ select pg_temp.expect('compiled_quotes: nested formula runs',
 -- ================================================================ readonly (View as): last
 set local transaction_read_only = on;
 select pg_temp.expect('readonly: save formula',left(pg_temp.as_scalar('admin',format('select public.app_erp_save_field(%L::jsonb)::text',
-  jsonb_build_object('table_id',pg_temp.fx('T1'),'type','formula','name_fa','ro','config',jsonb_build_object('ast',pg_temp.sub(pg_temp.a_f('f_qty'))::jsonb))::text)),11),'ERROR 25006');
+  jsonb_build_object('table_id',pg_temp.fx('T1'),'type','formula','name_fa','ro','name_en','ro','config',jsonb_build_object('ast',pg_temp.sub(pg_temp.a_f('f_qty'))::jsonb))::text)),11),'ERROR 25006');
 rollback;

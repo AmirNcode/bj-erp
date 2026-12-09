@@ -225,18 +225,18 @@ select pg_temp.as_scalar('admin',format('select public.app_erp_save_currency(%L:
 insert into sl_fx values('cur_f','00000000-0000-0000-0000-0000000d0001'),('cur_a','00000000-0000-0000-0000-0000000d0002'),
   ('cur_old','00000000-0000-0000-0000-0000000d0003'),('cur_z','00000000-0000-0000-0000-0000000d0004');
 select pg_temp.as_scalar('admin','select public.app_erp_retire_currency(''00000000-0000-0000-0000-0000000d0003'',false)::text');
-select pg_temp.mkf('f_text','T','{"table_id":"%T","type":"text","name_fa":"f_text"}');
-select pg_temp.mkf('f_num','T','{"table_id":"%T","type":"number","name_fa":"f_num","config":{"decimals":2}}');
-select pg_temp.mkf('f_cur','T','{"table_id":"%T","type":"currency","name_fa":"f_cur"}');
-select pg_temp.mkf('f_money','T','{"table_id":"%T","type":"money","name_fa":"f_money","config":{"currency_field_id":"{f_cur}","show_rial":true}}');
-select pg_temp.mkf('f_date','T','{"table_id":"%T","type":"date","name_fa":"f_date"}');
-select pg_temp.mkf('f_single','T','{"table_id":"%T","type":"single_select","name_fa":"f_single","config":{"options":[{"id":"x","name_fa":"قرمز"},{"id":"y","name_fa":"سبز","name_en":"Green"}]}}');
-select pg_temp.mkf('f_multi','T','{"table_id":"%T","type":"multi_select","name_fa":"f_multi","config":{"options":[{"id":"x","name_fa":"Alpha"},{"id":"y","name_fa":"Beta"}]}}');
-select pg_temp.mkf('f_check','T','{"table_id":"%T","type":"checkbox","name_fa":"f_check"}');
-select pg_temp.mkf('f_person','T','{"table_id":"%T","type":"person","name_fa":"f_person"}');
-select pg_temp.mkf('f_auto','T','{"table_id":"%T","type":"auto_number","name_fa":"f_auto"}');
-select pg_temp.mkf('f_gone','T','{"table_id":"%T","type":"text","name_fa":"f_gone"}');
-select pg_temp.mkf('f_ta_text','TA','{"table_id":"%T","type":"text","name_fa":"f_ta_text"}');
+select pg_temp.mkf('f_text','T','{"table_id":"%T","type":"text","name_fa":"f_text","name_en":"f_text"}');
+select pg_temp.mkf('f_num','T','{"table_id":"%T","type":"number","name_fa":"f_num","name_en":"f_num","config":{"decimals":2}}');
+select pg_temp.mkf('f_cur','T','{"table_id":"%T","type":"currency","name_fa":"f_cur","name_en":"f_cur"}');
+select pg_temp.mkf('f_money','T','{"table_id":"%T","type":"money","name_fa":"f_money","name_en":"f_money","config":{"currency_field_id":"{f_cur}","show_rial":true}}');
+select pg_temp.mkf('f_date','T','{"table_id":"%T","type":"date","name_fa":"f_date","name_en":"f_date"}');
+select pg_temp.mkf('f_single','T','{"table_id":"%T","type":"single_select","name_fa":"f_single","name_en":"f_single","config":{"options":[{"id":"x","name_fa":"قرمز"},{"id":"y","name_fa":"سبز","name_en":"Green"}]}}');
+select pg_temp.mkf('f_multi','T','{"table_id":"%T","type":"multi_select","name_fa":"f_multi","name_en":"f_multi","config":{"options":[{"id":"x","name_fa":"Alpha"},{"id":"y","name_fa":"Beta"}]}}');
+select pg_temp.mkf('f_check','T','{"table_id":"%T","type":"checkbox","name_fa":"f_check","name_en":"f_check"}');
+select pg_temp.mkf('f_person','T','{"table_id":"%T","type":"person","name_fa":"f_person","name_en":"f_person"}');
+select pg_temp.mkf('f_auto','T','{"table_id":"%T","type":"auto_number","name_fa":"f_auto","name_en":"f_auto"}');
+select pg_temp.mkf('f_gone','T','{"table_id":"%T","type":"text","name_fa":"f_gone","name_en":"f_gone"}');
+select pg_temp.mkf('f_ta_text','TA','{"table_id":"%T","type":"text","name_fa":"f_ta_text","name_en":"f_ta_text"}');
 select pg_temp.as_scalar('admin',format('select public.app_erp_retire_field(%L,false)::text',pg_temp.fx('f_gone')));
 
 -- six rows (auto_no 1..6)
@@ -472,7 +472,7 @@ select pg_temp.mk('row_rz','admin','T','{"{f_cur}":{"c":"{cur_z}","r":null},"{f_
 select pg_temp.as_scalar('admin','select public.app_erp_retire_currency(''00000000-0000-0000-0000-0000000d0004'',false)::text');
 select pg_temp.expect('rial_rules: retired entry without rate gives no key',
   (pg_temp.as_json('u_view',format('select public.app_erp_row(%L)',pg_temp.fx('row_rz')))->'row' ? 'rial')::text,'false');
-select pg_temp.mkf('f_money2','T','{"table_id":"%T","type":"money","name_fa":"f_money2","config":{"currency_field_id":"{f_cur}","show_rial":false}}');
+select pg_temp.mkf('f_money2','T','{"table_id":"%T","type":"money","name_fa":"f_money2","name_en":"f_money2","config":{"currency_field_id":"{f_cur}","show_rial":false}}');
 select pg_temp.as_scalar('admin',format('select public.app_erp_save_row(%L,1,%s,%L::jsonb)::text',pg_temp.fx('row_1'),pg_temp.sv('T'),
   pg_temp.sub('{"{f_money2}":3,"{f_money}":200}')));
 select pg_temp.expect('rial_rules: show_rial false gives no key; save_row result carries rial',

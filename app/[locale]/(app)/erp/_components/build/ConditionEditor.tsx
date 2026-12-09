@@ -8,7 +8,7 @@ import { PersianDateField } from '@/components/PersianDateField';
 import { dateObjectToGregorian, gregorianToPersianDateObject } from '@/lib/leave/dateConvert';
 import { nativeSelectClass } from '@/lib/native-select';
 import { parseCellInput } from '@/lib/erp/cellInput';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import { normaliseDigits, opNeedsValue, opsForField } from '@/lib/erp/query';
 import { isComputed } from '@/lib/erp/links';
 import type { ErpCurrency, ErpField, FilterCond, FilterOp, Person, RowFilter } from '@/lib/erp/types';
@@ -110,7 +110,7 @@ export function ConditionEditor({ fields, value, onChange, people, currencies, l
                 if (f) set({ field: f.id, op: opsOf(f)[0] });
               }}>
               {!field && <option value={c.field}>—</option>}
-              {usable.map((f) => <option key={f.id} value={f.id}>{fieldName(f, locale)}</option>)}
+              {usable.map((f) => <option key={f.id} value={f.id}>{erpLabel(f, locale)}</option>)}
             </select>
             {field && (
               <>

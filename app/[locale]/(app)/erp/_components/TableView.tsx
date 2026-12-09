@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { LinkPending } from '@/components/LinkPending';
 import { TableSkeleton } from '@/components/Skeletons';
 import { erpTable, saveGridPrefs } from '@/lib/actions/erp';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import { activeFilter, applyPrefsChange, changesRows, visibleFields, type PrefsChange } from '@/lib/erp/prefs';
 import { emptyPrefs } from '@/lib/erp/query';
 import { isAutomatic, type ErpTable, type GridPrefs } from '@/lib/erp/types';
@@ -114,11 +114,11 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
             href={`/${rawLocale}/erp`}
             className="relative mb-2 inline-flex items-center gap-1 rounded-sm text-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
-            {t('grid.moduleLink', { module: fieldName(mod, locale) })}
+            {t('grid.moduleLink', { module: erpLabel(mod, locale) })}
             <LinkPending />
           </Link>
         )}
-        <PageHeader title={fieldName(table, locale)} action={ext.headerActions} />
+        <PageHeader title={erpLabel(table, locale)} action={ext.headerActions} />
       </div>
 
       <GridToolbar

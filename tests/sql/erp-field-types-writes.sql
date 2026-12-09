@@ -139,7 +139,7 @@ $$;
 create function pg_temp.mkx(p_key text,p_table text,p_type text,p_name text,p_cfg jsonb) returns void language plpgsql as $$
 begin
   insert into sl_fx values(p_key,(pg_temp.as_json('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'config',p_cfg)::text))->>'id')::uuid);
+    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'name_en',p_name,'config',p_cfg)::text))->>'id')::uuid);
 end; $$;
 create function pg_temp.tbl(p_key text,p_module text,p_fa text,p_en text) returns void language plpgsql as $$
 begin
@@ -421,7 +421,7 @@ select pg_temp.oldtbl('Old5','Name','Name');
 insert into sl_fx values('f_n5',gen_random_uuid()),('f_fm5',gen_random_uuid());
 insert into public.erp_fields(id,company_id,table_id,type,name_fa,name_en,config,position) values
   (pg_temp.fx('f_n5'),pg_temp.fx('company'),pg_temp.fx('Old5'),'number','زمان ایجاد','Created time','{"decimals":0}',1),
-  (pg_temp.fx('f_fm5'),pg_temp.fx('company'),pg_temp.fx('Old5'),'formula','Calc',null,
+  (pg_temp.fx('f_fm5'),pg_temp.fx('company'),pg_temp.fx('Old5'),'formula','Calc','Calc',
    jsonb_build_object('kind','number','reads',jsonb_build_array(pg_temp.fx('f_n5'))),2);
 select pg_temp.expect('takeover_skips_formula_read: returns',(select private.erp_auto_columns(pg_temp.fx('Old5'))::text),'4');
 select pg_temp.expect('takeover_skips_formula_read: kept',(select type from public.erp_fields where id=pg_temp.fx('f_n5')),'number');
@@ -430,7 +430,7 @@ select pg_temp.expect('takeover_skips_formula_read: new field',(select name_en f
 
 -- save_field / retire refuse automatic columns
 select pg_temp.expect('auto_not_creatable',pg_temp.rr(pg_temp.det('admin',format('select public.app_erp_save_field(%L::jsonb)',
-  jsonb_build_object('table_id',pg_temp.fx('T1'),'type','created_at','name_fa','Another')::text))),'automatic_column');
+  jsonb_build_object('table_id',pg_temp.fx('T1'),'type','created_at','name_fa','Another','name_en','Another')::text))),'automatic_column');
 select pg_temp.expect('auto_not_retirable',pg_temp.rr(pg_temp.det('admin',format('select public.app_erp_retire_field(%L,false)',
   pg_temp.fx('f_cby')))),'automatic_column');
 select pg_temp.expect('auto_rename_ok',pg_temp.rr(pg_temp.det('admin',format('select public.app_erp_save_field(%L::jsonb)',
@@ -440,11 +440,11 @@ select pg_temp.expect('auto_rename_ok: name',(select name_fa from public.erp_fie
 -- the four do not count toward the 200-field limit
 select pg_temp.tbl('Lim','M1','Lim','Lim EN');
 insert into public.erp_fields(id,company_id,table_id,type,name_fa,name_en,config,position)
-  select gen_random_uuid(),pg_temp.fx('company'),pg_temp.fx('Lim'),'text','lim'||g,null,'{}',10+g from generate_series(1,198) g;
+  select gen_random_uuid(),pg_temp.fx('company'),pg_temp.fx('Lim'),'text','lim'||g,'lim'||g,'{}',10+g from generate_series(1,198) g;
 select pg_temp.expect('auto_not_in_limit: 200th ok',pg_temp.rr(pg_temp.det('admin',format('select public.app_erp_save_field(%L::jsonb)',
-  jsonb_build_object('table_id',pg_temp.fx('Lim'),'type','text','name_fa','lim199')::text))),'ok');
+  jsonb_build_object('table_id',pg_temp.fx('Lim'),'type','text','name_fa','lim199','name_en','lim199')::text))),'ok');
 select pg_temp.expect('auto_not_in_limit: 201st refused',pg_temp.rr(pg_temp.det('admin',format('select public.app_erp_save_field(%L::jsonb)',
-  jsonb_build_object('table_id',pg_temp.fx('Lim'),'type','text','name_fa','lim200')::text))),'too_many_fields');
+  jsonb_build_object('table_id',pg_temp.fx('Lim'),'type','text','name_fa','lim200','name_en','lim200')::text))),'too_many_fields');
 
 -- ---------------------------------------------------------------- Next number
 select pg_temp.expect('next_number_sets_seq: save',pg_temp.rr(pg_temp.cfg('T1','f_no','{"next_number":8100}')),'ok');
@@ -543,7 +543,7 @@ select pg_temp.expect('link_from_other_side_stamps',(select (updated_at>'2026-01
 
 -- forms: an automatic column cannot be required
 select pg_temp.expect('form_auto_not_required',pg_temp.rr(pg_temp.det('admin',format('select public.app_erp_save_form(%L::jsonb)',
-  jsonb_build_object('table_id',pg_temp.fx('T1'),'kind','create','name_fa','Auto form','items',
+  jsonb_build_object('table_id',pg_temp.fx('T1'),'kind','create','name_fa','Auto form','name_en','Auto form','items',
     jsonb_build_array(pg_temp.fi('f_cat',true)))::text))),'bad_item');
 
 rollback;

@@ -5,8 +5,13 @@ import type { CellValue, Cells, ErpCurrency, ErpField, ErpRow, ListOption, Optio
 
 type Locale = 'fa' | 'en';
 
-export const fieldName = (f: { name_fa: string; name_en: string | null }, locale: Locale): string =>
-  locale === 'en' ? f.name_en || f.name_fa : f.name_fa;
+/** Name of a field, table, form or module: English in en; Farsi in fa, falling back to the English name when there is none. */
+export const erpLabel = (x: { name_fa: string | null; name_en: string }, locale: string): string =>
+  locale === 'en' ? x.name_en : x.name_fa || x.name_en;
+
+/** Loose twin for names whose English part is optional (currencies). */
+export const fieldName = (f: { name_fa: string | null; name_en: string | null }, locale: Locale): string =>
+  locale === 'en' ? f.name_en || f.name_fa || '' : f.name_fa || f.name_en || '';
 
 export const formatNumber = (v: number, decimals: number, locale: Locale): string =>
   intlNumber(v, locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });

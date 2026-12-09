@@ -3934,8 +3934,10 @@
       "back": "Back",
       "more": "More",
       "nameFa": "Farsi name",
-      "nameEn": "English name (optional)",
-      "nameEnHint": "Shown in the English interface. Leave empty to use the Farsi name.",
+      "nameEn": "English name",
+      "nameEnHint": "Required. Shown in the English interface, and in Farsi when there is no Farsi name.",
+      "nameEnRequired": "Enter the English name.",
+      "nameFaHint": "Optional. Leave empty to show the English name in Farsi too.",
       "thisField": "This field"
     },
     "types": {
@@ -3990,7 +3992,7 @@
       "me": "is me"
     },
     "errors": {
-      "name_required": "Enter a Farsi name.",
+      "name_required": "Enter a name.",
       "name_taken": "Another field already has this name. Pick a different name.",
       "too_long": "This is too long. Shorten it and try again.",
       "bad_value": "This value is not valid for this field. Check it and try again.",

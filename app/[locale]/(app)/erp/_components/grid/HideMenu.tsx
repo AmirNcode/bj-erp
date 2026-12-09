@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import type { PrefsChange } from '@/lib/erp/prefs';
 import { isAutomatic, type ErpField, type GridPrefs } from '@/lib/erp/types';
 import { MenuPopover } from './pickers';
@@ -37,7 +37,7 @@ export function HideMenu({ fields, primaryId, prefs, locale, onChange }: PanelPr
                   disabled={primary}
                   onChange={() => onChange({ kind: 'hide_toggle', field: f.id, automatic: auto })}
                 />
-                <span className="truncate">{fieldName(f, locale)}</span>
+                <span className="truncate">{erpLabel(f, locale)}</span>
                 {primary && <span className="text-xs text-muted-foreground">{t('primaryAlwaysShown')}</span>}
               </label>
             </li>

@@ -7,7 +7,7 @@ import { formulaErrorText } from '@/lib/erp/formulaErrors';
 import type { ErpCurrency, ErpField, ErpRow, FormulaNode } from '@/lib/erp/types';
 
 const mk = (name: string, type: ErpField['type'], config: ErpField['config'] = {}, over: Partial<ErpField> = {}): ErpField => ({
-  id: `f-${name}`, table_id: 't', type, name_fa: name, name_en: null, config, position: 0, active: true, ...over,
+  id: `f-${name}`, table_id: 't', type, name_fa: name, name_en: name, config, position: 0, active: true, ...over,
 });
 
 type FxField = { name: string; type: ErpField['type']; config?: { decimals?: number; currency?: string; show_rial?: boolean } };

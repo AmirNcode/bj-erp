@@ -1,5 +1,5 @@
 // Pure: one History entry as display parts (spec A7, A9). No Next.js imports.
-import { displayCell, fieldName } from '@/lib/erp/format';
+import { displayCell, erpLabel } from '@/lib/erp/format';
 import { linkRefLabel } from '@/lib/erp/links';
 import type { ErpCurrency, ErpField, HistoryEntry, LinkDelta, LinkedTable, Person } from '@/lib/erp/types';
 
@@ -24,19 +24,19 @@ export function historyLine(
   }
   const f = fields.find((x) => x.id === e.field_id);
   if (!f) return { kind: 'update', field: '', from: '—', to: '—', retired: true };
-  if (f.type === 'link') return { kind: 'update', field: fieldName(f, ctx.locale), from: '', to: '', retired: !f.active, links: linkChange(e, f, ctx) };
+  if (f.type === 'link') return { kind: 'update', field: erpLabel(f, ctx.locale), from: '', to: '', retired: !f.active, links: linkChange(e, f, ctx) };
   if (f.type === 'person' && (Array.isArray(e.old) || Array.isArray(e.new))) {
     const ids = (v: HistoryEntry['old']): string[] => (Array.isArray(v) ? (v as string[]) : typeof v === 'string' ? [v] : []);
     const before = ids(e.old);
     const after = ids(e.new);
     const name = (id: string) => ({ label: ctx.people[id]?.full_name ?? '—', deleted: false });
-    return { kind: 'update', field: fieldName(f, ctx.locale), from: '', to: '', retired: !f.active,
+    return { kind: 'update', field: erpLabel(f, ctx.locale), from: '', to: '', retired: !f.active,
       links: { added: after.filter((x) => !before.includes(x)).map(name),
         removed: before.filter((x) => !after.includes(x)).map(name), reordered: false } };
   }
   const show = (v: HistoryEntry['old']) =>
     v !== null && typeof v === 'object' && !Array.isArray(v) && 'added' in v ? '—' : displayCell(f, v ?? undefined, ctx) || '—';
-  return { kind: 'update', field: fieldName(f, ctx.locale), from: show(e.old), to: show(e.new), retired: !f.active };
+  return { kind: 'update', field: erpLabel(f, ctx.locale), from: show(e.old), to: show(e.new), retired: !f.active };
 }
 
 const isDelta = (v: unknown): v is LinkDelta =>

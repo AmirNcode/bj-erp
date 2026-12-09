@@ -44,7 +44,8 @@ export function useGridEditing(ctx: TableCtx): Editing {
     (row: ErpRow) => setRows((rows) => rows.map((r) => (r.id === row.id ? row : r))),
     [setRows],
   );
-  const rs = useRowSave({ schemaVersion: table.schema_version, fields: table.fields, onRow, onSchemaChanged: () => void ctx.reloadTable() });
+  const rs = useRowSave({ schemaVersion: table.schema_version, fields: table.fields, onRow, onSchemaChanged: () => void ctx.reloadTable(),
+    people: ctx.people, addPeople: ctx.addPeople });
 
   const doSave = useCallback(async (row: ErpRow, fieldId: string, value: SaveValue, o?: { link?: boolean }) => {
     const outcome = await rs.save(row, fieldId, value, o);

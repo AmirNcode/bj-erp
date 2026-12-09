@@ -10,7 +10,7 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { LinkPending } from '@/components/LinkPending';
 import { listForms, retireForm, saveForm } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import type { ErpFormDef, FormKind } from '@/lib/erp/types';
 import { newId } from '@/lib/erp/uuid';
 import { ModalContent } from '../ErpModal';
@@ -68,7 +68,7 @@ export function FormsList({ open, onOpenChange, ctx }: Props) {
     else setAlert(erpErrorText(t, r));
   }
 
-  const nameOf = (f: ErpFormDef) => fieldName(f, ctx.locale);
+  const nameOf = (f: ErpFormDef) => erpLabel(f, ctx.locale);
 
   return (
     <>

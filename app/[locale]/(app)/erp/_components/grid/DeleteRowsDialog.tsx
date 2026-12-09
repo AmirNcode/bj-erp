@@ -42,7 +42,7 @@ export function DeleteRowsDialog({ open, onOpenChange, ids, rowName, onConfirm }
   const loading = open && (!loaded || loaded.key !== key);
   const loadFailed = !loading && loaded?.links === null;
   const links = !loading && loaded?.key === key ? loaded.links : null;
-  const name = (en: string | null, fa: string) => (locale === 'en' && en ? en : fa);
+  const name = (en: string, fa: string | null) => (locale === 'en' ? en : fa || en);
   const sep = locale === 'fa' ? '، ' : ', ';
   const warn = links ? deleteWarningLines(links, ids, { locale, people: {}, currencies, unknownCurrency: tl('unknownCurrency') }) : null;
   const linked = !!warn && (warn.lines.length > 0 || warn.cut > 0);

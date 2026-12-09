@@ -136,7 +136,7 @@ $$;
 create function pg_temp.sfr(p_user text,p_table text,p_type text,p_name text,p_cfg jsonb) returns text language sql as $$
   select coalesce(d->>'reason',d->>'error','ok') from (select pg_temp.det(p_user,
     format('select public.app_erp_save_field(%L::jsonb)',
-      jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'config',p_cfg)::text)) d) x;
+      jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'name_en',p_name,'config',p_cfg)::text)) d) x;
 $$;
 -- save_field edit of an existing field (p_extra merged in); full error detail
 create function pg_temp.sfe(p_user text,p_table text,p_key text,p_extra jsonb) returns jsonb language sql as $$
@@ -147,7 +147,7 @@ $$;
 create function pg_temp.mkx(p_key text,p_table text,p_type text,p_name text,p_cfg jsonb) returns void language plpgsql as $$
 begin
   insert into sl_fx values(p_key,(pg_temp.as_json('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'config',p_cfg)::text))->>'id')::uuid);
+    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'name_en',p_name,'config',p_cfg)::text))->>'id')::uuid);
 end; $$;
 -- the reverse field of an owner link field, kept under p_rkey
 create function pg_temp.keyrev(p_rkey text,p_key text) returns void language plpgsql as $$
@@ -300,8 +300,8 @@ select pg_temp.expect('retired_target_refused: table retired',
 select pg_temp.as_scalar('admin',format('select public.app_erp_retire_table(%L,false)::text',pg_temp.fx('T2')));
 
 -- ================================================================ field_cap_both_tables
-insert into public.erp_fields(id,company_id,table_id,type,name_fa,position)
-  select gen_random_uuid(),pg_temp.fx('company'),pg_temp.fx('T4'),'text','fill '||g,g from generate_series(1,199) g;
+insert into public.erp_fields(id,company_id,table_id,type,name_fa,name_en,position)
+  select gen_random_uuid(),pg_temp.fx('company'),pg_temp.fx('T4'),'text','fill '||g,'fill '||g,g from generate_series(1,199) g;
 select pg_temp.expect('field_cap_both_tables: Full table holds 200 fields',
   (select count(*)::text from public.erp_fields where table_id=pg_temp.fx('T4')),'204');
 select pg_temp.expect('field_cap_both_tables: target full',
@@ -581,11 +581,11 @@ select pg_temp.expect('cell_refused: nothing reached cells',
 -- ================================================================ non_admin_refused
 select pg_temp.expect('non_admin_refused: row editor creating a link',
   pg_temp.msg(pg_temp.as_scalar('u_edit',format('select public.app_erp_save_field(%L::jsonb)::text',
-    jsonb_build_object('table_id',pg_temp.fx('T1'),'type','link','name_fa','Nope','config',jsonb_build_object('target_table_id',pg_temp.fx('T2')))::text))),
+    jsonb_build_object('table_id',pg_temp.fx('T1'),'type','link','name_fa','Nope','name_en','Nope','config',jsonb_build_object('target_table_id',pg_temp.fx('T2')))::text))),
   'erp: forbidden');
 select pg_temp.expect('non_admin_refused: row editor creating a lookup',
   pg_temp.msg(pg_temp.as_scalar('u_edit',format('select public.app_erp_save_field(%L::jsonb)::text',
-    jsonb_build_object('table_id',pg_temp.fx('T1'),'type','lookup','name_fa','Nope','config',jsonb_build_object('link_field_id',pg_temp.fx('f_cust'),'target_field_id',pg_temp.fx('f_city')))::text))),
+    jsonb_build_object('table_id',pg_temp.fx('T1'),'type','lookup','name_fa','Nope','name_en','Nope','config',jsonb_build_object('link_field_id',pg_temp.fx('f_cust'),'target_field_id',pg_temp.fx('f_city')))::text))),
   'erp: forbidden');
 select pg_temp.expect('non_admin_refused: row editor retiring a link',
   pg_temp.msg(pg_temp.as_scalar('u_edit',format('select public.app_erp_retire_field(%L,false)::text',pg_temp.fx('f_cust')))),'erp: forbidden');
@@ -600,6 +600,6 @@ select pg_temp.expect('erp_links_no_grant: RLS on, no policies',
 set local transaction_read_only = on;
 select pg_temp.expect('view_as_readonly: creating a link fails read-only',
   left(pg_temp.as_scalar('admin',format('select public.app_erp_save_field(%L::jsonb)::text',
-    jsonb_build_object('table_id',pg_temp.fx('T3'),'type','link','name_fa','RO','config',jsonb_build_object('target_table_id',pg_temp.fx('T5')))::text)),11),'ERROR 25006');
+    jsonb_build_object('table_id',pg_temp.fx('T3'),'type','link','name_fa','RO','name_en','RO','config',jsonb_build_object('target_table_id',pg_temp.fx('T5')))::text)),11),'ERROR 25006');
 
 rollback;

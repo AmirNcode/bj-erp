@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { nativeSelectClass } from '@/lib/native-select';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import { MAX_SORTS, type PrefsChange } from '@/lib/erp/prefs';
 import { sortable } from '@/lib/erp/query';
 import type { ErpField, GridPrefs } from '@/lib/erp/types';
@@ -34,7 +34,7 @@ export function SortPanel({ fields, prefs, locale, onChange }: PanelProps) {
             onChange={(e) => onChange({ kind: 'sort_set', index: i, key: { ...s, field: e.target.value } })}
             className={cn(nativeSelectClass, 'min-w-0 flex-1 max-md:h-11')}
           >
-            {usable.map((f) => <option key={f.id} value={f.id}>{fieldName(f, locale)}</option>)}
+            {usable.map((f) => <option key={f.id} value={f.id}>{erpLabel(f, locale)}</option>)}
           </select>
           <select
             aria-label={t('sortDir')}

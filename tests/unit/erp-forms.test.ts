@@ -10,9 +10,9 @@ const fld = (id: string, type: ErpField['type'], over: Partial<ErpField> = {}): 
 const item = (field_id: string, over: Partial<Extract<FormItem, { t: 'field' }>> = {}): FormItem =>
   ({ t: 'field', field_id, required: false, ...over });
 const form = (fields: ErpField[], items: FormItem[]): ErpForm => ({
-  id: 'f', table_id: 't', kind: 'create', name_fa: 'ف', name_en: null, position: 0, active: true, intro_fa: null, intro_en: null,
+  id: 'f', table_id: 't', kind: 'create', name_fa: 'ف', name_en: 'en', position: 0, active: true, intro_fa: null, intro_en: null,
   items, version: 1, created_at: '', created_by: null, updated_at: '', updated_by: null,
-  table: { id: 't', name_fa: 'ج', name_en: null, schema_version: 1, access: 'form', primary_field_id: fields[0]?.id ?? '' },
+  table: { id: 't', name_fa: 'ج', name_en: 'en', schema_version: 1, access: 'form', primary_field_id: fields[0]?.id ?? '' },
   fields, linked: {},
 });
 
@@ -92,14 +92,14 @@ describe('rowValues', () => {
 });
 
 describe('itemLabel / itemHelp', () => {
-  const field = fld('a', 'text', { name_en: null });
+  const field = fld('a', 'text', { name_en: 'Name a' });
   const it1 = item('a') as Extract<FormItem, { t: 'field' }>;
   it('falls back to the field name', () => {
     expect(itemLabel(it1, field, 'fa')).toBe('نام a');
-    expect(itemLabel(it1, field, 'en')).toBe('نام a');
-    expect(itemLabel({ ...it1, label_fa: 'برچسب' }, field, 'en')).toBe('برچسب');
+    expect(itemLabel(it1, field, 'en')).toBe('Name a');
+    expect(itemLabel({ ...it1, label_fa: 'برچسب' }, field, 'en')).toBe('Name a');
     expect(itemLabel({ ...it1, label_fa: 'برچسب', label_en: 'Lbl' }, field, 'en')).toBe('Lbl');
-    expect(itemLabel(it1, fld('a', 'text'), 'en')).toBe('Name a');
+    expect(itemLabel(it1, fld('a', 'text', { name_fa: null }), 'fa')).toBe('Name a');
   });
   it('help falls back to fa, none is null', () => {
     expect(itemHelp(it1, 'en')).toBeNull();

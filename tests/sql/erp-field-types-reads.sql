@@ -139,7 +139,7 @@ $$;
 create function pg_temp.mkx(p_key text,p_table text,p_type text,p_name text,p_cfg jsonb) returns void language plpgsql as $$
 begin
   insert into sl_fx values(p_key,(pg_temp.as_json('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'config',p_cfg)::text))->>'id')::uuid);
+    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'name_en',p_name,'config',p_cfg)::text))->>'id')::uuid);
 end; $$;
 create function pg_temp.tbl(p_key text,p_module text,p_fa text,p_en text) returns void language plpgsql as $$
 begin
@@ -344,7 +344,7 @@ end; $$;
 create function pg_temp.mkfx(p_key text,p_name text,p_ast jsonb) returns void language plpgsql as $$
 begin
   insert into sl_fx values(p_key,(pg_temp.as_json('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx('T1'),'type','formula','name_fa',p_name,'config',jsonb_build_object('ast',p_ast))::text))->>'id')::uuid);
+    jsonb_build_object('table_id',pg_temp.fx('T1'),'type','formula','name_fa',p_name,'name_en',p_name,'config',jsonb_build_object('ast',p_ast))::text))->>'id')::uuid);
 end; $$;
 create function pg_temp.prefs(p_table text) returns jsonb language sql as $$
   select pg_temp.as_json('u_edit',format('select public.app_erp_table(%L)->''prefs''',pg_temp.fx(p_table)));
@@ -442,10 +442,10 @@ select pg_temp.expect('formula_reads_percent',pg_temp.cvt('T1','row_d','fm_pct')
 select pg_temp.expect('formula_reads_duration_rating',pg_temp.cvt('T1','row_d','fm_dur')::text,'94');
 select pg_temp.expect('formula_reads_created_at',pg_temp.cvt('T1','row_a','fm_cat')::text,'"2026-12-11"');
 select pg_temp.expect('formula_refuses_email_reason',
-  pg_temp.det('admin',format('select public.app_erp_save_field(%L::jsonb)',jsonb_build_object('table_id',pg_temp.fx('T1'),'type','formula','name_fa','Bad',
+  pg_temp.det('admin',format('select public.app_erp_save_field(%L::jsonb)',jsonb_build_object('table_id',pg_temp.fx('T1'),'type','formula','name_fa','Bad','name_en','Bad',
     'config',jsonb_build_object('ast',jsonb_build_object('f',pg_temp.fx('f_email'))))::text))->>'reason','bad_formula');
 select pg_temp.expect('formula_refuses_email_kind',
-  pg_temp.det('admin',format('select public.app_erp_save_field(%L::jsonb)',jsonb_build_object('table_id',pg_temp.fx('T1'),'type','formula','name_fa','Bad',
+  pg_temp.det('admin',format('select public.app_erp_save_field(%L::jsonb)',jsonb_build_object('table_id',pg_temp.fx('T1'),'type','formula','name_fa','Bad','name_en','Bad',
     'config',jsonb_build_object('ast',jsonb_build_object('f',pg_temp.fx('f_email'))))::text))->'names'->>0,'bad_kind');
 
 -- ---------------------------------------------------------------- rollups

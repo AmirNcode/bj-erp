@@ -74,7 +74,7 @@ describe('sortable / filterable', () => {
 
 describe('opsForField', () => {
   const f = (type: ErpField['type'], config: ErpField['config'] = {}): ErpField => ({
-    id: 'f', table_id: 't', type, name_fa: 'ف', name_en: null, config, position: 0, active: true });
+    id: 'f', table_id: 't', type, name_fa: 'ف', name_en: 'f', config, position: 0, active: true });
   it('adds all_of right after any_of only for a multiple person field', () => {
     expect(opsForField(f('person', { multiple: true }))).toEqual(['any_of', 'all_of', 'none_of', 'me', 'empty', 'not_empty']);
     expect(opsForField(f('person'))).toEqual(OPS_BY_TYPE.person);

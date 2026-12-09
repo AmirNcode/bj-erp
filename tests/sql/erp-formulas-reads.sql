@@ -135,7 +135,7 @@ $$;
 create function pg_temp.sfr(p_user text,p_table text,p_type text,p_name text,p_cfg jsonb) returns text language sql as $$
   select coalesce(d->>'reason',d->>'error','ok') from (select pg_temp.det(p_user,
     format('select public.app_erp_save_field(%L::jsonb)',
-      jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'config',p_cfg)::text)) d) x;
+      jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'name_en',p_name,'config',p_cfg)::text)) d) x;
 $$;
 -- save_field edit of an existing field (p_extra merged in); full error detail
 create function pg_temp.sfe(p_user text,p_table text,p_key text,p_extra jsonb) returns jsonb language sql as $$
@@ -146,7 +146,7 @@ $$;
 create function pg_temp.mkx(p_key text,p_table text,p_type text,p_name text,p_cfg jsonb) returns void language plpgsql as $$
 begin
   insert into sl_fx values(p_key,(pg_temp.as_json('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'config',p_cfg)::text))->>'id')::uuid);
+    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'name_en',p_name,'config',p_cfg)::text))->>'id')::uuid);
 end; $$;
 -- the reverse field of an owner link field, kept under p_rkey
 create function pg_temp.keyrev(p_rkey text,p_key text) returns void language plpgsql as $$
@@ -256,7 +256,7 @@ end; $$;
 -- save a formula on Items as the admin from a tree (jsonb): the new field or the error detail
 create function pg_temp.sffj(p_name text,p_ast jsonb,p_extra jsonb default '{}') returns jsonb language sql as $$
   select pg_temp.rd('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx('T1'),'type','formula','name_fa',p_name,
+    jsonb_build_object('table_id',pg_temp.fx('T1'),'type','formula','name_fa',p_name,'name_en',p_name,
       'config',jsonb_build_object('ast',p_ast)||p_extra)::text));
 $$;
 create function pg_temp.sff(p_name text,p_ast text,p_extra jsonb default '{}') returns jsonb language sql as $$
@@ -294,7 +294,7 @@ $$;
 -- rollup / lookup save on Records as the admin: the new field or the error detail
 create function pg_temp.mkr(p_name text,p_type text,p_fn text,p_target text) returns jsonb language sql as $$
   select pg_temp.rd('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx('T2'),'type',p_type,'name_fa',p_name,
+    jsonb_build_object('table_id',pg_temp.fx('T2'),'type',p_type,'name_fa',p_name,'name_en',p_name,
       'config',jsonb_build_object('link_field_id',pg_temp.fx('f_items'),'target_field_id',pg_temp.fx(p_target))
         ||case when p_fn is null then '{}'::jsonb else jsonb_build_object('fn',p_fn) end)::text));
 $$;

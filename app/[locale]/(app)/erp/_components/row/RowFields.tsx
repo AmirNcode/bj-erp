@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { deleteRows } from '@/lib/actions/erp';
-import { cellOf, displayCell, fieldName, formatRial } from '@/lib/erp/format';
+import { cellOf, displayCell, erpLabel, formatRial } from '@/lib/erp/format';
 import { isComputed } from '@/lib/erp/links';
 import { isAutomatic, type CellValue, type ErpRow, type LinkDelta } from '@/lib/erp/types';
 import { CellEditor } from '../grid/CellEditor';
@@ -32,7 +32,8 @@ export function RowFields({ ctx, row, onRow, onDeleted, onOpenLinked }: {
   const t = useTranslations('erp');
   const { canEdit, table } = ctx;
   const mine = useRef<Record<string, CellValue | null>>({});
-  const rs = useRowSave({ schemaVersion: table.schema_version, fields: table.fields, onRow, onSchemaChanged: () => void ctx.reloadTable() });
+  const rs = useRowSave({ schemaVersion: table.schema_version, fields: table.fields, onRow, onSchemaChanged: () => void ctx.reloadTable(),
+    people: ctx.people, addPeople: ctx.addPeople });
   const [confirm, setConfirm] = useState(false);
   const linkMine = useRef<Record<string, string[] | LinkDelta>>({});
 
@@ -62,7 +63,7 @@ export function RowFields({ ctx, row, onRow, onDeleted, onOpenLinked }: {
   return (
     <div className="grid gap-5">
       {fields.map((f) => {
-        const name = fieldName(f, ctx.locale);
+        const name = erpLabel(f, ctx.locale);
         const key = cellKey(row.id, f.id);
         if (f.type === 'auto_number') {
           return (

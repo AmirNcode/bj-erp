@@ -7,7 +7,7 @@ import { formatJalali, formatNumber, formatRial } from '@/lib/erp/format';
 import type { ErpCurrency, ErpField, RowLinkGroup, RowLinks } from '@/lib/erp/types';
 
 const f = (id: string, type: ErpField['type'], over: Partial<ErpField> = {}): ErpField => ({
-  id, table_id: 't', type, name_fa: id, name_en: null, config: {}, position: 0, active: true, ...over,
+  id, table_id: 't', type, name_fa: id, name_en: id, config: {}, position: 0, active: true, ...over,
 });
 const eur: ErpCurrency = {
   id: 'eur', iso_code: 'EUR', name_fa: 'یورو', name_en: 'Euro', symbol: '€', decimals: 2, general_rate: null,
@@ -110,7 +110,7 @@ describe('link values', () => {
 
 describe('deleteWarningLines', () => {
   const group = (field_id: string, total: number, n: number): RowLinkGroup => ({
-    field_id, field_name_fa: field_id, field_name_en: null, table_id: 't', table_name_fa: 't', table_name_en: null,
+    field_id, field_name_fa: field_id, field_name_en: field_id, table_id: 't', table_name_fa: 't', table_name_en: 't',
     primary: f('n', 'text'), total, rows: Array.from({ length: n }, (_, i) => ({ id: `${field_id}${i}`, p: `${field_id}${i}` })), via: [],
   });
   it('stops at 20 names, cut 10, more per group', () => {

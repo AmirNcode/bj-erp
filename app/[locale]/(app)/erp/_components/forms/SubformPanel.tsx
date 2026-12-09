@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import type { NewRowDraft } from '@/lib/erp/subforms';
 import type { CellValue, ErpForm, ErpReason, Person } from '@/lib/erp/types';
 import { FormFields } from './FormFields';
@@ -20,8 +20,8 @@ export function SubformPanel({ sub, draft, canAssign, people, onPeople, errors, 
   const locale = useLocale() === 'en' ? 'en' : 'fa';
   const flat = useMemo<ErpForm>(() => ({ ...sub, subforms: undefined }), [sub]);
   return (
-    <div className="grid w-full gap-4 rounded-md border border-border p-3" role="group" aria-label={fieldName(sub, locale)}>
-      <h3 className="text-sm font-semibold">{fieldName(sub, locale)}</h3>
+    <div className="grid w-full gap-4 rounded-md border border-border p-3" role="group" aria-label={erpLabel(sub, locale)}>
+      <h3 className="text-sm font-semibold">{erpLabel(sub, locale)}</h3>
       <FormFields
         form={flat} values={draft.values} onChange={onChange} errors={errors}
         canAssign={canAssign} people={people} onPeople={onPeople}

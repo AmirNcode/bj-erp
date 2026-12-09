@@ -6,11 +6,15 @@ import { toast } from 'sonner';
 import { erpRow, saveRow } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { mergeAfterSave } from '@/lib/erp/rowMerge';
-import type { CellValue, ConflictItem, ErpField, ErpReason, ErpRow, LinkDelta } from '@/lib/erp/types';
+import type { CellValue, ConflictItem, ErpField, ErpReason, ErpRow, LinkDelta, Person } from '@/lib/erp/types';
 
 export const cellKey = (rowId: string, fieldId: string): string => `${rowId}:${fieldId}`;
 
-type Opts = { schemaVersion: number; fields?: ErpField[]; onRow: (row: ErpRow) => void; onSchemaChanged: () => void };
+type Opts = {
+  schemaVersion: number; fields?: ErpField[]; onRow: (row: ErpRow) => void; onSchemaChanged: () => void;
+  /** The people map and its adder: a saved row whose editor is not in the map gets that person added (Last modified by). */
+  people?: Record<string, Person>; addPeople?: (p: Record<string, Person>) => void;
+};
 export type SaveOutcome = 'ok' | 'error' | 'conflict';
 export type SaveValue = CellValue | LinkDelta | null;
 export type SaveError = ErpReason | 'busy' | 'unknown';
@@ -32,7 +36,7 @@ const withCell = (row: ErpRow, fieldId: string, value: CellValue | null | undefi
  * Optimistic single-cell saves with per-cell pending / error / conflict state (spec §8, D14).
  * Keys of `pending`, `errors` and `conflicts` are `${rowId}:${fieldId}`. The row panel reuses this hook.
  */
-export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged }: Opts) {
+export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged, people, addPeople }: Opts) {
   const t = useTranslations('erp');
   const locale = useLocale();
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
@@ -41,8 +45,8 @@ export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged }: Op
   const [conflicts, setConflicts] = useState<Readonly<Record<string, ConflictItem>>>({});
   const pendingRef = useRef<Set<string>>(new Set());
   const latest = useRef<Map<string, ErpRow>>(new Map()); // newest row this hook has emitted, by id
-  const opts = useRef({ schemaVersion, fields, onRow, onSchemaChanged });
-  useEffect(() => { opts.current = { schemaVersion, fields, onRow, onSchemaChanged }; });
+  const opts = useRef({ schemaVersion, fields, onRow, onSchemaChanged, people, addPeople });
+  useEffect(() => { opts.current = { schemaVersion, fields, onRow, onSchemaChanged, people, addPeople }; });
 
   const emit = useCallback((row: ErpRow) => {
     latest.current.set(row.id, row);
@@ -95,6 +99,11 @@ export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged }: Op
     mark(key, false);
     if (r.ok) {
       emit(mergeAfterSave(latest.current.get(row.id) ?? optimistic, r.data, pendingFields(row.id, fieldId)));
+      const by = r.data.updated_by;
+      if (by && opts.current.addPeople && !opts.current.people?.[by]) {
+        // The editor is not in the people map yet: Last modified by would show a dash.
+        void erpRow(row.id).then((d) => { if (d.ok) opts.current.addPeople?.(d.data.people); });
+      }
       return 'ok';
     }
     if (r.code === 'conflict' && r.reason === 'schema') {

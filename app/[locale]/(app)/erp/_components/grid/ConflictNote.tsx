@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import { displayCell, fieldName } from '@/lib/erp/format';
+import { displayCell, erpLabel } from '@/lib/erp/format';
 import { formatPersianConsentTimestamp } from '@/lib/i18n/format';
 import type { ConflictItem, ErpField } from '@/lib/erp/types';
 import type { TableCtx } from './types';
@@ -21,7 +21,7 @@ export function ConflictNote({ item, field, ctx, onKeepTheirs, onUseMine }: {
       value: displayCell(field, item.value ?? undefined, { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies }) || '—',
     });
   return (
-    <div role="alert" className="mt-1 grid gap-1 whitespace-normal text-xs" aria-label={fieldName(field, ctx.locale)}>
+    <div role="alert" className="mt-1 grid gap-1 whitespace-normal text-xs" aria-label={erpLabel(field, ctx.locale)}>
       <p className="text-destructive">{message}</p>
       <div className="flex flex-wrap gap-1.5">
         <Button type="button" variant="outline" size="sm" onClick={onKeepTheirs}>{t('keepTheirs')}</Button>

@@ -3,7 +3,7 @@ import { erpErrorText, erpNameKey, typeTargets, validateFieldForm } from '@/lib/
 import type { ErpField, FieldInput, ListOption } from '@/lib/erp/types';
 
 const field = (o: Partial<ErpField> & { id: string }): ErpField => ({
-  table_id: 't', type: 'text', name_fa: o.id, name_en: null, config: {}, position: 1, active: true, ...o,
+  table_id: 't', type: 'text', name_fa: o.id, name_en: o.id, config: {}, position: 1, active: true, ...o,
 });
 const fields: ErpField[] = [
   field({ id: 'a', name_fa: 'نام', name_en: 'Name' }),
@@ -22,7 +22,10 @@ describe('erpNameKey', () => {
 
 describe('validateFieldForm', () => {
   it('accepts a complete form', () => expect(validateFieldForm(base, fields)).toEqual({}));
-  it('requires a Farsi name', () => expect(validateFieldForm({ ...base, name_fa: ' ' }, fields).name_fa).toBe('name_required'));
+  it('requires an English name', () => expect(validateFieldForm({ ...base, name_en: ' ' }, fields).name_en).toBe('name_required'));
+  it('does not require a Farsi name', () => expect(validateFieldForm({ ...base, name_fa: ' ', name_en: 'Fresh' }, fields)).toEqual({}));
+  it('a missing Farsi name never clashes with another missing Farsi name', () =>
+    expect(validateFieldForm({ ...base, name_fa: null, name_en: 'Fresh' }, [...fields, { ...fields[0], id: 'nofa', name_fa: null, name_en: 'Other' }])).toEqual({}));
   it('limits names to 80 characters', () => {
     expect(validateFieldForm({ ...base, name_fa: 'x'.repeat(81) }, fields).name_fa).toBe('too_long');
     expect(validateFieldForm({ ...base, name_en: 'x'.repeat(81) }, fields).name_en).toBe('too_long');

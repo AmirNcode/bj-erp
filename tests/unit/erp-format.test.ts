@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  displayCell, fieldName, formatJalali, formatMoney, formatNumber, formatRial, optionDotClass,
+  displayCell, erpLabel, fieldName, formatJalali, formatMoney, formatNumber, formatRial, optionDotClass,
 } from '@/lib/erp/format';
 import type { ErpCurrency, ErpField, Person } from '@/lib/erp/types';
 
@@ -9,7 +9,7 @@ const usd: ErpCurrency = {
   rate_updated_at: null, rate_updated_by_name: null, active: true, position: 0, used: true,
 };
 const field = (over: Partial<ErpField>): ErpField => ({
-  id: 'f', table_id: 't', type: 'text', name_fa: 'نام', name_en: null, config: {}, position: 0, active: true, ...over,
+  id: 'f', table_id: 't', type: 'text', name_fa: 'نام', name_en: 'Name', config: {}, position: 0, active: true, ...over,
 });
 const people: Record<string, Person> = { p1: { id: 'p1', full_name: 'Ali Rezaei', active: true } };
 const ctx = (extra = {}) => ({ locale: 'en' as const, people, currencies: [usd], ...extra });
@@ -103,4 +103,14 @@ describe('displayCell person array', () => {
     expect(displayCell(field({ type: 'person' }), v, { locale: 'en', people: two, currencies: [] })).toBe('Ali Rezaei, Sara');
     expect(displayCell(field({ type: 'person' }), v, { locale: 'fa', people: two, currencies: [] })).toBe('Ali Rezaei، Sara');
   });
+});
+
+describe('erpLabel', () => {
+  it('shows the English name in en', () => expect(erpLabel({ name_fa: 'نام', name_en: 'Name' }, 'en')).toBe('Name'));
+  it('shows the Farsi name in fa', () => expect(erpLabel({ name_fa: 'نام', name_en: 'Name' }, 'fa')).toBe('نام'));
+  it('falls back to English in fa without a Farsi name', () => {
+    expect(erpLabel({ name_fa: null, name_en: 'Name' }, 'fa')).toBe('Name');
+    expect(erpLabel({ name_fa: '', name_en: 'Name' }, 'fa')).toBe('Name');
+  });
+  it('en never reads the Farsi name', () => expect(erpLabel({ name_fa: null, name_en: 'Name' }, 'en')).toBe('Name'));
 });

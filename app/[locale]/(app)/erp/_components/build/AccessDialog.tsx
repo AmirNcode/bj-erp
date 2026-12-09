@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { erpAccess, setAccess } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import type { Access, AccessRow } from '@/lib/erp/types';
 import { ModalContent } from '../ErpModal';
 import type { TableCtx } from '../grid/types';
@@ -54,7 +54,7 @@ function Form({ ctx, onClose }: { ctx: TableCtx; onClose: () => void }) {
     setAlert(erpErrorText(t, r));
   }
 
-  const name = fieldName(ctx.table, ctx.locale);
+  const name = erpLabel(ctx.table, ctx.locale);
   const opts: { v: Level; k: string }[] = [{ v: 'none', k: 'levelNone' }, { v: 'view', k: 'levelView' }, { v: 'form', k: 'levelForm' }, { v: 'edit', k: 'levelEdit' }];
 
   return (

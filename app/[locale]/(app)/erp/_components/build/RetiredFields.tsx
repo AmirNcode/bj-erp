@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { retireField } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import { ModalContent } from '../ErpModal';
 import type { TableCtx } from '../grid/types';
 
@@ -35,7 +35,7 @@ export function RetiredFields({ open, onOpenChange, ctx }: Props) {
       const off = (f.config.reads ?? []).map((rid) => fields.find((x) => x.id === rid)).filter((x) => x && !x.active);
       if (off.length > 0) {
         return t('formulas.err_restore_retired', {
-          names: off.map((x) => fieldName(x!, ctx.locale)).join(ctx.locale === 'fa' ? '، ' : ', '),
+          names: off.map((x) => erpLabel(x!, ctx.locale)).join(ctx.locale === 'fa' ? '، ' : ', '),
         });
       }
     }
@@ -54,7 +54,7 @@ export function RetiredFields({ open, onOpenChange, ctx }: Props) {
         ) : (
           <ul className="divide-y divide-border border-y border-border">
             {retired.map((f) => {
-              const name = fieldName(f, ctx.locale);
+              const name = erpLabel(f, ctx.locale);
               return (
                 <li key={f.id} className="grid gap-1 py-2">
                   <div className="flex items-center justify-between gap-3">

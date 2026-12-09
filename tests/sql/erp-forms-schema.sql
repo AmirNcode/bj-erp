@@ -66,7 +66,7 @@ $$;
 create function pg_temp.mkx(p_key text,p_table text,p_type text,p_name text,p_cfg jsonb) returns void language plpgsql as $$
 begin
   insert into sl_fx values(p_key,(pg_temp.as_json('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'config',p_cfg)::text))->>'id')::uuid);
+    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'name_en',p_name,'config',p_cfg)::text))->>'id')::uuid);
 end; $$;
 create function pg_temp.tbl(p_key text,p_module text,p_fa text,p_en text) returns void language plpgsql as $$
 begin
@@ -203,59 +203,59 @@ select pg_temp.expect('save_form_create version',pg_temp.fv('fm1'),'1');
 select pg_temp.expect('save_form_create log',(select op||'/'||coalesce(form_id::text,'null')||'/'||row_version from public.erp_changes
   where entity='form' and entity_id=pg_temp.fx('fm1')),'create/null/1');
 select pg_temp.expect('save_form_create position',(select position::text from public.erp_forms where id=pg_temp.fx('fm1')),'0');
-select pg_temp.mkform('fm2','T1',jsonb_build_object('kind','update','name_fa','فرم دو','items',jsonb_build_array(pg_temp.fi('f_amount',true))));
+select pg_temp.mkform('fm2','T1',jsonb_build_object('kind','update','name_fa','فرم دو','name_en','فرم دو','items',jsonb_build_array(pg_temp.fi('f_amount',true))));
 select pg_temp.expect('save_form_create position 2',(select position::text from public.erp_forms where id=pg_temp.fx('fm2')),'1');
 select pg_temp.expect('save_form_items normalised',(select items from public.erp_forms where id=pg_temp.fx('fm1'))->2,
   '{"t":"heading","id":"h1","text_fa":"Section"}'::jsonb);
 select pg_temp.expect('save_form_items required kept',(select items from public.erp_forms where id=pg_temp.fx('fm1'))->0->>'required','true');
 
 -- save_form_items
-select pg_temp.expect('items unknown field',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X1','items',
+select pg_temp.expect('items unknown field',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X1','name_en','X1','items',
   jsonb_build_array(jsonb_build_object('t','field','field_id',gen_random_uuid()))))),'bad_item');
-select pg_temp.expect('items other table',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X2','items',
+select pg_temp.expect('items other table',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X2','name_en','X2','items',
   jsonb_build_array(pg_temp.fi('f_city',false))))),'bad_item');
-select pg_temp.expect('items other table field_id',pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X2','items',
+select pg_temp.expect('items other table field_id',pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X2','name_en','X2','items',
   jsonb_build_array(pg_temp.fi('f_city',false))))->>'field_id',pg_temp.fx('f_city')::text);
-select pg_temp.expect('items duplicate',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X3','items',
+select pg_temp.expect('items duplicate',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X3','name_en','X3','items',
   jsonb_build_array(pg_temp.fi('f_amount',false),pg_temp.fi('f_amount',false))))),'bad_item');
-select pg_temp.expect('items 201',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X4','items',
+select pg_temp.expect('items 201',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X4','name_en','X4','items',
   (select jsonb_agg(jsonb_build_object('t','heading','id','h'||g,'text_fa','H')) from generate_series(1,201) g)))),'bad_item');
-select pg_temp.expect('items 200 ok',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X4b','items',
+select pg_temp.expect('items 200 ok',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X4b','name_en','X4b','items',
   (select jsonb_agg(jsonb_build_object('t','heading','id','h'||g,'text_fa','H')) from generate_series(1,200) g)))),'ok');
-select pg_temp.expect('items required lookup',pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X5','items',
+select pg_temp.expect('items required lookup',pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X5','name_en','X5','items',
   jsonb_build_array(pg_temp.fi('f_lk',true))))->>'field_id',pg_temp.fx('f_lk')::text);
-select pg_temp.expect('items required auto_number',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X6','items',
+select pg_temp.expect('items required auto_number',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X6','name_en','X6','items',
   jsonb_build_array(pg_temp.fi('f_no',true))))),'bad_item');
-select pg_temp.expect('items required assign',pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X7','items',
+select pg_temp.expect('items required assign',pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X7','name_en','X7','items',
   jsonb_build_array(pg_temp.fi('f_owner',true))))->>'field_id',pg_temp.fx('f_owner')::text);
-select pg_temp.expect('items optional assign ok',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X7b','items',
+select pg_temp.expect('items optional assign ok',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X7b','name_en','X7b','items',
   jsonb_build_array(pg_temp.fi('f_owner',false))))),'ok');
-select pg_temp.expect('items long label',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X8','items',
+select pg_temp.expect('items long label',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X8','name_en','X8','items',
   jsonb_build_array(jsonb_build_object('t','field','field_id',pg_temp.fx('f_amount'),'label_fa',repeat('a',81)))))),'bad_item');
-select pg_temp.expect('items dup heading',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X9','items',
+select pg_temp.expect('items dup heading',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X9','name_en','X9','items',
   jsonb_build_array(jsonb_build_object('t','heading','id','h','text_fa','A'),jsonb_build_object('t','heading','id','h','text_fa','B'))))),'bad_item');
-select pg_temp.expect('items bad heading id',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X10','items',
+select pg_temp.expect('items bad heading id',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X10','name_en','X10','items',
   jsonb_build_array(jsonb_build_object('t','heading','id','a b','text_fa','A'))))),'bad_item');
-select pg_temp.expect('items bad type',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X11','items',
+select pg_temp.expect('items bad type',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','X11','name_en','X11','items',
   jsonb_build_array(jsonb_build_object('t','other'))))),'bad_item');
 select pg_temp.expect('items labels trimmed, empty dropped',(select (pg_temp.as_json('admin',format('select public.app_erp_save_form(%L::jsonb)',
-  jsonb_build_object('table_id',pg_temp.fx('T1'),'kind','create','name_fa','X12','items',jsonb_build_array(
+  jsonb_build_object('table_id',pg_temp.fx('T1'),'kind','create','name_fa','X12','name_en','X12','items',jsonb_build_array(
     jsonb_build_object('t','field','field_id',pg_temp.fx('f_amount'),'label_fa','  L  ','label_en','  ','help_fa','H')))::text))->'items')->0)::text,
   jsonb_build_object('t','field','field_id',pg_temp.fx('f_amount'),'label_fa','L','help_fa','H','required',false)::text);
 select pg_temp.expect('items created nothing on refusal',(select count(*)::text from public.erp_forms where name_fa in ('X1','X2','X3','X4','X5','X6','X7','X8')),'0');
 
 -- save_form_names
-select pg_temp.expect('names required',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','  '))),'name_required');
-select pg_temp.expect('names too long fa',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa',repeat('a',81)))),'too_long');
+select pg_temp.expect('names required',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','  ','name_en','  '))),'name_required');
+select pg_temp.expect('names too long fa',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa',repeat('a',81),'name_en',repeat('a',81)))),'too_long');
 select pg_temp.expect('names too long en',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','N1','name_en',repeat('a',81)))),'too_long');
-select pg_temp.expect('names intro too long',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','N2','intro_fa',repeat('a',2001)))),'too_long');
-select pg_temp.expect('names bad kind',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','x','name_fa','N3'))),'bad_value');
-select pg_temp.expect('names taken same fa',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','فرم یک'))),'name_taken');
-select pg_temp.expect('names taken fa vs en',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','form ONE'))),'name_taken');
+select pg_temp.expect('names intro too long',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','N2','name_en','N2','intro_fa',repeat('a',2001)))),'too_long');
+select pg_temp.expect('names bad kind',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','x','name_fa','N3','name_en','N3'))),'bad_value');
+select pg_temp.expect('names taken same fa',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','فرم یک','name_en','فرم یک'))),'name_taken');
+select pg_temp.expect('names taken fa vs en',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','form ONE','name_en','form ONE'))),'name_taken');
 select pg_temp.expect('names taken en vs fa',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','N4','name_en','فرم دو'))),'name_taken');
-select pg_temp.expect('names other table ok',pg_temp.rs(pg_temp.sfm('admin','T2',jsonb_build_object('kind','create','name_fa','فرم یک'))),'ok');
+select pg_temp.expect('names other table ok',pg_temp.rs(pg_temp.sfm('admin','T2',jsonb_build_object('kind','create','name_fa','فرم یک','name_en','فرم یک'))),'ok');
 select pg_temp.expect('names after retire',(pg_temp.det('admin',format('select public.app_erp_retire_form(%L,false)',pg_temp.fx('fm2')))->>'ok'),'true');
-select pg_temp.expect('names same after retire ok',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','فرم دو'))),'ok');
+select pg_temp.expect('names same after retire ok',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','فرم دو','name_en','فرم دو'))),'ok');
 
 -- save_form_update_version
 select pg_temp.expect('update before',pg_temp.fv('fm1'),'1');
@@ -280,23 +280,23 @@ select pg_temp.expect('noop no log',pg_temp.nform('fm1'),'3');
 select pg_temp.expect('replay',(
   select (a = b)::text from (select
     pg_temp.as_scalar('admin',format('select public.app_erp_save_form(%L::jsonb)::text',
-      jsonb_build_object('table_id',pg_temp.fx('T2'),'kind','create','name_fa','Replay','client_op','11111111-1111-4111-8111-111111111111')::text)) a,
+      jsonb_build_object('table_id',pg_temp.fx('T2'),'kind','create','name_fa','Replay','name_en','Replay','client_op','11111111-1111-4111-8111-111111111111')::text)) a,
     pg_temp.as_scalar('admin',format('select public.app_erp_save_form(%L::jsonb)::text',
-      jsonb_build_object('table_id',pg_temp.fx('T2'),'kind','create','name_fa','Replay','client_op','11111111-1111-4111-8111-111111111111')::text)) b) x),'true');
+      jsonb_build_object('table_id',pg_temp.fx('T2'),'kind','create','name_fa','Replay','name_en','Replay','client_op','11111111-1111-4111-8111-111111111111')::text)) b) x),'true');
 select pg_temp.expect('replay one form',(select count(*)::text from public.erp_forms where name_fa='Replay'),'1');
 select pg_temp.expect('replay one log',(select count(*)::text from public.erp_changes where client_op='11111111-1111-4111-8111-111111111111'),'1');
 
 -- too_many_forms (T2 holds 2 forms now: فرم یک + Replay)
 select pg_temp.as_scalar('admin',format('select public.app_erp_save_form(%L::jsonb)::text',
-  jsonb_build_object('table_id',pg_temp.fx('T2'),'kind','create','name_fa','Bulk '||g)::text)) from generate_series(1,48) g;
+  jsonb_build_object('table_id',pg_temp.fx('T2'),'kind','create','name_fa','Bulk '||g,'name_en','Bulk '||g)::text)) from generate_series(1,48) g;
 select pg_temp.expect('too_many_forms count',(select count(*)::text from public.erp_forms where table_id=pg_temp.fx('T2')),'50');
-select pg_temp.expect('too_many_forms',pg_temp.rs(pg_temp.sfm('admin','T2',jsonb_build_object('kind','create','name_fa','One more'))),'too_many_forms');
+select pg_temp.expect('too_many_forms',pg_temp.rs(pg_temp.sfm('admin','T2',jsonb_build_object('kind','create','name_fa','One more','name_en','One more'))),'too_many_forms');
 
 -- save_form_non_admin
-select pg_temp.expect('non-admin edit',pg_temp.rs(pg_temp.sfm('u_edit','T1',jsonb_build_object('kind','create','name_fa','NA'))),'42501 erp: forbidden');
-select pg_temp.expect('non-admin form',pg_temp.rs(pg_temp.sfm('u_form','T1',jsonb_build_object('kind','create','name_fa','NA'))),'42501 erp: forbidden');
+select pg_temp.expect('non-admin edit',pg_temp.rs(pg_temp.sfm('u_edit','T1',jsonb_build_object('kind','create','name_fa','NA','name_en','NA'))),'42501 erp: forbidden');
+select pg_temp.expect('non-admin form',pg_temp.rs(pg_temp.sfm('u_form','T1',jsonb_build_object('kind','create','name_fa','NA','name_en','NA'))),'42501 erp: forbidden');
 select pg_temp.expect('non-admin retire',pg_temp.rs(pg_temp.det('u_edit',format('select public.app_erp_retire_form(%L,false)',pg_temp.fx('fm1')))),'42501 erp: forbidden');
-select pg_temp.expect('save unknown table',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('table_id',gen_random_uuid(),'kind','create','name_fa','NF'))),'P0002 erp: not found');
+select pg_temp.expect('save unknown table',pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('table_id',gen_random_uuid(),'kind','create','name_fa','NF','name_en','NF'))),'P0002 erp: not found');
 
 -- retire_restore_form
 select pg_temp.expect('retire ok',(pg_temp.det('admin',format('select public.app_erp_retire_form(%L,false)',pg_temp.fx('fm1')))->>'ok'),'true');
@@ -304,7 +304,7 @@ select pg_temp.expect('retire inactive',(select active::text||'/'||version from 
 select pg_temp.expect('retire log',(select count(*)::text from public.erp_changes where entity='form' and entity_id=pg_temp.fx('fm1') and op='retire'),'1');
 select pg_temp.det('admin',format('select public.app_erp_retire_form(%L,false)',pg_temp.fx('fm1')));
 select pg_temp.expect('retire again no-op',pg_temp.fv('fm1'),'3');
-select pg_temp.mkform('fm3','T1',jsonb_build_object('kind','create','name_fa','فرم یک (ویرایش)'));
+select pg_temp.mkform('fm3','T1',jsonb_build_object('kind','create','name_fa','فرم یک (ویرایش)','name_en','فرم یک (ویرایش)'));
 select pg_temp.expect('restore name clash',pg_temp.rs(pg_temp.det('admin',format('select public.app_erp_retire_form(%L,true)',pg_temp.fx('fm1')))),'name_taken');
 select pg_temp.det('admin',format('select public.app_erp_retire_form(%L,false)',pg_temp.fx('fm3')));
 select pg_temp.expect('restore ok',(pg_temp.det('admin',format('select public.app_erp_retire_form(%L,true)',pg_temp.fx('fm1')))->>'ok'),'true');
@@ -348,7 +348,7 @@ select pg_temp.expect('read retired u_form',pg_temp.rf('u_form','fm2')->>'error'
 select pg_temp.expect('read retired admin',pg_temp.rf('admin','fm2')->>'active','false');
 select pg_temp.expect('read u_view',pg_temp.rs(pg_temp.rf('u_view','fm1')),'42501 erp: forbidden');
 select pg_temp.expect('read unknown',pg_temp.rs(pg_temp.det('u_form',format('select public.app_erp_form(%L)',gen_random_uuid()))),'P0002 erp: not found');
-select pg_temp.mkform('fm_lk','T1',jsonb_build_object('kind','create','name_fa','With lookup','items',
+select pg_temp.mkform('fm_lk','T1',jsonb_build_object('kind','create','name_fa','With lookup','name_en','With lookup','items',
   jsonb_build_array(pg_temp.fi('f_cust',false),pg_temp.fi('f_lk',false))));
 select pg_temp.expect('read linked keys',(select string_agg(k,',') from jsonb_object_keys(pg_temp.rf('u_form','fm_lk')->'linked') k),pg_temp.fx('T2')::text);
 select pg_temp.expect('read linked none without link item',(select count(*)::text from jsonb_object_keys(pg_temp.rf('u_form','fm1')->'linked') k),'0');
@@ -372,6 +372,6 @@ select pg_temp.expect('no direct form fn private',has_function_privilege('authen
 
 -- view as (read-only transaction) last
 set local transaction_read_only = on;
-select pg_temp.expect('view_as save_form refused',left(pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','RO'))),5),'25006');
+select pg_temp.expect('view_as save_form refused',left(pg_temp.rs(pg_temp.sfm('admin','T1',jsonb_build_object('kind','create','name_fa','RO','name_en','RO'))),5),'25006');
 select pg_temp.expect('view_as read ok',pg_temp.rf('u_form','fm1')->>'version','4');
 rollback;

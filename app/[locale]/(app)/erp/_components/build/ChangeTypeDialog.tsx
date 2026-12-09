@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { changeType } from '@/lib/actions/erp';
 import { erpErrorText, typeTargets } from '@/lib/erp/fieldForm';
-import { displayCell, fieldName } from '@/lib/erp/format';
+import { displayCell, erpLabel } from '@/lib/erp/format';
 import { nativeSelectClass } from '@/lib/native-select';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import type { ErpField, FieldConfig, FieldType, TypeChangePreview } from '@/lib/erp/types';
@@ -29,7 +29,7 @@ export function ChangeTypeDialog({ open, onOpenChange, ...rest }: Props) {
 function Form({ ctx, field, onClose, onOpenRow }: Omit<Props, 'open' | 'onOpenChange'> & { onClose: () => void }) {
   const t = useTranslations('erp');
   const id = useId();
-  const name = fieldName(field, ctx.locale);
+  const name = erpLabel(field, ctx.locale);
   const targets = typeTargets(field, field.id === ctx.table.primary_field_id);
   const [target, setTarget] = useState<FieldType>(targets[0]);
   const [decimals, setDecimals] = useState(field.config.decimals ?? (targets[0] === 'money' ? 2 : 0));

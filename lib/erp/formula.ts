@@ -4,7 +4,7 @@
 // Spec: docs/specs/2026-12-08-erp-formulas-design.md · plan: docs/plans/2026-12-08-erp-formulas.md (Task 3).
 
 import { erpNameKey } from '@/lib/erp/fieldForm';
-import { erpDay } from '@/lib/erp/format';
+import { erpDay, erpLabel } from '@/lib/erp/format';
 import type {
   ErpCurrency, ErpField, ErpRow, FieldType, FormulaFn, FormulaKind, FormulaNode,
 } from '@/lib/erp/types';
@@ -126,7 +126,7 @@ export function parseFormula(
 
   const resolve = (name: string): string => {
     const key = erpNameKey(name);
-    const hits = active.filter((f) => erpNameKey(f.name_fa) === key || (f.name_en && erpNameKey(f.name_en) === key));
+    const hits = active.filter((f) => (f.name_fa && erpNameKey(f.name_fa) === key) || erpNameKey(f.name_en) === key);
     if (hits.length === 0) throw new ParseStop(fail('unknown_field', [name]));
     if (hits.length > 1) throw new ParseStop(fail('ambiguous_field', [name]));
     return hits[0].id;
@@ -258,7 +258,7 @@ export function checkFormula(
   if (box.depth > MAX_DEPTH) return fail('too_long', ['depth']);
 
   const byId = new Map(fields.map((f) => [f.id, f]));
-  const nameOf = (id: string) => byId.get(id)?.name_fa ?? id;
+  const nameOf = (id: string) => (byId.get(id)?.name_fa || byId.get(id)?.name_en) ?? id;
   const reads: string[] = [];
   const bad = (code: string, args: string[]) => new CheckStop(fail(code, args));
 
@@ -266,7 +266,7 @@ export function checkFormula(
     if ('n' in node) return { k: 'number', c: null };
     if ('f' in node) {
       const f = byId.get(node.f);
-      if (!f || !f.active) throw bad('unknown_field', [f ? f.name_fa : node.f]);
+      if (!f || !f.active) throw bad('unknown_field', [f ? f.name_fa || f.name_en : node.f]);
       if (!reads.includes(f.id)) reads.push(f.id);
       if (f.type === 'number' || f.type === 'auto_number' || f.type === 'percent' || f.type === 'duration' || f.type === 'rating') {
         return { k: 'number', c: null };
@@ -278,7 +278,7 @@ export function checkFormula(
         const k = f.config.kind ?? 'number';
         return { k, c: k === 'money' ? f.config.currency_field_id ?? null : null };
       }
-      throw bad('bad_kind', ['field', f.name_fa, f.type]);
+      throw bad('bad_kind', ['field', f.name_fa || f.name_en, f.type]);
     }
     if ('neg' in node) {
       const x = walk(node.neg);
@@ -346,7 +346,7 @@ export function checkFormula(
   }
 
   if (self) {
-    const cyc = findCycle(self, selfName || byId.get(self)?.name_fa || '', reads, fields);
+    const cyc = findCycle(self, selfName || byId.get(self)?.name_fa || byId.get(self)?.name_en || '', reads, fields);
     if (cyc) return fail('cycle', cyc);
     const chain = chainLength(self, reads, fields);
     if (chain > MAX_CHAIN) return fail('too_long', ['chain']);
@@ -356,7 +356,7 @@ export function checkFormula(
   if (self) {
     for (const dep of dependents(self, fields)) {
       if (dep.config.ast && expandedSize(dep.config.ast, fields, { id: self, ast }) > MAX_EXPANDED) {
-        return fail('too_long', ['expanded', dep.name_fa]);
+        return fail('too_long', ['expanded', dep.name_fa || dep.name_en]);
       }
     }
   }
@@ -430,7 +430,7 @@ function findCycle(self: string, selfName: string, reads: string[], fields: ErpF
       const f = byId.get(id);
       if (!f || seen.has(id)) continue;
       seen.add(id);
-      const hit = dfs(f.config.reads ?? [], [...path, f.name_fa]);
+      const hit = dfs(f.config.reads ?? [], [...path, f.name_fa || f.name_en]);
       if (hit) return hit;
     }
     return null;
@@ -482,7 +482,7 @@ export function formulaText(ast: FormulaNode, fields: ErpField[], locale: 'fa' |
     if ('f' in node) {
       const f = byId.get(node.f);
       if (!f) return '{?}';
-      return `{${esc(locale === 'en' && f.name_en ? f.name_en : f.name_fa)}}`;
+      return `{${esc(erpLabel(f, locale))}}`;
     }
     if ('neg' in node) {
       const inner = go(node.neg);

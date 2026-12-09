@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { moveField, retireField, retireTable, saveTable, setPrimary } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import type { ErpError, ErpField, ErpResult } from '@/lib/erp/types';
 import { ModalContent } from '../ErpModal';
 import { NameDialog, type NameValue } from '../NameDialog';
@@ -115,7 +115,7 @@ export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): 
       <ConfirmDialog
         open={dlg?.kind === 'retire-field'}
         onClose={close}
-        title={dlg?.kind === 'retire-field' ? t('build.retireFieldTitle', { name: fieldName(dlg.f, ctx.locale) }) : ''}
+        title={dlg?.kind === 'retire-field' ? t('build.retireFieldTitle', { name: erpLabel(dlg.f, ctx.locale) }) : ''}
         body={t('build.retireFieldBody')}
         confirmLabel={t('build.retireField')}
         blocker={dlg?.kind === 'retire-field' ? retireBlocker(ctx, dlg.f, t) : null}
@@ -129,7 +129,7 @@ export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): 
       <ConfirmDialog
         open={dlg?.kind === 'retire-table'}
         onClose={close}
-        title={t('build.retireTableTitle', { name: fieldName(table, ctx.locale) })}
+        title={t('build.retireTableTitle', { name: erpLabel(table, ctx.locale) })}
         body={t('build.retireTableBody')}
         confirmLabel={t('build.retireTable')}
         blocker={null}
@@ -152,7 +152,7 @@ function retireBlocker(ctx: TableCtx, f: ErpField, t: T): string | null {
   if (f.id === ctx.table.primary_field_id) return t('errors.primary_retire');
   const users = ctx.table.fields.filter((x) => x.active && x.type === 'money' && x.config.currency_field_id === f.id);
   if (f.type === 'currency' && users.length > 0) {
-    return t('errors.currency_in_use', { names: users.map((u) => fieldName(u, ctx.locale)).join('، ') });
+    return t('errors.currency_in_use', { names: users.map((u) => erpLabel(u, ctx.locale)).join('، ') });
   }
   return null;
 }

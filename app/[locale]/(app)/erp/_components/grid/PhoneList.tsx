@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { cellOf, displayCell } from '@/lib/erp/format';
 import { formulaDisplay, isComputed, linkRefLabel, lookupDisplay, rollupDisplay, type LinkCtx } from '@/lib/erp/links';
 import type { ErpCurrency, ErpField, ErpRow, LinkValue, LinkedTable, LookupItem, Person } from '@/lib/erp/types';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import { resolveComputed } from './CellView';
 
 /** Plain text of a link / lookup / rollup value (phone list line). */
@@ -41,7 +41,7 @@ export function PhoneList({ rows, fields, primaryId, locale, people, currencies,
           if (lines.length === 2) break;
           const v = cellOf(f, row);
           const text = isComputed(f.type) ? computedText(row, f, fields, linked, { ...ctx, unknownCurrency: tl('unknownCurrency') }) : displayCell(f, v, ctx);
-          if (text) lines.push(`${fieldName(f, locale)}: ${text}`);
+          if (text) lines.push(`${erpLabel(f, locale)}: ${text}`);
         }
         const body = (
           <>

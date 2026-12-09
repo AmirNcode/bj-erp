@@ -175,7 +175,7 @@ insert into sl_fx select 'M',(pg_temp.as_json('admin',$q$select public.app_erp_s
 create function pg_temp.mkt(p_key text) returns void language plpgsql as $$
 begin
   insert into sl_fx values(p_key,(pg_temp.as_json('admin',format(
-    'select public.app_erp_save_table(%L::jsonb)',format('{"module_id":"%s","name_fa":"%s"}',pg_temp.fx('M'),p_key)))->>'id')::uuid);
+    'select public.app_erp_save_table(%L::jsonb)',format('{"module_id":"%s","name_fa":"%s","name_en":"%s"}',pg_temp.fx('M'),p_key,p_key)))->>'id')::uuid);
   insert into sl_fx values('p_'||p_key,pg_temp.fidn(p_key,'نام'));
 end; $$;
 -- row with a fixed id (so first-seen order = id order) by the admin
@@ -215,7 +215,7 @@ insert into sl_fx values('cur_f','00000000-0000-0000-0000-0000000c0001');
 
 -- ================================================================ dry_run_counts / real_refused / versions_bumped / logged
 select pg_temp.mkt('T_a');
-select pg_temp.mkf('f_a','T_a','{"table_id":"%T","type":"text","name_fa":"f_a"}');
+select pg_temp.mkf('f_a','T_a','{"table_id":"%T","type":"text","name_fa":"f_a","name_en":"f_a"}');
 select pg_temp.mkid('ra1',1,'T_a','{"{f_a}":"12"}');
 select pg_temp.mkid('ra2',2,'T_a','{"{f_a}":"۱۲٬۵۰۰"}');
 select pg_temp.mkid('ra3',3,'T_a','{"{f_a}":"abc"}');
@@ -269,15 +269,15 @@ select pg_temp.expect('versions_bumped: a save with current versions works',
 
 -- ================================================================ to_text_each_type
 select pg_temp.mkt('T_b');
-select pg_temp.mkf('f_b_long','T_b','{"table_id":"%T","type":"long_text","name_fa":"f_b_long"}');
-select pg_temp.mkf('f_b_num','T_b','{"table_id":"%T","type":"number","name_fa":"f_b_num","config":{"decimals":2}}');
-select pg_temp.mkf('f_b_cur','T_b','{"table_id":"%T","type":"currency","name_fa":"f_b_cur"}');
-select pg_temp.mkf('f_b_money','T_b','{"table_id":"%T","type":"money","name_fa":"f_b_money","config":{"currency_field_id":"{f_b_cur}"}}');
-select pg_temp.mkf('f_b_date','T_b','{"table_id":"%T","type":"date","name_fa":"f_b_date"}');
-select pg_temp.mkf('f_b_single','T_b','{"table_id":"%T","type":"single_select","name_fa":"f_b_single","config":{"options":[{"id":"p","name_fa":"الف"},{"id":"q","name_fa":"ب"},{"id":"r","name_fa":"ج"}]}}');
-select pg_temp.mkf('f_b_multi','T_b','{"table_id":"%T","type":"multi_select","name_fa":"f_b_multi","config":{"options":[{"id":"p","name_fa":"الف"},{"id":"q","name_fa":"ب"},{"id":"r","name_fa":"ج"}]}}');
-select pg_temp.mkf('f_b_check','T_b','{"table_id":"%T","type":"checkbox","name_fa":"f_b_check"}');
-select pg_temp.mkf('f_b_person','T_b','{"table_id":"%T","type":"person","name_fa":"f_b_person"}');
+select pg_temp.mkf('f_b_long','T_b','{"table_id":"%T","type":"long_text","name_fa":"f_b_long","name_en":"f_b_long"}');
+select pg_temp.mkf('f_b_num','T_b','{"table_id":"%T","type":"number","name_fa":"f_b_num","name_en":"f_b_num","config":{"decimals":2}}');
+select pg_temp.mkf('f_b_cur','T_b','{"table_id":"%T","type":"currency","name_fa":"f_b_cur","name_en":"f_b_cur"}');
+select pg_temp.mkf('f_b_money','T_b','{"table_id":"%T","type":"money","name_fa":"f_b_money","name_en":"f_b_money","config":{"currency_field_id":"{f_b_cur}"}}');
+select pg_temp.mkf('f_b_date','T_b','{"table_id":"%T","type":"date","name_fa":"f_b_date","name_en":"f_b_date"}');
+select pg_temp.mkf('f_b_single','T_b','{"table_id":"%T","type":"single_select","name_fa":"f_b_single","name_en":"f_b_single","config":{"options":[{"id":"p","name_fa":"الف"},{"id":"q","name_fa":"ب"},{"id":"r","name_fa":"ج"}]}}');
+select pg_temp.mkf('f_b_multi','T_b','{"table_id":"%T","type":"multi_select","name_fa":"f_b_multi","name_en":"f_b_multi","config":{"options":[{"id":"p","name_fa":"الف"},{"id":"q","name_fa":"ب"},{"id":"r","name_fa":"ج"}]}}');
+select pg_temp.mkf('f_b_check','T_b','{"table_id":"%T","type":"checkbox","name_fa":"f_b_check","name_en":"f_b_check"}');
+select pg_temp.mkf('f_b_person','T_b','{"table_id":"%T","type":"person","name_fa":"f_b_person","name_en":"f_b_person"}');
 select pg_temp.mkid('rb1',11,'T_b','{"{f_b_long}":"a b","{f_b_num}":1.5,"{f_b_cur}":{"c":"{cur_f}","r":null},"{f_b_money}":2.5,
   "{f_b_date}":"2026-12-01","{f_b_single}":"q","{f_b_multi}":["p","q"],"{f_b_check}":true,"{f_b_person}":"{u_view}"}');
 select pg_temp.mkid('rb2',12,'T_b','{}');
@@ -310,8 +310,8 @@ select pg_temp.expect('to_text_each_type: config of a list field becomes empty',
 
 -- long text -> text rules, text -> long text
 select pg_temp.mkt('T_c');
-select pg_temp.mkf('f_c_long','T_c','{"table_id":"%T","type":"long_text","name_fa":"f_c_long"}');
-select pg_temp.mkf('f_c_txt','T_c','{"table_id":"%T","type":"text","name_fa":"f_c_txt"}');
+select pg_temp.mkf('f_c_long','T_c','{"table_id":"%T","type":"long_text","name_fa":"f_c_long","name_en":"f_c_long"}');
+select pg_temp.mkf('f_c_txt','T_c','{"table_id":"%T","type":"text","name_fa":"f_c_txt","name_en":"f_c_txt"}');
 select pg_temp.mkid('rc1',21,'T_c','{"{f_c_long}":"a\nb"}');
 select pg_temp.mkid('rc2',22,'T_c',format('{"{f_c_long}":"%s"}',repeat('x',10001)));
 select pg_temp.mkid('rc3',23,'T_c','{"{f_c_long}":"ok","{f_c_txt}":"short"}');
@@ -326,7 +326,7 @@ select pg_temp.expect('to_text_each_type: version kept',pg_temp.ver('rc3'),'1');
 
 -- ================================================================ text_to_number_decimal
 select pg_temp.mkt('T_d');
-select pg_temp.mkf('f_d','T_d','{"table_id":"%T","type":"text","name_fa":"f_d"}');
+select pg_temp.mkf('f_d','T_d','{"table_id":"%T","type":"text","name_fa":"f_d","name_en":"f_d"}');
 select pg_temp.mkid('rd1',31,'T_d','{"{f_d}":"۱۲٫۵"}');
 select pg_temp.mkid('rd2',32,'T_d','{"{f_d}":"1,234.567"}');
 select pg_temp.mkid('rd3',33,'T_d','{"{f_d}":"٣٫٥"}');
@@ -348,7 +348,7 @@ select pg_temp.expect('text_to_number_decimal: deleted rows left alone',pg_temp.
 
 -- ================================================================ text_to_date
 select pg_temp.mkt('T_e');
-select pg_temp.mkf('f_e','T_e','{"table_id":"%T","type":"text","name_fa":"f_e"}');
+select pg_temp.mkf('f_e','T_e','{"table_id":"%T","type":"text","name_fa":"f_e","name_en":"f_e"}');
 select pg_temp.mkid('re1',41,'T_e','{"{f_e}":"1404/09/10"}');
 select pg_temp.mkid('re2',42,'T_e','{"{f_e}":"2025-12-01"}');
 select pg_temp.mkid('re3',43,'T_e','{"{f_e}":"۱۴۰۴/۰۹/۱۰"}');
@@ -371,7 +371,7 @@ select pg_temp.expect('text_to_date: Jalali row bumped',pg_temp.ver('re1'),'2');
 
 -- ================================================================ text_to_single
 select pg_temp.mkt('T_f');
-select pg_temp.mkf('f_f','T_f','{"table_id":"%T","type":"text","name_fa":"f_f"}');
+select pg_temp.mkf('f_f','T_f','{"table_id":"%T","type":"text","name_fa":"f_f","name_en":"f_f"}');
 select pg_temp.mkid('rf1',51,'T_f','{"{f_f}":"الف"}');
 select pg_temp.mkid('rf2',52,'T_f','{"{f_f}":"ب"}');
 select pg_temp.mkid('rf3',53,'T_f','{"{f_f}":" الف "}');
@@ -392,12 +392,12 @@ select pg_temp.expect('text_to_single: cells hold option ids',
 select pg_temp.expect('text_to_single: empty stays absent',pg_temp.cell('rf8','f_f'),null);
 select pg_temp.expect('text_to_single: a save with an option id works',pg_temp.msg(pg_temp.sr('admin','rf8',1,pg_temp.sv('T_f'),'{"{f_f}":"o2"}')),'ok');
 select pg_temp.mkt('T_g');
-select pg_temp.mkf('f_g','T_g','{"table_id":"%T","type":"text","name_fa":"f_g"}');
+select pg_temp.mkf('f_g','T_g','{"table_id":"%T","type":"text","name_fa":"f_g","name_en":"f_g"}');
 select pg_temp.mkid('rg1',61,'T_g',format('{"{f_g}":"%s"}',repeat('a',81)));
 select pg_temp.mkid('rg2',62,'T_g','{"{f_g}":"fine"}');
 select pg_temp.expect('text_to_single: a value over 80 characters fails',pg_temp.ctj('f_g','single_select',null,true)->>'failing_count','1');
 select pg_temp.mkt('T_h');
-select pg_temp.mkf('f_h','T_h','{"table_id":"%T","type":"text","name_fa":"f_h"}');
+select pg_temp.mkf('f_h','T_h','{"table_id":"%T","type":"text","name_fa":"f_h","name_en":"f_h"}');
 insert into public.erp_rows(id,company_id,table_id,cells)
   select gen_random_uuid(),pg_temp.fx('company'),pg_temp.fx('T_h'),jsonb_build_object(pg_temp.fx('f_h')::text,'v'||g) from generate_series(1,501) g;
 select pg_temp.expect('text_to_single: more than 500 distinct values',pg_temp.ctd('f_h','single_select',null,true)->>'reason','too_many_options');
@@ -407,7 +407,7 @@ select pg_temp.expect('text_to_single: nothing changed',pg_temp.ftype('f_h'),'te
 
 -- ================================================================ multi_to_single
 select pg_temp.mkt('T_i');
-select pg_temp.mkf('f_i','T_i','{"table_id":"%T","type":"multi_select","name_fa":"f_i","config":{"options":[{"id":"x","name_fa":"الف"},{"id":"y","name_fa":"ب"}]}}');
+select pg_temp.mkf('f_i','T_i','{"table_id":"%T","type":"multi_select","name_fa":"f_i","name_en":"f_i","config":{"options":[{"id":"x","name_fa":"الف"},{"id":"y","name_fa":"ب"}]}}');
 select pg_temp.mkid('ri1',71,'T_i','{"{f_i}":["x"]}');
 select pg_temp.mkid('ri2',72,'T_i','{"{f_i}":["x","y"]}');
 select pg_temp.mkid('ri3',73,'T_i','{"{f_i}":["y"]}');
@@ -425,9 +425,9 @@ select pg_temp.expect('single_to_multi: version bumped twice',pg_temp.ver('ri1')
 
 -- ================================================================ number_money
 select pg_temp.mkt('T_j');
-select pg_temp.mkf('f_j_cur','T_j','{"table_id":"%T","type":"currency","name_fa":"f_j_cur"}');
-select pg_temp.mkf('f_j_num','T_j','{"table_id":"%T","type":"number","name_fa":"f_j_num","config":{"decimals":2}}');
-select pg_temp.mkf('f_j_txt','T_j','{"table_id":"%T","type":"text","name_fa":"f_j_txt"}');
+select pg_temp.mkf('f_j_cur','T_j','{"table_id":"%T","type":"currency","name_fa":"f_j_cur","name_en":"f_j_cur"}');
+select pg_temp.mkf('f_j_num','T_j','{"table_id":"%T","type":"number","name_fa":"f_j_num","name_en":"f_j_num","config":{"decimals":2}}');
+select pg_temp.mkf('f_j_txt','T_j','{"table_id":"%T","type":"text","name_fa":"f_j_txt","name_en":"f_j_txt"}');
 select pg_temp.mkid('rj1',81,'T_j','{"{f_j_num}":12.34}');
 select pg_temp.mkid('rj2',82,'T_j','{}');
 select pg_temp.expect('number_money: money needs a currency field',pg_temp.ctd('f_j_num','money',null,true)->>'reason','bad_value');
@@ -446,12 +446,12 @@ select pg_temp.expect('number_money: new decimals in config',(select config::tex
 
 -- ================================================================ unsupported
 select pg_temp.mkt('T_k');
-select pg_temp.mkf('f_k_date','T_k','{"table_id":"%T","type":"date","name_fa":"f_k_date"}');
-select pg_temp.mkf('f_k_cur','T_k','{"table_id":"%T","type":"currency","name_fa":"f_k_cur"}');
-select pg_temp.mkf('f_k_auto','T_k','{"table_id":"%T","type":"auto_number","name_fa":"f_k_auto"}');
-select pg_temp.mkf('f_k_txt','T_k','{"table_id":"%T","type":"text","name_fa":"f_k_txt"}');
-select pg_temp.mkf('f_k_long','T_k','{"table_id":"%T","type":"long_text","name_fa":"f_k_long"}');
-select pg_temp.mkf('f_k_chk','T_k','{"table_id":"%T","type":"checkbox","name_fa":"f_k_chk"}');
+select pg_temp.mkf('f_k_date','T_k','{"table_id":"%T","type":"date","name_fa":"f_k_date","name_en":"f_k_date"}');
+select pg_temp.mkf('f_k_cur','T_k','{"table_id":"%T","type":"currency","name_fa":"f_k_cur","name_en":"f_k_cur"}');
+select pg_temp.mkf('f_k_auto','T_k','{"table_id":"%T","type":"auto_number","name_fa":"f_k_auto","name_en":"f_k_auto"}');
+select pg_temp.mkf('f_k_txt','T_k','{"table_id":"%T","type":"text","name_fa":"f_k_txt","name_en":"f_k_txt"}');
+select pg_temp.mkf('f_k_long','T_k','{"table_id":"%T","type":"long_text","name_fa":"f_k_long","name_en":"f_k_long"}');
+select pg_temp.mkf('f_k_chk','T_k','{"table_id":"%T","type":"checkbox","name_fa":"f_k_chk","name_en":"f_k_chk"}');
 select pg_temp.expect('unsupported: date to number',pg_temp.ctd('f_k_date','number',null,true)->>'reason','type_unsupported');
 select pg_temp.expect('unsupported: currency to text',pg_temp.ctd('f_k_cur','text',null,false)->>'reason','type_unsupported');
 select pg_temp.expect('unsupported: auto number to text',pg_temp.ctd('f_k_auto','text',null,false)->>'reason','type_unsupported');

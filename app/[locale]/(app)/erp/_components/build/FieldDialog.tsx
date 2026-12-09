@@ -8,7 +8,7 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { Input } from '@/components/ui/input';
 import { erpTable, saveField } from '@/lib/actions/erp';
 import { erpErrorText, validateFieldForm } from '@/lib/erp/fieldForm';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import { formulaText } from '@/lib/erp/formula';
 import { normaliseDigits } from '@/lib/erp/query';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
@@ -99,7 +99,7 @@ export function CurrencyFieldPicker({ id, tableId, fields, value, onChange, erro
           className={`${nativeSelectClass} ${FIELD_W.name} max-md:h-11`}
         >
           <option value="">—</option>
-          {options.map((f) => <option key={f.id} value={f.id}>{fieldName(f, 'fa')}{f.name_en ? ` / ${f.name_en}` : ''}</option>)}
+          {options.map((f) => <option key={f.id} value={f.id}>{f.name_fa ? `${f.name_fa} / ${f.name_en}` : f.name_en}</option>)}
         </select>
       ) : (
         <div className="grid gap-2">
@@ -247,14 +247,14 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     }
     const input: FieldInput = {
       ...(field ? { id: field.id } : {}), table_id: ctx.table.id, ...(edit ? {} : { type }),
-      name_fa: fa.trim(), name_en: en.trim() || null, config: config(),
+      name_fa: fa.trim() || null, name_en: en.trim(), config: config(),
     };
     const v = validateFieldForm({ ...input, type }, fields);
     if (v.name_fa || v.name_en || v.config) {
       if (v.config === 'bad_formula' && !v.name_fa && !v.name_en) return;
       setErrs({
         name_fa: v.name_fa && t(`errors.${v.name_fa}`),
-        name_en: v.name_en && t(`errors.${v.name_en}`),
+        name_en: v.name_en && (v.name_en === 'name_required' ? t('common.nameEnRequired') : t(`errors.${v.name_en}`)),
         config: v.config && optionText(v.config),
       });
       return;
@@ -277,7 +277,8 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     if (type === 'auto_number' && (reason === 'next_number_low' || reason === 'bad_value')) return setNumErr(text);
     if (type === 'rating' && (reason === 'rating_above_max' || reason === 'bad_value')) return setErrs({ config: text });
     if (reason === 'in_use' || reason === 'link_target') return setErrs({ config: text });
-    if (reason === 'name_required' || reason === 'name_taken' || reason === 'too_long') setErrs({ name_fa: text });
+    if (reason === 'name_required') setErrs({ name_en: t('common.nameEnRequired') });
+    else if (reason === 'name_taken' || reason === 'too_long') setErrs({ name_en: text });
     else if (reason === 'auto_exists' || reason === 'use_change_type') setErrs({ type: text });
     else if (reason === 'bad_option' || reason === 'too_many_options' || reason === 'bad_currency' || reason === 'bad_value'
       || reason === 'currency_in_use') setErrs({ config: text });
@@ -296,16 +297,16 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
       </DialogHeader>
 
       <div className="grid gap-1.5">
-        <label htmlFor={`${id}-fa`} className={label}>{t('common.nameFa')}</label>
-        <Input id={`${id}-fa`} value={fa} onChange={(e) => setFa(e.target.value)} autoFocus className={`${FIELD_W.name} max-md:h-11`}
-          aria-invalid={errs.name_fa ? true : undefined} aria-describedby={describe('name_fa')} />
-        {err('name_fa')}
-      </div>
-      <div className="grid gap-1.5">
-        <label htmlFor={`${id}-en`} className={label}>{t('common.nameEn')}</label>
-        <Input id={`${id}-en`} dir="ltr" value={en} onChange={(e) => setEn(e.target.value)} className={`${FIELD_W.name} max-md:h-11`}
+        <label htmlFor={`${id}-en`} className={label}>{t('common.nameEn')} <span aria-hidden className="text-destructive">*</span></label>
+        <Input id={`${id}-en`} dir="ltr" value={en} onChange={(e) => setEn(e.target.value)} autoFocus required aria-required className={`${FIELD_W.name} max-md:h-11`}
           aria-invalid={errs.name_en ? true : undefined} aria-describedby={describe('name_en')} />
         {err('name_en')}
+      </div>
+      <div className="grid gap-1.5">
+        <label htmlFor={`${id}-fa`} className={label}>{t('common.nameFa')}</label>
+        <Input id={`${id}-fa`} value={fa} onChange={(e) => setFa(e.target.value)} className={`${FIELD_W.name} max-md:h-11`}
+          aria-invalid={errs.name_fa ? true : undefined} aria-describedby={describe('name_fa')} />
+        {err('name_fa')}
       </div>
 
       <div className="grid gap-1.5">
@@ -332,7 +333,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
       {type === 'link' && (
         <LinkConfig id={id} hostId={ctx.table.id} edit={edit} target={targetTable} onTarget={setTargetTable} multiple={multiple}
           onMultiple={setMultiple} error={errs.config} multipleError={multipleError} locale={ctx.locale}
-          hostName={fieldName(ctx.table, ctx.locale)} />
+          hostName={erpLabel(ctx.table, ctx.locale)} />
       )}
       {type === 'lookup' && (
         <LookupConfig id={id} links={linkFields} linkId={linkFieldId} onLink={setLinkFieldId} targetId={targetFieldId}

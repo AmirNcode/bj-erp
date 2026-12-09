@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import type { ErpError, ErpResult } from '@/lib/erp/types';
 import { ModalContent } from './ErpModal';
 
-export type NameValue = { name_fa: string; name_en: string | null };
+export type NameValue = { name_fa: string | null; name_en: string };
 
 type Props = {
   open: boolean;
@@ -36,9 +36,9 @@ function NameForm({ title, submitLabel, initial, example, onSubmit, onClose }: O
   const id = useId();
   const [fa, setFa] = useState(initial?.name_fa ?? '');
   const [en, setEn] = useState(initial?.name_en ?? '');
-  const faRef = useRef<HTMLInputElement>(null);
+  const enRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
-  const [faError, setFaError] = useState<string | null>(null);
+  const [enError, setEnError] = useState<string | null>(null);
   const [alert, setAlert] = useState<string | null>(null);
 
   const message = (e: ErpError) => {
@@ -51,22 +51,23 @@ function NameForm({ title, submitLabel, initial, example, onSubmit, onClose }: O
 
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
-    const name_fa = fa.trim();
+    const name_en = en.trim();
+    const name_fa = fa.trim() || null;
     setAlert(null);
-    const bad = !name_fa ? t('errors.name_required') : name_fa.length > 80 || en.trim().length > 80 ? t('errors.too_long') : null;
+    const bad = !name_en ? t('common.nameEnRequired') : name_en.length > 80 || (name_fa?.length ?? 0) > 80 ? t('errors.too_long') : null;
     if (bad) {
-      setFaError(bad);
-      faRef.current?.focus();
+      setEnError(bad);
+      enRef.current?.focus();
       return;
     }
-    setFaError(null);
+    setEnError(null);
     setPending(true);
-    const r = await onSubmit({ name_fa, name_en: en.trim() || null });
+    const r = await onSubmit({ name_fa, name_en });
     setPending(false);
     if (r.ok) return onClose();
     if (r.reason && r.reason !== 'cell' && r.reason !== 'schema') {
-      setFaError(message(r));
-      faRef.current?.focus();
+      setEnError(r.reason === 'name_required' ? t('common.nameEnRequired') : message(r));
+      enRef.current?.focus();
     }
     else setAlert(message(r));
   }
@@ -78,23 +79,26 @@ function NameForm({ title, submitLabel, initial, example, onSubmit, onClose }: O
         <DialogDescription className="sr-only">{title}</DialogDescription>
       </DialogHeader>
       <div className="grid gap-1.5">
-        <label htmlFor={`${id}-fa`} className="text-sm font-medium">{t('common.nameFa')}</label>
+        <label htmlFor={`${id}-en`} className="text-sm font-medium">{t('common.nameEn')} <span aria-hidden className="text-destructive">*</span></label>
         <Input
-          id={`${id}-fa`}
-          ref={faRef}
-          value={fa}
-          onChange={(e) => setFa(e.target.value)}
-          placeholder={example}
+          id={`${id}-en`}
+          ref={enRef}
+          dir="ltr"
+          value={en}
+          onChange={(e) => setEn(e.target.value)}
           autoFocus
-          aria-invalid={faError ? true : undefined}
-          aria-describedby={faError ? `${id}-fa-err` : undefined}
+          required
+          aria-required
+          aria-invalid={enError ? true : undefined}
+          aria-describedby={enError ? `${id}-en-err` : `${id}-en-hint`}
         />
-        {faError && <p id={`${id}-fa-err`} className="text-sm text-destructive">{faError}</p>}
+        {enError ? <p id={`${id}-en-err`} className="text-sm text-destructive">{enError}</p>
+          : <p id={`${id}-en-hint`} className="text-sm text-muted-foreground">{t('common.nameEnHint')}</p>}
       </div>
       <div className="grid gap-1.5">
-        <label htmlFor={`${id}-en`} className="text-sm font-medium">{t('common.nameEn')}</label>
-        <Input id={`${id}-en`} dir="ltr" value={en} onChange={(e) => setEn(e.target.value)} aria-describedby={`${id}-en-hint`} />
-        <p id={`${id}-en-hint`} className="text-sm text-muted-foreground">{t('common.nameEnHint')}</p>
+        <label htmlFor={`${id}-fa`} className="text-sm font-medium">{t('common.nameFa')}</label>
+        <Input id={`${id}-fa`} value={fa} placeholder={example} onChange={(e) => setFa(e.target.value)} aria-describedby={`${id}-fa-hint`} />
+        <p id={`${id}-fa-hint`} className="text-sm text-muted-foreground">{t('common.nameFaHint')}</p>
       </div>
       {alert && <p role="alert" className="text-sm text-destructive">{alert}</p>}
       <DialogFooter>

@@ -136,7 +136,7 @@ $$;
 create function pg_temp.sfr(p_user text,p_table text,p_type text,p_name text,p_cfg jsonb) returns text language sql as $$
   select coalesce(d->>'reason',d->>'error','ok') from (select pg_temp.det(p_user,
     format('select public.app_erp_save_field(%L::jsonb)',
-      jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'config',p_cfg)::text)) d) x;
+      jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'name_en',p_name,'config',p_cfg)::text)) d) x;
 $$;
 -- save_field edit of an existing field (p_extra merged in); full error detail
 create function pg_temp.sfe(p_user text,p_table text,p_key text,p_extra jsonb) returns jsonb language sql as $$
@@ -147,7 +147,7 @@ $$;
 create function pg_temp.mkx(p_key text,p_table text,p_type text,p_name text,p_cfg jsonb) returns void language plpgsql as $$
 begin
   insert into sl_fx values(p_key,(pg_temp.as_json('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'config',p_cfg)::text))->>'id')::uuid);
+    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'name_en',p_name,'config',p_cfg)::text))->>'id')::uuid);
 end; $$;
 -- the reverse field of an owner link field, kept under p_rkey
 create function pg_temp.keyrev(p_rkey text,p_key text) returns void language plpgsql as $$
@@ -303,8 +303,8 @@ select pg_temp.expect('config_defaults: owner',pg_temp.fld('f_owner')->'config',
 select pg_temp.expect('config_defaults: new field without config',pg_temp.fld('f_rev')->'config','{"multiple": false, "assign": false}'::jsonb);
 select pg_temp.expect('config_defaults: team',pg_temp.fld('f_team')->'config','{"multiple": true, "assign": true}'::jsonb);
 insert into sl_fx values('f_old',gen_random_uuid());
-insert into public.erp_fields(id,company_id,table_id,type,name_fa,config,position,created_by,updated_by)
-  values(pg_temp.fx('f_old'),pg_temp.fx('company'),pg_temp.fx('T1'),'person','Old style','{}',90,pg_temp.fx('admin'),pg_temp.fx('admin'));
+insert into public.erp_fields(id,company_id,table_id,type,name_fa,name_en,config,position,created_by,updated_by)
+  values(pg_temp.fx('f_old'),pg_temp.fx('company'),pg_temp.fx('T1'),'person','Old style','Old style','{}',90,pg_temp.fx('admin'),pg_temp.fx('admin'));
 select pg_temp.expect('config_defaults: old-style edited without config',
   pg_temp.rs(pg_temp.sfe('admin','T1','f_old','{"name_fa":"Old style 2"}')),'ok');
 select pg_temp.expect('config_defaults: old-style keeps false / false',pg_temp.fld('f_old')->'config','{"multiple": false, "assign": false}'::jsonb);

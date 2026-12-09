@@ -1,5 +1,6 @@
 // Pure rules of the field builder (spec §7.4, D13). No Next.js imports.
 import { formulaErrorText } from '@/lib/erp/formulaErrors';
+import { erpLabel } from '@/lib/erp/format';
 import type { ErpField, ErpReason, FieldInput, FieldType } from '@/lib/erp/types';
 
 /** Twin of SQL `private.erp_name_key`: ي/ك → ی/ک, no ZWNJ, trimmed, one space, lower case. */
@@ -17,19 +18,19 @@ type Errors = Partial<Record<'name_fa' | 'name_en' | 'config', ErpReason>>;
 
 export function validateFieldForm(input: FieldInput, fields: ErpField[]): Errors {
   const out: Errors = {};
-  const fa = input.name_fa.trim();
+  const fa = (input.name_fa ?? '').trim();
   const en = (input.name_en ?? '').trim();
-  if (!fa) out.name_fa = 'name_required';
-  else if (fa.length > 80) out.name_fa = 'too_long';
-  if (en.length > 80) out.name_en = 'too_long';
+  if (fa.length > 80) out.name_fa = 'too_long';
+  if (!en) out.name_en = 'name_required';
+  else if (en.length > 80) out.name_en = 'too_long';
 
   const taken = new Set<string>();
   for (const f of fields) {
     if (!f.active || f.id === input.id) continue;
-    taken.add(erpNameKey(f.name_fa));
-    if (f.name_en) taken.add(erpNameKey(f.name_en));
+    if (f.name_fa) taken.add(erpNameKey(f.name_fa));
+    taken.add(erpNameKey(f.name_en));
   }
-  if (!out.name_fa && taken.has(erpNameKey(fa))) out.name_fa = 'name_taken';
+  if (!out.name_fa && fa && taken.has(erpNameKey(fa))) out.name_fa = 'name_taken';
   if (!out.name_en && en && taken.has(erpNameKey(en))) out.name_en = 'name_taken';
 
   if (input.type === 'money') {
@@ -112,7 +113,7 @@ export function erpErrorText(
     const field = fields?.find((f) => f.id === e.field_id);
     return t(`errors.${e.reason}`, {
       names: (e.names ?? []).join('، '), count: e.count ?? 0, max: e.max ?? field?.config?.max ?? 5,
-      field: field ? (locale === 'en' ? field.name_en || field.name_fa : field.name_fa) : t('common.thisField'),
+      field: field ? erpLabel(field, locale) : t('common.thisField'),
     });
   }
   if (e.code === 'forbidden' || e.code === 'not_found' || e.code === 'read_only') return t(`errors.${e.code}`);
@@ -123,6 +124,6 @@ export function erpErrorText(
 export function cellErrorText(t: T, reason: ErpReason, field: ErpField, locale: 'fa' | 'en'): string {
   return t(`errors.${reason}`, {
     names: '', count: 0, max: field.config?.max ?? 5,
-    field: locale === 'en' ? field.name_en || field.name_fa : field.name_fa,
+    field: erpLabel(field, locale),
   });
 }

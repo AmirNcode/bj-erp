@@ -1,5 +1,6 @@
 'use client';
 
+import { erpLabel } from '@/lib/erp/format';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Textarea } from '@/components/ui/textarea';
@@ -49,7 +50,7 @@ export function FormulaConfig({ id, ctx, field, text, onText, decimals, onDecima
     if (!text.trim()) return { s: 'empty' };
     const p = parseFormula(text, fields);
     if (!p.ok) return { s: 'fail', fail: p };
-    const c = checkFormula(p.ast, fields, field?.id, field?.name_fa);
+    const c = checkFormula(p.ast, fields, field?.id, field ? field.name_fa || field.name_en : undefined);
     if (!c.ok) return { s: 'fail', fail: c };
     return { s: 'ok', ast: p.ast, kind: c.kind, currencyFieldId: c.currencyFieldId };
   }, [text, fields, field]);
@@ -64,14 +65,14 @@ export function FormulaConfig({ id, ctx, field, text, onText, decimals, onDecima
     if (!open) return [];
     const q = erpNameKey(open.query);
     return fields.filter((f) => f.active && READABLE_TYPES.includes(f.type) && f.id !== field?.id
-      && (!q || erpNameKey(f.name_fa).includes(q) || (f.name_en ? erpNameKey(f.name_en).includes(q) : false)));
+      && (!q || (f.name_fa ? erpNameKey(f.name_fa).includes(q) : false) || erpNameKey(f.name_en).includes(q)));
   }, [open, fields, field]);
   const expanded = !!open && !closed && suggestions.length > 0;
   const safeActive = Math.min(active, Math.max(0, suggestions.length - 1));
 
   function pick(f: ErpField) {
     if (!open) return;
-    const name = ctx.locale === 'en' && f.name_en ? f.name_en : f.name_fa;
+    const name = erpLabel(f, ctx.locale);
     const after = text.slice(caret);
     const rest = after.startsWith('}') ? after.slice(1) : after;
     const ins = `{${esc(name)}}`;
@@ -101,7 +102,7 @@ export function FormulaConfig({ id, ctx, field, text, onText, decimals, onDecima
   const kind = ok?.kind;
 
   const previewField: ErpField = {
-    id: field?.id ?? 'preview', table_id: ctx.table.id, type: 'formula', name_fa: '', name_en: null, position: 0, active: true,
+    id: field?.id ?? 'preview', table_id: ctx.table.id, type: 'formula', name_fa: null, name_en: '', position: 0, active: true,
     config: { decimals, show_rial: showRial, kind, currency_field_id: ok?.currencyFieldId ?? undefined },
   };
   const rows = ctx.rows.slice(0, 3);
@@ -143,7 +144,7 @@ export function FormulaConfig({ id, ctx, field, text, onText, decimals, onDecima
                 <li key={f.id} id={`${id}-opt-${i}`} role="option" aria-selected={i === safeActive}
                   onMouseDown={(e) => { e.preventDefault(); pick(f); }}
                   className={`flex min-h-9 cursor-pointer items-center justify-between gap-3 rounded-sm px-2 text-sm max-md:min-h-11 ${i === safeActive ? 'bg-accent text-accent-foreground' : ''}`}>
-                  <span>{f.name_fa}</span>
+                  <span>{erpLabel(f, ctx.locale)}</span>
                   {f.name_en && <span dir="ltr" className="text-muted-foreground">{f.name_en}</span>}
                 </li>
               ))}

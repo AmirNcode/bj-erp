@@ -1,5 +1,6 @@
 'use client';
 
+import { erpLabel } from '@/lib/erp/format';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
@@ -73,7 +74,7 @@ export function RowHistory({ ctx, rowId, version }: { ctx: TableCtx; rowId: stri
               </p>
               {e.form && (
                 <p className="text-xs text-muted-foreground">
-                  {t('row.viaForm', { name: ctx.locale === 'en' ? e.form.name_en || e.form.name_fa : e.form.name_fa })}
+                  {t('row.viaForm', { name: erpLabel(e.form, ctx.locale) })}
                   {!e.form.active && ` ${t('row.retiredForm')}`}
                 </p>
               )}

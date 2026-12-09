@@ -7,7 +7,7 @@ import { erpErrorText, linkTakenText } from '@/lib/erp/fieldForm';
 import type { ErpField, ErpForm } from '@/lib/erp/types';
 
 const f = (o: Partial<ErpField> & { id: string }): ErpField => ({
-  table_id: 't', type: 'text', name_fa: o.id, name_en: null, config: {}, position: 1, active: true, ...o,
+  table_id: 't', type: 'text', name_fa: o.id, name_en: o.id, config: {}, position: 1, active: true, ...o,
 });
 const multi = f({ id: 'lk', type: 'link', config: { multiple: true } });
 const single = f({ id: 'lk', type: 'link', config: { multiple: false } });

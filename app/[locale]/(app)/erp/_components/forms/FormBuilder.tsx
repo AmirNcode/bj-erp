@@ -16,7 +16,7 @@ import { LinkPending } from '@/components/LinkPending';
 import { saveForm } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { moveItem } from '@/lib/erp/forms';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import type { ErpField, ErpForm, ErpFormDef, FormItem, FormKind, Person } from '@/lib/erp/types';
 import { newId } from '@/lib/erp/uuid';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
@@ -46,8 +46,8 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
   const boot = useErpBoot();
   const uid = useId();
   const [def, setDef] = useState<ErpFormDef>(initial);
-  const [nameFa, setNameFa] = useState(initial.name_fa);
-  const [nameEn, setNameEn] = useState(initial.name_en ?? '');
+  const [nameFa, setNameFa] = useState(initial.name_fa ?? '');
+  const [nameEn, setNameEn] = useState(initial.name_en);
   const [kind, setKind] = useState<FormKind>(initial.kind);
   const [introFa, setIntroFa] = useState(initial.intro_fa ?? '');
   const [introEn, setIntroEn] = useState(initial.intro_en ?? '');
@@ -75,7 +75,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
 
   // The preview shows what is being edited, not what was last saved.
   const preview: ErpForm = useMemo(
-    () => ({ ...initial, ...def, kind, items, name_fa: nameFa, name_en: nameEn || null }),
+    () => ({ ...initial, ...def, kind, items, name_fa: nameFa.trim() || null, name_en: nameEn }),
     [initial, def, kind, items, nameFa, nameEn],
   );
 
@@ -83,12 +83,13 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
     setAlert(null);
     setNameError(null);
     setItemErrors({});
-    const name = nameFa.trim();
+    const nameE = nameEn.trim();
+    const nameF = nameFa.trim() || null;
     const errs: Record<string, string> = {};
     const bad = t('errors.bad_item');
     const long = t('errors.too_long');
-    if (!name) { setNameError(t('errors.name_required')); return; }
-    if (name.length > 80 || nameEn.trim().length > 80) { setNameError(long); return; }
+    if (!nameE) { setNameError(t('common.nameEnRequired')); return; }
+    if (nameE.length > 80 || (nameF?.length ?? 0) > 80) { setNameError(long); return; }
     const clean: FormItem[] = items.map((it) => {
       if (it.t === 'heading') {
         if (!it.text_fa.trim() || it.text_fa.length > 80 || (it.text_en ?? '').length > 80) errs[it.id] = it.text_fa.trim() ? long : bad;
@@ -110,14 +111,14 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
     if (Object.keys(errs).length) { setItemErrors(errs); return; }
     setPending(true);
     const r = await saveForm({
-      id: def.id, name_fa: name, name_en: nameEn.trim() || null, intro_fa: introFa.trim() || null,
+      id: def.id, name_fa: nameF, name_en: nameE, intro_fa: introFa.trim() || null,
       intro_en: introEn.trim() || null, kind, items: clean,
     });
     setPending(false);
     if (r.ok) {
       setDef(r.data);
-      setNameFa(r.data.name_fa);
-      setNameEn(r.data.name_en ?? '');
+      setNameFa(r.data.name_fa ?? '');
+      setNameEn(r.data.name_en);
       setKind(r.data.kind);
       setIntroFa(r.data.intro_fa ?? '');
       setIntroEn(r.data.intro_en ?? '');
@@ -134,7 +135,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
   return (
     <div className="flex flex-col">
       <PageHeader
-        title={t('forms.builderTitle', { name: locale === 'en' ? def.name_en || def.name_fa : def.name_fa })}
+        title={t('forms.builderTitle', { name: erpLabel(def, locale) })}
         action={
           <Button asChild variant="outline" className="max-md:h-11">
             <Link href={`/${rawLocale}/erp/t/${initial.table_id}`} className="relative">
@@ -149,14 +150,14 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
         <Card>
           <CardContent className="grid gap-4">
             <div className="grid gap-1.5">
-              <label htmlFor={`${uid}-fa`} className="text-sm font-medium">{t('common.nameFa')}</label>
-              <Input id={`${uid}-fa`} value={nameFa} onChange={(e) => setNameFa(e.target.value)} className={FIELD_W.name}
+              <label htmlFor={`${uid}-en`} className="text-sm font-medium">{t('common.nameEn')} <span aria-hidden className="text-destructive">*</span></label>
+              <Input id={`${uid}-en`} dir="ltr" value={nameEn} onChange={(e) => setNameEn(e.target.value)} required aria-required className={FIELD_W.name}
                 aria-invalid={nameError ? true : undefined} aria-describedby={nameError ? `${uid}-name-err` : undefined} />
               {nameError && <p id={`${uid}-name-err`} role="alert" className="text-sm text-destructive">{nameError}</p>}
             </div>
             <div className="grid gap-1.5">
-              <label htmlFor={`${uid}-en`} className="text-sm font-medium">{t('common.nameEn')}</label>
-              <Input id={`${uid}-en`} dir="ltr" value={nameEn} onChange={(e) => setNameEn(e.target.value)} className={FIELD_W.name} />
+              <label htmlFor={`${uid}-fa`} className="text-sm font-medium">{t('common.nameFa')}</label>
+              <Input id={`${uid}-fa`} value={nameFa} onChange={(e) => setNameFa(e.target.value)} className={FIELD_W.name} />
             </div>
             <fieldset className="grid gap-1.5">
               <legend className="mb-1 text-sm font-medium">{t('forms.title')}</legend>
@@ -200,7 +201,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
                             <DropdownMenu.Label className="px-3 py-1 text-xs text-muted-foreground">{title as string}</DropdownMenu.Label>
                             {(list as ErpField[]).map((f) => (
                               <DropdownMenu.Item key={f.id} className={menuItem} onSelect={() => addField(f)}>
-                                {fieldName(f, locale)}
+                                {erpLabel(f, locale)}
                               </DropdownMenu.Item>
                             ))}
                           </DropdownMenu.Group>
@@ -242,7 +243,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
                     <div className="flex items-center gap-2">
                       {!viewAs && <GripVertical className="size-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />}
                       <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                        {it.t === 'heading' ? t('forms.headingText') : f ? fieldName(f, locale) : '—'}
+                        {it.t === 'heading' ? t('forms.headingText') : f ? erpLabel(f, locale) : '—'}
                         {f && !f.active && <span className="ms-2 rounded-sm bg-secondary px-1.5 py-0.5 text-xs font-normal">{t('common.retired')}</span>}
                       </span>
                       {!viewAs && (
@@ -289,7 +290,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
                         </label>
                         {f && cannotRequire(f) && <p id={`${id}-req-no`} className="text-xs text-muted-foreground">{t('forms.requiredNo')}</p>}
                         {f?.type === 'link' && (() => {
-                          const formName = (x: { name_fa: string; name_en: string | null }) => (locale === 'en' ? x.name_en || x.name_fa : x.name_fa);
+                          const formName = (x: { name_fa: string | null; name_en: string }) => erpLabel(x, locale);
                           const options = boot.forms.filter((x) => x.kind === 'create' && x.active && x.table_id === f.config?.target_table_id);
                           const stale = it.new_form && !options.some((x) => x.id === it.new_form)
                             ? boot.forms.find((x) => x.id === it.new_form) : undefined;
@@ -347,7 +348,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
           <DialogHeader>
             <DialogTitle>{t('forms.savedTitle')}</DialogTitle>
             <DialogDescription>
-              {t('forms.savedBody', { name: locale === 'en' ? def.name_en || def.name_fa : def.name_fa })}
+              {t('forms.savedBody', { name: erpLabel(def, locale) })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

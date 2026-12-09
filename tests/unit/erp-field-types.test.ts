@@ -11,7 +11,7 @@ import en from '@/messages/en.json';
 import fa from '@/messages/fa.json';
 
 const f = (type: FieldType, config: ErpField['config'] = {}, over: Partial<ErpField> = {}): ErpField => ({
-  id: type, table_id: 't', type, name_fa: type, name_en: null, config, position: 0, active: true, ...over,
+  id: type, table_id: 't', type, name_fa: type, name_en: type, config, position: 0, active: true, ...over,
 });
 const val = (type: FieldType, raw: string | null, config: ErpField['config'] = {}) => parseCellInput(f(type, config), raw);
 

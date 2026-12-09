@@ -9,7 +9,7 @@ import { LinkPending } from '@/components/LinkPending';
 import { FormSkeleton } from '@/components/Skeletons';
 import { erpRow, loadForm, submitForm } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
-import { cellOf, displayCell, fieldName } from '@/lib/erp/format';
+import { cellOf, displayCell, erpLabel } from '@/lib/erp/format';
 import { cellErrorText } from '@/lib/erp/fieldForm';
 import { linkRefLabel } from '@/lib/erp/links';
 import {
@@ -334,7 +334,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     setSaved(null);
   };
 
-  const name = fieldName(form, locale);
+  const name = erpLabel(form, locale);
   const intro = locale === 'en' ? form.intro_en || form.intro_fa : form.intro_fa;
   const btn = 'max-md:h-11 max-md:w-full';
   const linkBtn = 'relative inline-flex h-9 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-md:h-11';
@@ -380,7 +380,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
                 const tbl = form.linked[n.table_id];
                 const prim = tbl?.fields.find((f) => f.id === tbl.primary_field_id);
                 const label = linkRefLabel({ id: n.id, p: n.p, auto_no: n.auto_no }, prim, ctx);
-                const tname = tbl ? (locale === 'en' ? tbl.name_en || tbl.name_fa : tbl.name_fa) : '';
+                const tname = tbl ? erpLabel(tbl, locale) : '';
                 return `${label || t('forms.newUnnamed')}${tname ? ` (${tname})` : ''}`;
               }).join(locale === 'en' ? ', ' : '، '),
             })}

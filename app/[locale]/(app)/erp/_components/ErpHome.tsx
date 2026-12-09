@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { LinkPending } from '@/components/LinkPending';
 import { retireModule, saveModule, saveTable } from '@/lib/actions/erp';
-import { fieldName, formatNumber } from '@/lib/erp/format';
+import { erpLabel, formatNumber } from '@/lib/erp/format';
 import type { ErpModule, ErpResult } from '@/lib/erp/types';
 import { PageHeader } from '../../_components/PageHeader';
 import { useViewAs } from '../../_components/ViewAsContext';
@@ -64,7 +64,7 @@ export function ErpHome({ hasSales }: { hasSales: boolean }) {
 
   const renderModule = (m: ErpModule) => {
       const tables = tablesOf(m);
-      const name = fieldName(m, locale);
+      const name = erpLabel(m, locale);
       return (
         <section key={m.id} aria-labelledby={`m-${m.id}`} className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
@@ -113,7 +113,7 @@ export function ErpHome({ hasSales }: { hasSales: boolean }) {
                     <tr key={x.id}>
                       <td className={`whitespace-nowrap ${x.retired ? 'text-muted-foreground' : ''}`}>
                         <Link href={`/${rawLocale}/erp/t/${x.id}`} className="relative inline-flex items-center gap-1 rounded-sm font-medium outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
-                          {fieldName(x, locale)}
+                          {erpLabel(x, locale)}
                           <LinkPending />
                         </Link>
                         {x.retired && <span className={`${tag} ms-2`}>{t('common.retired')}</span>}
@@ -125,7 +125,7 @@ export function ErpHome({ hasSales }: { hasSales: boolean }) {
                                 href={`/${rawLocale}/erp/f/${f.id}`}
                                 className="relative inline-flex h-7 items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-md:h-9"
                               >
-                                {fieldName(f, locale)}
+                                {erpLabel(f, locale)}
                                 <LinkPending />
                               </Link>
                             ))}
@@ -211,7 +211,7 @@ export function ErpHome({ hasSales }: { hasSales: boolean }) {
         onOpenChange={(o) => { if (!o) setDlg(null); }}
         title={
           dlg?.kind === 'rename-module' ? t('home.renameModuleTitle')
-            : dlg?.kind === 'new-table' ? t('home.newTableTitle', { module: fieldName(dlg.m, locale) })
+            : dlg?.kind === 'new-table' ? t('home.newTableTitle', { module: erpLabel(dlg.m, locale) })
               : t('home.newModuleTitle')
         }
         submitLabel={dlg?.kind === 'rename-module' ? t('common.save') : t('home.create')}
@@ -246,7 +246,7 @@ function RetireDialog({ module: m, onClose, onRetire }: {
         {m && (
           <>
             <DialogHeader>
-              <DialogTitle>{t('home.retireModuleTitle', { name: fieldName(m, locale) })}</DialogTitle>
+              <DialogTitle>{t('home.retireModuleTitle', { name: erpLabel(m, locale) })}</DialogTitle>
               <DialogDescription>{t('home.retireModuleBody')}</DialogDescription>
             </DialogHeader>
             {alert && <p role="alert" className="text-sm text-destructive">{alert}</p>}

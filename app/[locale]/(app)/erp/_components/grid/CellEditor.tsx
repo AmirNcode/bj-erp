@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { applyTodayRate } from '@/lib/actions/erp';
 import { parseCellInput, type CellParse } from '@/lib/erp/cellInput';
 import { cellErrorText, erpErrorText } from '@/lib/erp/fieldForm';
-import { displayCell, fieldName } from '@/lib/erp/format';
+import { displayCell, erpLabel } from '@/lib/erp/format';
 import { isAutomatic, type CellValue, type CurrencyCell, type ErpField, type ErpRow } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 import type { TableCtx } from './types';
@@ -37,7 +37,7 @@ export function CellEditor({ row, field, ctx, variant, save, onRow, onDone }: {
   const t = useTranslations('erp');
   const uid = useId();
   const errId = `${uid}-err`;
-  const name = fieldName(field, ctx.locale);
+  const name = erpLabel(field, ctx.locale);
   const cur = row.cells[field.id];
   const curKey = JSON.stringify(cur ?? null);
   const grid = variant === 'grid';

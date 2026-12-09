@@ -177,17 +177,17 @@ select pg_temp.expect('table_create_primary: no access rows yet',(select count(*
 
 -- ================================================================ access_matrix
 select pg_temp.expect('access_matrix: admin saves a field',
-  pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"am1"}')),'ok');
+  pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"am1","name_en":"am1"}')),'ok');
 select pg_temp.expect('access_matrix: u_edit cannot save a field',
-  pg_temp.msg(pg_temp.sf('u_edit','T','{"table_id":"%T","type":"text","name_fa":"am2"}')),'erp: forbidden');
+  pg_temp.msg(pg_temp.sf('u_edit','T','{"table_id":"%T","type":"text","name_fa":"am2","name_en":"am2"}')),'erp: forbidden');
 select pg_temp.expect('access_matrix: u_view cannot save a field',
-  pg_temp.msg(pg_temp.sf('u_view','T','{"table_id":"%T","type":"text","name_fa":"am3"}')),'erp: forbidden');
+  pg_temp.msg(pg_temp.sf('u_view','T','{"table_id":"%T","type":"text","name_fa":"am3","name_en":"am3"}')),'erp: forbidden');
 select pg_temp.expect('access_matrix: u_edit cannot set access',
   pg_temp.msg(pg_temp.as_scalar('u_edit',format('select public.app_erp_set_access(%L,%L::jsonb)::text',pg_temp.fx('T'),'[]'))),'erp: forbidden');
 select pg_temp.expect('access_matrix: u_view cannot set access',
   pg_temp.msg(pg_temp.as_scalar('u_view',format('select public.app_erp_set_access(%L,%L::jsonb)::text',pg_temp.fx('T'),'[]'))),'erp: forbidden');
 select pg_temp.expect('access_matrix: u_edit cannot save a module',
-  pg_temp.msg(pg_temp.as_scalar('u_edit',$q$select public.app_erp_save_module('{"name_fa":"x"}')::text$q$)),'erp: forbidden');
+  pg_temp.msg(pg_temp.as_scalar('u_edit',$q$select public.app_erp_save_module('{"name_fa":"x","name_en":"x"}')::text$q$)),'erp: forbidden');
 select pg_temp.expect('access_matrix: admin sets access',
   pg_temp.msg(pg_temp.as_scalar('admin',format('select public.app_erp_set_access(%L,%L::jsonb)::text',pg_temp.fx('T'),
     format('[{"role_id":"%s","level":"view"},{"role_id":"%s","level":"edit"},{"role_id":"%s","level":"edit"},{"role_id":"%s","level":"edit"}]',
@@ -223,70 +223,70 @@ select pg_temp.expect('access_matrix: refused set_access changed nothing',
   (select count(*)::text from public.erp_table_access where table_id=pg_temp.fx('T')),'5');
 
 -- ================================================================ field_types
-select pg_temp.expect('field_types: text',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"f_text"}')),'ok');
-select pg_temp.expect('field_types: long_text',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"long_text","name_fa":"f_long"}')),'ok');
+select pg_temp.expect('field_types: text',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"f_text","name_en":"f_text"}')),'ok');
+select pg_temp.expect('field_types: long_text',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"long_text","name_fa":"f_long","name_en":"f_long"}')),'ok');
 select pg_temp.expect('field_types: number',
-  (pg_temp.sf('admin','T','{"table_id":"%T","type":"number","name_fa":"f_num","config":{"decimals":2}}')::jsonb)->'config'->>'decimals','2');
-select pg_temp.expect('field_types: currency',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"currency","name_fa":"f_cur"}')),'ok');
+  (pg_temp.sf('admin','T','{"table_id":"%T","type":"number","name_fa":"f_num","name_en":"f_num","config":{"decimals":2}}')::jsonb)->'config'->>'decimals','2');
+select pg_temp.expect('field_types: currency',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"currency","name_fa":"f_cur","name_en":"f_cur"}')),'ok');
 select pg_temp.expect('field_types: money',
-  pg_temp.msg(pg_temp.sf('admin','T',format('{"table_id":"%%T","type":"money","name_fa":"f_money","config":{"currency_field_id":"%s","show_rial":true,"decimals":1}}',
+  pg_temp.msg(pg_temp.sf('admin','T',format('{"table_id":"%%T","type":"money","name_fa":"f_money","name_en":"f_money","config":{"currency_field_id":"%s","show_rial":true,"decimals":1}}',
     pg_temp.fidn('T','f_cur')))),'ok');
 select pg_temp.expect('field_types: money config kept',
   (select config::text from public.erp_fields where id=pg_temp.fidn('T','f_money')),
   format('{"decimals": 1, "show_rial": true, "currency_field_id": "%s"}',pg_temp.fidn('T','f_cur')));
-select pg_temp.expect('field_types: date',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"date","name_fa":"f_date"}')),'ok');
+select pg_temp.expect('field_types: date',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"date","name_fa":"f_date","name_en":"f_date"}')),'ok');
 select pg_temp.expect('field_types: single_select generates option ids',
   (select (config->'options'->0->>'id')~'^[0-9a-f]{8}$' and (config->'options'->1->>'id')<>(config->'options'->0->>'id')
-     from (select (pg_temp.sf('admin','T','{"table_id":"%T","type":"single_select","name_fa":"f_single","config":{"options":[{"name_fa":"الف","color":"blue"},{"name_fa":"ب","name_en":"B"}]}}')::jsonb)->'config' as config) s)::text,'true');
+     from (select (pg_temp.sf('admin','T','{"table_id":"%T","type":"single_select","name_fa":"f_single","name_en":"f_single","config":{"options":[{"name_fa":"الف","color":"blue"},{"name_fa":"ب","name_en":"B"}]}}')::jsonb)->'config' as config) s)::text,'true');
 select pg_temp.expect('field_types: multi_select client option ids',
-  (pg_temp.sf('admin','T','{"table_id":"%T","type":"multi_select","name_fa":"f_multi","config":{"options":[{"id":"k1","name_fa":"یک"},{"id":"k2","name_fa":"دو","active":false}]}}')::jsonb)->'config'->'options'->1->>'id','k2');
-select pg_temp.expect('field_types: checkbox',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"checkbox","name_fa":"f_check"}')),'ok');
-select pg_temp.expect('field_types: person',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"person","name_fa":"f_person"}')),'ok');
-select pg_temp.expect('field_types: auto_number',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"auto_number","name_fa":"f_auto"}')),'ok');
-select pg_temp.expect('field_types: unknown type',pg_temp.sfd('admin','T','{"table_id":"%T","type":"gauge","name_fa":"f_bad"}')->>'reason','bad_value');
-select pg_temp.expect('field_types: decimals 5',pg_temp.sfd('admin','T','{"table_id":"%T","type":"number","name_fa":"f_n5","config":{"decimals":5}}')->>'reason','bad_value');
-select pg_temp.expect('field_types: decimals 1.5',pg_temp.sfd('admin','T','{"table_id":"%T","type":"number","name_fa":"f_n6","config":{"decimals":1.5}}')->>'reason','bad_value');
+  (pg_temp.sf('admin','T','{"table_id":"%T","type":"multi_select","name_fa":"f_multi","name_en":"f_multi","config":{"options":[{"id":"k1","name_fa":"یک"},{"id":"k2","name_fa":"دو","active":false}]}}')::jsonb)->'config'->'options'->1->>'id','k2');
+select pg_temp.expect('field_types: checkbox',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"checkbox","name_fa":"f_check","name_en":"f_check"}')),'ok');
+select pg_temp.expect('field_types: person',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"person","name_fa":"f_person","name_en":"f_person"}')),'ok');
+select pg_temp.expect('field_types: auto_number',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"auto_number","name_fa":"f_auto","name_en":"f_auto"}')),'ok');
+select pg_temp.expect('field_types: unknown type',pg_temp.sfd('admin','T','{"table_id":"%T","type":"gauge","name_fa":"f_bad","name_en":"f_bad"}')->>'reason','bad_value');
+select pg_temp.expect('field_types: decimals 5',pg_temp.sfd('admin','T','{"table_id":"%T","type":"number","name_fa":"f_n5","name_en":"f_n5","config":{"decimals":5}}')->>'reason','bad_value');
+select pg_temp.expect('field_types: decimals 1.5',pg_temp.sfd('admin','T','{"table_id":"%T","type":"number","name_fa":"f_n6","name_en":"f_n6","config":{"decimals":1.5}}')->>'reason','bad_value');
 select pg_temp.expect('field_types: money to a text field',
-  pg_temp.sfd('admin','T',format('{"table_id":"%%T","type":"money","name_fa":"f_m2","config":{"currency_field_id":"%s"}}',pg_temp.fidn('T','f_text')))->>'reason','bad_value');
-select pg_temp.expect('field_types: money without currency field',pg_temp.sfd('admin','T','{"table_id":"%T","type":"money","name_fa":"f_m3"}')->>'reason','bad_value');
+  pg_temp.sfd('admin','T',format('{"table_id":"%%T","type":"money","name_fa":"f_m2","name_en":"f_m2","config":{"currency_field_id":"%s"}}',pg_temp.fidn('T','f_text')))->>'reason','bad_value');
+select pg_temp.expect('field_types: money without currency field',pg_temp.sfd('admin','T','{"table_id":"%T","type":"money","name_fa":"f_m3","name_en":"f_m3"}')->>'reason','bad_value');
 select pg_temp.expect('field_types: money show_rial must be boolean',
-  pg_temp.sfd('admin','T',format('{"table_id":"%%T","type":"money","name_fa":"f_m4","config":{"currency_field_id":"%s","show_rial":"yes"}}',pg_temp.fidn('T','f_cur')))->>'reason','bad_value');
+  pg_temp.sfd('admin','T',format('{"table_id":"%%T","type":"money","name_fa":"f_m4","name_en":"f_m4","config":{"currency_field_id":"%s","show_rial":"yes"}}',pg_temp.fidn('T','f_cur')))->>'reason','bad_value');
 select pg_temp.expect('field_types: duplicate option names',
-  pg_temp.sfd('admin','T','{"table_id":"%T","type":"single_select","name_fa":"f_s2","config":{"options":[{"name_fa":"شير"},{"name_fa":"شیر"}]}}')->>'reason','bad_option');
+  pg_temp.sfd('admin','T','{"table_id":"%T","type":"single_select","name_fa":"f_s2","name_en":"f_s2","config":{"options":[{"name_fa":"شير"},{"name_fa":"شیر"}]}}')->>'reason','bad_option');
 select pg_temp.expect('field_types: duplicate option ids',
-  pg_temp.sfd('admin','T','{"table_id":"%T","type":"single_select","name_fa":"f_s3","config":{"options":[{"id":"a","name_fa":"x"},{"id":"a","name_fa":"y"}]}}')->>'reason','bad_option');
+  pg_temp.sfd('admin','T','{"table_id":"%T","type":"single_select","name_fa":"f_s3","name_en":"f_s3","config":{"options":[{"id":"a","name_fa":"x"},{"id":"a","name_fa":"y"}]}}')->>'reason','bad_option');
 select pg_temp.expect('field_types: bad option color',
-  pg_temp.sfd('admin','T','{"table_id":"%T","type":"single_select","name_fa":"f_s4","config":{"options":[{"name_fa":"x","color":"pink"}]}}')->>'reason','bad_option');
+  pg_temp.sfd('admin','T','{"table_id":"%T","type":"single_select","name_fa":"f_s4","name_en":"f_s4","config":{"options":[{"name_fa":"x","color":"pink"}]}}')->>'reason','bad_option');
 select pg_temp.expect('field_types: type change refused on update',
-  pg_temp.sfd('admin','T',format('{"id":"%s","table_id":"%%T","type":"number","name_fa":"f_text"}',pg_temp.fidn('T','f_text')))->>'reason','use_change_type');
+  pg_temp.sfd('admin','T',format('{"id":"%s","table_id":"%%T","type":"number","name_fa":"f_text","name_en":"f_text"}',pg_temp.fidn('T','f_text')))->>'reason','use_change_type');
 select pg_temp.expect('field_types: rename keeps type',
-  (pg_temp.sf('admin','T',format('{"id":"%s","table_id":"%%T","name_fa":"f_text2"}',pg_temp.fidn('T','f_text')))::jsonb)->>'type','text');
+  (pg_temp.sf('admin','T',format('{"id":"%s","table_id":"%%T","name_fa":"f_text2","name_en":"f_text2"}',pg_temp.fidn('T','f_text')))::jsonb)->>'type','text');
 select pg_temp.expect('field_types: omitted options stay, retired',
   (select (config->'options'->1->>'active') from (select (pg_temp.sf('admin','T',format(
-    '{"id":"%s","table_id":"%%T","name_fa":"f_single","config":{"options":[{"id":"%s","name_fa":"الف"}]}}',
+    '{"id":"%s","table_id":"%%T","name_fa":"f_single","name_en":"f_single","config":{"options":[{"id":"%s","name_fa":"الف"}]}}',
     pg_temp.fidn('T','f_single'),(select config->'options'->0->>'id' from public.erp_fields where id=pg_temp.fidn('T','f_single'))))::jsonb)->'config' as config) s),'false');
 select pg_temp.expect('field_types: field on unknown table',
   pg_temp.msg(pg_temp.as_scalar('admin',format('select public.app_erp_save_field(%L::jsonb)::text',
-    format('{"table_id":"%s","type":"text","name_fa":"zz"}',gen_random_uuid())))),'erp: not found');
+    format('{"table_id":"%s","type":"text","name_fa":"zz","name_en":"zz"}',gen_random_uuid())))),'erp: not found');
 select pg_temp.expect('field_types: config of text is dropped',
   (select config::text from public.erp_fields where id=pg_temp.fidn('T','f_long')),'{}');
 
 -- ================================================================ names
 select pg_temp.expect('names: first',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"Dup Name","name_en":"Dup En"}')),'ok');
-select pg_temp.expect('names: case and spaces folded',pg_temp.sfd('admin','T','{"table_id":"%T","type":"text","name_fa":" dup   NAME "}')->>'reason','name_taken');
-select pg_temp.expect('names: english name of another',pg_temp.sfd('admin','T','{"table_id":"%T","type":"text","name_fa":"dup en"}')->>'reason','name_taken');
-select pg_temp.expect('names: ي / ی folded',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"شیر"}')),'ok');
-select pg_temp.expect('names: Arabic yeh is the same name',pg_temp.sfd('admin','T','{"table_id":"%T","type":"text","name_fa":"شير"}')->>'reason','name_taken');
+select pg_temp.expect('names: case and spaces folded',pg_temp.sfd('admin','T','{"table_id":"%T","type":"text","name_fa":" dup   NAME ","name_en":" dup   NAME "}')->>'reason','name_taken');
+select pg_temp.expect('names: english name of another',pg_temp.sfd('admin','T','{"table_id":"%T","type":"text","name_fa":"dup en","name_en":"dup en"}')->>'reason','name_taken');
+select pg_temp.expect('names: ي / ی folded',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"شیر","name_en":"شیر"}')),'ok');
+select pg_temp.expect('names: Arabic yeh is the same name',pg_temp.sfd('admin','T','{"table_id":"%T","type":"text","name_fa":"شير","name_en":"شير"}')->>'reason','name_taken');
 select pg_temp.expect('names: new name_en equal to another name_fa',
   pg_temp.sfd('admin','T','{"table_id":"%T","type":"text","name_fa":"X2","name_en":"dup name"}')->>'reason','name_taken');
 select pg_temp.expect('names: rename onto another field',
-  pg_temp.sfd('admin','T',format('{"id":"%s","table_id":"%%T","name_fa":"Dup Name"}',pg_temp.fidn('T','f_long')))->>'reason','name_taken');
+  pg_temp.sfd('admin','T',format('{"id":"%s","table_id":"%%T","name_fa":"Dup Name","name_en":"Dup Name"}',pg_temp.fidn('T','f_long')))->>'reason','name_taken');
 select pg_temp.expect('names: own name resaved is fine',
-  pg_temp.msg(pg_temp.sf('admin','T',format('{"id":"%s","table_id":"%%T","name_fa":"Dup Name"}',pg_temp.fidn('T','Dup Name')))),'ok');
-select pg_temp.expect('names: empty name',pg_temp.sfd('admin','T','{"table_id":"%T","type":"text","name_fa":"   "}')->>'reason','name_required');
+  pg_temp.msg(pg_temp.sf('admin','T',format('{"id":"%s","table_id":"%%T","name_fa":"Dup Name","name_en":"Dup Name"}',pg_temp.fidn('T','Dup Name')))),'ok');
+select pg_temp.expect('names: empty name',pg_temp.sfd('admin','T','{"table_id":"%T","type":"text","name_fa":"   ","name_en":"   "}')->>'reason','name_required');
 select pg_temp.expect('names: retire the first',
   pg_temp.msg(pg_temp.as_scalar('admin',format('select public.app_erp_retire_field(%L,false)::text',pg_temp.fidn('T','Dup Name')))),'ok');
-select pg_temp.expect('names: retired name is free again',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"Dup Name"}')),'ok');
+select pg_temp.expect('names: retired name is free again',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"Dup Name","name_en":"Dup Name"}')),'ok');
 select pg_temp.expect('names: restoring the retired one clashes',
   pg_temp.det('admin',format('select public.app_erp_retire_field(%L,true)',
     (select id from public.erp_fields where table_id=pg_temp.fx('T') and name_fa='Dup Name' and not active)))->>'reason','name_taken');
@@ -300,49 +300,49 @@ select pg_temp.expect('name_key: EUR',private.erp_name_key('EUR'),'eur');
 
 -- ================================================================ limits
 select pg_temp.expect('limits: name of 81 chars',
-  pg_temp.sfd('admin','T',format('{"table_id":"%%T","type":"text","name_fa":"%s"}',repeat('a',81)))->>'reason','too_long');
+  pg_temp.sfd('admin','T',format('{"table_id":"%%T","type":"text","name_fa":"%s","name_en":"en"}',repeat('a',81)))->>'reason','too_long');
 select pg_temp.expect('limits: name of 80 chars',
-  pg_temp.msg(pg_temp.sf('admin','T',format('{"table_id":"%%T","type":"text","name_fa":"%s"}',repeat('b',80)))),'ok');
+  pg_temp.msg(pg_temp.sf('admin','T',format('{"table_id":"%%T","type":"text","name_fa":"%s","name_en":"en"}',repeat('b',80)))),'ok');
 select pg_temp.expect('limits: name_en of 81 chars',
   pg_temp.sfd('admin','T',format('{"table_id":"%%T","type":"text","name_fa":"le","name_en":"%s"}',repeat('c',81)))->>'reason','too_long');
 select pg_temp.expect('limits: 501 options',
-  pg_temp.sfd('admin','T',format('{"table_id":"%%T","type":"single_select","name_fa":"o501","config":{"options":%s}}',
+  pg_temp.sfd('admin','T',format('{"table_id":"%%T","type":"single_select","name_fa":"o501","name_en":"o501","config":{"options":%s}}',
     (select jsonb_agg(jsonb_build_object('name_fa','o'||i))::text from generate_series(1,501) i)))->>'reason','too_many_options');
 select pg_temp.expect('limits: 500 options',
-  pg_temp.msg(pg_temp.sf('admin','T',format('{"table_id":"%%T","type":"multi_select","name_fa":"o500","config":{"options":%s}}',
+  pg_temp.msg(pg_temp.sf('admin','T',format('{"table_id":"%%T","type":"multi_select","name_fa":"o500","name_en":"o500","config":{"options":%s}}',
     (select jsonb_agg(jsonb_build_object('name_fa','o'||i))::text from generate_series(1,500) i)))),'ok');
 do $$
 begin
   perform pg_temp.login('admin');
   for i in 1..199 loop
-    perform public.app_erp_save_field(jsonb_build_object('table_id',pg_temp.fx('T4'),'type','text','name_fa','lim'||i));
+    perform public.app_erp_save_field(jsonb_build_object('table_id',pg_temp.fx('T4'),'type','text','name_fa','lim'||i,'name_en','lim'||i));
   end loop;
 end $$;
 select pg_temp.expect('limits: 200 fields exist',(select count(*)::text from public.erp_fields where table_id=pg_temp.fx('T4') and type not in ('created_at','created_by','updated_at','updated_by')),'200');
-select pg_temp.expect('limits: 201st field',pg_temp.sfd('admin','T4','{"table_id":"%T","type":"text","name_fa":"lim200"}')->>'reason','too_many_fields');
+select pg_temp.expect('limits: 201st field',pg_temp.sfd('admin','T4','{"table_id":"%T","type":"text","name_fa":"lim200","name_en":"lim200"}')->>'reason','too_many_fields');
 select pg_temp.expect('limits: retire one',
   pg_temp.msg(pg_temp.as_scalar('admin',format('select public.app_erp_retire_field(%L,false)::text',
     (select id from public.erp_fields where table_id=pg_temp.fx('T4') and name_fa='lim1')))),'ok');
-select pg_temp.expect('limits: retired fields still count',pg_temp.sfd('admin','T4','{"table_id":"%T","type":"text","name_fa":"lim201"}')->>'reason','too_many_fields');
+select pg_temp.expect('limits: retired fields still count',pg_temp.sfd('admin','T4','{"table_id":"%T","type":"text","name_fa":"lim201","name_en":"lim201"}')->>'reason','too_many_fields');
 select pg_temp.expect('limits: renaming at the limit still works',
-  pg_temp.msg(pg_temp.sf('admin','T4',format('{"id":"%s","table_id":"%%T","name_fa":"lim2b"}',pg_temp.fidn('T4','lim2')))),'ok');
+  pg_temp.msg(pg_temp.sf('admin','T4',format('{"id":"%s","table_id":"%%T","name_fa":"lim2b","name_en":"lim2b"}',pg_temp.fidn('T4','lim2')))),'ok');
 
 -- ================================================================ auto_number
 insert into public.erp_rows(id,company_id,table_id,created_at) values
   ('00000000-0000-0000-0000-0000000000c3',pg_temp.fx('company'),pg_temp.fx('T3'),now()-interval '1 day'),
   ('00000000-0000-0000-0000-0000000000a1',pg_temp.fx('company'),pg_temp.fx('T3'),now()-interval '3 day'),
   ('00000000-0000-0000-0000-0000000000b2',pg_temp.fx('company'),pg_temp.fx('T3'),now()-interval '2 day');
-select pg_temp.expect('auto_number: add backfills',pg_temp.msg(pg_temp.sf('admin','T3','{"table_id":"%T","type":"auto_number","name_fa":"No"}')),'ok');
+select pg_temp.expect('auto_number: add backfills',pg_temp.msg(pg_temp.sf('admin','T3','{"table_id":"%T","type":"auto_number","name_fa":"No","name_en":"No"}')),'ok');
 select pg_temp.expect('auto_number: numbers follow created order',
   (select string_agg(auto_no::text,',' order by created_at) from public.erp_rows where table_id=pg_temp.fx('T3')),'1,2,3');
 select pg_temp.expect('auto_number: auto_seq',(select auto_seq::text from public.erp_tables where id=pg_temp.fx('T3')),'3');
 select pg_temp.expect('auto_number: one field entry, no row entries',
   (select count(*)::text||'/'||max(new->>'backfilled') from public.erp_changes where table_id=pg_temp.fx('T3') and op='create' and entity='field' and new->>'type'='auto_number'),'1/3');
 select pg_temp.expect('auto_number: no per-row entries',(select count(*)::text from public.erp_changes where entity='row' and table_id=pg_temp.fx('T3')),'0');
-select pg_temp.expect('auto_number: a second one',pg_temp.sfd('admin','T3','{"table_id":"%T","type":"auto_number","name_fa":"No2"}')->>'reason','auto_exists');
+select pg_temp.expect('auto_number: a second one',pg_temp.sfd('admin','T3','{"table_id":"%T","type":"auto_number","name_fa":"No2","name_en":"No2"}')->>'reason','auto_exists');
 select pg_temp.expect('auto_number: retire the first',
   pg_temp.msg(pg_temp.as_scalar('admin',format('select public.app_erp_retire_field(%L,false)::text',pg_temp.fidn('T3','No')))),'ok');
-select pg_temp.expect('auto_number: still refused while retired',pg_temp.sfd('admin','T3','{"table_id":"%T","type":"auto_number","name_fa":"No3"}')->>'reason','auto_exists');
+select pg_temp.expect('auto_number: still refused while retired',pg_temp.sfd('admin','T3','{"table_id":"%T","type":"auto_number","name_fa":"No3","name_en":"No3"}')->>'reason','auto_exists');
 select pg_temp.expect('auto_number: restore',
   pg_temp.msg(pg_temp.as_scalar('admin',format('select public.app_erp_retire_field(%L,true)::text',
     (select id from public.erp_fields where table_id=pg_temp.fx('T3') and name_fa='No')))),'ok');
@@ -384,7 +384,7 @@ select pg_temp.expect('retire_rules: set_primary to a retired field',
 -- ================================================================ schema_version
 create temp table sv_snap(k text primary key,v int);
 insert into sv_snap select 'a',schema_version from public.erp_tables where id=pg_temp.fx('T');
-select pg_temp.expect('schema_version: save_field +1',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"sv1"}')),'ok');
+select pg_temp.expect('schema_version: save_field +1',pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"sv1","name_en":"sv1"}')),'ok');
 select pg_temp.expect('schema_version: after save',pg_temp.sv('T'),(select (v+1)::text from sv_snap where k='a'));
 select pg_temp.expect('schema_version: field entry row_version = new version',
   (select row_version::text from public.erp_changes where table_id=pg_temp.fx('T') and entity='field' order by seq desc limit 1),pg_temp.sv('T'));
@@ -487,7 +487,7 @@ select pg_temp.expect('retire_table: forbidden for u_edit',
 select pg_temp.expect('retire_table: admin',
   pg_temp.msg(pg_temp.as_scalar('admin',format('select public.app_erp_retire_table(%L,true)::text',pg_temp.fx('T4')))),'ok');
 select pg_temp.expect('retire_table: field edits refused on a retired table',
-  pg_temp.sfd('admin','T4','{"table_id":"%T","type":"text","name_fa":"late"}')->>'reason','retired');
+  pg_temp.sfd('admin','T4','{"table_id":"%T","type":"text","name_fa":"late","name_en":"late"}')->>'reason','retired');
 select pg_temp.expect('retire_table: builder still reaches it',pg_temp.can('admin','T4','edit'),'true');
 select pg_temp.expect('retire_table: restore',
   pg_temp.msg(pg_temp.as_scalar('admin',format('select public.app_erp_retire_table(%L,false)::text',pg_temp.fx('T4')))),'ok');
@@ -500,13 +500,13 @@ select pg_temp.expect('retire_table: restored for u_edit',pg_temp.can('u_edit','
 select pg_temp.expect('retire_module: admin',
   pg_temp.msg(pg_temp.as_scalar('admin',format('select public.app_erp_retire_module(%L,true)::text',pg_temp.fx('M')))),'ok');
 select pg_temp.expect('retire_module: no new table in a retired module',
-  pg_temp.det('admin',format($q$select public.app_erp_save_table('{"module_id":"%s","name_fa":"late"}')$q$,pg_temp.fx('M')))->>'reason','retired');
+  pg_temp.det('admin',format($q$select public.app_erp_save_table('{"module_id":"%s","name_fa":"late","name_en":"late"}')$q$,pg_temp.fx('M')))->>'reason','retired');
 select pg_temp.expect('retire_module: restore',
   pg_temp.msg(pg_temp.as_scalar('admin',format('select public.app_erp_retire_module(%L,false)::text',pg_temp.fx('M')))),'ok');
 select pg_temp.expect('save_table: rename',
-  (pg_temp.as_json('admin',format($q$select public.app_erp_save_table('{"id":"%s","name_fa":"سوابق ۲"}')$q$,pg_temp.fx('T')))->>'name_fa'),'سوابق ۲');
+  (pg_temp.as_json('admin',format($q$select public.app_erp_save_table('{"id":"%s","name_fa":"سوابق ۲","name_en":"سوابق ۲"}')$q$,pg_temp.fx('T')))->>'name_fa'),'سوابق ۲');
 select pg_temp.expect('save_table: module required for create',
-  pg_temp.msg(pg_temp.as_scalar('admin',$q$select public.app_erp_save_table('{"name_fa":"x"}')::text$q$)),'erp: not found');
+  pg_temp.msg(pg_temp.as_scalar('admin',$q$select public.app_erp_save_table('{"name_fa":"x","name_en":"x"}')::text$q$)),'erp: not found');
 
 -- ================================================================ log_append_only
 select pg_temp.expect('log_append_only: update',pg_temp.try('update public.erp_changes set op=''update'' where seq=(select min(seq) from public.erp_changes)'),'ERROR 42501 erp: log is append-only');
@@ -517,18 +517,18 @@ select pg_temp.expect('log: actor and company recorded',
 
 -- ================================================================ idempotent
 select pg_temp.expect('idempotent: first call',
-  (pg_temp.as_json('admin',$q$select public.app_erp_save_module('{"id":"00000000-0000-0000-0000-00000000aa01","name_fa":"تکرار","client_op":"00000000-0000-0000-0000-00000000bb01"}')$q$))->>'name_fa','تکرار');
+  (pg_temp.as_json('admin',$q$select public.app_erp_save_module('{"id":"00000000-0000-0000-0000-00000000aa01","name_fa":"تکرار","name_en":"تکرار","client_op":"00000000-0000-0000-0000-00000000bb01"}')$q$))->>'name_fa','تکرار');
 select pg_temp.expect('idempotent: same JSON again',
-  (pg_temp.as_json('admin',$q$select public.app_erp_save_module('{"id":"00000000-0000-0000-0000-00000000aa01","name_fa":"تکرار","client_op":"00000000-0000-0000-0000-00000000bb01"}')$q$))::text,
+  (pg_temp.as_json('admin',$q$select public.app_erp_save_module('{"id":"00000000-0000-0000-0000-00000000aa01","name_fa":"تکرار","name_en":"تکرار","client_op":"00000000-0000-0000-0000-00000000bb01"}')$q$))::text,
   (select result::text from public.erp_ops where client_op='00000000-0000-0000-0000-00000000bb01'));
 select pg_temp.expect('idempotent: a replay with other data returns the stored result',
-  (pg_temp.as_json('admin',$q$select public.app_erp_save_module('{"id":"00000000-0000-0000-0000-00000000aa02","name_fa":"دیگر","client_op":"00000000-0000-0000-0000-00000000bb01"}')$q$))->>'id','00000000-0000-0000-0000-00000000aa01');
+  (pg_temp.as_json('admin',$q$select public.app_erp_save_module('{"id":"00000000-0000-0000-0000-00000000aa02","name_fa":"دیگر","name_en":"دیگر","client_op":"00000000-0000-0000-0000-00000000bb01"}')$q$))->>'id','00000000-0000-0000-0000-00000000aa01');
 select pg_temp.expect('idempotent: one module',(select count(*)::text from public.erp_modules where name_fa in ('تکرار','دیگر')),'1');
 select pg_temp.expect('idempotent: one log entry',(select count(*)::text from public.erp_changes where client_op='00000000-0000-0000-0000-00000000bb01'),'1');
 select pg_temp.expect('idempotent: field save first',
-  pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"idem","client_op":"00000000-0000-0000-0000-00000000bb02"}')),'ok');
+  pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"idem","name_en":"idem","client_op":"00000000-0000-0000-0000-00000000bb02"}')),'ok');
 select pg_temp.expect('idempotent: field save replay',
-  pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"idem","client_op":"00000000-0000-0000-0000-00000000bb02"}')),'ok');
+  pg_temp.msg(pg_temp.sf('admin','T','{"table_id":"%T","type":"text","name_fa":"idem","name_en":"idem","client_op":"00000000-0000-0000-0000-00000000bb02"}')),'ok');
 select pg_temp.expect('idempotent: one field',(select count(*)::text from public.erp_fields where table_id=pg_temp.fx('T') and name_fa='idem'),'1');
 
 -- ================================================================ no_hr_writes
@@ -540,6 +540,6 @@ select pg_temp.expect('no_hr_writes: snapshot covered tables',(select (count(*)>
 -- ================================================================ read-only (View as) goes last
 set local transaction_read_only = on;
 select pg_temp.expect('view as: a write fails read-only',
-  left(pg_temp.as_scalar('admin',$q$select public.app_erp_save_module('{"name_fa":"ro"}')::text$q$),11),'ERROR 25006');
+  left(pg_temp.as_scalar('admin',$q$select public.app_erp_save_module('{"name_fa":"ro","name_en":"ro"}')::text$q$),11),'ERROR 25006');
 
 rollback;

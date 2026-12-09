@@ -8,7 +8,7 @@ import { PersianDateField } from '@/components/PersianDateField';
 import { dateObjectToGregorian, gregorianToPersianDateObject } from '@/lib/leave/dateConvert';
 import { nativeSelectClass } from '@/lib/native-select';
 import { parseCellInput } from '@/lib/erp/cellInput';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import { activeFilter, MAX_CONDS, type PrefsChange } from '@/lib/erp/prefs';
 import { filterable, normaliseDigits, opNeedsValue, opsForField } from '@/lib/erp/query';
 import type { ErpCurrency, ErpField, FilterCond, FilterOp, GridPrefs, Person } from '@/lib/erp/types';
@@ -225,7 +225,7 @@ export function FilterPanel({ fields, prefs, locale, currencies, people, addPeop
               className={cn(nativeSelectClass, 'md:w-44 md:shrink-0 max-md:h-11')}
             >
               {!field && <option value={c.field}>{c.field}</option>}
-              {usable.map((f) => <option key={f.id} value={f.id}>{fieldName(f, locale)}</option>)}
+              {usable.map((f) => <option key={f.id} value={f.id}>{erpLabel(f, locale)}</option>)}
             </select>
             {field && (
               <>

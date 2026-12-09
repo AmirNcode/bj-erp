@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useErpBoot } from '../ErpBootContext';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { nativeSelectClass } from '@/lib/native-select';
 import { linkTargetGroups } from './linkTargets';
@@ -17,7 +17,7 @@ export function LinkConfig({ id, hostId, edit, target, onTarget, multiple, onMul
   const { modules, tables } = useErpBoot();
   const groups = linkTargetGroups(modules, tables, hostId);
   const targetTable = tables.find((x) => x.id === target);
-  const tn = targetTable ? fieldName(targetTable, locale) : '';
+  const tn = targetTable ? erpLabel(targetTable, locale) : '';
 
   return (
     <>
@@ -31,8 +31,8 @@ export function LinkConfig({ id, hostId, edit, target, onTarget, multiple, onMul
             className={`${nativeSelectClass} ${FIELD_W.name} max-md:h-11`}>
             <option value="">—</option>
             {groups.map((g) => (
-              <optgroup key={g.module.id} label={fieldName(g.module, locale)}>
-                {g.tables.map((x) => <option key={x.id} value={x.id}>{fieldName(x, locale)}</option>)}
+              <optgroup key={g.module.id} label={erpLabel(g.module, locale)}>
+                {g.tables.map((x) => <option key={x.id} value={x.id}>{erpLabel(x, locale)}</option>)}
               </optgroup>
             ))}
           </select>

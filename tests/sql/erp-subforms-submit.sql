@@ -140,7 +140,7 @@ $$;
 create function pg_temp.mkx(p_key text,p_table text,p_type text,p_name text,p_cfg jsonb) returns void language plpgsql as $$
 begin
   insert into sl_fx values(p_key,(pg_temp.as_json('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'config',p_cfg)::text))->>'id')::uuid);
+    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'name_en',p_name,'config',p_cfg)::text))->>'id')::uuid);
 end; $$;
 create function pg_temp.tbl(p_key text,p_module text,p_fa text,p_en text) returns void language plpgsql as $$
 begin
@@ -305,13 +305,13 @@ select pg_temp.mkx('f_prev','T2','link','Previous company',jsonb_build_object('t
 select pg_temp.rev('f_prev','f_former');
 select pg_temp.as_scalar('admin',format('select public.app_erp_save_field(%L::jsonb)::text',
   jsonb_build_object('table_id',pg_temp.fx('T1'),'id',pg_temp.fx('f_former'),'name_fa','Former contacts','name_en','Former contacts')::text));
-select pg_temp.mkform('fm_nc','T2',jsonb_build_object('kind','create','name_fa','New contact','items',jsonb_build_array(
+select pg_temp.mkform('fm_nc','T2',jsonb_build_object('kind','create','name_fa','New contact','name_en','New contact','items',jsonb_build_array(
   pg_temp.fi('f_pname',true),pg_temp.fi('f_mobile',false),pg_temp.fi('f_owner',false),pg_temp.fi('f_cur',false))));
-select pg_temp.mkform('fm_ac','T1',jsonb_build_object('kind','create','name_fa','Add customer','items',jsonb_build_array(
+select pg_temp.mkform('fm_ac','T1',jsonb_build_object('kind','create','name_fa','Add customer','name_en','Add customer','items',jsonb_build_array(
   pg_temp.fi('f_cname',true),pg_temp.fin('f_cp',true,'fm_nc'))));
-select pg_temp.mkform('fm_uc','T1',jsonb_build_object('kind','update','name_fa','Update customer','items',jsonb_build_array(
+select pg_temp.mkform('fm_uc','T1',jsonb_build_object('kind','update','name_fa','Update customer','name_en','Update customer','items',jsonb_build_array(
   pg_temp.fi('f_cname',false),pg_temp.fin('f_cp',false,'fm_nc'))));
-select pg_temp.mkform('fm_acb','T1',jsonb_build_object('kind','create','name_fa','Add customer B','items',jsonb_build_array(
+select pg_temp.mkform('fm_acb','T1',jsonb_build_object('kind','create','name_fa','Add customer B','name_en','Add customer B','items',jsonb_build_array(
   pg_temp.fi('f_cname',false),pg_temp.fin('f_former',false,'fm_nc'))));
 -- nested setting (A4): New contact points back at Add customer
 select pg_temp.expect('fixture: nested re-save ok',pg_temp.rsf('fm_nc','T2',jsonb_build_array(

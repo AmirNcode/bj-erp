@@ -1,5 +1,6 @@
 'use client';
 
+import { erpLabel } from '@/lib/erp/format';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Popover } from 'radix-ui';
@@ -33,7 +34,7 @@ export function LinkPicker({ field, target, rowId, selected, multiple, locale, p
   const optId = (i: number) => `${uid}-opt-${i}`;
   const primary = target?.fields.find((f) => f.id === target.primary_field_id);
   const label = (ref: LinkRef) => linkRefLabel(ref, primary, { locale, people, currencies });
-  const tableName = target ? (locale === 'en' && target.name_en ? target.name_en : target.name_fa) : '';
+  const tableName = target ? erpLabel(target, locale) : '';
 
   const [query, setQuery] = useState('');
   const [options, setOptions] = useState<LinkOption[]>([]);

@@ -139,7 +139,7 @@ $$;
 create function pg_temp.mkx(p_key text,p_table text,p_type text,p_name text,p_cfg jsonb) returns void language plpgsql as $$
 begin
   insert into sl_fx values(p_key,(pg_temp.as_json('admin',format('select public.app_erp_save_field(%L::jsonb)',
-    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'config',p_cfg)::text))->>'id')::uuid);
+    jsonb_build_object('table_id',pg_temp.fx(p_table),'type',p_type,'name_fa',p_name,'name_en',p_name,'config',p_cfg)::text))->>'id')::uuid);
 end; $$;
 create function pg_temp.tbl(p_key text,p_module text,p_fa text,p_en text) returns void language plpgsql as $$
 begin
@@ -289,11 +289,11 @@ select pg_temp.mkx('f_cust','T1','link','Customer',jsonb_build_object('target_ta
 select pg_temp.mkx('f_lk','T1','lookup','Customer city',jsonb_build_object('link_field_id',pg_temp.fx('f_cust'),'target_field_id',pg_temp.fx('f_city')));
 insert into sl_fx select 'f_crev',id from public.erp_fields where config->>'reverse_field_id'=pg_temp.fx('f_cust')::text;
 select pg_temp.mk('row_c1','admin','T2','{}');
-select pg_temp.mkform('fm_new','T1',jsonb_build_object('kind','create','name_fa','New record','items',jsonb_build_array(
+select pg_temp.mkform('fm_new','T1',jsonb_build_object('kind','create','name_fa','New record','name_en','New record','items',jsonb_build_array(
   pg_temp.fi('f_name',true),pg_temp.fi('f_amount',false),pg_temp.fi('f_stage',true),pg_temp.fi('f_recv',false),
   pg_temp.fi('f_conf',true),pg_temp.fi('f_cust',true),pg_temp.fi('f_help',true),pg_temp.fi('f_owner',false),
   pg_temp.fi('f_lk',false),pg_temp.fi('f_no',false))));
-select pg_temp.mkform('fm_upd','T1',jsonb_build_object('kind','update','name_fa','Update stage','items',jsonb_build_array(
+select pg_temp.mkform('fm_upd','T1',jsonb_build_object('kind','update','name_fa','Update stage','name_en','Update stage','items',jsonb_build_array(
   pg_temp.fi('f_stage',true),pg_temp.fi('f_amount',false),pg_temp.fi('f_team',false),pg_temp.fi('f_help',false))));
 
 -- ---------------------------------------------------------------- tests
@@ -440,11 +440,11 @@ select pg_temp.expect('retired_field_skipped ok',pg_temp.rr(pg_temp.su('u_edit',
 select pg_temp.expect('retired_field_skipped key',pg_temp.rr(pg_temp.su('u_edit','fm_upd','row_k','{"{f_amount}":1}')),'ok');
 select pg_temp.expect('retired_field_skipped not written',(select (cells->>(pg_temp.fx('f_amount')::text)) is distinct from '1' from public.erp_rows where id=pg_temp.fx('row_k'))::text,'true');
 -- retired_form
-select pg_temp.mkform('fm_ret','T1',jsonb_build_object('kind','create','name_fa','Retire me','items',jsonb_build_array(pg_temp.fi('f_name',false))));
+select pg_temp.mkform('fm_ret','T1',jsonb_build_object('kind','create','name_fa','Retire me','name_en','Retire me','items',jsonb_build_array(pg_temp.fi('f_name',false))));
 select pg_temp.as_scalar('admin',format('select public.app_erp_retire_form(%L,false)::text',pg_temp.fx('fm_ret')));
 select pg_temp.expect('retired_form',pg_temp.rr(pg_temp.sm('u_form','fm_ret','{"{f_name}":"x"}')),'retired');
 -- retired_table
-select pg_temp.mkform('fm_t3','T3',jsonb_build_object('kind','create','name_fa','Spare form','items',jsonb_build_array(
+select pg_temp.mkform('fm_t3','T3',jsonb_build_object('kind','create','name_fa','Spare form','name_en','Spare form','items',jsonb_build_array(
   jsonb_build_object('t','field','field_id',(select primary_field_id from public.erp_tables where id=pg_temp.fx('T3')),'required',false))));
 select pg_temp.as_scalar('admin',format('select public.app_erp_retire_table(%L,true)::text',pg_temp.fx('T3')));
 select pg_temp.expect('retired_table form holder',substr(pg_temp.smt('u_form','fm_t3','{}',null,null),1,12),'ERROR 42501 ');

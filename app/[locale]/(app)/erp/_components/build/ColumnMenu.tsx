@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { DropdownMenu } from 'radix-ui';
 import { MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import { isComputed } from '@/lib/erp/links';
 import { isAutomatic, type ErpField } from '@/lib/erp/types';
 import type { TableCtx } from '../grid/types';
@@ -19,10 +19,10 @@ const tag = 'rounded-sm bg-secondary px-1.5 py-0.5 text-xs font-normal';
 export function ColumnMenu({ ctx, field, onAction }: { ctx: TableCtx; field: ErpField; onAction: (a: ColumnAction) => void }) {
   const t = useTranslations('erp.build');
   const tf = useTranslations('erp.formulas');
-  const name = fieldName(field, ctx.locale);
+  const name = erpLabel(field, ctx.locale);
   const usedBy = ctx.table.fields
     .filter((f) => f.active && f.type === 'formula' && f.config.reads?.includes(field.id))
-    .map((f) => fieldName(f, ctx.locale));
+    .map((f) => erpLabel(f, ctx.locale));
   const isPrimary = field.id === ctx.table.primary_field_id;
   const auto = isAutomatic(field.type);
   const canPrimary = !isPrimary && ['text', 'number', 'date', 'auto_number'].includes(field.type);

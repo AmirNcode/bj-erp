@@ -1,5 +1,6 @@
 'use client';
 
+import { erpLabel } from '@/lib/erp/format';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
@@ -111,7 +112,7 @@ export function RowPanel({ ctx, rowId, onClose }: { ctx: TableCtx; rowId: string
     else onClose();
   };
 
-  const tableName = detail ? (ctx.locale === 'en' && detail.table.name_en ? detail.table.name_en : detail.table.name_fa) : '';
+  const tableName = detail ? erpLabel(detail.table, ctx.locale) : '';
   const rowName = row && ectx ? rowTitle(ectx, row) || t('row.untitled') : t('row.untitled');
   const title = foreign ? `${tableName} · ${rowName}` : rowName;
   const BackIcon = rawLocale === 'fa' ? ArrowRight : ArrowLeft;
@@ -177,7 +178,7 @@ export function RowPanel({ ctx, rowId, onClose }: { ctx: TableCtx; rowId: string
                             href={`/${rawLocale}/erp/f/${f.id}?row=${row.id}`}
                             className="flex min-h-10 cursor-pointer items-center rounded-md px-3 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
                           >
-                            {ctx.locale === 'en' ? f.name_en || f.name_fa : f.name_fa}
+                            {erpLabel(f, ctx.locale)}
                           </Link>
                         </DropdownMenu.Item>
                       ))}
@@ -188,7 +189,7 @@ export function RowPanel({ ctx, rowId, onClose }: { ctx: TableCtx; rowId: string
             </div>
           )}
           <DialogTitle className="break-words text-lg">{title}</DialogTitle>
-          <DialogDescription className="sr-only">{foreign ? tableName : ctx.table.name_fa}</DialogDescription>
+          <DialogDescription className="sr-only">{foreign ? tableName : erpLabel(ctx.table, ctx.locale)}</DialogDescription>
           {detail && !detail.can_edit && <p className="text-sm text-muted-foreground">{t('links.readOnly')}</p>}
         </DialogHeader>
         <div role="tablist" aria-label={title} className={`${tabListClass} px-4`}>

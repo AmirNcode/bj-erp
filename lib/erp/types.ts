@@ -25,7 +25,7 @@ export type FieldConfig = { decimals?: number;
   // formula (kind / reads / currency_field_id derived by SQL; the client sends only ast, decimals, show_rial)
   ast?: FormulaNode; kind?: FormulaKind; reads?: string[] };
 /** Non-builders get retired fields only as {id, name_fa, name_en, type, active:false} (A7): read config / position only when active. */
-export type ErpField = { id: string; table_id: string; type: FieldType; name_fa: string; name_en: string | null;
+export type ErpField = { id: string; table_id: string; type: FieldType; name_fa: string | null; name_en: string;
   config: FieldConfig; position: number; active: boolean };
 export type CurrencyCell = { c: string; r: number | null };
 export type CellValue = string | number | boolean | string[] | CurrencyCell;
@@ -51,8 +51,8 @@ export type ErpRow = { id: string; version: number; auto_no: number | null; cell
   created_at: string; created_by: string | null; updated_at: string; updated_by: string | null };
 export type RowsPage = { rows: ErpRow[]; total: number; people: Record<string, Person> };
 export type Access = 'view' | 'form' | 'edit';
-export type ErpModule = { id: string; name_fa: string; name_en: string | null; position: number; retired: boolean };
-export type ErpTableSummary = { id: string; module_id: string; name_fa: string; name_en: string | null; position: number;
+export type ErpModule = { id: string; name_fa: string | null; name_en: string; position: number; retired: boolean };
+export type ErpTableSummary = { id: string; module_id: string; name_fa: string | null; name_en: string; position: number;
   retired: boolean; access: Access };
 export type SortKey = { field: string; dir: 'asc' | 'desc' };          // field = field id
 export type FilterOp = 'contains' | 'not_contains' | 'is' | 'is_not' | 'empty' | 'not_empty'
@@ -65,7 +65,7 @@ export type GridPrefs = { sort: SortKey[]; filter: RowFilter; hidden: string[]; 
   /** Ids of automatic fields the person shows; absent in blobs saved before field types. */
   shown?: string[] };
 /** What the client needs to render values pulled from another table (spec §6.2 `linked`). */
-export type LinkedTable = { id: string; module_id: string; name_fa: string; name_en: string | null; retired: boolean;
+export type LinkedTable = { id: string; module_id: string; name_fa: string | null; name_en: string; retired: boolean;
   primary_field_id: string; fields: ErpField[] };
 export type ErpTable = ErpTableSummary & { primary_field_id: string; schema_version: number; fields: ErpField[];
   prefs: GridPrefs; build: boolean; linked: Record<string, LinkedTable>;
@@ -74,9 +74,9 @@ export type ErpTable = ErpTableSummary & { primary_field_id: string; schema_vers
 export type RowDetail = { row: ErpRow; people: Record<string, Person>;
   table: LinkedTable & { schema_version: number }; can_edit: boolean; linked: Record<string, LinkedTable> };
 export type LinkOption = LinkRef & { linked: boolean };
-export type RowLinkGroup = { field_id: string; field_name_fa: string; field_name_en: string | null;
-  table_id: string; table_name_fa: string; table_name_en: string | null; primary: ErpField; total: number; rows: LinkRef[];
-  via: { field_id: string; name_fa: string; name_en: string | null; type: 'lookup' | 'rollup' }[] };
+export type RowLinkGroup = { field_id: string; field_name_fa: string | null; field_name_en: string;
+  table_id: string; table_name_fa: string | null; table_name_en: string; primary: ErpField; total: number; rows: LinkRef[];
+  via: { field_id: string; name_fa: string | null; name_en: string; type: 'lookup' | 'rollup' }[] };
 export type RowLinks = Record<string, RowLinkGroup[]>;           // key = id of a row about to be deleted
 export type ErpCurrency = { id: string; iso_code: string; name_fa: string; name_en: string | null; symbol: string | null;
   decimals: number; general_rate: string | null; rate_updated_at: string | null; rate_updated_by_name: string | null;
@@ -89,14 +89,14 @@ export type FormItem =
       new_form?: string }
   | { t: 'heading'; id: string; text_fa: string; text_en?: string };
 /** Bootstrap `forms` entry. */
-export type ErpFormSummary = { id: string; table_id: string; kind: FormKind; name_fa: string; name_en: string | null;
+export type ErpFormSummary = { id: string; table_id: string; kind: FormKind; name_fa: string | null; name_en: string;
   position: number; active: boolean };
 /** `private.erp_form_json`: returned by app_erp_save_form and app_erp_forms. */
 export type ErpFormDef = ErpFormSummary & { intro_fa: string | null; intro_en: string | null; items: FormItem[];
   version: number; created_at: string; created_by: string | null; updated_at: string; updated_by: string | null };
 /** app_erp_form: the definition plus what the fill page needs. */
 export type ErpForm = ErpFormDef & {
-  table: { id: string; name_fa: string; name_en: string | null; schema_version: number; access: Access; primary_field_id: string };
+  table: { id: string; name_fa: string | null; name_en: string; schema_version: number; access: Access; primary_field_id: string };
   fields: ErpField[]; linked: Record<string, LinkedTable>;
   /** Child create forms of link items with `new_form` (sub-forms), keyed by child form id; absent / {} when none usable. */
   subforms?: Record<string, ErpForm> };
@@ -104,7 +104,7 @@ export type ErpForm = ErpFormDef & {
 export type NewRowInput = { id: string; form: string; form_version: number; field: string;
   cells: Record<string, CellValue | LinkDelta | null> };
 export type NewRowResult = { id: string; table_id: string; p: CellValue | null; auto_no: number | null };
-export type FormInput = { id?: string; table_id?: string; kind?: FormKind; name_fa?: string; name_en?: string | null;
+export type FormInput = { id?: string; table_id?: string; kind?: FormKind; name_fa?: string | null; name_en?: string;
   intro_fa?: string | null; intro_en?: string | null; items?: FormItem[]; position?: number; client_op?: string };
 export type FormRowOption = { id: string; p: CellValue | null; auto_no: number | null; updated_at: string };
 export type MyRow = FormRowOption & { table_id: string; created: boolean; assigned: boolean };
@@ -130,12 +130,12 @@ export type ErpResult<T> = { ok: true; data: T } | ({ ok: false } & ErpError);
 export type HistoryEntry = { seq: string; at: string; actor_name: string; op: 'create' | 'update' | 'delete';
   field_id: string | null; old: CellValue | LinkDelta | null; new: CellValue | LinkDelta | null;
   refs?: Record<string, { p: CellValue | null; auto_no?: number | null; deleted: boolean }>;
-  form?: { id: string; name_fa: string; name_en: string | null; active: boolean } };
+  form?: { id: string; name_fa: string | null; name_en: string; active: boolean } };
 export type TypeChangePreview = { convertible: number; failing_count: number; failing: { row_id: string; value: CellValue; name: string; reason: TypeFailReason }[] };
 export type AccessRow = { role_id: string; name: string; erp: boolean; level: Access | null };
-export type ModuleInput = { id?: string; name_fa: string; name_en?: string | null; position?: number; client_op?: string };
-export type TableInput = { id?: string; module_id: string; name_fa: string; name_en?: string | null; position?: number; client_op?: string };
-export type FieldInput = { id?: string; table_id: string; type?: FieldType; name_fa: string; name_en?: string | null;
+export type ModuleInput = { id?: string; name_fa?: string | null; name_en: string; position?: number; client_op?: string };
+export type TableInput = { id?: string; module_id: string; name_fa?: string | null; name_en: string; position?: number; client_op?: string };
+export type FieldInput = { id?: string; table_id: string; type?: FieldType; name_fa?: string | null; name_en: string;
   config?: FieldConfig; client_op?: string };
 export type CurrencyInput = { id?: string; iso_code: string; name_fa: string; name_en?: string | null; symbol?: string | null;
   decimals: number; general_rate?: string | null; position?: number; client_op?: string };

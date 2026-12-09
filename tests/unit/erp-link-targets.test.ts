@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { linkTargetGroups } from '@/app/[locale]/(app)/erp/_components/build/linkTargets';
 import type { ErpModule, ErpTableSummary } from '@/lib/erp/types';
 
-const m = (id: string, position: number, retired = false): ErpModule => ({ id, name_fa: id, name_en: null, position, retired });
+const m = (id: string, position: number, retired = false): ErpModule => ({ id, name_fa: id, name_en: id, position, retired });
 const tb = (id: string, module_id: string, retired = false): ErpTableSummary =>
-  ({ id, module_id, name_fa: id, name_en: null, position: 0, retired, access: 'edit' });
+  ({ id, module_id, name_fa: id, name_en: id, position: 0, retired, access: 'edit' });
 
 describe('linkTargetGroups', () => {
   it('orders by module, leaves out host, retired tables and modules, drops empty modules', () => {

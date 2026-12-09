@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { erpLinkOptions } from '@/lib/actions/erp';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import { linkRefLabel, linkSaveValue } from '@/lib/erp/links';
 import type { ErpField, ErpRow, LinkDelta, LinkRef, LinkValue } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
@@ -84,7 +84,7 @@ export function LinkList({ row, field, ctx, readOnly, saving, save, onOpenLinked
   return (
     <div className="grid gap-1.5">
       <div className="flex items-center gap-2">
-        <span className="text-sm font-medium">{fieldName(field, ctx.locale)}</span>
+        <span className="text-sm font-medium">{erpLabel(field, ctx.locale)}</span>
         {saving && (
           <span role="status" className="inline-flex items-center text-muted-foreground">
             <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />

@@ -2,6 +2,7 @@
 // Owner rule: every error reads as a plain sentence naming what is wrong. Keys are relative to `erp`.
 // Imports types only, so fieldForm.ts can import it without a cycle.
 
+import { erpLabel } from '@/lib/erp/format';
 import type { FormulaError } from '@/lib/erp/formula';
 import type { ErpField } from '@/lib/erp/types';
 
@@ -22,8 +23,8 @@ export function formulaErrorText(
   const args = e.args ?? [];
   const label = (name: string | undefined): string => {
     if (name === undefined) return '';
-    const f = fields.find((x) => x.active && x.name_fa === name);
-    return f ? (locale === 'en' && f.name_en ? f.name_en : f.name_fa) : name;
+    const f = fields.find((x) => x.active && (x.name_fa || x.name_en) === name);
+    return f ? erpLabel(f, locale) : name;
   };
   const kind = (k: string | undefined) => (k && KINDS.includes(k) ? t(`formulas.kind_${k}`) : undefined);
 

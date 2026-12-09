@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Maximize2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { moveTarget } from '@/lib/erp/columnMove';
-import { displayCell, fieldName } from '@/lib/erp/format';
+import { displayCell, erpLabel } from '@/lib/erp/format';
 import { TYPE_ICONS } from '@/lib/erp/fieldTypes';
 import type { ErpField, GridPrefs } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
@@ -244,7 +244,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                     <span className="flex items-center gap-1.5 pe-3">
                       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                       <span title={ext.editColumn ? t(movable ? 'headerHintMove' : 'headerHint') : undefined}>
-                        {fieldName(f, ctx.locale)}
+                        {erpLabel(f, ctx.locale)}
                       </span>
                       {ext.headerMenu?.(f)}
                     </span>

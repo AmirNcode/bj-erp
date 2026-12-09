@@ -1,5 +1,6 @@
 'use client';
 
+import { erpLabel } from '@/lib/erp/format';
 import { useId, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
@@ -314,7 +315,7 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
   const addName = (() => {
     if (!newForm) return '';
     const s = sub ?? boot.forms.find((x) => x.id === newForm);
-    return s ? (locale === 'en' ? s.name_en || s.name_fa : s.name_fa) : '';
+    return s ? erpLabel(s, locale) : '';
   })();
   const open = openDraft ? mine.find((d) => d.id === openDraft) : undefined;
 

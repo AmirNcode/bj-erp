@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { erpTable } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { nativeSelectClass } from '@/lib/native-select';
 import { lookupTargets } from '@/lib/erp/links';
@@ -48,7 +48,7 @@ export function ThroughSelect({ id, links, value, onChange, locale, error }: {
         aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-through-err` : undefined}
         className={`${nativeSelectClass} ${FIELD_W.name} max-md:h-11`}>
         <option value="">—</option>
-        {links.map((f) => <option key={f.id} value={f.id}>{fieldName(f, locale)}</option>)}
+        {links.map((f) => <option key={f.id} value={f.id}>{erpLabel(f, locale)}</option>)}
       </select>
       {error && <p id={`${id}-through-err`} className="text-sm text-destructive">{error}</p>}
     </div>
@@ -70,7 +70,7 @@ export function TargetSelect({ id, label, options, loading, loadError, value, on
           aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-err` : undefined}
           className={`${nativeSelectClass} ${FIELD_W.name} max-md:h-11`}>
           <option value="">—</option>
-          {options.map((f) => <option key={f.id} value={f.id}>{fieldName(f, locale)}</option>)}
+          {options.map((f) => <option key={f.id} value={f.id}>{erpLabel(f, locale)}</option>)}
         </select>
       )}
       {loadError && <p className="text-sm text-destructive">{loadError}</p>}

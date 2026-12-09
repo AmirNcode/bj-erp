@@ -93,8 +93,8 @@ export function changedCells(
 }
 
 export function itemLabel(item: FieldItem, field: ErpField, locale: 'fa' | 'en'): string {
-  if (locale === 'fa') return item.label_fa || field.name_fa;
-  return item.label_en || field.name_en || item.label_fa || field.name_fa;
+  if (locale === 'fa') return item.label_fa || field.name_fa || field.name_en;
+  return item.label_en || field.name_en;
 }
 
 export function itemHelp(item: FieldItem, locale: 'fa' | 'en'): string | null {

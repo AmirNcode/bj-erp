@@ -7,7 +7,7 @@ import { ArrowDown, ArrowUp, Pencil, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { retireModule, saveModule } from '@/lib/actions/erp';
-import { fieldName } from '@/lib/erp/format';
+import { erpLabel } from '@/lib/erp/format';
 import type { ErpModule, ErpResult } from '@/lib/erp/types';
 import { PageHeader } from '../../_components/PageHeader';
 import { useViewAs } from '../../_components/ViewAsContext';
@@ -61,7 +61,7 @@ export function ModulesEditor({ tabs }: { tabs: React.ReactNode }) {
 
   /** Move / rename / retire buttons for one module; shared by the table and the phone list. */
   const actions = (m: ErpModule, i: number) => {
-    const name = fieldName(m, locale);
+    const name = erpLabel(m, locale);
     return (
       <>
         {i > 0 && (
@@ -116,7 +116,7 @@ export function ModulesEditor({ tabs }: { tabs: React.ReactNode }) {
               <tbody className="divide-y divide-border">
                 {list.map((m, i) => (
                   <tr key={m.id} className={m.retired ? 'text-muted-foreground' : ''}>
-                    <td className="whitespace-nowrap px-3 py-2 font-medium">{fieldName(m, locale)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 font-medium">{erpLabel(m, locale)}</td>
                     <td className="whitespace-nowrap px-3 py-2">
                       <span className={tag}>{t(m.retired ? 'common.retired' : 'settings.active')}</span>
                     </td>
@@ -132,7 +132,7 @@ export function ModulesEditor({ tabs }: { tabs: React.ReactNode }) {
             {list.map((m, i) => (
               <li key={m.id} className={`flex flex-col gap-2 py-2 ${m.retired ? 'text-muted-foreground' : ''}`}>
                 <div className="flex items-center gap-2">
-                  <span className="min-w-0 break-words font-medium">{fieldName(m, locale)}</span>
+                  <span className="min-w-0 break-words font-medium">{erpLabel(m, locale)}</span>
                   <span className={tag}>{t(m.retired ? 'common.retired' : 'settings.active')}</span>
                 </div>
                 {canEdit && <div className="flex flex-wrap items-center gap-1">{actions(m, i)}</div>}
@@ -172,7 +172,7 @@ function RetireDialog({ module: m, onClose, onRetire }: {
         {m && (
           <>
             <DialogHeader>
-              <DialogTitle>{t('home.retireModuleTitle', { name: fieldName(m, locale) })}</DialogTitle>
+              <DialogTitle>{t('home.retireModuleTitle', { name: erpLabel(m, locale) })}</DialogTitle>
               <DialogDescription>{t('home.retireModuleBody')}</DialogDescription>
             </DialogHeader>
             {alert && <p role="alert" className="text-sm text-destructive">{alert}</p>}
