@@ -22,6 +22,7 @@ was deployed; semantic versioning starts at the first tag.
 - New table access level **Forms**: people add and change rows only through the table's forms; editors keep editing in the grid.
 - Update forms list only the rows the person added or is assigned to. Person fields can **allow several people** and can **count as assignment**.
 - Forms work on phones, open from the ERP home page or the row panel ("Update with form"), and every change made through one shows "via form …" in History.
+- Saving a form in the builder opens a **Form saved** message (keep editing, or open the form); the fill page has an **ERP home** button beside its title.
 
 ### ERP tables engine (FR-102) — (b) Links, lookups, rollups — 2026-12-07, branch `feat/tables-engine`
 
