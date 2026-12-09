@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { DropdownMenu } from 'radix-ui';
 import { ArrowDown, ArrowUp, GripVertical, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -22,6 +23,7 @@ import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { cn } from '@/lib/utils';
 import { useViewAs } from '../../../_components/ViewAsContext';
 import { PageHeader } from '../../../_components/PageHeader';
+import { ModalContent } from '../ErpModal';
 import { FormFields } from './FormFields';
 
 type FieldItem = Extract<FormItem, { t: 'field' }>;
@@ -49,6 +51,8 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
   const [introEn, setIntroEn] = useState(initial.intro_en ?? '');
   const [items, setItems] = useState<FormItem[]>(initial.items);
   const [pending, setPending] = useState(false);
+  const [savedOpen, setSavedOpen] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [alert, setAlert] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
@@ -116,6 +120,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
       setIntroEn(r.data.intro_en ?? '');
       setItems(r.data.items);
       router.refresh();
+      setSavedOpen(true);
       return;
     }
     if (r.reason === 'name_taken') setNameError(t('forms.nameTaken'));
@@ -310,6 +315,26 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
           </div>
         </div>
       )}
+
+      <Dialog open={savedOpen} onOpenChange={setSavedOpen}>
+        <ModalContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('forms.savedTitle')}</DialogTitle>
+            <DialogDescription>
+              {t('forms.savedBody', { name: locale === 'en' ? def.name_en || def.name_fa : def.name_fa })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={opening} onClick={() => setSavedOpen(false)} className="max-md:h-11">
+              {t('forms.keepEditing')}
+            </Button>
+            <Button type="button" pending={opening} className="max-md:h-11"
+              onClick={() => { setOpening(true); router.push(`/${rawLocale}/erp/f/${def.id}`); }}>
+              {t('forms.openForm')}
+            </Button>
+          </DialogFooter>
+        </ModalContent>
+      </Dialog>
     </div>
   );
 }

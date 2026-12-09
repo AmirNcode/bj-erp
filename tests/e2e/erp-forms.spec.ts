@@ -167,6 +167,9 @@ test('ERP forms: build, fill (phone), assignment, update via form, history', asy
     await req.nth(1).check();
     await adminPage.getByRole('button', { name: exact('common.save') }).click();
     await expect.poll(async () => (await formsOf()).find((f) => f.name_en === createName)?.items.length, { timeout: 15_000 }).toBe(2);
+    await expect(dialog(adminPage).getByRole('heading', { name: exact('forms.savedTitle') })).toBeVisible();
+    await dialog(adminPage).getByRole('button', { name: exact('forms.keepEditing') }).click();
+    await expect(dialog(adminPage)).toHaveCount(0);
 
     await newForm(adminPage, T, 'update', updateName);
     await addItem(adminPage, 'Stage');

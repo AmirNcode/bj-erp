@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
+import { ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LinkPending } from '@/components/LinkPending';
 import { FormSkeleton } from '@/components/Skeletons';
@@ -16,7 +17,6 @@ import type {
   CellValue, ConflictItem, ErpError, ErpField, ErpForm, ErpReason, ErpRow, LinkValue, Person, RowDetail,
 } from '@/lib/erp/types';
 import { newId } from '@/lib/erp/uuid';
-import { PageHeader } from '../../../_components/PageHeader';
 import { useViewAs } from '../../../_components/ViewAsContext';
 import { useErpBoot } from '../ErpBootContext';
 import { FormFields } from './FormFields';
@@ -319,7 +319,15 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <PageHeader title={name} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button asChild variant="outline" size="sm" className="max-md:h-11">
+          <Link href={`/${rawLocale}/erp`} className="relative">
+            <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true" /> {t('forms.backToErp')}
+            <LinkPending />
+          </Link>
+        </Button>
+        <h1 className="text-xl font-bold tracking-tight">{name}</h1>
+      </div>
       {intro && !saved && <p className="max-w-prose whitespace-pre-wrap text-sm text-muted-foreground">{intro}</p>}
       {body}
     </div>
