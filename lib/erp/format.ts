@@ -1,7 +1,7 @@
 // Pure display helpers for ERP cells (spec §9). No Next.js imports.
 import { formatNumber as intlNumber } from '@/lib/i18n/format';
 import { gregorianToPersianDateObject } from '@/lib/leave/dateConvert';
-import type { CellValue, Cells, ErpCurrency, ErpField, ListOption, OptionColor, Person } from '@/lib/erp/types';
+import type { CellValue, Cells, ErpCurrency, ErpField, ErpRow, ListOption, OptionColor, Person } from '@/lib/erp/types';
 
 type Locale = 'fa' | 'en';
 
@@ -31,6 +31,59 @@ export function formatRial(v: string, locale: Locale): string {
 /** `YYYY/MM/DD` on the Persian calendar (digits follow the locale). */
 export function formatJalali(iso: string, locale: Locale): string {
   return gregorianToPersianDateObject(iso, locale)?.format('YYYY/MM/DD') ?? '';
+}
+
+const toFa = (s: string): string => s.replace(/\d/g, (d) => PERSIAN_DIGITS[Number(d)]);
+const loc = (s: string, locale: Locale): string => (locale === 'fa' ? toFa(s) : s);
+const OFFSET_MS = (3 * 60 + 30) * 60_000;
+
+/** The instant moved to the fixed +03:30 clock, read through the UTC getters; null when `iso` is not a time. */
+function shifted(iso: string): Date | null {
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? null : new Date(ms + OFFSET_MS);
+}
+const p2 = (n: number) => String(n).padStart(2, '0');
+
+/** The +03:30 calendar day of an instant, Gregorian `YYYY-MM-DD` ('' when `iso` is not a time). */
+export function erpDay(iso: string): string {
+  const d = shifted(iso);
+  return d ? `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}` : '';
+}
+
+/** `YYYY-MM-DD hh:mm:ss`, Jalali, fixed +03:30; a string that is not a time comes back unchanged. */
+export function formatErpTime(iso: string, locale: Locale): string {
+  const d = shifted(iso);
+  if (!d) return iso;
+  const day = gregorianToPersianDateObject(erpDay(iso), locale)?.format('YYYY-MM-DD');
+  if (!day) return iso;
+  return `${day} ${loc(`${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}`, locale)}`;
+}
+
+/** A stored fraction as a shown percent: `12.5%`, fa `۱۲٫۵٪`. */
+export function formatPercent(fraction: number, decimals: number, locale: Locale): string {
+  const shown = Math.round((fraction * 100 + Math.sign(fraction) * Number.EPSILON) * 10 ** decimals) / 10 ** decimals;
+  const n = formatNumber(Object.is(shown, -0) ? 0 : shown, decimals, locale);
+  return locale === 'fa' ? `${n}٪` : `${n}%`;
+}
+
+/** Minutes as `h:mm`. */
+export function formatDuration(min: number, locale: Locale): string {
+  const m = Math.max(0, Math.round(min));
+  return loc(`${Math.floor(m / 60)}:${p2(m % 60)}`, locale);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The value of a field in a row: `auto_no`, an automatic column of the row, or the stored cell. */
+export function cellOf(f: ErpField, row: ErpRow): CellValue | undefined {
+  switch (f.type) {
+    case 'auto_number': return row.auto_no ?? undefined;
+    case 'created_at': return row.created_at;
+    case 'created_by': return row.created_by ?? undefined;
+    case 'updated_at': return row.updated_at;
+    case 'updated_by': return row.updated_by ?? undefined;
+    default: return row.cells[f.id];
+  }
 }
 
 const DOT: Record<OptionColor, string> = {
@@ -95,6 +148,26 @@ export function displayCell(f: ErpField, v: CellValue | undefined, ctx: Ctx): st
     }
     case 'auto_number':
       return typeof v === 'number' ? formatNumber(v, 0, locale) : '';
+    case 'email':
+    case 'url':
+    case 'phone':
+      return typeof v === 'string' ? v : '';
+    case 'percent':
+      return typeof v === 'number' ? formatPercent(v, f.config?.decimals ?? 0, locale) : '';
+    case 'duration':
+      return typeof v === 'number' ? formatDuration(v, locale) : '';
+    case 'rating': {
+      if (typeof v !== 'number') return '';
+      const max = f.config?.max ?? 5;
+      return '★'.repeat(v) + '☆'.repeat(Math.max(0, max - v));
+    }
+    case 'created_at':
+    case 'updated_at':
+      return typeof v === 'string' ? formatErpTime(v, locale) : '';
+    case 'created_by':
+    case 'updated_by':
+      if (typeof v !== 'string') return '';
+      return UUID.test(v) ? ctx.people[v]?.full_name ?? '' : v;
     case 'link':
     case 'lookup':
     case 'rollup':

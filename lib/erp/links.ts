@@ -1,6 +1,6 @@
 // Pure helpers for link / lookup / rollup values (spec §6, §7). No Next.js imports.
 import { asValueField } from '@/lib/erp/formula';
-import { displayCell, formatJalali, formatMoney, formatNumber, formatRial } from '@/lib/erp/format';
+import { displayCell, formatDuration, formatErpTime, formatJalali, formatMoney, formatNumber, formatPercent, formatRial } from '@/lib/erp/format';
 import type {
   ComputedValue, ErpCurrency, ErpField, FieldType, FormulaMoney, LinkDelta, LinkRef, LinkValue, LookupItem, MoneyRollup,
   Person, RollupFn, RowLinkGroup, RowLinks,
@@ -53,8 +53,16 @@ export function rollupDisplay(
 ): { main: string; rial?: string; missing?: boolean } {
   const target = rawTarget && asValueField(rawTarget);
   if (v === undefined || v === null) return { main: '' };
-  if (typeof v === 'number') return { main: formatNumber(v, f.config.decimals ?? 0, ctx.locale) };
-  if (typeof v === 'string') return { main: formatJalali(v, ctx.locale) };
+  if (typeof v === 'number') {
+    const counts = f.config.fn === 'count' || f.config.fn === 'count_filled';
+    if (!counts && target?.type === 'percent') return { main: formatPercent(v, f.config.decimals ?? 0, ctx.locale) };
+    if (!counts && target?.type === 'duration') return { main: formatDuration(Math.round(v), ctx.locale) };
+    return { main: formatNumber(v, f.config.decimals ?? 0, ctx.locale) };
+  }
+  if (typeof v === 'string') {
+    if (f.config.fn !== 'count_filled' && (target?.type === 'created_at' || target?.type === 'updated_at')) return { main: formatErpTime(v, ctx.locale) };
+    return { main: formatJalali(v, ctx.locale) };
+  }
   if (Array.isArray(v) || !('subtotals' in v)) return { main: '' };
   const m = v as MoneyRollup;
   const decimals = target?.config.decimals ?? 2;
@@ -73,15 +81,15 @@ export function rollupDisplay(
 
 const LOOKUP_TYPES: FieldType[] = [
   'text', 'long_text', 'number', 'money', 'currency', 'date', 'single_select', 'multi_select', 'checkbox', 'person',
-  'auto_number',
+  'auto_number', 'email', 'url', 'phone', 'percent', 'duration', 'rating', 'created_at', 'created_by', 'updated_at', 'updated_by',
 ];
 const ROLLUP_TYPES: Record<RollupFn, FieldType[]> = {
   count: [],
   count_filled: LOOKUP_TYPES,
-  sum: ['number', 'money'],
-  avg: ['number'],
-  min: ['number', 'date', 'auto_number'],
-  max: ['number', 'date', 'auto_number'],
+  sum: ['number', 'money', 'percent', 'duration', 'rating'],
+  avg: ['number', 'percent', 'duration', 'rating'],
+  min: ['number', 'date', 'auto_number', 'percent', 'duration', 'rating', 'created_at', 'updated_at'],
+  max: ['number', 'date', 'auto_number', 'percent', 'duration', 'rating', 'created_at', 'updated_at'],
 };
 
 export const lookupTargets = (fields: ErpField[]): ErpField[] =>

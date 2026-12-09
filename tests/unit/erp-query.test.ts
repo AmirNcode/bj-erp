@@ -16,6 +16,11 @@ describe('OPS_BY_TYPE', () => {
       checkbox: ['checked', 'not_checked'],
       person: ['any_of', 'none_of', 'me', 'empty', 'not_empty'],
       currency: ['any_of', 'empty'],
+      email: text, url: text, phone: text, percent: num, duration: num, rating: num,
+      created_at: ['is', 'before', 'after', 'on_or_before', 'on_or_after'],
+      updated_at: ['is', 'before', 'after', 'on_or_before', 'on_or_after'],
+      created_by: ['any_of', 'none_of', 'me', 'empty', 'not_empty'],
+      updated_by: ['any_of', 'none_of', 'me', 'empty', 'not_empty'],
     });
   });
 });

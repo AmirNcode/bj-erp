@@ -6,7 +6,7 @@ import type { CellValue, ErpField, ErpForm, ErpRow, FormItem, LinkDelta, LinkVal
 export type FormValues = Record<string, CellValue | null>;
 type FieldItem = Extract<FormItem, { t: 'field' }>;
 
-const READ_ONLY: ErpField['type'][] = ['lookup', 'rollup', 'formula', 'auto_number'];
+const READ_ONLY: ErpField['type'][] = ['lookup', 'rollup', 'formula', 'auto_number', 'created_at', 'created_by', 'updated_at', 'updated_by'];
 
 /** Field items whose field is missing or retired are dropped; headings stay. */
 export function visibleItems(form: ErpForm): FormItem[] {

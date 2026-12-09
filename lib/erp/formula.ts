@@ -4,11 +4,14 @@
 // Spec: docs/specs/2026-12-08-erp-formulas-design.md · plan: docs/plans/2026-12-08-erp-formulas.md (Task 3).
 
 import { erpNameKey } from '@/lib/erp/fieldForm';
+import { erpDay } from '@/lib/erp/format';
 import type {
   ErpCurrency, ErpField, ErpRow, FieldType, FormulaFn, FormulaKind, FormulaNode,
 } from '@/lib/erp/types';
 
-export const READABLE_TYPES: FieldType[] = ['number', 'money', 'date', 'auto_number', 'formula'];
+export const READABLE_TYPES: FieldType[] = [
+  'number', 'money', 'date', 'auto_number', 'formula', 'percent', 'duration', 'rating', 'created_at', 'updated_at',
+];
 
 /** `args` = what SQL puts in `names[1…]`. */
 export type FormulaError = { code: string; args: string[]; at?: number; detail?: string; near?: string };
@@ -265,7 +268,10 @@ export function checkFormula(
       const f = byId.get(node.f);
       if (!f || !f.active) throw bad('unknown_field', [f ? f.name_fa : node.f]);
       if (!reads.includes(f.id)) reads.push(f.id);
-      if (f.type === 'number' || f.type === 'auto_number') return { k: 'number', c: null };
+      if (f.type === 'number' || f.type === 'auto_number' || f.type === 'percent' || f.type === 'duration' || f.type === 'rating') {
+        return { k: 'number', c: null };
+      }
+      if (f.type === 'created_at' || f.type === 'updated_at') return { k: 'date', c: null };
       if (f.type === 'money') return { k: 'money', c: f.config.currency_field_id ?? null };
       if (f.type === 'date') return { k: 'date', c: null };
       if (f.type === 'formula') {
@@ -570,7 +576,11 @@ export function previewFormula(
         return finish(ev(f.config.ast, depth + 1), chk.kind, chk.currencyFieldId, f.config.decimals ?? 0);
       }
       const cell = row.cells[f.id];
-      if (f.type === 'number' || f.type === 'money') return typeof cell === 'number' ? cell : null;
+      if (f.type === 'created_at') return erpDay(row.created_at) || null;
+      if (f.type === 'updated_at') return erpDay(row.updated_at) || null;
+      if (f.type === 'number' || f.type === 'money' || f.type === 'percent' || f.type === 'duration' || f.type === 'rating') {
+        return typeof cell === 'number' ? cell : null;
+      }
       if (f.type === 'date') return typeof cell === 'string' ? cell : null;
       return null;
     }

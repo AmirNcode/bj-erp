@@ -21,6 +21,16 @@ export const OPS_BY_TYPE: Record<FieldType, FilterOp[]> = {
   checkbox: ['checked', 'not_checked'],
   person: ['any_of', 'none_of', 'me', 'empty', 'not_empty'],
   currency: ['any_of', 'empty'],
+  email: TEXT,
+  url: TEXT,
+  phone: TEXT,
+  percent: NUM,
+  duration: NUM,
+  rating: NUM,
+  created_at: ['is', 'before', 'after', 'on_or_before', 'on_or_after'],
+  updated_at: ['is', 'before', 'after', 'on_or_before', 'on_or_after'],
+  created_by: ['any_of', 'none_of', 'me', 'empty', 'not_empty'],
+  updated_by: ['any_of', 'none_of', 'me', 'empty', 'not_empty'],
 };
 
 /** Ops the UI offers for one field: `OPS_BY_TYPE`, plus `all_of` for a person field that holds several people. */
@@ -35,7 +45,7 @@ const NO_VALUE: FilterOp[] = ['empty', 'not_empty', 'checked', 'not_checked', 'm
 
 export const opNeedsValue = (op: FilterOp): boolean => !NO_VALUE.includes(op);
 
-export const emptyPrefs = (): GridPrefs => ({ sort: [], filter: { mode: 'and', conds: [] }, hidden: [], widths: {} });
+export const emptyPrefs = (): GridPrefs => ({ sort: [], filter: { mode: 'and', conds: [] }, hidden: [], widths: {}, shown: [] });
 
 /** `page` is 1-based. */
 export function toQuery(prefs: GridPrefs, search: string, page: number, pageSize = 100): RowQuery {

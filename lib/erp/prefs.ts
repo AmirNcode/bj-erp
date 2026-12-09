@@ -1,6 +1,6 @@
 // Pure grid-preference changes (spec §8, D16). No Next.js imports.
 import { opNeedsValue } from '@/lib/erp/query';
-import type { FilterCond, GridPrefs, RowFilter, SortKey } from '@/lib/erp/types';
+import { isAutomatic, type ErpField, type FilterCond, type GridPrefs, RowFilter, SortKey } from '@/lib/erp/types';
 
 export const MAX_SORTS = 3;
 export const MAX_CONDS = 20;
@@ -15,8 +15,8 @@ export type PrefsChange =
   | { kind: 'filter_set'; index: number; cond: FilterCond }
   | { kind: 'filter_remove'; index: number }
   | { kind: 'filter_clear' }
-  | { kind: 'hide_toggle'; field: string }
-  | { kind: 'show_all' };
+  | { kind: 'hide_toggle'; field: string; automatic?: boolean }
+  | { kind: 'show_all'; automatic?: string[] };
 
 /** Sort and filter changes alter which rows come back; hiding does not. */
 export const changesRows = (c: PrefsChange): boolean => c.kind.startsWith('sort_') || c.kind.startsWith('filter_');
@@ -57,15 +57,20 @@ export function applyPrefsChange(prefs: GridPrefs, change: PrefsChange): GridPre
       return { ...prefs, filter: { ...filter, conds: filter.conds.filter((_, i) => i !== change.index) } };
     case 'filter_clear':
       return { ...prefs, filter: { ...filter, conds: [] } };
-    case 'hide_toggle':
+    case 'hide_toggle': {
+      if (change.automatic) {
+        const shown = prefs.shown ?? [];
+        return { ...prefs, shown: shown.includes(change.field) ? shown.filter((f) => f !== change.field) : [...shown, change.field] };
+      }
       return {
         ...prefs,
         hidden: prefs.hidden.includes(change.field)
           ? prefs.hidden.filter((f) => f !== change.field)
           : [...prefs.hidden, change.field],
       };
+    }
     case 'show_all':
-      return { ...prefs, hidden: [] };
+      return { ...prefs, hidden: [], shown: change.automatic ?? [] };
   }
 }
 
@@ -76,4 +81,14 @@ const hasValue = (c: FilterCond): boolean =>
 /** The filter sent to the server: a condition still waiting for its value is not part of it. */
 export function activeFilter(prefs: GridPrefs): RowFilter {
   return { ...prefs.filter, conds: prefs.filter.conds.filter(hasValue) };
+}
+
+/** Active fields by position, primary first; automatic ones only when the person shows them (old blobs: none). */
+export function visibleFields(fields: ErpField[], prefs: GridPrefs, primaryId: string): ErpField[] {
+  const shown = prefs.shown ?? [];
+  const list = fields
+    .filter((f) => f.active && (f.id === primaryId || (isAutomatic(f.type) ? shown.includes(f.id) : !prefs.hidden.includes(f.id))))
+    .sort((a, b) => a.position - b.position);
+  const primary = list.filter((f) => f.id === primaryId);
+  return [...primary, ...list.filter((f) => f.id !== primaryId)];
 }

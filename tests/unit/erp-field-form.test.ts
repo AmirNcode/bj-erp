@@ -58,7 +58,7 @@ describe('typeTargets', () => {
     expect(typeTargets(f('auto_number'), false)).toEqual([]);
   });
   it('lists the Task 4 targets', () => {
-    expect(typeTargets(f('text'), false)).toEqual(['long_text', 'number', 'date', 'single_select']);
+    expect(typeTargets(f('text'), false)).toEqual(['long_text', 'number', 'date', 'single_select', 'email', 'url', 'phone']);
     expect(typeTargets(f('money'), false)).toEqual(['text', 'number']);
   });
   it('limits the primary field to text, number, date', () =>

@@ -63,10 +63,16 @@ export function validateFieldForm(input: FieldInput, fields: ErpField[]): Errors
 }
 
 const TARGETS: Partial<Record<FieldType, FieldType[]>> = {
-  text: ['long_text', 'number', 'date', 'single_select'],
+  text: ['long_text', 'number', 'date', 'single_select', 'email', 'url', 'phone'],
   long_text: ['text'],
-  number: ['text', 'money'],
+  number: ['text', 'money', 'percent', 'rating'],
   money: ['text', 'number'],
+  email: ['text'],
+  url: ['text'],
+  phone: ['text'],
+  percent: ['text', 'number'],
+  duration: ['text'],
+  rating: ['text'],
   date: ['text'],
   single_select: ['text', 'multi_select'],
   multi_select: ['text', 'single_select'],
@@ -94,7 +100,7 @@ export function linkTakenText(t: T, e: TakenError, locale: string): string | nul
 /** User-facing text of a failed action (`t` = `useTranslations('erp')`). */
 export function erpErrorText(
   t: T, e: { code: string; reason?: string; count?: number; names?: string[]; clash_field_id?: string; clash_name_fa?: string;
-    clash_name_en?: string }, fields?: ErpField[], locale: string = 'fa',
+    clash_name_en?: string; field_id?: string; max?: number }, fields?: ErpField[], locale: string = 'fa',
 ): string {
   const taken = linkTakenText(t, e, locale);
   if (taken) return taken;
@@ -103,8 +109,20 @@ export function erpErrorText(
     return formulaErrorText(t, { code: names[0] ?? '', args: names.slice(1) }, fields ?? [], locale);
   }
   if (e.reason && e.reason !== 'cell' && e.reason !== 'schema') {
-    return t(`errors.${e.reason}`, { names: (e.names ?? []).join('، '), count: e.count ?? 0 });
+    const field = fields?.find((f) => f.id === e.field_id);
+    return t(`errors.${e.reason}`, {
+      names: (e.names ?? []).join('، '), count: e.count ?? 0, max: e.max ?? field?.config?.max ?? 5,
+      field: field ? (locale === 'en' ? field.name_en || field.name_fa : field.name_fa) : t('common.thisField'),
+    });
   }
   if (e.code === 'forbidden' || e.code === 'not_found' || e.code === 'read_only') return t(`errors.${e.code}`);
   return t('errors.unknown');
+}
+
+/** Text of a client-side parse error for one field (same values as `erpErrorText`). */
+export function cellErrorText(t: T, reason: ErpReason, field: ErpField, locale: 'fa' | 'en'): string {
+  return t(`errors.${reason}`, {
+    names: '', count: 0, max: field.config?.max ?? 5,
+    field: locale === 'en' ? field.name_en || field.name_fa : field.name_fa,
+  });
 }

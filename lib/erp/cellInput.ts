@@ -21,9 +21,38 @@ const round = (n: number, d: number): number => {
   return Object.is(r, -0) ? 0 : r;
 };
 
+/** The shared tidy rule of email / url / phone (twin of SQL `private.erp_cell`); null = refused, '' = empty. */
+export function tidyText(type: 'email' | 'url' | 'phone', raw: string): string | null {
+  if (type === 'phone') {
+    const s = normalisePhoneDigits(raw).trim();
+    if (!s) return '';
+    if (!/^\+?[0-9 ()-]+$/.test(s)) return null;
+    const digits = s.replace(/\D/g, '').length;
+    return digits >= 4 && digits <= 20 ? s : null;
+  }
+  const s = raw.trim();
+  if (!s) return '';
+  if (type === 'email') {
+    return s.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? s : null;
+  }
+  let u = s;
+  if (!/^https?:\/\//i.test(u)) {
+    if (/^[A-Za-z][A-Za-z0-9+.-]*:(?!\d)/.test(u)) return null;
+    u = `https://${u}`;
+  }
+  return u.length <= 2000 && !/\s/.test(u) && /^https?:\/\/[^/?#:@\s]+/i.test(u) ? u : null;
+}
+
+const normalisePhoneDigits = (s: string): string =>
+  s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+
 export function parseCellInput(f: ErpField, raw: CellRaw): CellParse {
   switch (f.type) {
     case 'auto_number':
+    case 'created_at':
+    case 'created_by':
+    case 'updated_at':
+    case 'updated_by':
     case 'link':
     case 'lookup':
     case 'rollup':
@@ -48,6 +77,41 @@ export function parseCellInput(f: ErpField, raw: CellRaw): CellParse {
       const d = f.type === 'money' ? 4 : Math.min(4, Math.max(0, f.config?.decimals ?? 0));
       const r = round(n, d);
       return Math.abs(r) >= LIMIT ? bad : { value: r };
+    }
+    case 'email':
+    case 'url':
+    case 'phone': {
+      if (raw === null) return { value: null };
+      if (typeof raw !== 'string') return bad;
+      const out = tidyText(f.type, raw);
+      if (out === null) return { error: `bad_${f.type}` };
+      return { value: out === '' ? null : out };
+    }
+    case 'percent': {
+      if (raw === null) return { value: null };
+      if (typeof raw !== 'string') return bad;
+      const s = normaliseDigits(raw).replace(/\s*[%٪]\s*$/, '').trim();
+      if (!s) return { value: null };
+      const n = parseNumber(s);
+      if (n === null || Math.abs(n / 100) >= LIMIT) return { error: 'bad_percent' };
+      return { value: round(n / 100, 6) };
+    }
+    case 'duration': {
+      if (raw === null) return { value: null };
+      if (typeof raw !== 'string') return bad;
+      const s = normaliseDigits(raw).trim();
+      if (!s) return { value: null };
+      if (/^\d{1,4}$/.test(s)) return { value: Number(s) * 60 };
+      const m = /^(\d{1,4}):([0-5]\d)$/.exec(s);
+      return m ? { value: Number(m[1]) * 60 + Number(m[2]) } : { error: 'bad_duration' };
+    }
+    case 'rating': {
+      if (raw === null) return { value: null };
+      if (typeof raw !== 'string') return bad;
+      const s = normaliseDigits(raw).trim();
+      if (!s) return { value: null };
+      const max = f.config?.max ?? 5;
+      return /^\d{1,2}$/.test(s) && Number(s) >= 1 && Number(s) <= max ? { value: Number(s) } : { error: 'bad_rating' };
     }
     case 'date': {
       if (raw === null) return { value: null };
