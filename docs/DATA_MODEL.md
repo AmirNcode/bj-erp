@@ -976,6 +976,23 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
 - **Reads:** `app_erp_forms`, `app_erp_form`, `app_erp_form_rows` (update picker), `app_erp_my_rows`
   (backend for a later "assigned to me" screen); bootstrap adds `forms`; history entries add `form`.
 
+## FR-102 (g2) ERP sub-forms in link fields (2026-12-08, migrations `20261208150000`–`150001`, branch only)
+
+- **Form items:** a link field item may carry `new_form` = a `create` form of the link's target table
+  (validated in `private.erp_form_items`; kept when that form later retires, then inactive).
+- **`app_erp_form`** adds `subforms: {<child form id>: <child form read>}` for usable child forms the
+  caller has `form` on; built from `private.erp_form_read` (never recursive), child items without the
+  back-link item(s) and without `new_form`.
+- **`app_erp_submit_form(…, p_new jsonb default null)`** (8 args; the 7-arg one is dropped):
+  `p_new` = ≤ 20 `{id, form, form_version, field, cells}`; each id must sit exactly once in its
+  `field`'s link value. Locks every involved table once (uuid order), creates each new row with
+  `erp.form_id` = its child form, then writes the parent, then checks required (parent, then each
+  child). Result adds `new_rows: [{id, table_id, p, auto_no}]`; the stored `erp_ops` result is
+  replaced with the full one. Errors about a new row carry `new_row` in the detail.
+- **`link_single` refusal** (`private.erp_link_set`) when another row already holds the link: detail
+  adds `clash_field_id`, `clash_name_fa`, `clash_name_en` and `names = [picked row, holder row]`
+  (`private.erp_row_title`).
+
 ## FR-102 (c) ERP formulas (2026-12-08, migrations `20261208140000`–`140003`, branch only)
 
 - Field type `formula` (CHECK re-created). Never stored in `erp_rows.cells`: the value is computed on

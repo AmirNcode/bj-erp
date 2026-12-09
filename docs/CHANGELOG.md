@@ -9,6 +9,13 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP tables engine (FR-102) — sub-forms in link fields — 2026-12-08, branch `feat/tables-engine`
+
+- A link field on a form can **add new rows** of the linked table right there (e.g. "+ New contact" on the Add customer form), besides picking existing ones. The admin chooses which add form to use (form builder › "New rows use form").
+- Everything is saved together on Submit, or nothing is; the new contact's Current company fills itself in.
+- Picking a contact who already belongs to another company is refused with a sentence naming both (also in the grid).
+- Demo: table Contacts, forms "New contact" and "Add customer".
+
 ### ERP tables engine (FR-102) — (c) Formulas — 2026-12-08, branch `feat/tables-engine`
 
 - New field type **Formula**: computes a number, amount or date from the row's fields, e.g. line total `{Qty} * {Unit price}`, days left `DAYS({Deadline})`, working days left `WORKDAYS({Deadline})` (company weekend and holidays). Also TODAY, ROUND, ABS, MIN, MAX.

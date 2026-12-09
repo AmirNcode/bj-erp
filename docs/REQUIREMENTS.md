@@ -445,6 +445,16 @@ Validation/release status stays in `docs/TASKS.md`.
   assignment"; only editors set them). Person fields can hold **several people**. History shows each
   change made through a form ("via form …"). Signed-in company users only, no public links. Spec
   `docs/specs/2026-12-07-erp-forms-design.md`; row-level visibility and an "assigned to me" screen later.
+- **FR-102 (g2)** ◐ **ERP tables engine — sub-forms in link fields.** On a form, a link field can
+  pick existing rows **and** add new rows of the linked table through one of that table's add forms,
+  shown inline ("+ New contact"); the admin sets it per form item ("New rows use form"). Submit creates
+  the new rows and the row being filled, and links them, **all or nothing** (no half-made rows); the
+  link back (e.g. the contact's Current company) fills itself and is hidden in the inline form. One
+  level deep, ≤ 20 new rows per submit, needs form access on the linked table; new rows are checked
+  against their own form's required fields. Picking a row that already holds a one-row link elsewhere
+  is refused with a sentence naming both rows (grid too). Existing linked rows are not edited inline;
+  moving a contact between companies is done by an editor. Spec
+  `docs/specs/2026-12-08-erp-link-subforms-design.md`.
 - **FR-102 (c)** ◐ **ERP tables engine — formulas.** A **Formula** field computes a number, amount or
   date from other fields of the same row: `{Qty} * {Unit price}`, `+ − × ÷`, brackets, and the functions
   TODAY, DAYS (calendar days to a date, negative once overdue), WORKDAYS (working days, company weekend
