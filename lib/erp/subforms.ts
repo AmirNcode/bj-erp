@@ -1,0 +1,80 @@
+// Pure helpers for sub-forms inside a link field (FR-102 g2). No Next.js imports.
+import { changedCells, isEmptyValue, missingRequired, type FormValues } from '@/lib/erp/forms';
+import type { ErpError, ErpField, ErpForm, NewRowInput } from '@/lib/erp/types';
+
+/** A new row typed into a link field's inline sub-form; `id` is a client id that also sits in the parent link value. */
+export type NewRowDraft = { id: string; fieldId: string; formId: string; values: FormValues };
+
+export const MAX_NEW_ROWS = 20;
+
+const ids = (v: FormValues[string] | undefined): string[] => (Array.isArray(v) ? (v as string[]) : []);
+
+export function addDraft(
+  values: FormValues, drafts: NewRowDraft[], field: ErpField, formId: string, newId: string,
+): { values: FormValues; drafts: NewRowDraft[] } {
+  if (drafts.length >= MAX_NEW_ROWS) return { values, drafts };
+  const draft: NewRowDraft = { id: newId, fieldId: field.id, formId, values: {} };
+  if (field.config?.multiple !== true) {
+    return {
+      values: { ...values, [field.id]: [newId] },
+      drafts: [...drafts.filter((d) => d.fieldId !== field.id), draft],
+    };
+  }
+  return { values: { ...values, [field.id]: [...ids(values[field.id]), newId] }, drafts: [...drafts, draft] };
+}
+
+export function removeDraft(
+  values: FormValues, drafts: NewRowDraft[], id: string,
+): { values: FormValues; drafts: NewRowDraft[] } {
+  const d = drafts.find((x) => x.id === id);
+  const next = { ...values };
+  if (d) next[d.fieldId] = ids(values[d.fieldId]).filter((x) => x !== id);
+  return { values: next, drafts: drafts.filter((x) => x.id !== id) };
+}
+
+export function mergePick(value: string[], draftIds: string[], picked: string[], multiple: boolean): string[] {
+  if (!multiple) return picked.length ? [picked[0]] : value.filter((x) => draftIds.includes(x));
+  const kept = value.filter((x) => draftIds.includes(x) || picked.includes(x));
+  return [...kept, ...picked.filter((x) => !kept.includes(x))];
+}
+
+export function dropUnlinkedDrafts(drafts: NewRowDraft[], fieldId: string, value: string[]): NewRowDraft[] {
+  return drafts.filter((d) => d.fieldId !== fieldId || value.includes(d.id));
+}
+
+export function draftHasEntries(d: NewRowDraft): boolean {
+  return Object.values(d.values).some((v) => !isEmptyValue(v));
+}
+
+export function draftMissing(sub: ErpForm, d: NewRowDraft): string[] {
+  return missingRequired(sub, d.values);
+}
+
+/** `p_new` of a submit: drafts still linked in the parent value and whose child form shipped. */
+export function newRowsPayload(
+  form: ErpForm, values: FormValues, drafts: NewRowDraft[], build: boolean,
+): NewRowInput[] {
+  const out: NewRowInput[] = [];
+  for (const d of drafts) {
+    if (!ids(values[d.fieldId]).includes(d.id)) continue;
+    const sub = form.subforms?.[d.formId];
+    if (!sub) continue;
+    out.push({
+      id: d.id, form: d.formId, form_version: sub.version, field: d.fieldId,
+      cells: changedCells(sub, {}, d.values, build || sub.table.access === 'edit'),
+    });
+  }
+  return out;
+}
+
+/** Primary value as a label; '' when empty (caller falls back to the "New row" copy). */
+export function draftLabel(sub: ErpForm, d: NewRowDraft): string {
+  const v = d.values[sub.table.primary_field_id];
+  if (typeof v === 'string') return v.trim();
+  if (typeof v === 'number') return String(v);
+  return '';
+}
+
+export function errorTarget(e: ErpError): { newRow: string | null; fieldId: string | null } {
+  return { newRow: e.new_row ?? null, fieldId: e.field_id ?? null };
+}

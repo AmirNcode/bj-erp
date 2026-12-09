@@ -81,10 +81,23 @@ export function typeTargets(f: ErpField, isPrimary: boolean): FieldType[] {
 
 type T = (key: string, values?: Record<string, string | number>) => string;
 
+type TakenError = { reason?: string; names?: string[]; clash_field_id?: string; clash_name_fa?: string; clash_name_en?: string };
+
+/** The named single-link refusal: both rows and the field that holds the link; null when the error lacks the names. */
+export function linkTakenText(t: T, e: TakenError, locale: string): string | null {
+  if (e.reason !== 'link_single' || !e.names || e.names.length < 2 || !e.clash_name_fa) return null;
+  return t('errors.link_taken', {
+    row: e.names[0], holder: e.names[1], field: locale === 'en' ? e.clash_name_en || e.clash_name_fa : e.clash_name_fa,
+  });
+}
+
 /** User-facing text of a failed action (`t` = `useTranslations('erp')`). */
 export function erpErrorText(
-  t: T, e: { code: string; reason?: string; count?: number; names?: string[] }, fields?: ErpField[], locale: string = 'fa',
+  t: T, e: { code: string; reason?: string; count?: number; names?: string[]; clash_field_id?: string; clash_name_fa?: string;
+    clash_name_en?: string }, fields?: ErpField[], locale: string = 'fa',
 ): string {
+  const taken = linkTakenText(t, e, locale);
+  if (taken) return taken;
   if (e.reason === 'bad_formula') {
     const names = e.names ?? [];
     return formulaErrorText(t, { code: names[0] ?? '', args: names.slice(1) }, fields ?? [], locale);
