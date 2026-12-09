@@ -5,6 +5,14 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-08 — ERP sub-forms: one open at a time (owner feedback) (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`)
+**Trigger:** owner testing `:3502`: "+ New contact" opened another sub-form while the open one was incomplete (screenshot: three empty "New: New row" chips).
+**What changed** — `+ New …` and a draft chip's edit button first run Done on the open draft; if it is incomplete it stays open with its errors and nothing else opens (`FormFields.tsx` `closeOpen`, `FormFill.tsx` `onDraftDone` returns boolean). e2e `erp-subforms.spec.ts` asserts it.
+**Checks** — tsc + eslint clean; `:3502` rebuilt; `erp-subforms.spec.ts` PASS (9.3 s). Not checked by eye.
+**Also** — owner rule saved to memory: whiteboard table names with a "Table" suffix (Catalog Table, Sales Table, …).
+
 ## 2026-12-08 — ERP tables engine: sub-forms in link fields (FR-102 g2) built (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code (lead) + Sonnet task-implementers (Tasks 1–6) · **Branch / HEAD at start:** `feat/tables-engine` @ 266a8b9 (worktree `../bj-tables`)
