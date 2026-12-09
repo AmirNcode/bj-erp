@@ -147,6 +147,8 @@ const RKIND = [opt('bid', 'مناقصه', 'Bid', 'blue'), opt('contract', 'قر�
 const TAGS = [opt('urgent', 'فوری', 'Urgent', 'red'), opt('export', 'صادرات', 'Export', 'blue'), opt('valve', 'شیرآلات', 'Valves', 'green'),
   opt('pump', 'پمپ', 'Pumps', 'orange'), opt('repeat', 'مشتری قدیمی', 'Repeat customer', 'purple')];
 
+const TITLE = [opt('purchasing', 'خرید', 'Purchasing', 'blue'), opt('engineering', 'مهندسی', 'Engineering', 'green'), opt('management', 'مدیریت', 'Management', 'orange')];
+
 const TABLES = {
   customers: {
     fa: 'مشتریان', en: 'Customers',
@@ -181,6 +183,13 @@ const TABLES = {
       { key: 'tags', type: 'multi_select', fa: 'برچسب‌ها', en: 'Tags', config: { options: TAGS } },
       { key: 'notes', type: 'long_text', fa: 'توضیحات', en: 'Notes' },
       { key: 'in-charge', type: 'person', fa: 'مسئولان پیگیری', en: 'In charge', config: { multiple: true, assign: true } },
+    ],
+  },
+  contacts: {
+    fa: 'مخاطبان', en: 'Contacts',
+    fields: [
+      { key: 'mobile', type: 'text', fa: 'موبایل', en: 'Mobile' },
+      { key: 'title', type: 'single_select', fa: 'سمت', en: 'Title', config: { options: TITLE } },
     ],
   },
   items: {
@@ -412,6 +421,63 @@ await ensureField('customers', L.won, { type: 'rollup', name_fa: 'جمع سوا�
     if (haveForms.has(id)) continue;
     const { key, ...rest } = f;
     await rpc('app_erp_save_form', { p: { id, table_id: info.records.id, client_op: op(`form:${key}`), ...rest } });
+    created++;
+  }
+}
+
+// ---- contacts + sub-form create forms (FR-102 g2) -----------------------------------------------------
+{
+  const C = info.contacts.f;
+  const K = {
+    current: uid('field', 'contacts:current-company'), currentRev: uid('field', 'customers:contact-people'),
+    previous: uid('field', 'contacts:previous-company'), previousRev: uid('field', 'customers:former-contacts'),
+  };
+  await ensureField('contacts', K.current, { reverse_id: K.currentRev, type: 'link', name_fa: 'شرکت فعلی', name_en: 'Current company',
+    config: { target_table_id: info.customers.id, multiple: false } });
+  await ensureField('contacts', K.previous, { reverse_id: K.previousRev, type: 'link', name_fa: 'شرکت قبلی', name_en: 'Previous company',
+    config: { target_table_id: info.customers.id, multiple: false } });
+  // The reverse sides get their own names ("Contact person" / «شخص تماس» is already the demo text field).
+  const RENAME = [[K.currentRev, 'اشخاص تماس', 'Contact people'], [K.previousRev, 'مخاطبان پیشین', 'Former contacts']];
+  const ct = await rpc('app_erp_table', { p_table: info.customers.id });
+  for (const [fid, fa, en] of RENAME) {
+    const f = ct.fields.find((x) => x.id === fid);
+    if (!f || (f.name_fa === fa && f.name_en === en)) continue;
+    await rpc('app_erp_save_field', { p: { id: fid, table_id: info.customers.id, name_fa: fa, name_en: en, client_op: op(`rename:${fid}:${en}`) } });
+    created++;
+  }
+
+  await seedRows('contacts', 2, (i, r, f) => ({
+    [info.contacts.primary]: ['Reza Karimi', 'Sara Ahmadi'][i],
+    [f.mobile]: ['09120000001', '09120000002'][i],
+    [f.title]: ['purchasing', 'engineering'][i],
+  }));
+  {
+    const rt = await rpc('app_erp_table', { p_table: info.contacts.id });
+    const rowId = uid('row', 'contacts:0');
+    const row = (await rpc('app_erp_row', { p_row: rowId })).row;
+    const have = (row.computed?.[K.current]?.rows ?? []).map((x) => x.id);
+    if (!have.includes(uid('row', 'customers:0'))) {
+      await rpc('app_erp_save_row', { p_row: rowId, p_base_version: row.version, p_schema_version: rt.schema_version,
+        p_cells: { [K.current]: [uid('row', 'customers:0')] }, p_client_op: op(`contact-company:${rowId}:v${row.version}`) });
+      created++;
+    }
+  }
+
+  const item = (field_id, required = false, extra = {}) => ({ t: 'field', field_id, required, ...extra });
+  const contactForm = uid('form', 'contacts:new-contact');
+  const haveC = new Set((await rpc('app_erp_forms', { p_table: info.contacts.id })).map((f) => f.id));
+  if (!haveC.has(contactForm)) {
+    await rpc('app_erp_save_form', { p: { id: contactForm, table_id: info.contacts.id, client_op: op('form:contacts:new-contact'), kind: 'create',
+      name_fa: 'مخاطب جدید', name_en: 'New contact',
+      items: [item(info.contacts.primary, true), item(C.mobile), item(C.title)] } });
+    created++;
+  }
+  const haveK = new Set((await rpc('app_erp_forms', { p_table: info.customers.id })).map((f) => f.id));
+  const customerForm = uid('form', 'customers:add-customer');
+  if (!haveK.has(customerForm)) {
+    await rpc('app_erp_save_form', { p: { id: customerForm, table_id: info.customers.id, client_op: op('form:customers:add-customer'), kind: 'create',
+      name_fa: 'افزودن مشتری', name_en: 'Add customer',
+      items: [item(info.customers.primary, true), item(info.customers.f.city), item(K.currentRev, false, { new_form: contactForm })] } });
     created++;
   }
 }
