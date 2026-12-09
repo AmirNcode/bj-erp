@@ -388,6 +388,7 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
       )}
       {live && sub && open && (
         <SubformPanel
+          key={open.id}
           sub={sub}
           draft={open}
           canAssign={boot.caps.build || sub.table.access === 'edit'}

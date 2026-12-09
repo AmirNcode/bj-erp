@@ -15,7 +15,7 @@ import {
   changedCells, itemLabel, missingRequired, rebaseValues, rowValues, visibleItems, type FormValues,
 } from '@/lib/erp/forms';
 import {
-  draftLabel, draftMissing, errorTarget, newRowsPayload, type NewRowDraft,
+  draftLabel, draftMissing, dropUnlinkedDrafts, errorTarget, newRowsPayload, type NewRowDraft,
 } from '@/lib/erp/subforms';
 import type {
   CellValue, ConflictItem, ErpError, ErpField, ErpForm, ErpReason, ErpRow, LinkValue, NewRowResult, Person, RowDetail,
@@ -258,6 +258,10 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     setPeople(d.people);
     // Only the person's own edits survive the reload; untouched fields take the fresh row's values.
     setValues({ ...rebaseValues(before, values, b), [fid]: b[fid] ?? null });
+    // New rows typed into this link field are gone with the person's value.
+    const kept = dropUnlinkedDrafts(drafts, fid, Array.isArray(b[fid]) ? (b[fid] as string[]) : []);
+    setDrafts(kept);
+    setOpenDraft((o) => (o && kept.some((x) => x.id === o) ? o : null));
     setConflicts((c) => { const n = { ...c }; delete n[fid]; return n; });
   };
 
