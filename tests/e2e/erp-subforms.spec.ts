@@ -177,6 +177,11 @@ test('ERP sub-forms: new linked contact on a form, taken contact refused', async
     await expect(panel).toBeVisible();
     await panel.getByRole('button', { name: exact('forms.newDone') }).click();
     await expect(panel.getByText(M('errors.required'))).toBeVisible();
+    // One sub-form at a time: an incomplete one blocks "+ New contact" (owner feedback 2026-12-08).
+    await uPage.getByRole('button', { name: M('forms.addNew', { name: childForm }) }).click();
+    await expect(uPage.getByRole('group', { name: childForm })).toHaveCount(1);
+    await expect(uPage.getByRole('button', { name: new RegExp([en, fa].map((r) => esc(lookup(r, 'erp.forms.newEdit')
+      .replace('{name}', lookup(r, 'erp.forms.newUnnamed')))).join('|')) })).toHaveCount(1);
     await nameOf(panel).fill(newContact);
     await panel.getByRole('button', { name: exact('forms.newDone') }).click();
     await expect(uPage.getByRole('button', { name: M('forms.newEdit', { name: newContact }) })).toBeVisible();

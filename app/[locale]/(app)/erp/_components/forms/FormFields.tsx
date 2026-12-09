@@ -45,7 +45,8 @@ export type FormFieldsProps = {
   drafts?: NewRowDraft[];
   onDrafts?: (drafts: NewRowDraft[], values: FormValues) => void;
   onDraftChange?: (draftId: string, fieldId: string, value: CellValue | null, parseError: ErpReason | null) => void;
-  onDraftDone?: (draftId: string) => void;
+  /** Runs Done on a draft; false when it stays open (incomplete). */
+  onDraftDone?: (draftId: string) => boolean;
   draftErrors?: Record<string, Record<string, string>>; // draft id -> field id -> message
   openDraft?: string | null;
   onOpenDraft?: (id: string | null) => void;
@@ -287,6 +288,8 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
     const worth = lost.find(draftHasEntries);
     if (worth) setDiscard({ name: draftName(worth), run }); else run();
   };
+  // One sub-form open at a time: the open one must pass Done before another opens.
+  const closeOpen = (): boolean => !openDraft || props.onDraftDone?.(openDraft) !== false;
   const dropDraft = (d: NewRowDraft) => {
     if (openDraft === d.id) onOpenDraft?.(null);
     const r = removeDraft(values, drafts ?? [], d.id);
@@ -315,7 +318,7 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
                   <button
                     type="button"
                     aria-label={t('forms.newEdit', { name: draftName(d) })}
-                    onClick={() => onOpenDraft?.(d.id)}
+                    onClick={() => { if (openDraft !== d.id && closeOpen()) onOpenDraft?.(d.id); }}
                     className="max-w-[16rem] truncate text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 max-md:min-h-11"
                   >
                     {text}
@@ -352,6 +355,7 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
           ) : (
             <Button type="button" variant="outline" size="sm" className="max-md:h-11"
               onClick={() => {
+                if (!closeOpen()) return;
                 const nid = newId();
                 const r = addDraft(values, drafts, field, newForm!, nid);
                 if (r.drafts === drafts) return;

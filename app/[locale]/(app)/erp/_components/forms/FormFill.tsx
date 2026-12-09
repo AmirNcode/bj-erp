@@ -139,14 +139,17 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     return e;
   };
 
-  const onDraftDone = (did: string) => {
+  const onDraftDone = (did: string): boolean => {
     const d = drafts.find((x) => x.id === did);
-    if (!d) return;
+    if (!d) return true;
     const e = checkDraft(d);
     if (Object.keys(e).length > 0) {
       setDraftErrors((cur) => ({ ...cur, [did]: e }));
       focusFirstError();
-    } else setOpenDraft(null);
+      return false;
+    }
+    setOpenDraft(null);
+    return true;
   };
 
   const reloadRow = async (): Promise<RowDetail | null> => {
