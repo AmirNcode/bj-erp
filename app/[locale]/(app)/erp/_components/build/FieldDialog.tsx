@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -172,6 +172,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
   const [startNumber, setStartNumber] = useState('1');
   const [nextNumber, setNextNumber] = useState('');
   const [nextTouched, setNextTouched] = useState(false);
+  const nextTouchedRef = useRef(false);
   const [numErr, setNumErr] = useState<string | null>(null);
   const [multipleError, setMultipleError] = useState<string | null>(null);
   const [extra, setExtra] = useState<ErpField[]>([]);
@@ -192,7 +193,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     void erpTable(ctx.table.id).then((r) => {
       if (!live || !r.ok) return;
       setHasRows(!!r.data.has_rows);
-      if (edit) setNextNumber(String((r.data.auto_seq ?? 0) + 1));
+      if (edit && !nextTouchedRef.current) setNextNumber(String((r.data.auto_seq ?? 0) + 1)); // never over what was already typed
     });
     return () => { live = false; };
   }, [type, edit, ctx.table.id]);
@@ -353,7 +354,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
       {type === 'rating' && <RatingMaxSelect id={`${id}-rmax`} value={ratingMax} onChange={setRatingMax} />}
       {type === 'auto_number' && edit && (
         <NumberBox id={`${id}-next`} label={t('build.nextNumber')} help={t('build.nextNumberHelp')} value={nextNumber}
-          onChange={(v) => { setNextNumber(v); setNextTouched(true); setNumErr(null); }} error={numErr} />
+          onChange={(v) => { setNextNumber(v); setNextTouched(true); nextTouchedRef.current = true; setNumErr(null); }} error={numErr} />
       )}
       {type === 'auto_number' && !edit && hasRows && (
         <NumberBox id={`${id}-start`} label={t('build.startNumber')} help={t('build.startNumberHelp')} value={startNumber}

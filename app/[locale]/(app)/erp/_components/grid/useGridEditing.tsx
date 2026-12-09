@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Loader2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { createRow, deleteRows } from '@/lib/actions/erp';
+import { createRow, deleteRows, erpRow } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { formatNumber } from '@/lib/erp/format';
 import { isAutomatic, type ErpField, type ErpRow, type LinkValue } from '@/lib/erp/types';
@@ -166,6 +166,8 @@ export function useGridEditing(ctx: TableCtx): Editing {
       return;
     }
     setRows((rows) => [r.data, ...rows]);
+    // The creator is not in the people map yet: Created by / Last modified by would show a dash.
+    void erpRow(r.data.id).then((d) => { if (d.ok) ctx.addPeople(d.data.people); });
     const pos = { rowId: r.data.id, fieldId: table.primary_field_id };
     ctx.setSelected(pos);
     setEditing(pos);
