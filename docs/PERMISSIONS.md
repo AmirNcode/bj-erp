@@ -901,7 +901,13 @@ Not a catalog item; reuses `people` edit. `private.profile_photos` is unreachabl
 
 Finance's `finance_forms` is read-only, shown as Yes/No and dependent on `finance` read. It defaults off for existing non-admin roles; admin access is implicit. `app_request_print` additionally admits same-company pending/approved work errands and settled cancelled travel requests when both permissions are present. It includes the complete form's reason, signatures, extensions and corrections. It does not grant leave reads, approval authority, profile browsing or general `leave_requests` RLS access. Existing independent print rights remain valid. Shared `private.request_data_*` implementations are not executable by clients; existing public context/signature/progress RPCs retain their original guards.
 
-## ERP tables engine (FR-102, 2026-12-01, branch only)
+## ERP tables engine (FR-102, 2026-12-01; PR to main 2026-12-09)
+
+- **Shipped with two known gaps (owner 2026-12-09):** (1) the interim Links rule below — every ERP
+  reader sees all linked values, prices and private customer fields included (no per-field hiding);
+  (2) `erp_ops` (replay results with row snapshots) is never purged and replay is not bound to the
+  function / target. Acceptable while only the admin and the CEO role hold `erp`; both must be fixed
+  before staff enter real data.
 
 - Catalog key **`erp`** (shape R, read only): opens the ERP section. 41 catalog keys.
 - Per table: `erp_table_access` gives a role **view**, **form** (FR-102 g) or **edit**. `private.erp_can(table, level)`:

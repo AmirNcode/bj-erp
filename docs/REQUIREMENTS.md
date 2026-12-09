@@ -447,7 +447,10 @@ Validation/release status stays in `docs/TASKS.md`.
   `docs/specs/2026-12-07-erp-forms-design.md`; row-level visibility and an "assigned to me" screen later.
 - **FR-102 (g2)** ◐ **ERP tables engine — sub-forms in link fields.** On a form, a link field can
   pick existing rows **and** add new rows of the linked table through one of that table's add forms,
-  shown inline ("+ New contact"); the admin sets it per form item ("New rows use form"). Submit creates
+  shown inline ("+ New contact"); the admin sets it per form item ("Create new rows from this form":
+  Not allowed / Allowed, with form «…»). Add on an item with an open empty draft drops the draft; a
+  draft with entries must be finished or removed first. The form builder's "Add all fields" adds every
+  input field (automatic and computed fields stay out). Submit creates
   the new rows and the row being filled, and links them, **all or nothing** (no half-made rows); the
   link back (e.g. the contact's Current company) fills itself and is hidden in the inline form. One
   level deep, ≤ 20 new rows per submit, needs form access on the linked table; new rows are checked

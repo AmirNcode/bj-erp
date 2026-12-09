@@ -9,6 +9,15 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP tables engine (FR-102) — owner feedback, release prep — 2026-12-09, branch `feat/tables-engine`
+
+- The field-type list in Add / Edit field is no longer cut off by the dialog and scrolls with the mouse wheel.
+- Form builder: the sub-form setting reads **"Create new rows from this form"** (Not allowed / Allowed, with form «…»); new **Add all fields** button (every input field; automatic and computed fields stay out).
+- On a form, **Add** on a link drops an empty open "New …" draft; a draft with entries must be finished or removed first.
+- Fixed: editing an existing link field (e.g. unticking "Allow several rows") failed with "This value is not valid".
+- `dompurify` 3.4.17 → 3.5.1 (via `jspdf`): a new high advisory would have failed the deploy audit gate.
+- Known gaps at release (owner accepted): linked data is visible to every ERP user (no per-field hiding); `erp_ops` is never purged. ERP is visible only to the admin and the CEO role.
+
 ### ERP tables engine (FR-102) — (h) field types, automatic columns, English names — 2026-12-09, branch `feat/tables-engine`
 
 - Six new field types: **Email**, **URL**, **Phone number**, **Percent**, **Duration**, **Rating** (stars); each is checked on save, filterable, sortable and usable in lookups / rollups / formulas. URLs only accept `http(s)`; email is strict.

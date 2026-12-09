@@ -3,7 +3,11 @@
 Open work only. Finished work lives in `docs/CHANGELOG.md` and git history, so delete an item when
 it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ blocked.
 
-## FR-102 ERP tables engine (branch `feat/tables-engine`, local only — no push / deploy until the core is complete)
+## FR-102 ERP tables engine (branch `feat/tables-engine`)
+
+- ◐ **Checkpoint release (owner 2026-12-09):** PR to `main` opened and reviewed; **merge + Liara deploy waits for the owner** (a weekend, nobody using the app), done by a separate session that first takes a fresh SSH backup from Liara and verifies it. ERP on Liara starts empty, visible to the admin and the CEO role only. The 25 migrations were dry-run on the 2026-12-09 live dump (14 s, HR data unchanged).
+- ☐ Files (Attachment field) **on hold** until the owner asks the CEO how files should work (on each record vs a central folder on their own server; who sees which files; versions; volume). A folder on their premises is a hosting question (the app runs on Liara).
+- ☐ Eleven non-ERP `tests/sql` files fail on a live-data DB (same failures without the ERP migrations): admin-free-personnel-no, admin-panel-v2, approval-delegation, client-feedback-2026-10-12, fr52-53, fr55, sales-fields-bulk, sales-files, sales-history, unpaid-conversions, view-as — they assume a synthetic DB; make them data-independent or document it.
 
 - ◐ (a) Core: built (Tasks 0–12) + design review W1–W12 fixed 2026-12-02 (`docs/design-review/2026-12-02/report.md`) + owner feedback round 1 (column lines, start-side headers, drag / Alt+arrow column reorder, double-click header = field settings, View as on HTTP stacks) 2026-12-03; open: owner tests on `:3502`, then push / PR when the owner says.
 - ☐ Column drag not yet tried on a real phone / tablet (long-press, scroll blocking) or on Windows (Alt+← is the browser's Back; the grid cancels it, unverified).
@@ -16,7 +20,7 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 - ◐ (h) **Field types, automatic columns, English names** built 2026-12-09 (spec `docs/specs/2026-12-09-erp-field-types-design.md`, plan `docs/plans/2026-12-09-erp-field-types.md`): owner tests on `:3502`.
 - ☐ (h) follow-ups, in owner order: **Attachment** field (the Files project, next) → **Button**, **Barcode** → option "watch only these fields" for Last modified → **Bid automation** and the **Items field** (both after the CEO meeting).
 - ☐ (h) low: `private.erp_prefs_clean` should drop filter conditions whose op no longer fits a taken-over field's type (rare; only where the takeover ran, i.e. `:3502`); the takeover locks rows before the table row (only matters for the one-time migration on a DB that already holds ERP tables; Liara has none).
-- ☐ (c) e2e flake: the first `erp-formulas.spec.ts` run right after a `:3502` rebuild failed once on "Save enabled" (next 4 runs passed; Task 6 saw it once too). Likely the cold app — watch it.
+- ☐ (c) e2e flake: `erp-formulas.spec.ts` fails now and then ("Save enabled", once a `toContainText`); 2026-12-09: 7 of 9 runs passed. Not the cold app only — find the race in the spec (or the formula box's live check) and fix it.
 - ☐ (c) review leftovers (low): `erp_formula_expr` splices the operator unquoted (unreachable today; whitelist it next time the function is redefined).
 - ☐ (c) follow-ups: Farsi field names inside the LTR formula box render with mixed direction (text correct); `WORKDAYS` loops day by day (measure inside big rollups once real data exists); a read-only formula on a form can show values computed from fields the form omits — settle with field hiding before (h); History shows no formula text.
 - ☐ Next sub-projects (owner order 2026-12-08), each through the Large pipeline: **Items field** (line rows inside a record, stored as hidden rows, admin template: Product link, Description lookup, Quantity, Price, …) → **automation** (status reaches a value → create a linked row in another table, e.g. Inquiry "Bid" → Sales row) → **Specs templates** per product kind (admin template, specs stored as JSON, read on the product page; Parts shared by many products) → (d) views.
@@ -25,12 +29,12 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 - ☐ Later (owner 2026-12-07): **row-level visibility** (people see only rows they created / are assigned to; heads see all) using `private.erp_row_mine`; the **"assigned to me"** screen on the ERP page (backend `app_erp_my_rows` exists); a link picker rule for row-level access.
 - ☐ (b) Links: owner checks on `:3502` (Records → Customer link, Customer city lookup, Won total rollup in the demo seed); signed-in browser pass in fa / en / phone not done by the agent.
 - ⊘ (b) UI polish on hold (owner 2026-12-07: features first, UI/UX shaped later around users' tasks): code-only review `docs/design-review/2026-12-07/report.md` W3–W11 open (W1 skipped by owner, W2 fixed). Re-review when the UI is near final.
-- ☐ Before (h): linked data is open to every ERP user (links spec L4, §9) — per-field hiding for prices / private customer fields.
+- ☐ Before staff enter real data (shipped as a known gap, owner 2026-12-09): linked data is open to every ERP user (links spec L4, §9) — per-field hiding for prices / private customer fields.
 - ☐ (b) security review 2026-12-07, low: `app_erp_delete_rows` locks rows, then other tables `for share`, then rows again (breaks table-before-row order; a deadlock returns `erp: conflict busy`); client-chosen ids (`create_row p_id`, link `reverse_id`) collide without a company filter → existence oracle across companies (pre-existing pattern from the core).
 - ☐ (b) follow-ups: `RollupConfig` ↔ `FieldDialog` circular import (`DecimalsSelect`); unused `erp.row.deleteRowTitle/Body` copy; link picker not full-screen on phones; no unit test for the 1 000-id request cap.
 - ☐ Low priority, after the core: in-app notifications (banners + bell with a red count) and basic automations. No SMS for now.
 - ☐ Not covered by the e2e yet: builder UI (add field, change type, access dialog), `/erp/settings` editors, phone layout, View as.
-- ☐ Security review 2026-12-02, low: `erp_ops` replay is bound to the actor but not to the function / target, and `erp_ops.result` (row snapshots) is never purged — bind `fn` + target and add a retention job before go-live.
+- ☐ Security review 2026-12-02, low: `erp_ops` replay is bound to the actor but not to the function / target, and `erp_ops.result` (row snapshots) is never purged — bind `fn` + target and add a retention job before staff enter real data (shipped as a known gap, owner 2026-12-09).
 - ☐ Design review left these views unreviewed: Change type / Access / Currency / Name dialogs, Retired fields, delete confirms, conflict note, View as, Sort / Hide popovers, phone "Filter and sort" sheet, a non-builder's home.
 - ☐ Number / money editors show the typed fraction digits when at rest (max 4), not the field's decimals: the editors don't receive `decimals` (W11 note).
 

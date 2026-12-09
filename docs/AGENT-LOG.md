@@ -5,6 +5,18 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-09 — ERP tables engine: checkpoint PR to main, release prep (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`), 133 commits ahead of `main` (0 behind)
+**Trigger:** owner: checkpoint — push, PR to `main`, review on Opus (high), stop before merge; merge + deploy on a weekend from a separate session that first takes a fresh Liara backup.
+**Owner decisions** — ERP visible only to admin + CEO role (CEO already holds `erp`). Ship the two security-review gaps (linked data open to every ERP user; `erp_ops` never purged) as known items (PERMISSIONS, TASKS, CHANGELOG). Files on hold for the CEO meeting.
+**Release checks** —
+- Backups: newest Liara dump `daily-20261209T020044Z.dump` (66 MB) pulled to `~/Backups/bj-erp` (pull log ok 12:05). Not a fresh SSH backup — the merge session takes one.
+- Dry-run on real data: restored that dump into scratch db `x_livedry` (only cron/graphql restore errors), applied all 25 ERP migrations with `bj_apply_migrations` in 14 s; 208 ledger rows, HR rows unchanged (150 profiles, 604 leave requests), `erp_tables` empty. `tests/sql/*`: 58 ok incl. all 17 `erp-*`; 11 non-ERP files fail **identically** on `x_livebase` (same dump, no ERP migrations) → data-dependent, not this branch (TASKS). Both scratch DBs dropped.
+- `node scripts/audit-gate.mjs` failed on a new `dompurify` ≤ 3.4.18 advisory (via `jspdf`) → `npm update dompurify` (3.5.1, lockfile only), gate ok. Would have blocked the deploy.
+- `npm run test:deploy` ok; lint, tsc, unit (2066) ok; `:3502` image builds (production `next build`). ERP e2e on `:3502`: 5/6 first pass; `erp-formulas` flaky (7 of 9 runs pass, TASKS).
+**Not run on `:3501`** — the shared local `postgres` DB was left on `main`'s schema (applying the branch freezes it); the owner tests on `:3502`.
+
 ## 2026-12-09 — ERP sub-forms: clearer "new rows" setting, Add vs an open draft (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`), uncommitted
