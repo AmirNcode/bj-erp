@@ -54,3 +54,14 @@ describe('sub-form and link clash keys', () => {
     expect(e).toEqual({ code: 'invalid', reason: 'link_single', clash_field_id: 'g', clash_name_fa: 'x' });
   });
 });
+
+describe('max key', () => {
+  it('copies a numeric max', () => {
+    const e = parseErpError({ message: 'erp: invalid input', details: JSON.stringify({ reason: 'next_number_low', field_id: 'f1', max: 8150 }) });
+    expect(e).toEqual({ code: 'invalid', reason: 'next_number_low', field_id: 'f1', max: 8150 });
+  });
+  it('drops a string max', () => {
+    const e = parseErpError({ message: 'erp: invalid input', details: JSON.stringify({ reason: 'next_number_low', field_id: 'f1', max: '8150' }) });
+    expect(e).toEqual({ code: 'invalid', reason: 'next_number_low', field_id: 'f1' });
+  });
+});

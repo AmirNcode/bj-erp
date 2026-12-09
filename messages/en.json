@@ -3935,7 +3935,8 @@
       "more": "More",
       "nameFa": "Farsi name",
       "nameEn": "English name (optional)",
-      "nameEnHint": "Shown in the English interface. Leave empty to use the Farsi name."
+      "nameEnHint": "Shown in the English interface. Leave empty to use the Farsi name.",
+      "thisField": "This field"
     },
     "types": {
       "text": "Text",
@@ -3952,7 +3953,17 @@
       "link": "Link",
       "lookup": "Lookup",
       "rollup": "Rollup",
-      "formula": "Formula"
+      "formula": "Formula",
+      "email": "Email",
+      "url": "URL",
+      "phone": "Phone number",
+      "percent": "Percent",
+      "duration": "Duration",
+      "rating": "Rating",
+      "created_at": "Created time",
+      "created_by": "Created by",
+      "updated_at": "Last modified time",
+      "updated_by": "Last modified by"
     },
     "ops": {
       "contains": "contains",
@@ -4017,7 +4028,16 @@
       "form": "This form was changed. Reload it; your entries are kept where the fields still exist.",
       "bad_formula": "The formula has a problem.",
       "link_taken": "«{row}» already has «{holder}» in {field}. An editor must change it there first.",
-      "too_many_new": "A form can add up to 20 new rows at once."
+      "too_many_new": "A form can add up to 20 new rows at once.",
+      "bad_email": "{field} needs a complete email address, like name@example.com.",
+      "bad_url": "{field} must start with http:// or https://.",
+      "bad_phone": "{field} needs a phone number of 4 to 20 digits; only spaces, -, ( ) and one leading + may go with them.",
+      "bad_percent": "{field} needs a number, like 12.5.",
+      "bad_duration": "{field} needs hours and minutes, like 1:30, up to 9999:59.",
+      "bad_rating": "{field} takes a rating from 1 to {max}.",
+      "rating_above_max": "{count} rows have a rating above {max}. Lower those first.",
+      "next_number_low": "Next number must be above {max}, the highest number used so far.",
+      "automatic_column": "{field} is filled by the system; it cannot be added, retired or change type."
     },
     "home": {
       "newModule": "New module",
@@ -4141,7 +4161,9 @@
       "searchPeople": "Search people",
       "moduleLink": "Back to {module}",
       "headerHint": "Double-click to edit",
-      "headerHintMove": "Drag to move · double-click to edit"
+      "headerHintMove": "Drag to move · double-click to edit",
+      "ratingOf": "{n} of {max}",
+      "ratingClear": "Clear rating"
     },
     "edit": {
       "addRow": "Add row",
@@ -4284,7 +4306,32 @@
       "levelViewHint": "View: sees rows, changes nothing.",
       "levelFormHint": "Forms: sees rows; adds and changes them only through forms.",
       "levelEditHint": "Edit: edits in the grid and uses every form.",
-      "forms": "Forms…"
+      "forms": "Forms…",
+      "searchTypes": "Search field types",
+      "noTypes": "No field type matches.",
+      "automaticExists": "Every table already has this column.",
+      "nextNumber": "Next number",
+      "nextNumberHelp": "The next new row gets this number. Existing rows keep theirs.",
+      "startNumber": "Start number",
+      "startNumberHelp": "Existing rows are numbered from here, oldest first.",
+      "ratingMax": "Highest rating",
+      "percentDecimals": "Decimal places of the percent",
+      "changeFails": "{count} rows cannot change:",
+      "openRow": "Open {name}",
+      "automaticNote": "The system fills this column.",
+      "failReason": {
+        "bad_email": "\"{value}\" is not a complete email address.",
+        "bad_url": "\"{value}\" is not an http:// or https:// link.",
+        "bad_phone": "\"{value}\" is not a phone number of 4 to 20 digits.",
+        "bad_percent": "\"{value}\" is too large for a percent.",
+        "bad_rating": "\"{value}\" is not a whole number from 1 to {max}.",
+        "not_number": "\"{value}\" is not a number.",
+        "not_date": "\"{value}\" is not a date like 1405/09/18 or 2026-12-09.",
+        "too_long": "\"{value}\" is too long or has line breaks.",
+        "no_option": "\"{value}\" cannot become a list option (over 80 characters).",
+        "several_options": "\"{value}\" holds more than one option.",
+        "not_convertible": "\"{value}\" cannot convert."
+      }
     },
     "rollup": {
       "count": "Count",
@@ -4436,6 +4483,41 @@
       "err_too_long_number": "A number in the formula is too long (20 characters at most, the decimal point included).",
       "err_in_use": "Other fields use this formula's result ({names}), so it must keep its kind and currency. Change or retire them first.",
       "err_restore_retired": "This formula uses retired fields ({names}). Restore them first."
+    },
+    "typeDesc": {
+      "text": "Short text, one line",
+      "long_text": "Paragraphs and notes",
+      "email": "An email address",
+      "url": "A web link",
+      "phone": "A phone number",
+      "number": "A number",
+      "money": "An amount in a currency",
+      "currency": "Which currency, with an optional rate",
+      "percent": "A percentage, like 12.5%",
+      "duration": "Hours and minutes, like 1:30",
+      "rating": "Stars, 1 to 5 by default",
+      "auto_number": "A number each new row gets",
+      "single_select": "One option from a list",
+      "multi_select": "Several options from a list",
+      "checkbox": "Yes or no",
+      "person": "A colleague",
+      "date": "A day on the calendar",
+      "link": "Rows of another table",
+      "lookup": "A field of the linked rows",
+      "rollup": "A count or total of the linked rows",
+      "formula": "Calculated from other fields",
+      "created_at": "When the row was added",
+      "created_by": "Who added the row",
+      "updated_at": "When the row last changed",
+      "updated_by": "Who last changed the row"
+    },
+    "typeGroups": {
+      "text": "Text",
+      "numbers": "Numbers",
+      "choices": "Choices",
+      "peopleDates": "People and dates",
+      "connections": "Connections and calculations",
+      "automatic": "Automatic"
     }
   }
 }

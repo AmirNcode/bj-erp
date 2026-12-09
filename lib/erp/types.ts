@@ -2,11 +2,18 @@
 // Spec: docs/specs/2026-12-01-erp-tables-core-design.md. Written by the lead; implementers import, never edit.
 
 export type FieldType = 'text' | 'long_text' | 'number' | 'money' | 'currency' | 'date'
-  | 'single_select' | 'multi_select' | 'checkbox' | 'person' | 'auto_number' | 'link' | 'lookup' | 'rollup' | 'formula';
+  | 'single_select' | 'multi_select' | 'checkbox' | 'person' | 'auto_number' | 'link' | 'lookup' | 'rollup' | 'formula'
+  | 'email' | 'url' | 'phone' | 'percent' | 'duration' | 'rating'
+  | 'created_at' | 'created_by' | 'updated_at' | 'updated_by';
+/** Columns the system fills from the row itself; one of each per table, never written. */
+export const AUTOMATIC_TYPES = ['created_at', 'created_by', 'updated_at', 'updated_by'] as const;
+export const isAutomatic = (t: FieldType): boolean => (AUTOMATIC_TYPES as readonly string[]).includes(t);
 export type RollupFn = 'count' | 'count_filled' | 'sum' | 'avg' | 'min' | 'max';
 export type OptionColor = 'gray' | 'blue' | 'green' | 'yellow' | 'orange' | 'red' | 'purple';
 export type ListOption = { id: string; name_fa: string; name_en: string | null; color: OptionColor; active: boolean };
-export type FieldConfig = { decimals?: number; currency_field_id?: string; show_rial?: boolean; options?: ListOption[];
+export type FieldConfig = { decimals?: number;
+  /** rating: highest rating (3..10). auto_number: `next_number` sets the counter, `start_number` numbers existing rows (sent, never stored). */
+  max?: number; next_number?: number; start_number?: number; currency_field_id?: string; show_rial?: boolean; options?: ListOption[];
   // person: `multiple` = "Allow several people", `assign` = "Counts as assignment"
   assign?: boolean;
   // link
@@ -54,12 +61,16 @@ export type FilterOp = 'contains' | 'not_contains' | 'is' | 'is_not' | 'empty' |
 export type FilterCond = { field: string; op: FilterOp; value?: string | number | string[] };
 export type RowFilter = { mode: 'and' | 'or'; conds: FilterCond[] };
 export type RowQuery = { sort: SortKey[]; filter: RowFilter; search: string; offset: number; limit: number };
-export type GridPrefs = { sort: SortKey[]; filter: RowFilter; hidden: string[]; widths: Record<string, number> };
+export type GridPrefs = { sort: SortKey[]; filter: RowFilter; hidden: string[]; widths: Record<string, number>;
+  /** Ids of automatic fields the person shows; absent in blobs saved before field types. */
+  shown?: string[] };
 /** What the client needs to render values pulled from another table (spec §6.2 `linked`). */
 export type LinkedTable = { id: string; module_id: string; name_fa: string; name_en: string | null; retired: boolean;
   primary_field_id: string; fields: ErpField[] };
 export type ErpTable = ErpTableSummary & { primary_field_id: string; schema_version: number; fields: ErpField[];
-  prefs: GridPrefs; build: boolean; linked: Record<string, LinkedTable> };
+  prefs: GridPrefs; build: boolean; linked: Record<string, LinkedTable>;
+  /** Sent by app_erp_table; optional because linkedCtx builds an ErpTable without them. */
+  auto_seq?: number; has_rows?: boolean };
 export type RowDetail = { row: ErpRow; people: Record<string, Person>;
   table: LinkedTable & { schema_version: number }; can_edit: boolean; linked: Record<string, LinkedTable> };
 export type LinkOption = LinkRef & { linked: boolean };
@@ -102,10 +113,15 @@ export type ErpReason = 'name_required' | 'name_taken' | 'too_long' | 'bad_value
   | 'iso_locked' | 'auto_exists' | 'type_unsupported' | 'convert_failed' | 'use_change_type' | 'bad_query' | 'retired'
   | 'link_single' | 'too_many_links' | 'in_use' | 'link_target'
   | 'person_single' | 'too_many_people' | 'required' | 'bad_item' | 'too_many_forms'
-  | 'bad_formula' | 'too_many_new';
+  | 'bad_formula' | 'too_many_new'
+  | 'bad_email' | 'bad_url' | 'bad_phone' | 'bad_percent' | 'bad_duration' | 'bad_rating' | 'rating_above_max'
+  | 'next_number_low' | 'automatic_column';
+/** Why one row blocks a type change (build.failReason.*). */
+export type TypeFailReason = 'bad_email' | 'bad_url' | 'bad_phone' | 'bad_percent' | 'bad_rating' | 'not_number' | 'not_date'
+  | 'too_long' | 'no_option' | 'several_options' | 'not_convertible';
 export type ConflictItem = { field_id: string; value: CellValue | null; actor_name: string; at: string };
 export type ErpError = { code: 'not_found' | 'forbidden' | 'invalid' | 'conflict' | 'read_only' | 'unknown';
-  reason?: ErpReason | 'cell' | 'schema' | 'busy' | 'form'; field_id?: string; count?: number; names?: string[]; conflicts?: ConflictItem[];
+  reason?: ErpReason | 'cell' | 'schema' | 'busy' | 'form'; field_id?: string; count?: number; max?: number; names?: string[]; conflicts?: ConflictItem[];
   /** Sub-forms: the new row the error is about; link_single: the clashing field (other side) and its names. */
   new_row?: string; clash_field_id?: string; clash_name_fa?: string; clash_name_en?: string };
 export type ErpResult<T> = { ok: true; data: T } | ({ ok: false } & ErpError);
@@ -115,7 +131,7 @@ export type HistoryEntry = { seq: string; at: string; actor_name: string; op: 'c
   field_id: string | null; old: CellValue | LinkDelta | null; new: CellValue | LinkDelta | null;
   refs?: Record<string, { p: CellValue | null; auto_no?: number | null; deleted: boolean }>;
   form?: { id: string; name_fa: string; name_en: string | null; active: boolean } };
-export type TypeChangePreview = { convertible: number; failing_count: number; failing: { row_id: string; value: CellValue }[] };
+export type TypeChangePreview = { convertible: number; failing_count: number; failing: { row_id: string; value: CellValue; name: string; reason: TypeFailReason }[] };
 export type AccessRow = { role_id: string; name: string; erp: boolean; level: Access | null };
 export type ModuleInput = { id?: string; name_fa: string; name_en?: string | null; position?: number; client_op?: string };
 export type TableInput = { id?: string; module_id: string; name_fa: string; name_en?: string | null; position?: number; client_op?: string };
