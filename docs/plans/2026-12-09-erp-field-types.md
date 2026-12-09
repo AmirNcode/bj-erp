@@ -221,17 +221,17 @@
 
 `docs/REQUIREMENTS.md` FR-102 (h), `docs/DATA_MODEL.md` (types, automatic columns, `shown`, Next number, takeover), `docs/CHANGELOG.md`, `docs/TASKS.md` (follow-ups: Attachment / Button / Barcode; watch-only-these-fields option; the reduced concurrency test of Next number), CLAUDE.md gotcha line (automatic columns read row columns; builder column changes never stamp Last modified; code that runs in a migration cannot use `private.erp_log`). Commit `[skip ci]`.
 
-### Task 8: English column names required, Farsi optional (owner, 2026-12-09)
+### Task 8: English names required, Farsi optional — columns, tables, forms, modules (owner, 2026-12-09)
 
-Owner: "English column names are default and are mandatory when creating a new column, Farsi names are optional. English is the actual column name that will be used if Farsi name is missing." Scope: **fields (columns)** only; tables / forms / modules unchanged unless the owner widens it. Own spec-less task (Medium); runs after Task 6, before Task 7.
+Owner: "English column names are default and are mandatory when creating a new column, Farsi names are optional. English is the actual column name that will be used if Farsi name is missing." Scope (owner, 2026-12-09): **fields, tables, forms and modules** (`erp_fields`, `erp_tables`, `erp_forms`, `erp_modules`) — the same rule for all four. Own spec-less task (Medium); runs after Task 6, before Task 7.
 
-**Files:** Create `supabase/migrations/20261209100002_erp_field_names_en.sql`, `tests/sql/erp-field-names.sql`; modify `lib/erp/*` and `app/[locale]/(app)/erp/_components/**` where a field's `name_fa` is shown or required; lead edits `lib/erp/types.ts` (`ErpField.name_fa: string | null`, `name_en: string`) and copy.
+**Files:** Create `supabase/migrations/20261209100002_erp_field_names_en.sql`, `tests/sql/erp-field-names.sql`; modify `lib/erp/*` and `app/[locale]/(app)/erp/_components/**` where a field's `name_fa` is shown or required; lead edits `lib/erp/types.ts` (`name_fa: string | null`, `name_en: string` on `ErpField`, `ErpTable`, `ErpForm`, `ErpModule` and their inputs) and copy.
 
-- [ ] SQL: `erp_fields.name_en` NOT NULL (migration first fills `name_en := name_fa` where null), `name_fa` nullable. `app_erp_save_field` requires `name_en` (`name_required` on `name_en`), accepts empty `name_fa` as null; name-clash keys check both when present. Every SQL reader that writes a field name into a sentence or detail (`clash_name_fa`, change-type names, `erp_auto_columns`, formula errors) uses `coalesce(name_fa, name_en)` for fa. Reverse-link auto names and automatic columns get both names as today.
-- [ ] TS: one helper `fieldLabel(f: { name_fa: string | null; name_en: string }, locale: string): string` in `lib/erp/format.ts` = en → `name_en`; fa → `name_fa || name_en`. Replace every direct field-name read (`locale === 'en' ? f.name_en || f.name_fa : f.name_fa` and plain `f.name_fa`) for **fields** with it. Formulas resolve `{Name}` by either name (unchanged rule, null-safe).
-- [ ] FieldDialog: English name first, required (`*`); Farsi second, optional; form-level sentence when English is empty.
-- [ ] Tests: SQL `name_en_required`, `name_fa_optional`, `backfill_en_from_fa`, `clash_on_en`; unit `fieldLabel` (fa with and without Farsi); all ERP SQL + unit + e2e specs pass (e2e that type a Farsi-only column name add an English one).
-- [ ] Commit `feat(erp): English column names required, Farsi optional`.
+- [ ] SQL, for each of the four tables: `name_en` NOT NULL (migration first fills `name_en := name_fa` where null), `name_fa` nullable. `app_erp_save_field` / `app_erp_save_table` / `app_erp_save_form` / `app_erp_save_module` require `name_en` (`name_required` on `name_en`), accepts empty `name_fa` as null; name-clash keys check both when present. Every SQL reader that writes a field name into a sentence or detail (`clash_name_fa`, change-type names, `erp_auto_columns`, formula errors) uses `coalesce(name_fa, name_en)` for fa. Reverse-link auto names and automatic columns get both names as today.
+- [ ] TS: one helper `erpLabel(x: { name_fa: string | null; name_en: string }, locale: string): string` in `lib/erp/format.ts` = en → `name_en`; fa → `name_fa || name_en`. Replace every direct field-name read (`locale === 'en' ? f.name_en || f.name_fa : f.name_fa` and plain `f.name_fa`) for fields, tables, forms and modules with it. Formulas resolve `{Name}` by either name (unchanged rule, null-safe).
+- [ ] FieldDialog, the table / form / module name dialogs (`NameDialog.tsx` and the form builder's name inputs): English name first, required (`*`); Farsi second, optional; form-level sentence when English is empty.
+- [ ] Tests: SQL `name_en_required`, `name_fa_optional`, `backfill_en_from_fa`, `clash_on_en`; unit `erpLabel` (fa with and without Farsi); all ERP SQL + unit + e2e specs pass (e2e that type a Farsi-only column name add an English one).
+- [ ] Commit `feat(erp): English names required, Farsi optional`.
 
 ## Lead calls (2026-12-09)
 
