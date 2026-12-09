@@ -9,6 +9,14 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP tables engine (FR-102) — (h) field types, automatic columns, English names — 2026-12-09, branch `feat/tables-engine`
+
+- Six new field types: **Email**, **URL**, **Phone number**, **Percent**, **Duration**, **Rating** (stars); each is checked on save, filterable, sortable and usable in lookups / rollups / formulas. URLs only accept `http(s)`; email is strict.
+- Four automatic columns on every table: **Created time / Created by / Last modified time / Last modified by** (hidden until shown from the Hide menu; times in Jalali +03:30). An existing field named like one is converted in place when safe.
+- **Auto-number** has a **Next number** setting. The field type is picked from a searchable, grouped list; a blocked type change lists the offending values in plain sentences.
+- **English names are required** for fields, tables, forms and modules; Farsi names are optional and the English name shows where Farsi is missing.
+- Review fixes: strict email + encoded `mailto:` link; rating accepts Persian digit keys. Demo seed + e2e added.
+
 ### ERP tables engine (FR-102) — sub-forms in link fields — 2026-12-08, branch `feat/tables-engine`
 
 - A link field on a form can **add new rows** of the linked table right there (e.g. "+ New contact" on the Add customer form), besides picking existing ones. The admin chooses which add form to use (form builder › "New rows use form").

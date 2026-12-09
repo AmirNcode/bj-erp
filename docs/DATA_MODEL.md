@@ -1016,6 +1016,40 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
   can't change while a formula reads it; a formula's kind / currency can't change while a lookup or
   rollup reads it. Rollup `sum` takes number / money formulas, `avg` number, `min` / `max` number / date.
 
+## FR-102 (h) ERP field types, automatic columns, English names (2026-12-09, migrations `20261209100000`–`100002`, branch only)
+
+- **Ten new `erp_fields.type` values** (CHECK re-created). Stored in `erp_rows.cells` as JSON, checked by
+  `private.erp_cell` (TS `parseCellInput` mirrors it): `email` / `url` / `phone` = string (email strict
+  `local@host.tld`, ≤ 254; url forced `http(s)://`, scheme-less gets `https://`, other schemes refused, ≤ 2000;
+  phone digits ASCII, 4–20 digits); `percent` = number, the **fraction** rounded to 6 places (12.5 % →
+  `0.125`; `config.decimals` 0–2 is display only); `duration` = integer minutes 0–599 999; `rating` = integer
+  1…`config.max` (3–10, default 5). Reasons `bad_email` `bad_url` `bad_phone` `bad_percent` `bad_duration`
+  `bad_rating`.
+- **Automatic columns** `created_at`, `created_by`, `updated_at`, `updated_by`: one of each per table, created by
+  `private.erp_auto_columns(table)` (callable with no JWT; run at table creation and by the migration). They
+  store **nothing in `cells`**: every reader (query, lookup, rollup, formula, filter) reads the row's own
+  columns, like `auto_number` reads `auto_no`. Not creatable via `app_erp_save_field` (`automatic_column`),
+  not retirable, not primary, no type change; renamable and movable; not counted in the 200-field limit.
+  `updated_*` move only on a person's edit, a link added / removed, or a linked row deleted; **builder column
+  rewrites (change type, person multi switch, takeover) bump `version` but never stamp `updated_at` /
+  `updated_by`.** Times compare on the +03:30 calendar day (`at time zone interval '+03:30'`).
+- **Takeover rule:** an active field named like an automatic column (Farsi or English name key) is converted in
+  place (keeps id, name, position; its values are logged to `erp_changes` and removed from `cells`). Skipped
+  (a new column named " 2" / « ۲» is added instead): the primary field, links, computed fields (lookup / rollup /
+  formula), currency and auto_number fields, fields read by a formula, rollup or money field. Code that runs
+  in a migration has no JWT, so it inserts `erp_changes` directly (not `private.erp_log`).
+- **`GridPrefs.shown`:** ids of automatic fields the person shows (default `[]`, so they start hidden);
+  `private.erp_prefs_clean` keeps only active automatic field ids; an older blob without `shown` loads as `[]`.
+- **Next number / `auto_seq`:** `app_erp_save_field` on an `auto_number` field accepts `config.next_number` (integer
+  ≥ `max(auto_no)` + 1, deleted rows count) and sets `erp_tables.auto_seq`. It takes the table row `for update`
+  before reading `max(auto_no)`; `private.erp_row_create` takes the same row `for no key update` before bumping
+  `auto_seq`, so two rows never share a number. `app_erp_table` also returns `auto_seq` and `has_rows`.
+- **Names (`20261209100002`):** `name_en` is **NOT NULL** and `name_fa` **nullable** on `erp_fields`, `erp_tables`,
+  `erp_forms`, `erp_modules` (the migration first fills `name_en := name_fa` where null). Saves refuse an empty
+  `name_en` (`name_required`); an empty `name_fa` is stored as null; clash keys check both names when present.
+  SQL sentences use `coalesce(name_fa, name_en)`; TS shows `erpLabel(x, locale)` (en → `name_en`; fa →
+  `name_fa || name_en`).
+
 ## FR-94 ERP › Sales module (2026-11-16, not deployed)
 
 Module-owned tables; all have RLS on and **no client policy or grant** (function-only, like

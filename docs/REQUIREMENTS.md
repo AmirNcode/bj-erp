@@ -465,6 +465,18 @@ Validation/release status stays in `docs/TASKS.md`.
   fields after `{`, checks the formula live and previews the first rows; **every error is a full
   sentence naming the field, operation or function at fault** (owner 2026-12-08). Fields a formula
   reads can't change type or be retired. Spec `docs/specs/2026-12-08-erp-formulas-design.md`.
+- **FR-102 (h)** ◐ **ERP tables engine — more field types, automatic columns, English names.** Six new
+  formatted types: **Email**, **URL**, **Phone number**, **Percent** (12.5 % shown, stored as a fraction;
+  0–2 decimals), **Duration** (h:mm, stored as minutes, up to 9 999:59), **Rating** (stars, 3–10, default 5).
+  Every table also gets four **automatic columns**: Created time / Created by / Last modified time / Last
+  modified by (read-only, never retired, hidden in the grid until a person shows them, renamable and
+  movable; times show in Jalali, +03:30). A new table gets them at once; on existing tables a field already
+  named like one is converted in place when that is safe. **Auto-number** takes a **Next number**
+  setting. The field type is chosen in a searchable, grouped picker; a blocked type change lists, in plain
+  sentences, the values that would not convert. Links are only `http(s)`; `javascript:` and similar are
+  refused. **Names (owner 2026-12-09):** an **English name is required** for fields, tables, forms and
+  modules; the **Farsi name is optional**, and the English name is shown wherever Farsi is missing. Spec
+  `docs/specs/2026-12-09-erp-field-types-design.md`.
 - **FR-100** ☐ **ERP › Sales record fields: table editing + Excel import / export.** Settings ›
   **Fields** lists every record field: 36 built-in (read-only) and the company's own. **Edit** turns
   the table into edit mode: Farsi / English name, type (fixed once any record, deleted included, holds
