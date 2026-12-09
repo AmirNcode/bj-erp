@@ -13802,6 +13802,9 @@ begin
       end if;
     end loop;
   end if;
+  -- a retry of a call that committed while this one waited for the locks gets that call's result
+  v_out := private.erp_op_get(p_client_op);
+  if v_out is not null then return v_out; end if;
 
   -- 6. create the new rows, in order, under their child forms
   for v_i in 1..v_n loop

@@ -543,6 +543,11 @@ select pg_temp.expect('no_new_rows_shape: once',pg_temp.cust('Plain'),'1');
 select pg_temp.assert('lock_order',(select strpos(prosrc,'for no key update')>0
     and strpos(prosrc,'for no key update')<strpos(prosrc,'private.erp_row_create')
   from pg_proc where oid='public.app_erp_submit_form(uuid,integer,integer,jsonb,uuid,integer,uuid,jsonb)'::regprocedure));
+-- replay_after_locks (static): the replay is checked again once the table locks are held, before any new row
+select pg_temp.assert('replay_after_locks',(select (length(prosrc) - length(replace(prosrc,'private.erp_op_get',''))) / length('private.erp_op_get') = 2
+    and strpos(prosrc,'for no key update') < length(prosrc) - strpos(reverse(prosrc), reverse('private.erp_op_get'))
+    and length(prosrc) - strpos(reverse(prosrc), reverse('private.erp_op_get')) < strpos(prosrc,'private.erp_row_create')
+  from pg_proc where oid='public.app_erp_submit_form(uuid,integer,integer,jsonb,uuid,integer,uuid,jsonb)'::regprocedure));
 select pg_temp.expect('one overload',(select count(*)::text from pg_proc where proname='app_erp_submit_form' and pronamespace='public'::regnamespace),'1');
 
 -- view_as_read_only (last)
