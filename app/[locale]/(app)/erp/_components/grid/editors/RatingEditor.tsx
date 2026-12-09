@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Star } from 'lucide-react';
 import { formatNumber } from '@/lib/erp/format';
+import { normaliseDigits } from '@/lib/erp/query';
 import { cn } from '@/lib/utils';
 
 /**
@@ -30,9 +31,14 @@ export function RatingEditor({ value, saved, max, label, onChange, onPick, onCle
       const next = Math.min(max, Math.max(1, n + (up ? 1 : -1)));
       onChange(String(next));
       focusStar(next);
-    } else if (/^[1-9]$/.test(e.key) && Number(e.key) <= max) {
-      e.preventDefault();
-      onPick(e.key);
+    } else {
+      // Persian / Arabic digit keys count too; 0 is the 10th star when the scale goes to 10.
+      const d = normaliseDigits(e.key);
+      const v = d === '0' && max === 10 ? 10 : /^[1-9]$/.test(d) ? Number(d) : 0;
+      if (v > 0 && v <= max) {
+        e.preventDefault();
+        onPick(String(v));
+      }
     }
   };
 
