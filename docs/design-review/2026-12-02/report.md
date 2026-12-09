@@ -49,6 +49,8 @@ Folder `docs/design-review/2026-12-02/screenshots/before/`, `<view>-<fa|en>-<mob
 | grid | ✓ | ✓ |
 | grid-filter (popover open) | ✓ | ✓ |
 | row-panel | ✓ | ✓ |
+
+The `row-panel-*` shots were removed in review (2026-12-09): they showed a real employee's name in the In charge field.
 | add-field (dialog) | — | ✓ |
 No dark mode (light only, DESIGN.md).
 
