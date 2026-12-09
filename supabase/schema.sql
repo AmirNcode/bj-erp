@@ -2413,6 +2413,8 @@ begin
           v_cw := ' and fq.fv is not null';
         elsif v_tf.type = 'auto_number' then
           v_val := 'to_jsonb(r.auto_no)'; v_cw := ' and r.auto_no is not null';
+        elsif v_tf.type in ('created_at', 'created_by', 'updated_at', 'updated_by') then
+          v_val := format('to_jsonb(r.%I)', v_tf.type); v_cw := format(' and r.%I is not null', v_tf.type);
         else
           v_val := format('(r.cells -> %L::text)', v_tf.id::text); v_cw := format(' and (r.cells -> %L::text) is not null', v_tf.id::text);
         end if;
@@ -2431,6 +2433,7 @@ begin
         if v_fn in ('count', 'count_filled') then
           v_agg := case when v_fn = 'count' or v_tf.type = 'auto_number' then 'to_jsonb(count(*))'
                         when v_tf.type = 'formula' then 'to_jsonb(count(*) filter (where fq.fv is not null))'
+                        when v_tf.type in ('created_at', 'created_by', 'updated_at', 'updated_by') then format('to_jsonb(count(*) filter (where r.%I is not null))', v_tf.type)
                         else format('to_jsonb(count(*) filter (where (r.cells -> %L::text) is not null))', v_tf.id::text) end;
           v_sql := format($f$
             select jsonb_object_agg(u.k::text, coalesce(x.val, to_jsonb(0)))
@@ -2460,9 +2463,11 @@ begin
           v_agg := case
             when v_tf.type = 'formula' and v_tk = 'date' then format('to_jsonb(to_char(%s(fq.fv), ''YYYY-MM-DD''))', v_fn)
             when v_tf.type = 'auto_number' then format('to_jsonb(%s(r.auto_no))', v_fn)
+            when v_tf.type in ('created_at', 'updated_at') then format('to_jsonb(%s(r.%I))', v_fn, v_tf.type)
             when v_tf.type = 'date' then format('to_jsonb(%s(case when jsonb_typeof(r.cells -> %L::text) = ''string'' then r.cells ->> %L::text end))',
               v_fn, v_tf.id::text, v_tf.id::text)
-            when v_fn = 'avg' then format('to_jsonb(trim_scale(round(avg(%s), %s)))', v_nv, v_dec)
+            when v_fn = 'avg' then format('to_jsonb(trim_scale(round(avg(%s), %s)))', v_nv,
+              case when v_tf.type = 'percent' then v_dec + 2 else v_dec end)
             else format('to_jsonb(trim_scale(%s(%s)))', v_fn, v_nv) end;
           v_sql := format($f$
             select jsonb_object_agg(x.k::text, x.val)
@@ -3280,10 +3285,13 @@ begin
     v_id := ((p_node ->> 'f')::uuid)::text;
     select * into v_f from public.erp_fields f where f.id = v_id::uuid and f.company_id = p_company and f.active;
     if not found then o_sql := 'null::numeric'; o_kind := 'number'; return; end if;
-    if v_f.type in ('number', 'money') then
+    if v_f.type in ('number', 'money', 'percent', 'duration', 'rating') then
       o_sql := format('(case when jsonb_typeof(%s.cells -> %L) = ''number'' then (%s.cells ->> %L)::numeric end)',
         p_alias, v_id, p_alias, v_id);
-      o_kind := v_f.type;
+      o_kind := case when v_f.type = 'money' then 'money' else 'number' end;
+    elsif v_f.type in ('created_at', 'updated_at') then
+      o_sql := format('((%s.%I at time zone interval ''+03:30'')::date)', p_alias, v_f.type);
+      o_kind := 'date';
     elsif v_f.type = 'date' then
       o_sql := format('(case when jsonb_typeof(%s.cells -> %L) = ''string'' then (%s.cells ->> %L)::date end)',
         p_alias, v_id, p_alias, v_id);
@@ -3366,7 +3374,9 @@ begin
       perform private.erp_invalid('bad_formula', p_self, null,
         array['unknown_field', coalesce(v_nm, ((p_node ->> 'f')::uuid)::text)]);
     end if;
-    if v_f.type in ('number', 'auto_number') then return jsonb_build_object('k', 'number', 'c', null);
+    if v_f.type in ('number', 'auto_number', 'percent', 'duration', 'rating') then
+      return jsonb_build_object('k', 'number', 'c', null);
+    elsif v_f.type in ('created_at', 'updated_at') then return jsonb_build_object('k', 'date', 'c', null);
     elsif v_f.type = 'money' then return jsonb_build_object('k', 'money', 'c', v_f.config -> 'currency_field_id');
     elsif v_f.type = 'date' then return jsonb_build_object('k', 'date', 'c', null);
     elsif v_f.type = 'formula' then
@@ -3972,7 +3982,7 @@ CREATE FUNCTION private.erp_people_computed(p_table uuid, p_comp jsonb) RETURNS 
                                                            when 'string' then jsonb_build_array(it -> 'v') else '[]'::jsonb end) pv(v)
         where fv.key in (select lk.id::text from public.erp_fields lk
                            join public.erp_fields tg on tg.id = (lk.config ->> 'target_field_id')::uuid
-                          where lk.table_id = p_table and lk.type = 'lookup' and tg.type = 'person'));
+                          where lk.table_id = p_table and lk.type = 'lookup' and tg.type in ('person', 'created_by', 'updated_by')));
 $$;
 
 
@@ -3993,7 +4003,11 @@ CREATE FUNCTION private.erp_people_of(p_table uuid, p_rows jsonb) RETURNS jsonb
                           cross join (select id from public.erp_fields where table_id = p_table and type = 'person') f
                           cross join lateral jsonb_array_elements_text(case jsonb_typeof(e->'cells'->(f.id::text))
                                  when 'array' then e->'cells'->(f.id::text)
-                                 when 'string' then jsonb_build_array(e->'cells'->(f.id::text)) else '[]'::jsonb end) pv(v));
+                                 when 'string' then jsonb_build_array(e->'cells'->(f.id::text)) else '[]'::jsonb end) pv(v)
+                        union
+                        select e ->> 'created_by' from jsonb_array_elements(p_rows) e where e ->> 'created_by' is not null
+                        union
+                        select e ->> 'updated_by' from jsonb_array_elements(p_rows) e where e ->> 'updated_by' is not null);
 $$;
 
 
@@ -4023,6 +4037,15 @@ begin
          and not exists (select 1 from public.erp_fields f
                           where f.table_id = p_table and f.type = 'person' and f.id::text = (t.e ->> 'field')
                             and (t.e ->> 'op') = 'all_of' and coalesce(f.config ->> 'multiple', 'false') <> 'true')),
+      '[]'::jsonb));
+  end if;
+  if jsonb_typeof(p_prefs -> 'shown') = 'array' then
+    v_out := jsonb_set(v_out, '{shown}', coalesce((select jsonb_agg(t.e order by t.o)
+        from (select x.e, min(x.o) as o from jsonb_array_elements(p_prefs -> 'shown') with ordinality x(e, o)
+               where jsonb_typeof(x.e) = 'string' group by x.e) t
+       where exists (select 1 from public.erp_fields f
+                      where f.table_id = p_table and f.active and f.id::text = (t.e #>> '{}')
+                        and f.type in ('created_at', 'created_by', 'updated_at', 'updated_by'))),
       '[]'::jsonb));
   end if;
   return v_out;
@@ -4094,6 +4117,16 @@ begin
       when 'number' then format('(case when jsonb_typeof(%s) = ''number'' then (%s)::numeric end)', v_c, v_c)
       when 'money' then format('(case when jsonb_typeof(%s) = ''number'' then (%s)::numeric end)', v_c, v_c)
       when 'auto_number' then 'r.auto_no'
+      when 'email' then format('((r.cells ->> %s) collate "fa-IR-x-icu")', v_k)
+      when 'url' then format('((r.cells ->> %s) collate "fa-IR-x-icu")', v_k)
+      when 'phone' then format('((r.cells ->> %s) collate "fa-IR-x-icu")', v_k)
+      when 'percent' then format('(case when jsonb_typeof(%s) = ''number'' then (%s)::numeric end)', v_c, v_c)
+      when 'duration' then format('(case when jsonb_typeof(%s) = ''number'' then (%s)::numeric end)', v_c, v_c)
+      when 'rating' then format('(case when jsonb_typeof(%s) = ''number'' then (%s)::numeric end)', v_c, v_c)
+      when 'created_at' then 'r.created_at'
+      when 'updated_at' then 'r.updated_at'
+      when 'created_by' then '(select p.full_name collate "fa-IR-x-icu" from public.profiles p where p.id = r.created_by)'
+      when 'updated_by' then '(select p.full_name collate "fa-IR-x-icu" from public.profiles p where p.id = r.updated_by)'
       when 'date' then format('((r.cells ->> %s) collate "C")', v_k)
       when 'single_select' then format('array_position(%s, r.cells ->> %s)', v_arr, v_k)
       when 'multi_select' then format('array_position(%s, %s ->> 0)', v_arr, v_c)
@@ -4122,8 +4155,12 @@ begin
   if v_s = '' then return 'true'; end if;
   v_parts := v_parts || format('strpos(r.auto_no::text, %L) > 0', v_s);
   for f in select * from public.erp_fields x where x.table_id = p_table and x.active loop
-    if f.type in ('text', 'long_text') then
+    if f.type in ('text', 'long_text', 'email', 'url', 'phone') then
       v_parts := v_parts || format('strpos(lower(r.cells ->> %L), %L) > 0', f.id::text, v_s);
+      if f.type = 'phone' then
+        v_parts := v_parts || format('strpos(lower(r.cells ->> %L), %L) > 0', f.id::text,
+          translate(v_s, '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'));
+      end if;
     elsif f.type in ('single_select', 'multi_select') then
       select array_agg(o->>'id') into v_ids
         from jsonb_array_elements(coalesce(f.config->'options', '[]'::jsonb)) o
@@ -4203,15 +4240,26 @@ begin
                               then array['any_of','all_of','none_of','me','empty','not_empty']
                               else array['any_of','none_of','me','empty','not_empty'] end
       when 'currency' then array['any_of','empty']
+      when 'email' then array['contains','not_contains','is','is_not','empty','not_empty']
+      when 'url' then array['contains','not_contains','is','is_not','empty','not_empty']
+      when 'phone' then array['contains','not_contains','is','is_not','empty','not_empty']
+      when 'percent' then array['eq','ne','lt','lte','gt','gte','empty','not_empty']
+      when 'duration' then array['eq','ne','lt','lte','gt','gte','empty','not_empty']
+      when 'rating' then array['eq','ne','lt','lte','gt','gte','empty','not_empty']
+      when 'created_at' then array['is','before','after','on_or_before','on_or_after']
+      when 'updated_at' then array['is','before','after','on_or_before','on_or_after']
+      when 'created_by' then array['any_of','none_of','me','empty','not_empty']
+      when 'updated_by' then array['any_of','none_of','me','empty','not_empty']
     end;
     if v_ops is null then perform private.erp_invalid('bad_query', v_f.id); end if;
     if not (v_op = any(v_ops)) then perform private.erp_invalid('bad_query', v_f.id); end if;
-    v_c := format('(r.cells -> %L)', v_f.id::text);
+    v_c := case when v_f.type in ('created_by', 'updated_by') then 'r.' || v_f.type
+                else format('(r.cells -> %L)', v_f.id::text) end;
     if v_op in ('empty', 'not_empty', 'checked', 'not_checked', 'me') then
       v_kind := 'none';
-    elsif v_f.type in ('text', 'long_text') then v_kind := 'text';
-    elsif v_f.type in ('number', 'money', 'auto_number') then v_kind := 'num';
-    elsif v_f.type = 'date' then v_kind := 'date';
+    elsif v_f.type in ('text', 'long_text', 'email', 'url', 'phone') then v_kind := 'text';
+    elsif v_f.type in ('number', 'money', 'auto_number', 'percent', 'duration', 'rating') then v_kind := 'num';
+    elsif v_f.type in ('date', 'created_at', 'updated_at') then v_kind := 'date';
     else v_kind := 'list'; end if;
 
     if v_kind = 'text' then
@@ -4241,7 +4289,8 @@ begin
         when 'not_empty' then format('%s is not null', v_c)
         when 'checked' then format('%s is not null', v_c)
         when 'not_checked' then format('%s is null', v_c)
-        when 'me' then format('(%s ? %L)', v_c, v_me::text)
+        when 'me' then case when v_f.type in ('created_by', 'updated_by') then format('(%s = %L::uuid)', v_c, v_me::text)
+                            else format('(%s ? %L)', v_c, v_me::text) end
       end;
     elsif v_kind = 'text' then
       v_txt := replace(replace(replace(v_s, chr(92), chr(92) || chr(92)), '%', chr(92) || '%'), '_', chr(92) || '_');
@@ -4256,20 +4305,32 @@ begin
                          when 'gt' then '>' else '>=' end;
       v_frag := format('(%s %s %L::numeric)',
         case when v_f.type = 'auto_number' then 'r.auto_no'
+             when v_f.type = 'percent' then format('((case when jsonb_typeof(%s) = ''number'' then (%s)::numeric end) * 100)', v_c, v_c)
              else format('(case when jsonb_typeof(%s) = ''number'' then (%s)::numeric end)', v_c, v_c) end,
         v_cmp, v_val #>> '{}');
     elsif v_kind = 'date' then
       v_cmp := case v_op when 'is' then '=' when 'before' then '<' when 'after' then '>'
                          when 'on_or_before' then '<=' else '>=' end;
-      v_frag := format('((%s #>> ''{}'') %s %L)', v_c, v_cmp, v_val #>> '{}');
+      if v_f.type in ('created_at', 'updated_at') then
+        v_frag := format('((r.%I at time zone interval ''+03:30'')::date %s %L::date)', v_f.type, v_cmp, v_val #>> '{}');
+      else
+        v_frag := format('((%s #>> ''{}'') %s %L)', v_c, v_cmp, v_val #>> '{}');
+      end if;
     else
       v_arr := format('%L::text[]', (select array_agg(x #>> '{}')::text from jsonb_array_elements(v_val) x));
       if v_f.type = 'currency' then v_c := format('(%s -> ''c'')', v_c); end if;
+      if v_f.type in ('created_by', 'updated_by') then
+        v_frag := case v_op
+          when 'any_of' then format('(%s::text = any(%s))', v_c, v_arr)
+          when 'none_of' then format('(%s is null or not (%s::text = any(%s)))', v_c, v_c, v_arr)
+        end;
+      else
       v_frag := case v_op
         when 'any_of' then format('(%s ?| %s)', v_c, v_arr)
         when 'all_of' then format('(%s ?& %s)', v_c, v_arr)
         when 'none_of' then format('(%s is null or not (%s ?| %s))', v_c, v_c, v_arr)
       end;
+      end if;
     end if;
     if v_frag is null then perform private.erp_invalid('bad_query', v_f.id); end if;
     v_parts := v_parts || ('(' || v_frag || ')');
@@ -4623,7 +4684,8 @@ CREATE FUNCTION private.erp_tidy(p_type text, p_s text) RETURNS text
 declare v text := regexp_replace(coalesce(p_s, ''), '^\s+|\s+$', '', 'g');
 begin
   if p_type = 'email' then
-    if char_length(v) > 254 or v !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then return null; end if;
+    -- strict addr-spec: no ? & , = # % (they would inject mailto: parameters)
+    if char_length(v) > 254 or v !~ '^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$' then return null; end if;
     return v;
   elsif p_type = 'url' then
     if v !~* '^https?://' then
@@ -13677,7 +13739,7 @@ CREATE FUNCTION public.app_erp_save_grid_prefs(p_table uuid, p jsonb) RETURNS vo
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare v_h jsonb; v_w jsonb; k text; v_n numeric; v_ok int; v_clean jsonb;
+declare v_h jsonb; v_w jsonb; v_sh jsonb; k text; v_n numeric; v_ok int; v_clean jsonb;
 begin
   if not private.erp_can(p_table, 'view') then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   if jsonb_typeof(p) is distinct from 'object' then perform private.erp_invalid('bad_query'); end if;
@@ -13699,8 +13761,10 @@ begin
        or not exists (select 1 from public.erp_fields f where f.table_id = p_table and f.id::text = k) then
       perform private.erp_invalid('bad_query'); end if;
   end loop;
+  v_sh := coalesce(p->'shown', '[]'::jsonb);
+  if jsonb_typeof(v_sh) <> 'array' then perform private.erp_invalid('bad_query'); end if;
   v_clean := jsonb_build_object('sort', coalesce(p->'sort', '[]'::jsonb),
-    'filter', coalesce(p->'filter', '{"mode":"and","conds":[]}'::jsonb), 'hidden', v_h, 'widths', v_w);
+    'filter', coalesce(p->'filter', '{"mode":"and","conds":[]}'::jsonb), 'hidden', v_h, 'widths', v_w, 'shown', v_sh);
   insert into public.erp_grid_prefs(user_id, table_id, prefs) values (auth.uid(), p_table, v_clean)
     on conflict (user_id, table_id) do update set prefs = excluded.prefs, updated_at = now();
 end; $$;
@@ -14126,7 +14190,7 @@ CREATE FUNCTION public.app_erp_table(p_table uuid) RETURNS jsonb
     AS $$
 declare
   v_build boolean; v_prefs jsonb; v_fields jsonb;
-  v_def jsonb := '{"sort":[],"filter":{"mode":"and","conds":[]},"hidden":[],"widths":{}}'::jsonb;
+  v_def jsonb := '{"sort":[],"filter":{"mode":"and","conds":[]},"hidden":[],"widths":{},"shown":[]}'::jsonb;
 begin
   if not private.erp_can(p_table, 'view') then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   v_build := private.erp_can_build();
@@ -14140,7 +14204,9 @@ begin
     || jsonb_build_object('access', case when private.erp_can(p_table, 'edit') then 'edit'
                                          when private.erp_can(p_table, 'form') then 'form' else 'view' end,
          'fields', v_fields, 'prefs', private.erp_prefs_clean(p_table, coalesce(v_prefs, v_def)), 'build', v_build,
-         'linked', private.erp_linked_defs(p_table));
+         'linked', private.erp_linked_defs(p_table),
+         'auto_seq', (select t.auto_seq from public.erp_tables t where t.id = p_table),
+         'has_rows', exists (select 1 from public.erp_rows r where r.table_id = p_table));
 end; $$;
 
 
