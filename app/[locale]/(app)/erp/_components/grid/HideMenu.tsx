@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { fieldName } from '@/lib/erp/format';
 import type { PrefsChange } from '@/lib/erp/prefs';
-import type { ErpField, GridPrefs } from '@/lib/erp/types';
+import { isAutomatic, type ErpField, type GridPrefs } from '@/lib/erp/types';
 import { MenuPopover } from './pickers';
 
 type PanelProps = {
@@ -25,7 +25,8 @@ export function HideMenu({ fields, primaryId, prefs, locale, onChange }: PanelPr
       <ul className="flex flex-col">
         {fields.filter((f) => f.active).map((f) => {
           const primary = f.id === primaryId;
-          const shown = primary || !prefs.hidden.includes(f.id);
+          const auto = isAutomatic(f.type);
+          const shown = primary || (auto ? (prefs.shown ?? []).includes(f.id) : !prefs.hidden.includes(f.id));
           return (
             <li key={f.id}>
               <label className="flex min-h-9 items-center gap-2 text-sm max-md:min-h-11">
@@ -34,7 +35,7 @@ export function HideMenu({ fields, primaryId, prefs, locale, onChange }: PanelPr
                   className="size-4 accent-primary"
                   checked={shown}
                   disabled={primary}
-                  onChange={() => onChange({ kind: 'hide_toggle', field: f.id })}
+                  onChange={() => onChange({ kind: 'hide_toggle', field: f.id, automatic: auto })}
                 />
                 <span className="truncate">{fieldName(f, locale)}</span>
                 {primary && <span className="text-xs text-muted-foreground">{t('primaryAlwaysShown')}</span>}
@@ -43,7 +44,7 @@ export function HideMenu({ fields, primaryId, prefs, locale, onChange }: PanelPr
           );
         })}
       </ul>
-      <Button type="button" variant="outline" className="mt-2 max-md:h-11" onClick={() => onChange({ kind: 'show_all' })}>
+      <Button type="button" variant="outline" className="mt-2 max-md:h-11" onClick={() => onChange({ kind: 'show_all', automatic: fields.filter((f) => f.active && isAutomatic(f.type)).map((f) => f.id) })}>
         {t('showAll')}
       </Button>
     </MenuPopover>

@@ -12,9 +12,9 @@ import { FIELD_W } from '@/lib/ui/fieldWidths';
 import type { ErpField, FieldConfig, FieldType, TypeChangePreview } from '@/lib/erp/types';
 import { ModalContent } from '../ErpModal';
 import type { TableCtx } from '../grid/types';
-import { CurrencyFieldPicker, DecimalsSelect } from './FieldDialog';
+import { CurrencyFieldPicker, DecimalsSelect, PercentDecimalsSelect, RatingMaxSelect } from './FieldDialog';
 
-type Props = { open: boolean; onOpenChange: (o: boolean) => void; ctx: TableCtx; field: ErpField };
+type Props = { open: boolean; onOpenChange: (o: boolean) => void; ctx: TableCtx; field: ErpField; onOpenRow?: (rowId: string) => void };
 
 export function ChangeTypeDialog({ open, onOpenChange, ...rest }: Props) {
   return (
@@ -26,13 +26,14 @@ export function ChangeTypeDialog({ open, onOpenChange, ...rest }: Props) {
   );
 }
 
-function Form({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'> & { onClose: () => void }) {
+function Form({ ctx, field, onClose, onOpenRow }: Omit<Props, 'open' | 'onOpenChange'> & { onClose: () => void }) {
   const t = useTranslations('erp');
   const id = useId();
   const name = fieldName(field, ctx.locale);
   const targets = typeTargets(field, field.id === ctx.table.primary_field_id);
   const [target, setTarget] = useState<FieldType>(targets[0]);
   const [decimals, setDecimals] = useState(field.config.decimals ?? (targets[0] === 'money' ? 2 : 0));
+  const [ratingMax, setRatingMax] = useState(5);
   const [currencyId, setCurrencyId] = useState('');
   const [showRial, setShowRial] = useState(false);
   const [extra, setExtra] = useState<ErpField[]>([]);
@@ -44,7 +45,8 @@ function Form({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'> & { 
 
   const fields = [...ctx.table.fields, ...extra.filter((x) => !ctx.table.fields.some((f) => f.id === x.id))];
   const config = (): FieldConfig => {
-    if (target === 'number') return { decimals };
+    if (target === 'number' || target === 'percent') return { decimals };
+    if (target === 'rating') return { max: ratingMax };
     if (target === 'money') return { decimals, currency_field_id: currencyId || undefined, show_rial: showRial };
     return {};
   };
@@ -63,8 +65,7 @@ function Form({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'> & { 
 
   async function change() {
     setAlert(null);
-    if (!current) return setNote(t('build.mustCheck'));
-    if (current.failing_count > 0) return setNote(t('build.fixFirst'));
+    if (!current || current.failing_count > 0) return;
     setNote(null);
     setPending(true);
     const r = await changeType(field.id, target, config(), false);
@@ -83,6 +84,10 @@ function Form({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'> & { 
   const cellText = (v: unknown) => {
     const s = displayCell(field, v as never, { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies });
     return s || (typeof v === 'object' ? JSON.stringify(v) : String(v));
+  };
+  const openRow = (rowId: string) => {
+    onClose();
+    onOpenRow?.(rowId);
   };
 
   return (
@@ -107,6 +112,8 @@ function Form({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'> & { 
             </select>
           </div>
           {(target === 'number' || target === 'money') && <DecimalsSelect id={`${id}-d`} value={decimals} onChange={setDecimals} />}
+          {target === 'percent' && <PercentDecimalsSelect id={`${id}-pd`} value={decimals} onChange={setDecimals} />}
+          {target === 'rating' && <RatingMaxSelect id={`${id}-rm`} value={ratingMax} onChange={setRatingMax} />}
           {target === 'money' && (
             <>
               <CurrencyFieldPicker id={`${id}-c`} tableId={ctx.table.id} fields={fields} value={currencyId} onChange={setCurrencyId}
@@ -130,24 +137,20 @@ function Form({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'> & { 
                     : t('build.checkResult', { n: current.convertible, m: current.failing_count })}
                 </p>
                 {current.failing.length > 0 && (
-                  <div className="max-h-64 overflow-auto border-b border-border">
-                    <table className="data-table w-full [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2.5">
-                      <thead>
-                        <tr>
-                          <th scope="col" className="whitespace-nowrap text-start">{t('build.colRow')}</th>
-                          <th scope="col" className="whitespace-nowrap text-start">{t('build.colValue')}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {current.failing.slice(0, 50).map((f) => (
-                          <tr key={f.row_id}>
-                            <td className="whitespace-nowrap">{rowLabel(f.row_id)}</td>
-                            <td className="whitespace-nowrap">{cellText(f.value)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <>
+                    <p className="text-sm font-medium">{t('build.changeFails', { count: current.failing_count })}</p>
+                    <ul className="grid max-h-64 gap-2 overflow-auto border-b border-border pb-2">
+                      {current.failing.slice(0, 50).map((f) => (
+                        <li key={f.row_id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                          <button type="button" onClick={() => openRow(f.row_id)}
+                            className="min-h-9 font-medium text-primary underline-offset-2 hover:underline max-md:min-h-11">
+                            {f.name || rowLabel(f.row_id)}
+                          </button>
+                          <span>{t(`build.failReason.${f.reason}`, { value: cellText(f.value), max: target === 'rating' ? ratingMax : 5 })}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
                 )}
               </div>
             )}
@@ -157,7 +160,7 @@ function Form({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'> & { 
           {note && <p role="alert" className="text-sm text-destructive">{note}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>{t('common.cancel')}</Button>
-            <Button type="button" pending={pending} onClick={change}>{t('build.doChange')}</Button>
+            <Button type="button" pending={pending} disabled={!current || current.failing_count > 0} onClick={change}>{t('build.doChange')}</Button>
           </DialogFooter>
         </>
       )}

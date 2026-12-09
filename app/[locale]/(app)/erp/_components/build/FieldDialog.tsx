@@ -1,18 +1,19 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { saveField } from '@/lib/actions/erp';
+import { erpTable, saveField } from '@/lib/actions/erp';
 import { erpErrorText, validateFieldForm } from '@/lib/erp/fieldForm';
 import { fieldName } from '@/lib/erp/format';
 import { formulaText } from '@/lib/erp/formula';
+import { normaliseDigits } from '@/lib/erp/query';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { nativeSelectClass } from '@/lib/native-select';
-import type { ErpField, ErpReason, FieldConfig, FieldInput, FieldType, FormulaKind, FormulaNode, ListOption, RollupFn, RowFilter } from '@/lib/erp/types';
+import { isAutomatic, type ErpField, type ErpReason, FieldConfig, FieldInput, FieldType, FormulaKind, FormulaNode, ListOption, RollupFn, RowFilter } from '@/lib/erp/types';
 import { ModalContent } from '../ErpModal';
 import type { TableCtx } from '../grid/types';
 import { OptionsEditor } from './OptionsEditor';
@@ -20,9 +21,7 @@ import { LinkConfig } from './LinkConfig';
 import { LookupConfig } from './LookupConfig';
 import { FormulaConfig } from './FormulaConfig';
 import { RollupConfig } from './RollupConfig';
-
-export const ALL_TYPES: FieldType[] = ['text', 'long_text', 'number', 'money', 'currency', 'date', 'single_select',
-  'multi_select', 'checkbox', 'person', 'link', 'lookup', 'rollup', 'formula', 'auto_number'];
+import { TypePicker } from './TypePicker';
 
 const label = 'text-sm font-medium';
 const isList = (t: FieldType) => t === 'single_select' || t === 'multi_select';
@@ -35,6 +34,32 @@ export function DecimalsSelect({ id, value, onChange }: { id: string; value: num
       <label htmlFor={id} className={label}>{t('decimals')}</label>
       <select id={id} value={value} onChange={(e) => onChange(Number(e.target.value))} className={`${nativeSelectClass} ${FIELD_W.number} max-md:h-11`}>
         {[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+      </select>
+    </div>
+  );
+}
+
+/** Percent decimals 0–2. */
+export function PercentDecimalsSelect({ id, value, onChange }: { id: string; value: number; onChange: (n: number) => void }) {
+  const t = useTranslations('erp.build');
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className={label}>{t('percentDecimals')}</label>
+      <select id={id} value={value} onChange={(e) => onChange(Number(e.target.value))} className={`${nativeSelectClass} ${FIELD_W.number} max-md:h-11`}>
+        {[0, 1, 2].map((n) => <option key={n} value={n}>{n}</option>)}
+      </select>
+    </div>
+  );
+}
+
+/** Highest rating 3–10. */
+export function RatingMaxSelect({ id, value, onChange }: { id: string; value: number; onChange: (n: number) => void }) {
+  const t = useTranslations('erp.build');
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className={label}>{t('ratingMax')}</label>
+      <select id={id} value={value} onChange={(e) => onChange(Number(e.target.value))} className={`${nativeSelectClass} ${FIELD_W.number} max-md:h-11`}>
+        {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n}</option>)}
       </select>
     </div>
   );
@@ -91,6 +116,21 @@ export function CurrencyFieldPicker({ id, tableId, fields, value, onChange, erro
   );
 }
 
+function NumberBox({ id, label: text, help, value, onChange, error }: {
+  id: string; label: string; help: string; value: string; onChange: (v: string) => void; error: string | null;
+}) {
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className={label}>{text}</label>
+      <Input id={id} dir="ltr" inputMode="numeric" value={value} onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined} aria-describedby={`${id}-help${error ? ` ${id}-err` : ''}`}
+        className={`${FIELD_W.number} max-md:h-11`} />
+      <p id={`${id}-help`} className="max-w-prose text-sm text-muted-foreground">{help}</p>
+      {error && <p id={`${id}-err`} className="text-sm text-destructive">{error}</p>}
+    </div>
+  );
+}
+
 type Props = { open: boolean; onOpenChange: (o: boolean) => void; ctx: TableCtx; field?: ErpField };
 
 /** Add field (no `field`) or rename and settings (`field`: the type is shown, never sent). */
@@ -127,6 +167,12 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     field?.type === 'formula' && field.config.ast ? formulaText(field.config.ast, [...ctx.table.fields], ctx.locale) : '');
   const [formulaRes, setFormulaRes] = useState<{ ast: FormulaNode; kind: FormulaKind } | null>(null);
   const [formulaError, setFormulaError] = useState<string | null>(null);
+  const [ratingMax, setRatingMax] = useState(field?.config.max ?? 5);
+  const [hasRows, setHasRows] = useState(false);
+  const [startNumber, setStartNumber] = useState('1');
+  const [nextNumber, setNextNumber] = useState('');
+  const [nextTouched, setNextTouched] = useState(false);
+  const [numErr, setNumErr] = useState<string | null>(null);
   const [multipleError, setMultipleError] = useState<string | null>(null);
   const [extra, setExtra] = useState<ErpField[]>([]);
   const [errs, setErrs] = useState<Partial<Record<'name_fa' | 'name_en' | 'type' | 'config', string>>>({});
@@ -136,6 +182,20 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
 
   const fields = [...ctx.table.fields, ...extra.filter((x) => !ctx.table.fields.some((f) => f.id === x.id))];
   const hasAuto = ctx.table.fields.some((f) => f.active && f.type === 'auto_number');
+  const automaticTaken = new Set(ctx.table.fields.filter((f) => f.active && isAutomatic(f.type)).map((f) => f.type));
+  const auto = isAutomatic(type);
+
+  // Auto-number: the table's counter and whether it holds rows (start box only then); fetched once.
+  useEffect(() => {
+    if (type !== 'auto_number') return;
+    let live = true;
+    void erpTable(ctx.table.id).then((r) => {
+      if (!live || !r.ok) return;
+      setHasRows(!!r.data.has_rows);
+      if (edit) setNextNumber(String((r.data.auto_seq ?? 0) + 1));
+    });
+    return () => { live = false; };
+  }, [type, edit, ctx.table.id]);
 
   const linkFields = ctx.table.fields.filter((f) => f.active && f.type === 'link');
 
@@ -153,6 +213,16 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     }
     if (type === 'formula') return { ast: formulaRes?.ast, decimals, show_rial: formulaRes?.kind === 'money' ? showRial : false };
     if (type === 'number') return { decimals };
+    if (type === 'percent') return { decimals };
+    if (type === 'rating') return { max: ratingMax };
+    if (type === 'auto_number') {
+      if (edit) {
+        const n = Number(normaliseDigits(nextNumber).trim());
+        return nextTouched && Number.isInteger(n) && n > 0 ? { next_number: n } : undefined;
+      }
+      const n = Number(normaliseDigits(startNumber).trim());
+      return hasRows && Number.isInteger(n) && n > 0 ? { start_number: n } : undefined;
+    }
     if (type === 'money') return { decimals, currency_field_id: currencyId || undefined, show_rial: showRial };
     if (isList(type)) return { options };
     return undefined;
@@ -169,6 +239,11 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     setAlert(null);
     setMultipleError(null);
     setFormulaError(null);
+    setNumErr(null);
+    if (type === 'auto_number' && (edit ? nextTouched : hasRows)) {
+      const raw = normaliseDigits(edit ? nextNumber : startNumber).trim();
+      if (!/^[1-9]\d{0,14}$/.test(raw)) return setNumErr(t('errors.bad_value', { field: t(edit ? 'build.nextNumber' : 'build.startNumber'), max: 0, names: '', count: 0 }));
+    }
     const input: FieldInput = {
       ...(field ? { id: field.id } : {}), table_id: ctx.table.id, ...(edit ? {} : { type }),
       name_fa: fa.trim(), name_en: en.trim() || null, config: config(),
@@ -198,6 +273,8 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     if (reason === 'in_use' && type === 'formula') {
       return setFormulaError(t('formulas.err_in_use', { names: (r.names ?? []).join(ctx.locale === 'fa' ? '، ' : ', ') }));
     }
+    if (type === 'auto_number' && (reason === 'next_number_low' || reason === 'bad_value')) return setNumErr(text);
+    if (type === 'rating' && (reason === 'rating_above_max' || reason === 'bad_value')) return setErrs({ config: text });
     if (reason === 'in_use' || reason === 'link_target') return setErrs({ config: text });
     if (reason === 'name_required' || reason === 'name_taken' || reason === 'too_long') setErrs({ name_fa: text });
     else if (reason === 'auto_exists' || reason === 'use_change_type') setErrs({ type: text });
@@ -239,14 +316,10 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
           </>
         ) : (
           <>
-            <select id={`${id}-type`} value={type} onChange={(e) => setType(e.target.value as FieldType)}
-              className={`${nativeSelectClass} ${FIELD_W.shortSelect} max-md:h-11`}
-              aria-invalid={errs.type ? true : undefined} aria-describedby={describe('type')}>
-              {ALL_TYPES.map((x) => (
-                <option key={x} value={x} disabled={x === 'auto_number' && hasAuto}>{t(`types.${x}`)}</option>
-              ))}
-            </select>
-            {hasAuto && <p className="text-sm text-muted-foreground">{t('build.autoExistsReason')}</p>}
+            <TypePicker id={`${id}-type`} value={type} onChange={(x) => { setType(x); setErrs({}); }} disabled={{
+              ...(hasAuto ? { auto_number: t('build.autoExistsReason') } : {}),
+              ...Object.fromEntries([...automaticTaken].map((x) => [x, t('build.automaticExists')])),
+            }} />
             {(type === 'link' || type === 'lookup' || type === 'rollup') && (
               <p className="text-sm text-muted-foreground">{t(`build.${type}Hint`)}</p>
             )}
@@ -276,6 +349,17 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
           decimals={decimals} onDecimals={setDecimals} showRial={showRial} onShowRial={setShowRial}
           onResult={setFormulaRes} serverError={formulaError} />
       )}
+      {type === 'percent' && <PercentDecimalsSelect id={`${id}-pdec`} value={decimals} onChange={setDecimals} />}
+      {type === 'rating' && <RatingMaxSelect id={`${id}-rmax`} value={ratingMax} onChange={setRatingMax} />}
+      {type === 'auto_number' && edit && (
+        <NumberBox id={`${id}-next`} label={t('build.nextNumber')} help={t('build.nextNumberHelp')} value={nextNumber}
+          onChange={(v) => { setNextNumber(v); setNextTouched(true); setNumErr(null); }} error={numErr} />
+      )}
+      {type === 'auto_number' && !edit && hasRows && (
+        <NumberBox id={`${id}-start`} label={t('build.startNumber')} help={t('build.startNumberHelp')} value={startNumber}
+          onChange={(v) => { setStartNumber(v); setNumErr(null); }} error={numErr} />
+      )}
+      {auto && edit && <p className="text-sm text-muted-foreground">{t('build.automaticNote')}</p>}
       {(type === 'number' || type === 'money') && <DecimalsSelect id={`${id}-dec`} value={decimals} onChange={setDecimals} />}
       {type === 'money' && (
         <>
@@ -307,7 +391,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
           <p id={`${id}-assign-hint`} className="max-w-prose text-sm text-muted-foreground">{t('build.personAssignHint')}</p>
         </div>
       )}
-      {type !== 'money' && !isList(type) && type !== 'link' && type !== 'lookup' && type !== 'rollup' && type !== 'formula' && errs.config && err('config')}
+      {type !== 'money' && type !== 'auto_number' && !isList(type) && type !== 'link' && type !== 'lookup' && type !== 'rollup' && type !== 'formula' && errs.config && err('config')}
 
       {alert && <p role="alert" className="text-sm text-destructive">{alert}</p>}
       <DialogFooter>

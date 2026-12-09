@@ -6,7 +6,7 @@ import { MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { fieldName } from '@/lib/erp/format';
 import { isComputed } from '@/lib/erp/links';
-import type { ErpField } from '@/lib/erp/types';
+import { isAutomatic, type ErpField } from '@/lib/erp/types';
 import type { TableCtx } from '../grid/types';
 
 export type ColumnAction = 'edit' | 'change-type' | 'primary' | 'hide' | 'retire';
@@ -24,6 +24,7 @@ export function ColumnMenu({ ctx, field, onAction }: { ctx: TableCtx; field: Erp
     .filter((f) => f.active && f.type === 'formula' && f.config.reads?.includes(field.id))
     .map((f) => fieldName(f, ctx.locale));
   const isPrimary = field.id === ctx.table.primary_field_id;
+  const auto = isAutomatic(field.type);
   const canPrimary = !isPrimary && ['text', 'number', 'date', 'auto_number'].includes(field.type);
 
   return (
@@ -44,7 +45,7 @@ export function ColumnMenu({ ctx, field, onAction }: { ctx: TableCtx; field: Erp
         <DropdownMenu.Portal>
           <DropdownMenu.Content align="start" sideOffset={4} className="z-50 min-w-52 rounded-lg border bg-popover p-1 font-normal text-popover-foreground">
             <DropdownMenu.Item className={menuItem} onSelect={() => onAction('edit')}>{t('editSettings')}</DropdownMenu.Item>
-            {!isComputed(field.type) && (usedBy.length > 0 ? (
+            {!auto && !isComputed(field.type) && (usedBy.length > 0 ? (
               <DropdownMenu.Item className={`${menuItem} flex-col items-start justify-center py-1.5 opacity-70`} disabled>
                 <span>{t('changeType')}</span>
                 <span className="text-xs text-muted-foreground">{tf('usedBy', { names: usedBy.join(ctx.locale === 'fa' ? '، ' : ', ') })}</span>
@@ -54,8 +55,12 @@ export function ColumnMenu({ ctx, field, onAction }: { ctx: TableCtx; field: Erp
             ))}
             {canPrimary && <DropdownMenu.Item className={menuItem} onSelect={() => onAction('primary')}>{t('setPrimary')}</DropdownMenu.Item>}
             {!isPrimary && <DropdownMenu.Item className={menuItem} onSelect={() => onAction('hide')}>{t('hideField')}</DropdownMenu.Item>}
-            <DropdownMenu.Separator className="my-1 h-px bg-border" />
-            <DropdownMenu.Item className={`${menuItem} text-destructive`} onSelect={() => onAction('retire')}>{t('retireField')}</DropdownMenu.Item>
+            {!auto && (
+              <>
+                <DropdownMenu.Separator className="my-1 h-px bg-border" />
+                <DropdownMenu.Item className={`${menuItem} text-destructive`} onSelect={() => onAction('retire')}>{t('retireField')}</DropdownMenu.Item>
+              </>
+            )}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

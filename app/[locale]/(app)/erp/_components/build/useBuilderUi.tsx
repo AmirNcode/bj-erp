@@ -38,7 +38,7 @@ export type BuilderUi = {
 };
 
 /** Builder-only controls of a table (fields, type change, access, table admin). All empty unless `ctx.canBuild`. */
-export function useBuilderUi(ctx: TableCtx): BuilderUi {
+export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): BuilderUi {
   const t = useTranslations('erp');
   const rawLocale = useLocale();
   const router = useRouter();
@@ -93,7 +93,7 @@ export function useBuilderUi(ctx: TableCtx): BuilderUi {
         field={dlg?.kind === 'edit-field' ? dlg.f : undefined}
       />
       {dlg?.kind === 'change-type' && (
-        <ChangeTypeDialog key={dlg.f.id} open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} field={dlg.f} />
+        <ChangeTypeDialog key={dlg.f.id} open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} field={dlg.f} onOpenRow={openRow} />
       )}
       {dlg?.kind === 'access' && <AccessDialog open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
       {dlg?.kind === 'forms' && <FormsList open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}

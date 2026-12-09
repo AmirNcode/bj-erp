@@ -17,7 +17,8 @@ export const ROLLUP_FNS: RollupFn[] = ['count', 'count_filled', 'sum', 'avg', 'm
 
 /** Whether a rollup shows a plain number (so decimals apply). */
 const rollupIsNumber = (fn: RollupFn, target: ErpField | undefined): boolean =>
-  fn === 'count' || fn === 'count_filled' || fn === 'avg' || (!!target && ['number', 'auto_number'].includes(asValueField(target).type));
+  fn === 'count' || fn === 'count_filled' || fn === 'avg'
+  || (!!target && ['number', 'auto_number', 'percent'].includes(asValueField(target).type));
 
 export function RollupConfig({ id, links, linkId, onLink, fn, onFn, targetId, onTarget, decimals, onDecimals, condition, onCondition,
   locale, currencies, people, error }: {

@@ -7,7 +7,7 @@ import { useBuilderUi } from './build/useBuilderUi';
 export function useTableExtensions(ctx: TableCtx): GridExtensions {
   const edit = useGridEditing(ctx);
   const panel = useRowPanel(ctx);
-  const build = useBuilderUi(ctx);
+  const build = useBuilderUi(ctx, panel.open);
   return {
     onOpenRow: panel.open,
     onOpenLinked: panel.openLinked,
