@@ -157,6 +157,8 @@ const TABLES = {
       { key: 'kind', type: 'single_select', fa: 'نوع', en: 'Kind', config: { options: CKIND } },
       { key: 'contact', type: 'text', fa: 'شخص تماس', en: 'Contact person' },
       { key: 'active', type: 'checkbox', fa: 'فعال', en: 'Active' },
+      { key: 'website', type: 'url', fa: 'وب‌سایت', en: 'Website' },
+      { key: 'priority', type: 'rating', fa: 'اولویت', en: 'Priority' },
     ],
   },
   products: {
@@ -182,6 +184,7 @@ const TABLES = {
       { key: 'total', type: 'money', fa: 'قیمت کل ما', en: 'Our total price', config: { decimals: 2, show_rial: true, currencyKey: 'currency' } },
       { key: 'tags', type: 'multi_select', fa: 'برچسب‌ها', en: 'Tags', config: { options: TAGS } },
       { key: 'notes', type: 'long_text', fa: 'توضیحات', en: 'Notes' },
+      { key: 'discount', type: 'percent', fa: 'تخفیف', en: 'Discount', config: { decimals: 1 } },
       { key: 'in-charge', type: 'person', fa: 'مسئولان پیگیری', en: 'In charge', config: { multiple: true, assign: true } },
     ],
   },
@@ -190,6 +193,8 @@ const TABLES = {
     fields: [
       { key: 'mobile', type: 'text', fa: 'موبایل', en: 'Mobile' },
       { key: 'title', type: 'single_select', fa: 'سمت', en: 'Title', config: { options: TITLE } },
+      { key: 'email', type: 'email', fa: 'ایمیل', en: 'Email' },
+      { key: 'phone', type: 'phone', fa: 'تلفن', en: 'Phone' },
     ],
   },
   items: {
@@ -478,6 +483,32 @@ await ensureField('customers', L.won, { type: 'rollup', name_fa: 'جمع سوا�
     await rpc('app_erp_save_form', { p: { id: customerForm, table_id: info.customers.id, client_op: op('form:customers:add-customer'), kind: 'create',
       name_fa: 'افزودن مشتری', name_en: 'Add customer',
       items: [item(info.customers.primary, true), item(info.customers.f.city), item(K.currentRev, false, { new_form: contactForm })] } });
+    created++;
+  }
+}
+
+// ---- demo values for the field types (FR-102 h) ------------------------------------------------------------
+{
+  const FILL = [
+    ['customers', 0, { website: 'https://example.com', priority: 4 }],
+    ['customers', 1, { website: 'https://example.org/products', priority: 2 }],
+    ['customers', 2, { priority: 5 }],
+    ['records', 0, { discount: 0.125 }],
+    ['records', 1, { discount: 0.05 }],
+    ['records', 2, { discount: 0.2 }],
+    ['contacts', 0, { email: 'reza.karimi@example.com', phone: '+98 21 1234 5678' }],
+    ['contacts', 1, { email: 'sara.ahmadi@example.com', phone: '0912 345 6789' }],
+  ];
+  for (const [tk, i, vals] of FILL) {
+    const t = info[tk];
+    const rowId = uid('row', `${tk}:${i}`);
+    const row = (await rpc('app_erp_row', { p_row: rowId })).row;
+    const cells = {};
+    for (const [k, v] of Object.entries(vals)) if (row.cells?.[t.f[k]] === undefined) cells[t.f[k]] = v;
+    if (!Object.keys(cells).length) continue;
+    const rt = await rpc('app_erp_table', { p_table: t.id });
+    await rpc('app_erp_save_row', { p_row: rowId, p_base_version: row.version, p_schema_version: rt.schema_version,
+      p_cells: cells, p_client_op: op(`fill:${tk}:${i}:${Object.keys(vals).join(',')}:v${row.version}`) });
     created++;
   }
 }
