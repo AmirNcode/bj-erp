@@ -149,6 +149,11 @@ describe('scrubRecorderUpload', () => {
     expect(scrubbed({ events: [{ text: 'Leave 12/3 approved' }] }).events[0].text).toBe('Leave 12/3 approved');
   });
 
+  it('finds an address after a query with no address before it', () => {
+    expect(scrubbed({ events: [{ data: 'x?a=b/c?q=secret' }] }).events[0].data).toBe('x?a=b/c');
+    expect(scrubbed({ events: [{ data: 'ok?a=1 then "/s?q=secret"' }] }).events[0].data).toBe('ok?a=1 then "/s"');
+  });
+
   it('stays fast on hostile uploads (the route is open to anyone)', () => {
     const n = 280_000;
     const hostile = [
@@ -157,6 +162,7 @@ describe('scrubRecorderUpload', () => {
       'x?a=b'.repeat(n / 2),
       '/'.repeat(n) + '?a=1' + ' '.repeat(n),
       '?a='.repeat(n / 2),
+      'x?a='.repeat(n / 2) + '/c?q=1',
     ];
     for (const h of hostile) {
       const t = performance.now();

@@ -218,13 +218,19 @@ function scrubEmbeddedAddresses(s: string): string {
     const lower = token.slice(0, 8).toLowerCase();
     const slash = token.indexOf('/');
     const at = lower.startsWith('http://') || lower.startsWith('https://') ? start : slash < 0 ? -1 : start + slash;
+    if (at < 0) {
+      // No address before this `?` (`x?a=b/c?q=…`): look on from just after
+      // it, and never walk back past it, so a later address in the same
+      // token is still found and the scan stays linear.
+      from = q + 1;
+      floor = q + 1;
+      continue;
+    }
     // Forward to the end of the query.
     let end = k;
     while (end < s.length && !endsAddress(s[end])) end++;
-    if (at >= 0) {
-      out += s.slice(copied, at) + shapeAddress(s.slice(at, end));
-      copied = end;
-    }
+    out += s.slice(copied, at) + shapeAddress(s.slice(at, end));
+    copied = end;
     from = end;
     floor = end;
   }
