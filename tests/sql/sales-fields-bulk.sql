@@ -88,7 +88,7 @@ begin
 end $$;
 
 -- ================================================================ catalog
-select pg_temp.expect('catalog has 40 keys',(select count(*)::text from private.permission_keys()),'40');
+select pg_temp.expect('catalog has 41 keys',(select count(*)::text from private.permission_keys()),'41');
 select pg_temp.expect('sales_fields edit allowed',private.permission_allows('sales_fields','edit')::text,'true');
 select pg_temp.expect('sales_fields read not allowed',private.permission_allows('sales_fields','read')::text,'false');
 select pg_temp.expect('sales_fields_io edit allowed',private.permission_allows('sales_fields_io','edit')::text,'true');

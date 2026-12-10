@@ -901,6 +901,35 @@ Not a catalog item; reuses `people` edit. `private.profile_photos` is unreachabl
 
 Finance's `finance_forms` is read-only, shown as Yes/No and dependent on `finance` read. It defaults off for existing non-admin roles; admin access is implicit. `app_request_print` additionally admits same-company pending/approved work errands and settled cancelled travel requests when both permissions are present. It includes the complete form's reason, signatures, extensions and corrections. It does not grant leave reads, approval authority, profile browsing or general `leave_requests` RLS access. Existing independent print rights remain valid. Shared `private.request_data_*` implementations are not executable by clients; existing public context/signature/progress RPCs retain their original guards.
 
+## ERP tables engine (FR-102, 2026-12-01; PR to main 2026-12-09)
+
+- **Shipped with two known gaps (owner 2026-12-09):** (1) the interim Links rule below — every ERP
+  reader sees all linked values, prices and private customer fields included (no per-field hiding);
+  (2) `erp_ops` (replay results with row snapshots) is never purged and replay is not bound to the
+  function / target. Acceptable while only the admin and the CEO role hold `erp`; both must be fixed
+  before staff enter real data.
+
+- Catalog key **`erp`** (shape R, read only): opens the ERP section. 41 catalog keys.
+- Per table: `erp_table_access` gives a role **view**, **form** (FR-102 g) or **edit**. `private.erp_can(table, level)`:
+  admin → yes (builder); test accounts → no; table / module retired → no for non-builders; else `erp`
+  read and an access row for one of the caller's roles. Builder = `private.erp_can_build()` = admin.
+- Bootstrap / people readers need `erp` read and not a test account (`private.erp_reader()`).
+- Every `app_erp_*` is `security definer`, checks one of these first, works only in the caller's
+  company. Errors: `erp: forbidden` 42501, `erp: not found` P0002, `erp: invalid input` 22023 (JSON
+  detail `{reason,…}`), `erp: conflict` **PT409** (HTTP 409; never 40001 — PostgREST retries it forever).
+- View as: writes fail read-only (25006); the UI hides write controls.
+- **Links (FR-102 b), interim rule:** any ERP reader (`erp_reader()`) may read any row (`app_erp_row`),
+  its History, link picker options and every linked value (names, lookups, rollups), whatever the
+  per-table access rows say. Saving still needs `edit` on the table of the field being saved; a save
+  also changes the reverse field on rows of the other table. Must be tightened (per-field hiding)
+  before Sales data moves onto the engine.
+- **Forms (FR-102 g):** per-table level **form** between view and edit (`erp_can(table,'form')`).
+  `form` holders read like view and write **only** through `app_erp_submit_form`: only the form's input
+  fields, never assignment fields (editors assign), never deletes; update forms only on rows they
+  created or are assigned to (`private.erp_row_mine`; `edit` holders and the admin: any row). Grid
+  writes keep needing `edit`. Building forms = admin. Row-level read limits come later (reads stay
+  open per the interim rule above).
+
 ## ERP › Sales (FR-94, 2026-11-16, not deployed)
 
 Seven catalog items in a new section **ERP · Sales**; **no preset role holds any** (the admin

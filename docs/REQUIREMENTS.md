@@ -415,6 +415,71 @@ Validation/release status stays in `docs/TASKS.md`.
   until its return-to-work day (hourly / same-day return: through that day); cancelled ones leave at
   once; a rejected one can be removed with **Remove** (`app_dismiss_home_request`; the Requests tab
   keeps it). *(2026-10-21; same spec; unreleased.)*
+- **FR-102** ◐ **ERP tables engine — (a) Core.** An in-house, Airtable-style engine for ERP and
+  later business modules (HR stays as it is). Admins build **modules → tables → typed fields** (text,
+  long text, number, money, currency, date (Jalali in the UI), single / multi list, yes/no, person,
+  auto-number); fields are renamed or retired (never deleted) and change type only through a dry run
+  that lists the values that will not convert. Roles get **View** or **Edit** per table (plus the
+  section permission **ERP: access**, `erp`). The grid sorts, filters, searches, hides and resizes
+  columns (saved per person), edits in place, adds / deletes rows; a row panel shows every field and
+  its History. Concurrent edits merge per cell; the same cell edited twice asks the second person
+  which value to keep. Currencies are a client-defined list with a general rate; a deal rate may be
+  typed per row, and money shows its Rial value. Every write is logged (replayable change log,
+  client-generatable ids) for the later offline desktop app. Local only until the core is complete;
+  old Sales stays. *(2026-12-01; spec `2026-12-01-erp-tables-core-design.md`; branch
+  `feat/tables-engine`.)*
+- **FR-102 (b)** ◐ **ERP tables engine — links.** A **Link** field picks rows of another table (any
+  module; "Allow several rows" switch, off by default) and adds a **reverse field** to that table;
+  a **Lookup** shows one field of the linked rows; a **Rollup** counts / sums / averages / takes the
+  min or max of the linked rows, optionally only rows matching a condition (money: one subtotal per
+  currency + Rial total). Values are live and read-only; lookup / rollup columns cannot be sorted or
+  filtered yet. Clicking a linked row opens it over the current panel (Back returns). Deleting rows
+  that other tables link to first lists those links and asks to confirm. For now every ERP user sees
+  all linked data (spec `docs/specs/2026-12-07-erp-links-design.md` L4; to settle before Sales moves).
+- **FR-102 (g)** ◐ **ERP tables engine — forms.** An admin builds **forms** on a table: an **add**
+  form creates a row, an **update** form changes a row the person picks. A form lists chosen fields in
+  order, with section headings, label and help text overrides, **required** fields (checked in the
+  database) and read-only lookups / rollups / auto-number. A new per-table level **Forms** (view <
+  forms < edit) lets people add and change rows **only through forms**; editors keep the grid. Update
+  forms list only rows the person added or is **assigned** to (person fields marked "Counts as
+  assignment"; only editors set them). Person fields can hold **several people**. History shows each
+  change made through a form ("via form …"). Signed-in company users only, no public links. Spec
+  `docs/specs/2026-12-07-erp-forms-design.md`; row-level visibility and an "assigned to me" screen later.
+- **FR-102 (g2)** ◐ **ERP tables engine — sub-forms in link fields.** On a form, a link field can
+  pick existing rows **and** add new rows of the linked table through one of that table's add forms,
+  shown inline ("+ New contact"); the admin sets it per form item ("Create new rows from this form":
+  Not allowed / Allowed, with form «…»). Add on an item with an open empty draft drops the draft; a
+  draft with entries must be finished or removed first. The form builder's "Add all fields" adds every
+  input field (automatic and computed fields stay out). Submit creates
+  the new rows and the row being filled, and links them, **all or nothing** (no half-made rows); the
+  link back (e.g. the contact's Current company) fills itself and is hidden in the inline form. One
+  level deep, ≤ 20 new rows per submit, needs form access on the linked table; new rows are checked
+  against their own form's required fields. Picking a row that already holds a one-row link elsewhere
+  is refused with a sentence naming both rows (grid too). Existing linked rows are not edited inline;
+  moving a contact between companies is done by an editor. Spec
+  `docs/specs/2026-12-08-erp-link-subforms-design.md`.
+- **FR-102 (c)** ◐ **ERP tables engine — formulas.** A **Formula** field computes a number, amount or
+  date from other fields of the same row: `{Qty} * {Unit price}`, `+ − × ÷`, brackets, and the functions
+  TODAY, DAYS (calendar days to a date, negative once overdue), WORKDAYS (working days, company weekend
+  + holidays), ROUND (0–4), ABS, MIN, MAX. Formulas read number, amount, date, auto-number and other
+  formula fields; an amount stays in the row's currency (amounts of different currency fields can't be
+  combined) and can show its Rial value. Values are computed on every read, never stored; rollups and
+  lookups can read formulas; formulas can't be sorted, filtered or searched. The builder suggests
+  fields after `{`, checks the formula live and previews the first rows; **every error is a full
+  sentence naming the field, operation or function at fault** (owner 2026-12-08). Fields a formula
+  reads can't change type or be retired. Spec `docs/specs/2026-12-08-erp-formulas-design.md`.
+- **FR-102 (h)** ◐ **ERP tables engine — more field types, automatic columns, English names.** Six new
+  formatted types: **Email**, **URL**, **Phone number**, **Percent** (12.5 % shown, stored as a fraction;
+  0–2 decimals), **Duration** (h:mm, stored as minutes, up to 9 999:59), **Rating** (stars, 3–10, default 5).
+  Every table also gets four **automatic columns**: Created time / Created by / Last modified time / Last
+  modified by (read-only, never retired, hidden in the grid until a person shows them, renamable and
+  movable; times show in Jalali, +03:30). A new table gets them at once; on existing tables a field already
+  named like one is converted in place when that is safe. **Auto-number** takes a **Next number**
+  setting. The field type is chosen in a searchable, grouped picker; a blocked type change lists, in plain
+  sentences, the values that would not convert. Links are only `http(s)`; `javascript:` and similar are
+  refused. **Names (owner 2026-12-09):** an **English name is required** for fields, tables, forms and
+  modules; the **Farsi name is optional**, and the English name is shown wherever Farsi is missing. Spec
+  `docs/specs/2026-12-09-erp-field-types-design.md`.
 - **FR-100** ☐ **ERP › Sales record fields: table editing + Excel import / export.** Settings ›
   **Fields** lists every record field: 36 built-in (read-only) and the company's own. **Edit** turns
   the table into edit mode: Farsi / English name, type (fixed once any record, deleted included, holds

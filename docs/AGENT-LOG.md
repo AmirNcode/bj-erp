@@ -5,6 +5,219 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-09 — ERP tables engine: checkpoint PR to main, release prep (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`), 133 commits ahead of `main` (0 behind)
+**Trigger:** owner: checkpoint — push, PR to `main`, review on Opus (high), stop before merge; merge + deploy on a weekend from a separate session that first takes a fresh Liara backup.
+**Owner decisions** — ERP visible only to admin + CEO role (CEO already holds `erp`). Ship the two security-review gaps (linked data open to every ERP user; `erp_ops` never purged) as known items (PERMISSIONS, TASKS, CHANGELOG). Files on hold for the CEO meeting.
+**Release checks** —
+- Backups: newest Liara dump `daily-20261209T020044Z.dump` (66 MB) pulled to `~/Backups/bj-erp` (pull log ok 12:05). Not a fresh SSH backup — the merge session takes one.
+- Dry-run on real data: restored that dump into scratch db `x_livedry` (only cron/graphql restore errors), applied all 25 ERP migrations with `bj_apply_migrations` in 14 s; 208 ledger rows, HR rows unchanged (150 profiles, 604 leave requests), `erp_tables` empty. `tests/sql/*`: 58 ok incl. all 17 `erp-*`; 11 non-ERP files fail **identically** on `x_livebase` (same dump, no ERP migrations) → data-dependent, not this branch (TASKS). Both scratch DBs dropped.
+- `node scripts/audit-gate.mjs` failed on a new `dompurify` ≤ 3.4.18 advisory (via `jspdf`) → `npm update dompurify` (3.5.1, lockfile only), gate ok. Would have blocked the deploy.
+- `npm run test:deploy` ok; lint, tsc, unit (2066) ok; `:3502` image builds (production `next build`). ERP e2e on `:3502`: 5/6 first pass; `erp-formulas` flaky (7 of 9 runs pass, TASKS).
+**Not run on `:3501`** — the shared local `postgres` DB was left on `main`'s schema (applying the branch freezes it); the owner tests on `:3502`.
+**PR #46 + review** — pr-reviewer (Opus, high): nothing that can hurt the live site; removed 8 design-review screenshots (`docs/design-review/2026-12-02/screenshots/*/row-panel-*`) showing a real employee's name (0cde78f). The repo is **public** and the blobs stay in the branch history → owner chose **squash merge** (2026-12-09); delete the remote branch after merging (owner's yes), GitHub Support can purge the PR's old commits. Merge waits for the owner's weekend handoff session (fresh SSH backup → verified restore → `gh pr merge 46 --squash` → watch deploy).
+
+## 2026-12-09 — ERP sub-forms: clearer "new rows" setting, Add vs an open draft (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`), uncommitted
+**Trigger:** owner testing a Sales Table form whose Records link opens a «New inquiry» sub-form: (1) Sales Engineering must not create inquiries, (2) Add opened the picker while a new-inquiry draft was open, (3) Records must take one inquiry only.
+**Findings** — (1) already possible: form item "New rows use form" = None; (3) already built: link field option "Allow several rows" (`config.multiple`, enforced in `private.erp_link_set`, per side; single pick replaces). Owner: one inquiry may lead to several sales (reverse side stays multiple).
+**What changed** — builder label → "Create new rows from this form": "Not allowed (pick existing rows only)" / "Allowed, with form «…»" (fa + en). Form link item Add (owner rule c): an empty open draft is dropped and the picker opens; a draft with entries blocks Add with "Finish or remove «…» before adding an existing row." (`FormFields.tsx`). `erp-subforms.spec.ts` covers both cases.
+**Checks** — tsc + eslint clean; `:3502` rebuilt; `erp-subforms` + `erp-forms` PASS. Playwright's Chromium had vanished from the cache after the laptop restart (`npx playwright install chromium`).
+**Bug fix (owner)** — editing any existing link field (e.g. unticking "Allow several rows" on Sales items › Records) failed with "This value is not valid…": `validateFieldForm` demanded `target_table_id`, which an edit never sends. Now only new links need one (`lib/erp/fieldForm.ts`, unit test added). SQL path checked in a rolled-back call; `:3502` rebuilt.
+**Add all fields (owner)** — form builder button «Add all fields» adds every input field not yet on the form, in table order; automatic (Created/Last modified), Autonumber, formula, lookup and rollup fields stay out (they remain in Add field › Read-only). `erp-forms.spec.ts` covers it; PASS on `:3502`.
+**Also** — after the restart the Mac's DHCP address moved to .92; owner set Wi-Fi to a manual .85 (`networksetup -setmanualwithdhcprouter`), stacks unchanged.
+
+## 2026-12-09 — ERP type picker no longer cut off by the field dialog (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`), uncommitted
+**Trigger:** owner screenshot: the field-type list in Add field was clipped by the dialog (`ModalContent` has `overflow-y-auto`).
+**What changed** — `build/TypePicker.tsx` panel is now a portaled Radix `Popover` (same pattern as `grid/pickers.tsx`): flips above/below, list height capped by `--radix-popover-content-available-height`; the hand-rolled outside-click listener is gone. e2e `erp-field-types` / `erp-formulas` find the type searchbox on the page, not inside the dialog.
+**Checks** — tsc + eslint clean; `:3502` rebuilt (`stack.sh build`, builder pruned); both specs PASS; screenshot shows the list drawn past the dialog edge.
+**Follow-up (owner)** — the wheel did not scroll the portaled list: the dialog's scroll lock (react-remove-scroll) swallows wheel events outside its content. Fix: `Popover.Root modal` (its own lock becomes the top one). `erp-field-types.spec.ts` now wheels the list and asserts `scrollTop > 0`; rebuilt, both specs PASS.
+
+## 2026-12-09 — ERP tables engine: field types, automatic columns, type picker, English names (FR-102 h) (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + Sonnet task-implementers · **Branch:** `feat/tables-engine` (worktree `../bj-tables`), 34e1e80 → aa6abbe + this entry
+**Trigger:** owner, 2026-12-08: build Airtable's standard field types (from a screenshot) + a picker, automatic columns on every table; Autonumber "Next number"; later: English names required, Farsi optional (fields, tables, forms, modules). Also asked for a CEO-meeting question sheet (claude.ai Doc "Sales workflow — questions for the CEO meeting") and agreed the order: field types → Files → Bid automation (after the CEO meeting; Items field also waits on it). Whiteboard table names with a "Table" suffix saved to memory.
+
+**Decisions (owner)** F1–F7 + B1/B10 in `docs/specs/2026-12-09-erp-field-types-design.md`: automatic columns hidden in the grid by default; Last modified moves only for edits to the row's cells (incl. links from the other side, linked-row delete), never for builder column rewrites; an existing column named like an automatic one is taken over (not duplicated); blocked type changes list each row + reason; times shown `YYYY-MM-DD hh:mm:ss` Jalali at GMT+3:30; Next number must be above the highest number ever used (deleted rows count). Lead calls: takeover skips primary / link / computed / currency / autonumber / fields read by formulas, rollups or money (adds " 2"); percent stores 6 places, decimals display only.
+
+**What changed** spec 34e1e80/821155b · plan f80f761 (+ Task 8 3f592f2, ba2b2aa) · T0 c52f335 · T1 a8453d8 (migration `20261209100000_erp_field_types_writes`) · T3 ed90160 · T4 e5a0b88 · T5 65b85b6 · T2 d4821d5 (`20261209100001_erp_field_types_reads`, incl. strict email) · T6 a9d85c9 (Next number prefill race; new row's Created by name) + ad2a4a8 (seed + `erp-field-types.spec.ts`, formulas spec uses the picker) · T8 003be34 (`20261209100002_erp_field_names_en`, `erpLabel`) · schema.sql b3e5d12, c3d7857, 0269e83 · review fixes 6703aa3 (email mailto injection: strict rule + encoded href; security-review finding), 31dc185 (rating Persian digit keys) · docs aa6abbe.
+
+**Actions outside the repo** db `erp`: `stack.sh migrate fieldtypes1`, `fieldtypes2`, `namesen` (pre-dumps by the script). `:3502` rebuilt 3× (+ once more by Task 6 per app fix), `docker builder prune -f` after each. Demo seed run by Task 6 (created 13, then 0). Dry-run clones `x_erpft*` made and dropped by implementers.
+
+**Verification** All 17 `tests/sql/erp-*.sql` pass on a clone with every migration (field-names 31, field-types-writes 85, field-types-reads 42, others unchanged counts). tsc + lint clean; unit 2058+ pass. All 6 ERP e2e specs pass on `:3502` after the last rebuild (51.5 s). Code review (Opus, read-only): no high-severity bug; fixed rating digits; two low items to TASKS (prefs clean vs taken-over field filters; takeover lock order — both matter only where takeover ran, i.e. `:3502`; Liara has no ERP tables). Earlier flakes: one 502 from the gateway after a rest restart, one slow formulas run — both passed on rerun.
+- Not checked: signed-in look by eye (fa / en); the picker on a real phone; Persian keyboard on the rating editor.
+
+**State left behind** All committed on `feat/tables-engine` (local only: no push, no PR, nothing on Liara). Owner to test on `:3502`. Next: Files (Attachment field), then Bid automation after the CEO meeting.
+
+## 2026-12-08 — ERP sub-forms: one open at a time (owner feedback) (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`)
+**Trigger:** owner testing `:3502`: "+ New contact" opened another sub-form while the open one was incomplete (screenshot: three empty "New: New row" chips).
+**What changed** — `+ New …` and a draft chip's edit button first run Done on the open draft; if it is incomplete it stays open with its errors and nothing else opens (`FormFields.tsx` `closeOpen`, `FormFill.tsx` `onDraftDone` returns boolean). e2e `erp-subforms.spec.ts` asserts it.
+**Checks** — tsc + eslint clean; `:3502` rebuilt; `erp-subforms.spec.ts` PASS (9.3 s). Not checked by eye.
+**Also** — owner rule saved to memory: whiteboard table names with a "Table" suffix (Catalog Table, Sales Table, …).
+
+## 2026-12-08 — ERP tables engine: sub-forms in link fields (FR-102 g2) built (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + Sonnet task-implementers (Tasks 1–6) · **Branch / HEAD at start:** `feat/tables-engine` @ 266a8b9 (worktree `../bj-tables`)
+**Trigger:** owner: continue FR-102; picked the sub-form in a link field first, through the Large pipeline.
+
+**Decisions (owner, 2026-12-08)** S1 add new linked rows inline on forms, saved with Submit · S2 approach A (one submit call) · S3 Previous company = a second link field · S4 no inline editing of existing linked rows · S5 a contact already at another company → refused with a sentence naming both (no auto-move). Spec approved, plan approved.
+
+**What changed**
+- Spec `docs/specs/2026-12-08-erp-link-subforms-design.md` (spec-builder-check: 5 points → A17–A21) · plan `docs/plans/2026-12-08-erp-link-subforms.md` (plan-reviewer rewrite: `new_form` must go through `private.erp_form_items`; `app_erp_form` recursion → `private.erp_form_read`; `clash_name_*` keys; grid task added). Lead calls: one child form under two links hides both back-links; seed name "Contact people" (old text field kept).
+- Task 0 lead types / copy / error keys (88f379b) · Task 1 migration `20261208150000_erp_subforms_schema` (b0caaec) · Task 3 `lib/erp/subforms.ts` + `linkTakenText` (d00722b) · Task 2 migration `20261208150001_erp_subforms_submit`, 8-arg submit with `p_new` (82dc9f5) · Task 5 grid / row panel sentence (abb2705) · Task 4 builder select, inline `SubformPanel`, fill wiring (9e58434) · Task 6 demo seed (Contacts, «New contact», «Add customer») + `tests/e2e/erp-subforms.spec.ts` (142708c). schema.sql patched per migration (7689ec3, 6b02552). Docs (d3ad0d1).
+- Review (one Opus reviewer, read-only): fixed a client_op retry that overlapped a still-running first submit (failed `bad_value` on the committed new row, then every submit failed) → new migration `20261208150002_erp_subforms_replay_fix` rechecks the replay after the table locks (d06bd08); Keep theirs on a link field now drops its unlinked new rows; `SubformPanel` keyed per draft (86ba486). Left (low): `reloadForm` with a failed row reload may keep dropped draft ids in an update form's value; an update form with new rows locks the parent table `for no key update` (contention with grid saves, not a deadlock); `app_erp_link_options` lists any table's primary values to any ERP reader (pre-existing, broader than the new refusal names).
+
+**Actions outside the repo**
+- db `erp`: `stack.sh migrate subforms1`, `subforms2`, `subforms3` (pre-dumps by the script). Demo seed run twice by Task 6 (12 created, then 0). `:3502` rebuilt twice; `docker builder prune -f` after each. Dry-run clones `x_erps1`, `x_erps2`, `x_erpsr` made and dropped.
+
+**Verification**
+- SQL on clone `x_erpsr` with every ERP migration incl. 150002: all 14 `erp-*.sql` pass (subforms-schema 38, subforms-submit 67, the rest unchanged counts).
+- tsc + lint clean; unit 2034 passed / 5 skipped. e2e `erp-subforms.spec.ts` + `erp-forms.spec.ts` on `:3502`: passed (Task 6; again after the review fixes and a `:3502` rebuild: 2 passed, 23.7 s).
+- `npm run cleanup:e2e` cannot run from this worktree (no `.env.local`); the specs clean up their own users / role / module.
+- Not checked: a signed-in pass by eye (fa / en); the builder's "New rows use form" select in a browser (e2e builds forms through SQL); the grid refusal sentence (no automated test); a true two-session race (static checks only).
+
+**State left behind**
+- Committed on `feat/tables-engine` (local only: no push, no PR, nothing on Liara). Next: owner tests on `:3502`, then Items field.
+
+## 2026-12-08 — ERP forms: saved dialog + back button; sub-form question (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`)
+**Trigger:** owner after testing forms on `:3502`: Save in the form builder gave no feedback; the fill page had no way back to ERP; asked whether a link field can embed a "new contact" sub-form.
+
+**What changed** (a457446) — Form builder Save opens a "Form saved" dialog (Keep editing / Open the form → `/erp/f/<id>`); fill page has an "ERP home" button beside the title (`FormBuilder.tsx`, `FormFill.tsx`, `erp.forms.savedTitle/savedBody/keepEditing/openForm/backToErp` fa + en). `erp-forms.spec.ts` checks the dialog.
+**Checks** — tsc + lint clean, unit 2015 passed; `:3502` rebuilt (health 200); `erp-forms.spec.ts` on `:3502` PASS. `npm run cleanup:e2e` fails with `E2E_BASE_URL` (known gotcha). Not checked by eye.
+**Open** — sub-form in a link field ("Add new contact" inside the customer form): design answer given to the owner, nothing built; waits for the owner's choices.
+
+## 2026-12-08 — ERP tables engine: (c) Formulas built (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + Sonnet task-implementers (Tasks 1–6) · **Branch / HEAD at start:** `feat/tables-engine` @ 929486b (worktree `../bj-tables`)
+**Trigger:** owner: form-builder placeholders, then (c) Formulas through the Large pipeline; check the whiteboard workflow (Inquiries → Sales → Catalog / Parts …) is feasible.
+
+**Decisions (owner, 2026-12-08)** Formulas for line totals and deadline days only (no margins / cost); language approach A; DAYS = calendar days, WORKDAYS = working days; spec approved; plan approved with the rule **every formula error is a readable sentence naming what is wrong**. Next sub-projects in order: Items field (hidden rows, admin template) → automation (status → linked row) → Specs templates per product kind (JSON, read on product page; Parts shared by products) → (d) views.
+
+**What changed**
+- Placeholders on the form builder's heading / label / help inputs (1e101fe).
+- Spec `docs/specs/2026-12-08-erp-formulas-design.md` (spec-builder-check: 8 points settled) · plan `docs/plans/2026-12-08-erp-formulas.md` (plan-reviewer rewrite; lead added the readable-error rule: `names[1…]` details, `formulaErrorText`).
+- Task 0 lead: types, fa/en copy, fixture `tests/fixtures/erp-formula-cases.json`, Grid / query / format / cellInput stubs (56bbde1) · Task 1 SQL save / validate / protect, migrations `20261208140000`–`140001` (32631ad) · Task 3 `lib/erp/formula.ts` + `formulaErrors.ts` (33511c7) · Task 2 SQL reads, migration `20261208140002`, incl. expanded-size cap 1000 nodes (both directions) + 200 000-char compiled cap after a security review flagged exponential inlining (88ec59b) · Task 4 display (8cdba27) · Task 5 builder `FormulaConfig` (61f2e3d) · Task 6 demo seed + `tests/e2e/erp-formulas.spec.ts` (9128a71).
+- Lead: `tests/sql/erp-core-schema.sql` used `formula` as its "unknown type" sample → `gauge`; schema.sql patched twice (ff21aed, 26c1b36); docs REQUIREMENTS / DATA_MODEL / CHANGELOG / TASKS, CLAUDE.md gotcha.
+
+**Actions outside the repo**
+- db `erp`: `stack.sh migrate formulas1` and `formulas2` (pre-dumps kept by the script). Demo seed run by Task 6 (twice, second created 0). `:3502` rebuilt once (`stack.sh build`), `docker builder prune -f` freed 1.8 GB. Dry-run clones made and dropped by the implementers.
+
+**Verification**
+- SQL on clones: erp-formulas-schema 130, erp-formulas-reads 49, and all earlier erp-*.sql pass (core-query 212, core-rows 142, core-schema 190, core-type-change 128, forms-schema 110, forms-submit 89, links-reads 147, links-rows 111, links-schema 135, person-multi 95).
+- Unit: erp-formula 61, erp-field-form 25, erp-links + erp-forms 47; `tsc` + lint clean. e2e erp-core / links / forms / formulas on `:3502`: 4 passed.
+- Not checked: editing an existing formula, phone width, a server-side `bad_formula` message by eye; the lead's own signed-in browser pass was blocked (credential lookup refused by the permission classifier) — owner to test.
+
+**Wrap-up review (owner: no merge, no push, no PR)** — one Opus review agent over `929486b..d29af62`. Fixed (0b18270, 9560e6a, ced17e6, a2df61f, 736886b): a date past 0001–9999 (e.g. `{Deadline} - 100000 - …`) raised on read and broke the table → now empty, TS preview matches; the 1000-part expanded cap said "100 at most" and the live check missed it → own detail `expanded` (+ the reading formula's name) and same check in `checkFormula`; F11 refusal of a formula edit was silent in the dialog → sentence `formulas.err_in_use`; restoring a formula whose input is retired → names the fields to restore; `ROUND(x, 04)` / `2.00` now accepted in TS as in SQL; over-20-character numbers get their own sentence. Left (low): operator spliced unquoted in `erp_formula_expr` (unreachable: every config writer runs the shape check; whitelist next time it is redefined); `erp_workdays` day-by-day loop not measured. New migration `20261208140003_erp_formulas_review_fixes` applied to db `erp` (`stack.sh migrate formulas3`), schema.sql patched. Reviewer's scratch clone `x_frmrev` on `bj-approvals-finance-db-1` created and dropped; all 12 erp-*.sql passed on it with 140003; unit 2015 passed, tsc + lint clean. `:3502` rebuilt with them; `erp-formulas.spec.ts` after the rebuild: first run failed on "Save enabled" (cold app, flake noted in TASKS), next 4 runs passed.
+
+## 2026-12-08 — ERP tables engine: (g) Forms built (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + Sonnet task-implementers (Tasks 0–8) · **Branch / HEAD at start:** `feat/tables-engine` @ 59a3f08 (worktree `../bj-tables`)
+**Trigger:** owner: phase (g) Forms through the Large pipeline (brainstorm → spec → spec-builder-check → plan → plan-reviewer → build → /wrap-up, no merge).
+
+**Decisions (owner, 2026-12-07)** F1 signed-in only · F2 new per-table level `form` (view < form < edit) · F3 grid editing stays for edit holders · F4 forms create or update · F5 update forms list rows the person created or is assigned to · F6 person fields "Counts as assignment" · F7 person "Allow several people" · F8 assigned-records UI deferred (backend `app_erp_my_rows` only) · F10 assignment fields read-only on forms for form holders · F11 form holders cannot delete. Agent calls G1–G14 in the spec (`docs/specs/2026-12-07-erp-forms-design.md`).
+
+**What changed** (plan `docs/plans/2026-12-07-erp-forms.md`, one commit per task)
+- Task 0 types + copy · Task 1 migration `20261207130000_erp_person_multi` (person multiple, `erp_cell` 3-arg, `private.erp_is_assigned`) · Task 2 `…130001_erp_forms_schema` (`erp_forms`, level `form`, `erp_changes.form_id`, save / retire / list / load) · Task 3 `…130002_erp_forms_submit` (row create / save split, `app_erp_submit_form`, `app_erp_form_rows`, `app_erp_my_rows`, history `form`) · Task 4 actions + `lib/erp/forms.ts` · Task 5 grid person multi, four access levels · Task 6 forms list + builder · Task 7 fill page, Home forms group, row panel "Update with form", History "via form" · Task 8 demo seed (two forms on Records) + `tests/e2e/erp-forms.spec.ts`, aria-invalid on list / person editors.
+- Lead (Task 9): `FormFill` loads the row once per row id (it reloaded when its `initial` prop object changed, which wiped a picked value — seen once as an e2e flake); docs REQUIREMENTS / DATA_MODEL / PERMISSIONS / CHANGELOG / TASKS, CLAUDE.md gotchas.
+
+**Actions outside the repo**
+- db `erp`: migrations g1 / g2 / g3 applied with `stack.sh migrate` (pre-dumps kept by the script). Demo seed run twice (In charge field, two forms). e2e runs left their own throwaway rows / forms retired.
+- Docker VM disk filled during Task 8 (db container crash-looped); `docker builder prune -f` fixed it (84 % after). `:3502` rebuilt by Task 8 and again by the lead with the FormFill fix.
+- Dry-run clones (`erpg*`) made and dropped.
+
+**Verification**
+- SQL on a fresh clone with every ERP migration: erp-person-multi 95, erp-forms-schema 110, erp-forms-submit 85, erp-core (query 212, rows 142, schema 190, type-change 128), erp-links (reads 147, rows 111, schema 135), every sales*.sql, request-edit 148 — all pass.
+- `npx tsc --noEmit` clean, `npm run lint` clean, unit 1935 passed / 5 skipped. `tests/e2e/erp-forms.spec.ts` on `:3502` after the rebuild with the FormFill fix: PASS (16.9 s). `:3502` health 200, VM disk 65 % after prune.
+- Not checked: a signed-in browser pass by eye; `npm run cleanup:e2e` cannot sign in on `:3502` (the specs clean up themselves). The background security review of one commit did not run (API 429).
+
+**Wrap-up review (owner: "wrap-up with no PR, no merge")** — one Opus review agent over `59a3f08..HEAD`, no push. No high-severity hole (levels, assignment / delete rules, `erp.form_id`, person shapes all hold). Fixed:
+- Client (agent, commits a690688 / f62120d / 2a3fdca / ffd0cc4): Keep theirs / Use mine / Reload no longer resend stale untouched values (`rebaseValues`, unit-tested); `FormFill` keyed by `?row=`; a thrown submit shows the unknown error instead of spinning forever; a row of another table shows "not found"; "Update with form" only on rows a form holder may update.
+- SQL (lead): new migration `20261208120000_erp_forms_submit_fixes` — `client_op` replay returns before the form checks (a lost-response retry after a form change no longer conflicts or duplicates a create), `erp_row_mine` rechecked after `erp_row_save` holds the row lock, a retired field's key is skipped (spec G8) instead of `bad_value`. `tests/sql/erp-forms-submit.sql` updated (89). Dry run on clone `erpg10` of db `erp`: every `erp-*.sql` passes; clone dropped. Applied to db `erp` with `stack.sh migrate g4-submit-fixes` (pre-dump by the script); `schema.sql` patched from `pg_dump -s -O` before / after.
+- Left: `app_erp_my_rows` checks access per row (fine at today's sizes); a form holder's link from their own row writes the reverse side on rows outside F5 without the target table's access check (same as edit holders, links L4) — both in TASKS.
+- `:3502` rebuilt with these fixes; forms e2e rerun after it.
+
+**State left behind**
+- Committed on `feat/tables-engine`; push only on the owner's word. No PR, nothing on Liara. Next: owner tests Forms + Links on `:3502`, then (c) Formulas.
+
+## 2026-12-03 — ERP tables engine: owner feedback round 1 (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead, no subagents) · **Branch / HEAD at start:** `feat/tables-engine` @ f906535 (worktree `../bj-tables`)
+**Trigger:** owner tested `:3502` after W1–W12: column lines, start-side headers, drag-to-reorder columns (drop Move earlier / later + width menu items), double-click header = field settings, View as broken on `:3502`. Owner picked every recommended option (Q1–Q6, see below).
+
+**Decisions (owner, 2026-12-02/03)**
+- Q1 full-height 1px column lines (header + rows), border colour. Q2 headers at the start side; number / money cells stay at the end. Q3 drag = builders only, shared order (`app_erp_move_field`, no migration), primary pinned first. Q4 Move earlier / later and Column width items removed from every menu; drag works with mouse, touch (0.4 s press) and Alt + ←/→ on the header's `…` button; width only by the header edge; non-builders have no `…` at all. Q5 double-click header opens the field dialog; "Rename and settings" stays in the menu. Q6 View as cookie `Secure` follows the request protocol.
+
+**What changed**
+- View as root cause: `VIEW_AS_COOKIE_ATTRS.secure = NODE_ENV === 'production'`; `:3502` is a production build on plain HTTP at a LAN IP, so the browser dropped the `Secure` cookie: `startViewAs` succeeded (sessions were in `private.view_as_sessions`), the page went Home without the cookie, own view. Hook setting for db `erp` was fine. Fix: `viewAsCookieAttrs(x-forwarded-proto)` in `lib/supabase/constants.ts` (Secure unless the gateway says `http`; Caddy sets the header and ignores the client's, Context7-checked), used by `startViewAs`. Tests `tests/unit/view-as-cookie.test.ts` (5), `view-as-actions.test.ts` mocks `headers()`.
+- Grid (`erp/_components/grid/Grid.tsx`): `.erp-grid` lines in `globals.css` as a `background-image` (a border on a sticky cell stays behind with border-collapse); headers `text-start` always; header drag (pointer events, 5 px threshold, touch long-press + non-passive `touchmove` on `thead`, drop line `w-0.5 bg-primary`, source `opacity-60`), Alt + ←/→ with focus kept on the moved column's `…`, double-click → `ext.editColumn`; handlers ignore events bubbled from the portalled menu (`currentTarget.contains(target)`). Removed the non-builder width menu.
+- New `lib/erp/columnMove.ts` `moveTarget()` (visible drop index → `p_to` over all fields incl. hidden / retired), `tests/unit/erp-column-move.test.ts` (7).
+- `ColumnMenu.tsx` / `useBuilderUi.tsx` / `useTableExtensions.tsx` / `grid/types.ts`: no move / width items; `editColumn`, `moveColumn` extensions. Messages: removed `erp.grid.columnWider` / `columnNarrower` / `columnWidthMenu`, `erp.build.moveEarlier` / `moveLater`; added `erp.grid.headerHint` / `headerHintMove` (header tooltip), fa + en.
+- Docs: spec grid bullet, DESIGN.md table exception for the ERP grid, CHANGELOG, TASKS (round 1 + unverified phone / Windows drag), CLAUDE.md gotchas (Secure cookies on HTTP stacks; React portal bubbling).
+
+**Actions outside the repo**
+- `:3502` rebuilt once (`stack.sh build`, app container stopped first) → health 200. `docker builder prune -f` afterwards (83 % → 70 %).
+- db `erp`, read-only: `pg_db_role_setting` (View as hook present for `erp`), `private.view_as_sessions`, field list of the owner's table `19502680…`.
+- db `erp`, writes: a throwaway Playwright check (deleted, not committed) moved Person before Currency on the owner's table "Records" and moved it back (same order as before); opened and exited one View as session (as a manager, read-only; ended). The erp-core e2e added one more retired "E2E module …". No `999…` profiles left, no open View as sessions.
+
+**Verification**
+- `npx tsc --noEmit` clean, `npm run lint` clean, `npm run test:unit` 1866 passed / 5 skipped, `npm run build` (inside the image) OK.
+- Throwaway Playwright check on `http://192.168.2.85:3502` (plain HTTP): every header `text-align: start` (en + fa), column-line gradient present, mouse drag reorders, Alt+ArrowRight ×2 restores with focus kept, menu = Rename and settings / Change type / Hide in my view / Retire field, double-click opens the dialog, View as stores `bj-view-as` (secure false, httpOnly) and shows "Viewing as …", Exit clears it. Screens checked by eye (drop line, fa layout).
+- `tests/e2e/erp-core.spec.ts` against `:3502`: PASS.
+- Not checked: touch drag on a real phone / tablet, Alt+← on Windows (browser Back; we `preventDefault`), Secure on Liara (logic: HTTPS → Secure kept; unit-tested only).
+
+**State left behind**
+- Committed on `feat/tables-engine` (local only). Not pushed, no PR, nothing on Liara. `:3502` runs this code; `:3501` still stopped.
+
+## 2026-12-02 — ERP tables engine: design review W1–W12 fixed (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + 3 Sonnet task-implementers · **Branch / HEAD at start:** `feat/tables-engine` @ a12b4b5 (worktree `../bj-tables`)
+**Trigger:** owner: fix all findings W1–W12 of `docs/design-review/2026-12-02/report.md`, verify, rebuild :3502, commit locally (no push / PR).
+
+**What changed**
+- Lead: message keys `erp.grid.filterEmpty`, `erp.grid.columnWider` / `columnNarrower` / `columnWidthMenu`, `erp.home.retiredGroup` (fa + en); W2 `useTableExtensions.tsx` (Table actions + Add row grouped at the header end).
+- Batch A (`ModulesEditor.tsx`, `ErpHome.tsx`): W1 phone list for modules, W4 hidden impossible Move + `pending`, W5 `table-fixed` + Access `w-40`, W6 retired modules last in one `<details>` "Retired (n)". Lead fixed the disclosure chevron (RTL `scale` + `rotate` pointed it up) and the count's Latin digits in fa (`formatNumber`).
+- Batch B (`grid/Grid.tsx`, `grid/types.ts`, `build/ColumnMenu.tsx`, `build/useBuilderUi.tsx`): W3 `…` beside the field name, W7 no number in No. when an auto-number field exists, W8 `Maximize2` open button + fixed number slot, W12 resize handles `tabIndex={-1}` + "Column width" Wider / Narrower in the column menu (`headerMenu(field, width)`); non-builders get a width-only `…` menu. Lead: `rnWidth` drops the number slot when an auto-number field exists.
+- Batch C (`build/OptionsEditor.tsx`, `grid/FilterMenu.tsx`, `grid/editors/*`): W4 hidden Move, W9 empty-filter line, W10 ghost `X` clear on dates, W11 new `grid/editors/useBlurFormat.ts` (grouped locale digits at rest, raw on focus). Lead: values over 15 digits stay raw (Number() precision).
+- `docs/design-review/2026-12-02/` (report + before/after shots) now tracked; Results filled in. TASKS updated; two CLAUDE.md gotchas (VM memory during builds, forcing fa with `bj-locale`).
+
+**Actions outside the repo**
+- `:3502` rebuilt three times with `.bj-deploy/erp-tables/stack.sh build`. The first build froze the 2 GB Docker VM at "Running TypeScript" (both app stacks running; `:3501` app restarted on its own, both health checks timed out); lead killed the build (pids of stack.sh / compose / buildx), stacks recovered to 200 within 10 s, no orphan build left in the VM.
+- Owner then allowed stopping other instances: **stopped (not removed)** `bj-approvals-finance-app-1`, `-gateway-1`, `-rest-1`, `-auth-1` (`:3501` is down; `docker start` them to bring it back). `bj-approvals-finance-db-1` stays up (it holds db `erp`). The :3502 app container is stopped before each build.
+- After the third build, GoTrue `/verify` failed 500 ("could not extend file"): VM disk 100 % (14.0 / 14.6 GB). `docker builder prune -f` freed 4.36 GB (now 69 %). No data lost; failed transactions only.
+- db `erp`: e2e runs added retired "E2E module …" rows (now 5 retired modules); no `999…` profiles left (checked `employee_code like '999%'` = 0).
+
+**Verification**
+- `npx tsc --noEmit` clean (outside `.next/`), `npm run lint` clean, `npm run test:unit` 1854 passed / 5 skipped, `npm run build` OK.
+- e2e `tests/e2e/erp-core.spec.ts` against `http://192.168.2.85:3502`: PASS (after the disk fix; one earlier run failed on the full disk, not the code).
+- After-shots: 26 views (fa/en × 390/1440) in `screenshots/after/`, checked by eye: header group, `…` placement, Maximize2, Retired (۵), filter empty line, date `X`, deal rate `۱,۰۰۶,۵۷۷`, phone modules list without overflow.
+- Not checked in a browser: keyboard use of the new width menu, the non-builder width menu, W4 pending spinner during a move.
+
+**State left behind**
+- Committed on `feat/tables-engine` (local only). Not pushed, no PR, nothing on Liara. `:3502` runs this code; `:3501` stopped.
+
+**For the next agent**
+- Before any Docker build: stop running app containers; after several builds run `docker builder prune -f` (disk fills).
+- Handoff prompt for the owner's feedback session: `docs/plans/2026-12-02-erp-tables-feedback-handoff.md`.
+
+## 2026-12-01/02 — ERP tables engine (a) Core built (Claude, lead)
+
+- Branch `feat/tables-engine` (worktree `../bj-tables`), local commits only, nothing pushed / deployed.
+- Tasks 0–11 of `docs/plans/2026-12-01-erp-tables-core.md` done by task-implementers, reviewed and wired by the lead. Migrations `20261201100000`–`100005` (5 = security review fixes, 4 = conflict errcode).
+- Bugs found by the lead: (1) `erp: conflict` raised as 40001 made PostgREST retry forever (request hung) → PT409; (2) `crypto.randomUUID` missing on the plain-HTTP LAN stacks made Add row do nothing → `lib/erp/uuid.ts newId()`; (3) retired module did not close its tables; (4) `erp_ops` replay not bound to the caller.
+- Branch stack :3502 (db `erp`, `.bj-deploy/erp-tables/stack.sh`) has every migration. Fixed there: GoTrue crash loop (auth table owners lost by `pg_restore --no-owner`; copied from db `postgres`). Docker VM (2 GB) once swapped to a halt from two overlapping builds — killed the orphan `next build` inside the VM.
+- Data written to db `erp` only: smoke module "فروش" / table Records, demo seed (`npm run seed:erp`: module Sales, 3 currencies, Customers 40 / Products 30 / Records 200), retired "E2E module …" rows from e2e runs. No `999…` users left.
+- Checks: lint, tsc, unit 1854, SQL erp-core 190/142/211/128 + sales / request-edit on a fresh clone, `npm run build`, e2e `erp-core.spec.ts` PASS (agent run), security review (no high; medium + lows fixed; one low left in TASKS).
+- Admin session on :3502 without a password: GoTrue magic link (service-role key) → cookies `bj-auth.0/.1`.
+- Open: `/web-design review` (owner approval), builder UI / settings / phone / View as not covered by e2e (TASKS).
+
 ## Why this file exists
 
 `docs/CHANGELOG.md` records **what shipped**, grouped by feature, written for a release reader.
@@ -78,6 +291,97 @@ Copy this block verbatim and fill it in.
 
 # Entries
 
+## 2026-12-07 — ERP (b) Links: design review parked, W2 fix, branch pushed (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** feat/tables-engine @ baecec7
+**Trigger:** owner: run `/web-design review` (report only) while they test `:3502`; then "UI not final — park the findings, fix W2, skip W1, commit + push the branch, no PR / review / merge".
+- Code-only design review → `docs/design-review/2026-12-07/report.md` (W1–W11, no screenshots: agent cannot sign in). Owner put UI polish on hold until the UI/UX is shaped around users' tasks; TASKS line ⊘.
+- W1 skipped: owner keeps "Allow several rows" **on** by default; spec L2 updated to match (code already `?? true`).
+- W2 fixed: `build/LookupConfig.tsx` (`ThroughSelect` now shows its own error, also under the "needs a link field" note) and `build/RollupConfig.tsx` (error goes to Through when no link, to Summary when no function, else Of / count line). Before, saving with Through or Summary empty showed nothing.
+- Checks: tsc + lint clean, unit 1915 pass. Not checked in a browser.
+- **Actions outside the repo:** `git push origin feat/tables-engine` (first push of the links commits; a branch push does not deploy). No PR.
+- **Next agent:** phase (g) Forms — core spec `docs/specs/2026-12-01-erp-tables-core-design.md` §2 roadmap; open decision: forms for signed-in users only or public links.
+
+## 2026-12-07 — ERP (b) Links build finished: Tasks 7–9 (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + task-implementers · **Branch:** feat/tables-engine @ aad6276
+- Task 7 6632c0b (row panel stack, link lists, history lines, `onOpenLinked` wired). Task 8 68e072b (seed: Records.Customer ↔ Customers, Records.Products ↔ Products, lookup "Customer city", rollups "Records count" / "Won total"; e2e `tests/e2e/erp-links.spec.ts`).
+- `:3502` app rebuilt by the Task 8 implementer (`stack.sh build`, health 200); seed run twice (`created 205`, then `created 0`).
+- Task 9 checks: `npm run lint` clean, `tsc` clean, unit 1915 pass; fresh clone with every ERP migration: all `erp-*` (7 files), `sales*` (14), `request-edit` SQL tests pass; e2e `erp-core` + `erp-links` 2 passed (Task 8 run). `npm run build` not run locally (the `:3502` image build compiles it).
+- **Not done:** signed-in browser pass by the lead (credential lookup blocked by the permission classifier); `/web-design review` (needs owner approval step). `npm run cleanup:e2e` cannot sign in on this stack; the spec's own cleanup left 0 `999…` users, retired "E2E link module" modules remain.
+- Docs: REQUIREMENTS FR-102 (b), DATA_MODEL, PERMISSIONS interim rule, TASKS, CHANGELOG, CLAUDE.md (2 gotchas).
+- Nothing pushed.
+
+## 2026-12-07 — ERP (b) Links build: Tasks 0–6 done, 7–9 left (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code (lead) + task-implementer subagents
+**Branch / HEAD at start:** feat/tables-engine @ 96aeacf
+**Trigger:** owner approved spec `docs/specs/2026-12-07-erp-links-design.md` (+ L7 delete warning, L4 = any ERP user sees everything) and said build the reviewed plan `docs/plans/2026-12-07-erp-links.md`.
+
+**What changed (commits)**
+- 135d705 other session's grid-width change (owner chose commit) · 16d4b8c Task 0 types/copy · 5c77295 Task 1 schema · 02169de Task 2 link writes · afd7fbe Task 3 computed reads · b22ae87 security fix migration `20261207120003_erp_link_touch_scope.sql` (save/create locked client-sent row ids before validation; now filtered to target table + company, > 1 000 ids refused) · a0d327d Task 4 helpers/actions · a1619dd Task 5 field builder · b800916 Task 6 grid cells + LinkPicker + delete warning dialog · schema.sql patches fde90c4, c6b8edd, 720f7d1.
+
+**Actions outside the repo**
+- Branch DB `erp` (bj-approvals-finance-db-1): migrations 20261207120000–120003 applied via `.bj-deploy/erp-tables/stack.sh migrate` (pre-dumps kept); `:3502` health 200. `docker builder prune -f` (disk 93 % → 80 %). `:3501` app containers were already down; left as is.
+
+**Verification**
+- SQL on clones: erp-core-* + erp-links-schema 135 / rows 111 / reads 147, all pass. Unit 1915 pass. tsc + lint clean. Task 5 dialogs never rendered in a browser; Task 6 zz-page check without login (picker results, save, delete warning with real links not exercised).
+
+**State left behind**
+- Usage limit hit. Task 7 (row panel stack, link fields in panel, history lines, wire `onOpenLinked` in `useTableExtensions.tsx` — chips do nothing until then) was started and stopped with no changes. Tasks 8 (seed + e2e) and 9 (whole-branch checks, signed-in browser pass on :3502, security review, web-design review, docs) not started. Nothing pushed.
+
+**For the next agent**
+- Implementer hand-off notes for Task 7 are in the Task 6 report summary: LinkPicker props, `rs.save(..., owner ? ids : {added, removed}, {link:true})`, `CellView.resolveComputed`, `DeleteRowsDialog {open, onOpenChange, ids, rowName, onConfirm}`, `LinkedTablesContext`. Task 5 has a circular import RollupConfig ↔ FieldDialog (`DecimalsSelect`); move it to its own file in review.
+- Zsh: never `D="docker exec …"; $D` (bit me once; used a function).
+
+## 2026-12-07 — ERP (b) Links spec drafted (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code
+**Branch / HEAD at start:** feat/tables-engine @ 0a9fcc1 (worktree `../bj-tables`; another session's grid-width edits were already uncommitted here — not touched)
+**Trigger:** owner asked for a Lookup field type (e.g. customer name from Customers); agreed to build all of sub-project (b): link, lookup, rollup, linked-row view.
+
+**What changed**
+- New `docs/specs/2026-12-07-erp-links-design.md`. Owner decisions L1–L6 (Airtable model, "allow several rows" switch off by default, two-way links, values shown to anyone who can view the host table, lookups / rollups not sortable / filterable, full (b) scope). Agent calls C1–C11 for the owner to confirm: edge table `erp_links` (soft-deleted edges), versions + History bumped on the other side, computed-on-read values, delete removes links, no type changes, no self links, no lookup chains, picker by view, symmetric editing across sides, reverse side uncapped with `{added, removed}` log entries.
+- spec-builder-check ran; its 6 questions answered in the spec (C8–C11, retired-table rules, reverse-side order, "is me" refused in rollup conditions, pair-creation lock order) and a new §9 "Before (h): Sales private data".
+- `docs/TASKS.md` (b) line points at the spec.
+
+**Actions outside the repo**
+- none
+
+**Verification**
+- Not applicable (docs only).
+
+**State left behind**
+- Uncommitted. Spec awaits owner approval, then plan → plan-reviewer → task-implementers.
+
+**For the next agent**
+- L4 conflicts with the Sales price / private-customer rules once real Sales data moves ((h)); spec §9.
+
+## 2026-12-07 — ERP grid: column resizing removed, auto widths, full-width table (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code
+**Branch / HEAD at start:** feat/tables-engine @ 0a9fcc1 (worktree `../bj-tables`)
+**Trigger:** owner: remove column resizing; widths set automatically; table always the full page width.
+
+**What changed**
+- `app/[locale]/(app)/erp/_components/grid/Grid.tsx` — resize handle, live-drag state and `onWidth` prop gone; table is `width: 100%` + `table-layout: auto` (no `<colgroup>`), so columns size to content and fill the page; a wider table still scrolls in its box. Row-number column pinned to `rnWidth` (width + min-width) so the sticky primary column's `insetInlineStart` still matches. Headers `whitespace-nowrap` (no truncate). Cell values sit in `max-w-80 truncate` so one long value cannot blow up a column (editor and cell note are outside that wrapper).
+- `TableView.tsx` — `onWidth` call removed. `lib/erp/prefs.ts` — `width` change kind, `MIN_WIDTH`/`MAX_WIDTH` removed. `tests/unit/erp-prefs.test.ts` — width clamp test removed. `messages/{en,fa}.json` — `erp.grid.columnSize` removed. Comments in `ColumnMenu.tsx`, `useGridData.ts`.
+- Deliberately kept: `GridPrefs.widths` type and the SQL `widths` key/validation (migrations already applied; no new migration). Saved widths are now ignored by the UI.
+
+**Actions outside the repo**
+- `:3502` app container rebuilt (see Verification). Temporarily added a `zz-bj-tables` config to main's `.claude/launch.json` for a :3010 dev server; restored byte-for-byte after).
+
+**Verification**
+- `npx tsc --noEmit` clean; `npx eslint` on erp components/lib clean; `npx vitest run tests/unit/erp` 93/93 pass.
+- Browser: temporary `app/[locale]/zz-grid` page with fake rows (deleted after): table 810px = wrapper 810px, no horizontal overflow, 0 `.cursor-col-resize` elements, primary sticky offset 132px = number column; long note ellipsized; checked en + fa.
+- `:3502` rebuilt on owner's OK: `docker builder prune -f` then `.bj-deploy/erp-tables/stack.sh build` (no migrations) → health 200. Built client bundle contains the new `max-w-80` cell wrapper and no `cursor-col-resize`. Not clicked through signed in on :3502.
+
+**State left behind**
+- Uncommitted in `../bj-tables` (8 files). Not pushed.
+
+**For the next agent**
+- If width prefs are ever dropped from the DB too, it needs a new migration touching `app_erp_save_prefs` validation and `tests/sql/erp-core-query.sql` (lines ~543–563).
+
 ## 2026-12-07 — feat/tables-engine synced with main, both local stacks rebuilt, branch cleanup (Claude)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `main` @ 8116638 (+ worktree `../bj-tables`).
@@ -88,6 +392,16 @@ Copy this block verbatim and fill it in.
 - Cleanup: removed worktrees `../bj-fields`, `../bj-fieldtable`, `../bj-security` (their folders kept `node_modules`/`.next`, deleted by hand); deleted local `feat/sales-fields-bulk`, `feat/sales-fields-table`, `fix/absences-feed-working-days`, `security/review-2026-12` and the first three on origin (all fully in main).
 - Owner then OK'd deleting the three branches with commits not in main: `feat/erp-sales-module` (+ origin; docs-only log commit `97d38f2`), `worktree-agent-a7b4241771dd09db8` (`fcbade1` wip, 31 files), `worktree-agent-ae612bed8c3c4f74b` (`ba41fa5` wip, 6 files). Deleted with `git branch -D` (+ origin delete). Left: `main`, `feat/tables-engine`.
 - This entry is uncommitted in the main checkout.
+
+## 2026-12-01 — ERP tables engine: brainstorm + (a) Core spec (Claude)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (new worktree `../bj-tables`, from `main` @ 85774bb; own `node_modules` copy + `.env.local`).
+- Owner asked for an in-house Airtable-style tables engine and Sales rebuilt on it (Large tier). Brainstormed in chat; decisions recorded in `docs/specs/2026-12-01-erp-tables-core-design.md` §2–§3 (order a → b links → g forms → c formulas → d views → e attachments/comments → h Sales; notifications + automations later, no SMS; JSONB cells; ERP access + per-table view/edit; currencies with general + deal rate).
+- Owner: work stays **local only** on this branch until the core is ready; old Sales untouched until (h); owner may push fixes to `main` meanwhile.
+- spec-builder-check ran; its 9 questions settled as agent calls A1–A9 in the spec §3.1.
+- Owner approved the spec (incl. `erp` key). Plan `docs/plans/2026-12-01-erp-tables-core.md` written (Tasks 0–12) and corrected in place by plan-reviewer (messages + types lead-only in Task 0; extension hooks so UI tasks never edit each other's files; `sales-history.sql` added to the catalog-count list; create_row lock `for no key update`; `jalali_months` covers 1400–1450 only; DESIGN.md wins over web-design on destructive buttons, toolbar labels, no floating phone buttons).
+- Open for owner: phone + Row as full-width button (DESIGN.md) not floating (spec §8); auto-number fields never change type (spec §7.4 allowed → text).
+- Nothing built, no migration, no DB touched, nothing committed or pushed.
 
 ## 2026-12-03 — PR #45 merged and deployed (Claude)
 

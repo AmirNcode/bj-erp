@@ -897,6 +897,22 @@ feeds the HR warning. Gates: PERMISSIONS.md.
 
 Migration `20261108200021_approvals_finance_usability.sql` adds the catalog permission `finance_forms` (read, depends on finance), defaulting off for non-admin roles. No stored financial columns change. `finance_requests_v2(from,to)` preserves the original rows/calculations and adds stored first/last names, department ID, and request-scoped `can_print`. `app_approval_history_v2(limit,offset,query,status,kind)` filters before pagination and includes authorized archive readers. `app_request_print(id)` aggregates guarded context, signature evidence, extensions and corrections; reusable private projection functions keep the original public RPCs compatible. The original finance/history RPCs remain available through the deployment window. Dates stay Gregorian ISO in URLs/storage and Persian in the calendar UI.
 
+## FR-102 ERP tables engine — core (2026-12-01, migrations `20261201100000`–`100004`, branch only)
+
+- `erp_modules` → `erp_tables` (`primary_field_id`, `schema_version`, `auto_seq`) → `erp_fields`
+  (`type`, `config` jsonb: `decimals`, `currency_field_id`, `show_rial`, `options[{id,name_fa,name_en,color,active}]`,
+  `position`, `active`). Rows: `erp_rows.cells` jsonb keyed by field id (empty = key absent, never
+  null), `version`, `auto_no`, soft delete `deleted_at`.
+- Cell shapes: text / long text / date (`YYYY-MM-DD`) strings; number / money numbers; list option
+  id (multi: array); checkbox `true`; person profile uuid; currency `{"c": entry id, "r": deal rate|null}`.
+- `erp_currencies` (client list: `iso_code`, names, `symbol`, `decimals`, `general_rate`,
+  `rate_updated_at/by`, `active`); Rial = round(amount × (deal rate ?? general rate)), computed on read.
+- `erp_table_access (table_id, role_id, level view|edit)`, `erp_grid_prefs (user_id, table_id, prefs)`.
+- `erp_changes`: append-only log (`seq`, entity, op, `row_version`, old → new) — trigger refuses
+  update / delete / truncate. Field entries carry the table's new `schema_version` in `row_version`.
+- `erp_ops (company_id, client_op, actor, fn, result)`: idempotent replay of a write, bound to its actor.
+- Function-only: no client grants; `public.app_erp_*` JSON in / out (`lib/erp/types.ts`).
+
 ## FR-99 Sales change history + customer phone book (2026-11-27, migrations `20261127100000`, `20261127110000`)
 
 | Table / column | Notes |
@@ -919,6 +935,120 @@ Migration `20261108200021_approvals_finance_usability.sql` adds the catalog perm
 | `sales_import_batches.kind` | + `customers` (customer imports; never listed or removed with Sales imports). |
 
 Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, drop marks / tatweel / ZWNJ / non-letters; explicit Latin + Arabic-script ranges, so it does not depend on the DB ctype) for word search; `sales_name_key` stays the uniqueness key.
+
+## FR-102 (b) ERP links (2026-12-07, migrations `20261207120000`–`120003`, branch only)
+
+- Field types `link`, `lookup`, `rollup` (CHECK re-created). None is ever stored in `erp_rows.cells`.
+- **Link pair:** creating a link makes two `erp_fields` rows; config `{target_table_id, reverse_field_id,
+  multiple, owner}`. `owner = true` on the field the admin created.
+- **`erp_links`** (id, company_id, field_id = **owner** field, from_row (owner table), to_row (target),
+  position, created_*, deleted_at/by). Soft delete only; one live edge per (field, from, to). Function-only,
+  no client grants. Owner side ordered by `position`; reverse side by `created_at, from_row`.
+- **Writes:** `app_erp_save_row` / `create_row` accept a link key as a full id list (owner side) or
+  `{added, removed}` (reverse side, whose cell holds only 50 rows); ≤ 1 000 requested ids. Every other-side
+  row gaining / losing an edge gets `version + 1` and a log entry (owner side: id arrays; reverse side:
+  `{added, removed}`). Deleting a row soft-deletes its edges and logs the other side.
+- **Reads:** lookup / rollup / link values are computed on read (`private.erp_computed`, one statement per
+  field per page) and returned in `row.computed`; `app_erp_table` adds `linked` (target tables' primary +
+  read fields). Rollup `fn`: count, count_filled, sum, avg, min, max; money sums = `{subtotals, rial,
+  missing_rate}`. `app_erp_link_options` (picker), `app_erp_row_links` (delete warning).
+- Lookup / rollup / link fields have no type changes; a field read by an active lookup / rollup /
+  condition cannot be retired or change type (`in_use`).
+
+## FR-102 (g) ERP forms (2026-12-08, migrations `20261207130000`–`130002`, branch only)
+
+- **Person fields:** config `{multiple, assign}` (default false). Cell = profile id string, or (multiple)
+  an array of 1–50 distinct ids. Switching `multiple` rewrites every cell (version + 1, log entry);
+  off is refused while a cell holds 2+ people (`person_single`) or a rollup condition uses `all_of`.
+  Saving keeps people already in the cell even when they turned inactive (`erp_cell(field, value, old)`).
+- **Assignment:** a row's assignees = people in its active person fields with `assign = true`
+  (`private.erp_is_assigned`); `private.erp_row_mine` = created by or assigned.
+- **`erp_table_access.level`** adds `form` (view < form < edit). **`erp_changes`**: entity `form`,
+  new nullable `form_id` (stamped by `private.erp_log` from the transaction setting `erp.form_id`).
+- **`erp_forms`** (id, company_id, table_id, kind `create`|`update`, name_fa / en, intro_fa / en,
+  items jsonb, version, position, active, created_* / updated_*). Items: `{t:'field', field_id, label_*,
+  help_*, required}` or `{t:'heading', id, text_*}`; ≤ 200 items, ≤ 50 forms per table. Version bumps
+  on every save except a position-only reorder. Function-only, no client grants.
+- **Writes:** `app_erp_save_form`, `app_erp_retire_form` (admin); `app_erp_submit_form` (`form` level):
+  checks the form version, keys (form's input fields only; assignment fields need `edit`), row rights
+  (update: `edit` or `erp_row_mine`), runs the shared row-write bodies (`private.erp_row_create` /
+  `erp_row_save`), then the required check on the resulting row (`required`, ids in `names`).
+- **Reads:** `app_erp_forms`, `app_erp_form`, `app_erp_form_rows` (update picker), `app_erp_my_rows`
+  (backend for a later "assigned to me" screen); bootstrap adds `forms`; history entries add `form`.
+
+## FR-102 (g2) ERP sub-forms in link fields (2026-12-08, migrations `20261208150000`–`150001`, branch only)
+
+- **Form items:** a link field item may carry `new_form` = a `create` form of the link's target table
+  (validated in `private.erp_form_items`; kept when that form later retires, then inactive).
+- **`app_erp_form`** adds `subforms: {<child form id>: <child form read>}` for usable child forms the
+  caller has `form` on; built from `private.erp_form_read` (never recursive), child items without the
+  back-link item(s) and without `new_form`.
+- **`app_erp_submit_form(…, p_new jsonb default null)`** (8 args; the 7-arg one is dropped):
+  `p_new` = ≤ 20 `{id, form, form_version, field, cells}`; each id must sit exactly once in its
+  `field`'s link value. Locks every involved table once (uuid order), creates each new row with
+  `erp.form_id` = its child form, then writes the parent, then checks required (parent, then each
+  child). Result adds `new_rows: [{id, table_id, p, auto_no}]`; the stored `erp_ops` result is
+  replaced with the full one. Errors about a new row carry `new_row` in the detail.
+- **`link_single` refusal** (`private.erp_link_set`) when another row already holds the link: detail
+  adds `clash_field_id`, `clash_name_fa`, `clash_name_en` and `names = [picked row, holder row]`
+  (`private.erp_row_title`).
+
+## FR-102 (c) ERP formulas (2026-12-08, migrations `20261208140000`–`140003`, branch only)
+
+- Field type `formula` (CHECK re-created). Never stored in `erp_rows.cells`: the value is computed on
+  every read by `private.erp_computed` into `row.computed[field_id]` (number → number, date →
+  `'YYYY-MM-DD'`, money → `{v, c, rial?}`); empty or bad input = key absent.
+- Config: `ast` (tree with field **ids**: `{n}` literal as string, `{f}` field, `{op,a,b}`, `{neg}`,
+  `{fn,args}`), `decimals` 0–4, `show_rial`; derived by SQL on every save (client values ignored):
+  `kind` number|money|date, `currency_field_id` (money), `reads` (direct field ids, first-use order).
+  The formula text is rebuilt in the browser (`formulaText`), not stored.
+- `private.erp_formula_check(table, self, ast)` validates (shape → size → kinds → cycle → chain ≤ 5 →
+  expanded size ≤ 1000 nodes, both for this formula and every active formula reading it; refusals
+  `too_long` `nodes` | `depth` | `chain` | `expanded` [, the reading formula's name], TS adds `text` | `number`);
+  dates outside 0001–9999 read as empty;
+  `private.erp_formula_sql(field, alias)` compiles the tree to a rounded SQL expression over `r.cells`
+  (money rounds to the row's currency decimals; capped at 200 000 characters, read paths treat an
+  over-limit formula as empty). Errors: reason `bad_formula`, `names = [code, detail…]`.
+- `private.erp_workdays(company, from, to)`: signed count of working days in (from, to]
+  (`private.is_working_day`: company weekend + `holidays`), null past 3660 days.
+  `private.erp_date_add(date, numeric)` rounds the days half away from zero, null past ±100 000.
+- Fields a formula reads are `in_use` (no type change, no retire); a money field's `currency_field_id`
+  can't change while a formula reads it; a formula's kind / currency can't change while a lookup or
+  rollup reads it. Rollup `sum` takes number / money formulas, `avg` number, `min` / `max` number / date.
+
+## FR-102 (h) ERP field types, automatic columns, English names (2026-12-09, migrations `20261209100000`–`100002`, branch only)
+
+- **Ten new `erp_fields.type` values** (CHECK re-created). Stored in `erp_rows.cells` as JSON, checked by
+  `private.erp_cell` (TS `parseCellInput` mirrors it): `email` / `url` / `phone` = string (email strict
+  `local@host.tld`, ≤ 254; url forced `http(s)://`, scheme-less gets `https://`, other schemes refused, ≤ 2000;
+  phone digits ASCII, 4–20 digits); `percent` = number, the **fraction** rounded to 6 places (12.5 % →
+  `0.125`; `config.decimals` 0–2 is display only); `duration` = integer minutes 0–599 999; `rating` = integer
+  1…`config.max` (3–10, default 5). Reasons `bad_email` `bad_url` `bad_phone` `bad_percent` `bad_duration`
+  `bad_rating`.
+- **Automatic columns** `created_at`, `created_by`, `updated_at`, `updated_by`: one of each per table, created by
+  `private.erp_auto_columns(table)` (callable with no JWT; run at table creation and by the migration). They
+  store **nothing in `cells`**: every reader (query, lookup, rollup, formula, filter) reads the row's own
+  columns, like `auto_number` reads `auto_no`. Not creatable via `app_erp_save_field` (`automatic_column`),
+  not retirable, not primary, no type change; renamable and movable; not counted in the 200-field limit.
+  `updated_*` move only on a person's edit, a link added / removed, or a linked row deleted; **builder column
+  rewrites (change type, person multi switch, takeover) bump `version` but never stamp `updated_at` /
+  `updated_by`.** Times compare on the +03:30 calendar day (`at time zone interval '+03:30'`).
+- **Takeover rule:** an active field named like an automatic column (Farsi or English name key) is converted in
+  place (keeps id, name, position; its values are logged to `erp_changes` and removed from `cells`). Skipped
+  (a new column named " 2" / « ۲» is added instead): the primary field, links, computed fields (lookup / rollup /
+  formula), currency and auto_number fields, fields read by a formula, rollup or money field. Code that runs
+  in a migration has no JWT, so it inserts `erp_changes` directly (not `private.erp_log`).
+- **`GridPrefs.shown`:** ids of automatic fields the person shows (default `[]`, so they start hidden);
+  `private.erp_prefs_clean` keeps only active automatic field ids; an older blob without `shown` loads as `[]`.
+- **Next number / `auto_seq`:** `app_erp_save_field` on an `auto_number` field accepts `config.next_number` (integer
+  ≥ `max(auto_no)` + 1, deleted rows count) and sets `erp_tables.auto_seq`. It takes the table row `for update`
+  before reading `max(auto_no)`; `private.erp_row_create` takes the same row `for no key update` before bumping
+  `auto_seq`, so two rows never share a number. `app_erp_table` also returns `auto_seq` and `has_rows`.
+- **Names (`20261209100002`):** `name_en` is **NOT NULL** and `name_fa` **nullable** on `erp_fields`, `erp_tables`,
+  `erp_forms`, `erp_modules` (the migration first fills `name_en := name_fa` where null). Saves refuse an empty
+  `name_en` (`name_required`); an empty `name_fa` is stored as null; clash keys check both names when present.
+  SQL sentences use `coalesce(name_fa, name_en)`; TS shows `erpLabel(x, locale)` (en → `name_en`; fa →
+  `name_fa || name_en`).
 
 ## FR-94 ERP › Sales module (2026-11-16, not deployed)
 

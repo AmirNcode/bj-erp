@@ -397,6 +397,19 @@ select {
   letter-spacing: 0.04em;
 }
 
+/* ERP grid (FR-102): a 1px line at the end of every column, header and rows, so the
+   resize edge is easy to find. A background, not a border: with border-collapse a
+   sticky cell's border stays behind when the grid scrolls. `.data-table.erp-grid`
+   outranks the header band's `background` shorthand above. */
+.data-table.erp-grid th,
+.data-table.erp-grid td {
+  background-image: linear-gradient(to left, var(--border) 1px, transparent 1px);
+}
+[dir='rtl'] .data-table.erp-grid th,
+[dir='rtl'] .data-table.erp-grid td {
+  background-image: linear-gradient(to right, var(--border) 1px, transparent 1px);
+}
+
 /* A date picker calendar drawn on the body (PersianDateField `portal`): an open Radix dialog
    switches pointer events off for everything outside it, so switch them back on here. */
 .rmdp-portal {

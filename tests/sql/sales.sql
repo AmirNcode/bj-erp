@@ -100,7 +100,7 @@ begin
 end; $$;
 
 -- ============================================================ catalog and seed
-select pg_temp.expect('catalog: 40 keys',(select count(*)::text from private.permission_keys()),'40');
+select pg_temp.expect('catalog: 41 keys',(select count(*)::text from private.permission_keys()),'41');
 select pg_temp.assert('shapes: sales RE, decide and settings edit-only, reports read-only',
   private.permission_allows('sales','read') and private.permission_allows('sales','edit')
   and private.permission_allows('sales_prices','read') and private.permission_allows('project_items','edit')

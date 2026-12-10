@@ -59,7 +59,7 @@ export default async function LocaleLayout({ children, params }: Props) {
 
   // FR-94: the hidden ERP › Sales module's strings stay out of everyone's page; its own
   // layout (sales/layout.tsx, behind the permission) provides them.
-  const messages = Object.fromEntries(Object.entries(await getMessages()).filter(([namespace]) => namespace !== 'sales'));
+  const messages = Object.fromEntries(Object.entries(await getMessages()).filter(([namespace]) => namespace !== 'sales' && namespace !== 'erp'));
   const dir = locale === 'fa' ? 'rtl' : 'ltr';
 
   return (

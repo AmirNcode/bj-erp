@@ -95,7 +95,7 @@ begin
 end $$;
 
 -- ================================================================ 1. catalog
-select pg_temp.expect('catalog has 40 keys',(select count(*)::text from private.permission_keys()),'40');
+select pg_temp.expect('catalog has 41 keys',(select count(*)::text from private.permission_keys()),'41');
 select pg_temp.assert('sales_activity is read only and needs sales',
   private.permission_allows('sales_activity','read') and not private.permission_allows('sales_activity','edit')
   and exists (select 1 from private.permission_deps() where key='sales_activity' and key_level='read' and needs='sales'));

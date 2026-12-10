@@ -9,6 +9,57 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP tables engine (FR-102) — owner feedback, release prep — 2026-12-09, branch `feat/tables-engine`
+
+- The field-type list in Add / Edit field is no longer cut off by the dialog and scrolls with the mouse wheel.
+- Form builder: the sub-form setting reads **"Create new rows from this form"** (Not allowed / Allowed, with form «…»); new **Add all fields** button (every input field; automatic and computed fields stay out).
+- On a form, **Add** on a link drops an empty open "New …" draft; a draft with entries must be finished or removed first.
+- Fixed: editing an existing link field (e.g. unticking "Allow several rows") failed with "This value is not valid".
+- `dompurify` 3.4.17 → 3.5.1 (via `jspdf`): a new high advisory would have failed the deploy audit gate.
+- Known gaps at release (owner accepted): linked data is visible to every ERP user (no per-field hiding); `erp_ops` is never purged. ERP is visible only to the admin and the CEO role.
+
+### ERP tables engine (FR-102) — (h) field types, automatic columns, English names — 2026-12-09, branch `feat/tables-engine`
+
+- Six new field types: **Email**, **URL**, **Phone number**, **Percent**, **Duration**, **Rating** (stars); each is checked on save, filterable, sortable and usable in lookups / rollups / formulas. URLs only accept `http(s)`; email is strict.
+- Four automatic columns on every table: **Created time / Created by / Last modified time / Last modified by** (hidden until shown from the Hide menu; times in Jalali +03:30). An existing field named like one is converted in place when safe.
+- **Auto-number** has a **Next number** setting. The field type is picked from a searchable, grouped list; a blocked type change lists the offending values in plain sentences.
+- **English names are required** for fields, tables, forms and modules; Farsi names are optional and the English name shows where Farsi is missing.
+- Review fixes: strict email + encoded `mailto:` link; rating accepts Persian digit keys. Demo seed + e2e added.
+
+### ERP tables engine (FR-102) — sub-forms in link fields — 2026-12-08, branch `feat/tables-engine`
+
+- A link field on a form can **add new rows** of the linked table right there (e.g. "+ New contact" on the Add customer form), besides picking existing ones. The admin chooses which add form to use (form builder › "New rows use form").
+- Everything is saved together on Submit, or nothing is; the new contact's Current company fills itself in.
+- Picking a contact who already belongs to another company is refused with a sentence naming both (also in the grid).
+- Demo: table Contacts, forms "New contact" and "Add customer".
+
+### ERP tables engine (FR-102) — (c) Formulas — 2026-12-08, branch `feat/tables-engine`
+
+- New field type **Formula**: computes a number, amount or date from the row's fields, e.g. line total `{Qty} * {Unit price}`, days left `DAYS({Deadline})`, working days left `WORKDAYS({Deadline})` (company weekend and holidays). Also TODAY, ROUND, ABS, MIN, MAX.
+- The field dialog suggests fields after `{`, checks the formula as you type and previews the first rows. Every mistake is explained in a full sentence (which field, which operation, how to write the function).
+- Amounts stay in the row's currency and can show their Rial value; rollups and lookups can read formulas (e.g. a bid total that sums line totals).
+- Fields a formula uses can't change type or be retired while it uses them.
+
+### ERP tables engine (FR-102) — (g) Forms — 2026-12-08, branch `feat/tables-engine`
+
+- Admins build **forms** on a table (Table menu › Forms…): pick fields, order them, add headings, help text and required fields. Add forms create a row; update forms change a row.
+- New table access level **Forms**: people add and change rows only through the table's forms; editors keep editing in the grid.
+- Update forms list only the rows the person added or is assigned to. Person fields can **allow several people** and can **count as assignment**.
+- Forms work on phones, open from the ERP home page or the row panel ("Update with form"), and every change made through one shows "via form …" in History.
+- Saving a form in the builder opens a **Form saved** message (keep editing, or open the form); the fill page has an **ERP home** button beside its title.
+
+### ERP tables engine (FR-102) — (b) Links, lookups, rollups — 2026-12-07, branch `feat/tables-engine`
+
+- New field types **Link** (with an automatic reverse field), **Lookup** and **Rollup** (count, sum, average, min, max; optional condition; money per currency + Rial).
+- Linked rows show as chips; clicking one opens it over the current panel, with Back.
+- Deleting rows that other tables link to lists those links first and asks to confirm.
+
+### ERP tables engine (FR-102) — owner feedback round 1 — 2026-12-03, branch `feat/tables-engine`
+- A thin line now separates every column, in the header and the rows, so the resize edge is easy to find.
+- Column headers always sit at the start side (left in English, right in Farsi); number and money values stay at the end.
+- Builders move a column by dragging its header (on touch: press and hold, then drag) or with Alt + ← / → on its `…` button. "Move earlier / later" and the Column width items are gone from the menus; width changes by dragging the header's edge.
+- Double-click a header opens the field's settings (builders). "Rename and settings" stays in the `…` menu for phones and keyboards.
+- View as works on the plain-HTTP test stacks: the cookie is marked `Secure` only when the request came over HTTPS.
 ### Approved absences in the next 30 days: leave on working days only — 2026-12-03
 - On Home and the Approved absences page, leave dates skip Fridays, the every-other-week day off and official holidays: a Wed–Fri leave with Thu and Fri off shows as Wed only, and leave on days off only is not listed. Work errands show as filed.
 - Calendar: Fridays, the every-other-week day off and official holidays are greyed out, and leave (approved or pending) is not shown on them, in the cell or in the day's list; work errands still are. Each day has two count tags, navy with a palm tree for leave and teal with a briefcase for work errands, explained by a legend beside the month arrows.

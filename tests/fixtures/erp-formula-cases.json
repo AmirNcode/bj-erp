@@ -1,0 +1,1255 @@
+{
+ "fields": [
+  {
+   "name": "Qty",
+   "type": "number",
+   "config": {
+    "decimals": 0
+   }
+  },
+  {
+   "name": "Cur",
+   "type": "currency"
+  },
+  {
+   "name": "Unit price",
+   "type": "money",
+   "config": {
+    "currency": "Cur",
+    "show_rial": true
+   }
+  },
+  {
+   "name": "Fee",
+   "type": "money",
+   "config": {
+    "currency": "Cur"
+   }
+  },
+  {
+   "name": "Cur2",
+   "type": "currency"
+  },
+  {
+   "name": "Other price",
+   "type": "money",
+   "config": {
+    "currency": "Cur2"
+   }
+  },
+  {
+   "name": "Deadline",
+   "type": "date"
+  },
+  {
+   "name": "Note",
+   "type": "text"
+  },
+  {
+   "name": "No",
+   "type": "auto_number"
+  }
+ ],
+ "cases": [
+  {
+   "name": "qty_times_price",
+   "ast": {
+    "op": "*",
+    "a": {
+     "f": "Qty"
+    },
+    "b": {
+     "f": "Unit price"
+    }
+   },
+   "expect": {
+    "kind": "money",
+    "currency": "Cur"
+   }
+  },
+  {
+   "name": "price_plus_fee",
+   "ast": {
+    "op": "+",
+    "a": {
+     "f": "Unit price"
+    },
+    "b": {
+     "f": "Fee"
+    }
+   },
+   "expect": {
+    "kind": "money",
+    "currency": "Cur"
+   }
+  },
+  {
+   "name": "price_plus_other",
+   "ast": {
+    "op": "+",
+    "a": {
+     "f": "Unit price"
+    },
+    "b": {
+     "f": "Other price"
+    }
+   },
+   "error": "currency_mismatch"
+  },
+  {
+   "name": "price_times_fee",
+   "ast": {
+    "op": "*",
+    "a": {
+     "f": "Unit price"
+    },
+    "b": {
+     "f": "Fee"
+    }
+   },
+   "error": "bad_kind"
+  },
+  {
+   "name": "price_plus_one",
+   "ast": {
+    "op": "+",
+    "a": {
+     "f": "Unit price"
+    },
+    "b": {
+     "n": "1"
+    }
+   },
+   "error": "bad_kind"
+  },
+  {
+   "name": "one_div_price",
+   "ast": {
+    "op": "/",
+    "a": {
+     "n": "1"
+    },
+    "b": {
+     "f": "Unit price"
+    }
+   },
+   "error": "bad_kind"
+  },
+  {
+   "name": "price_div_two",
+   "ast": {
+    "op": "/",
+    "a": {
+     "f": "Unit price"
+    },
+    "b": {
+     "n": "2"
+    }
+   },
+   "expect": {
+    "kind": "money",
+    "currency": "Cur"
+   }
+  },
+  {
+   "name": "neg_price",
+   "ast": {
+    "neg": {
+     "f": "Unit price"
+    }
+   },
+   "expect": {
+    "kind": "money",
+    "currency": "Cur"
+   }
+  },
+  {
+   "name": "deadline_minus_today",
+   "ast": {
+    "op": "-",
+    "a": {
+     "f": "Deadline"
+    },
+    "b": {
+     "fn": "TODAY",
+     "args": []
+    }
+   },
+   "expect": {
+    "kind": "number",
+    "currency": null
+   }
+  },
+  {
+   "name": "deadline_plus_3",
+   "ast": {
+    "op": "+",
+    "a": {
+     "f": "Deadline"
+    },
+    "b": {
+     "n": "3"
+    }
+   },
+   "expect": {
+    "kind": "date",
+    "currency": null
+   }
+  },
+  {
+   "name": "three_plus_deadline",
+   "ast": {
+    "op": "+",
+    "a": {
+     "n": "3"
+    },
+    "b": {
+     "f": "Deadline"
+    }
+   },
+   "error": "bad_kind"
+  },
+  {
+   "name": "deadline_plus_deadline",
+   "ast": {
+    "op": "+",
+    "a": {
+     "f": "Deadline"
+    },
+    "b": {
+     "f": "Deadline"
+    }
+   },
+   "error": "bad_kind"
+  },
+  {
+   "name": "neg_deadline",
+   "ast": {
+    "neg": {
+     "f": "Deadline"
+    }
+   },
+   "error": "bad_kind"
+  },
+  {
+   "name": "days_deadline",
+   "ast": {
+    "fn": "DAYS",
+    "args": [
+     {
+      "f": "Deadline"
+     }
+    ]
+   },
+   "expect": {
+    "kind": "number",
+    "currency": null
+   }
+  },
+  {
+   "name": "workdays_deadline",
+   "ast": {
+    "fn": "WORKDAYS",
+    "args": [
+     {
+      "f": "Deadline"
+     }
+    ]
+   },
+   "expect": {
+    "kind": "number",
+    "currency": null
+   }
+  },
+  {
+   "name": "days_qty",
+   "ast": {
+    "fn": "DAYS",
+    "args": [
+     {
+      "f": "Qty"
+     }
+    ]
+   },
+   "error": "bad_args"
+  },
+  {
+   "name": "today_with_arg",
+   "ast": {
+    "fn": "TODAY",
+    "args": [
+     {
+      "n": "1"
+     }
+    ]
+   },
+   "error": "bad_args"
+  },
+  {
+   "name": "round_price_2",
+   "ast": {
+    "fn": "ROUND",
+    "args": [
+     {
+      "f": "Unit price"
+     },
+     {
+      "n": "2"
+     }
+    ]
+   },
+   "expect": {
+    "kind": "money",
+    "currency": "Cur"
+   }
+  },
+  {
+   "name": "round_qty_5",
+   "ast": {
+    "fn": "ROUND",
+    "args": [
+     {
+      "f": "Qty"
+     },
+     {
+      "n": "5"
+     }
+    ]
+   },
+   "error": "bad_args"
+  },
+  {
+   "name": "round_qty_qty",
+   "ast": {
+    "fn": "ROUND",
+    "args": [
+     {
+      "f": "Qty"
+     },
+     {
+      "f": "Qty"
+     }
+    ]
+   },
+   "error": "bad_args"
+  },
+  {
+   "name": "round_qty_1_5",
+   "ast": {
+    "fn": "ROUND",
+    "args": [
+     {
+      "f": "Qty"
+     },
+     {
+      "n": "1.5"
+     }
+    ]
+   },
+   "error": "bad_args"
+  },
+  {
+   "name": "abs_deadline",
+   "ast": {
+    "fn": "ABS",
+    "args": [
+     {
+      "f": "Deadline"
+     }
+    ]
+   },
+   "error": "bad_args"
+  },
+  {
+   "name": "min_qty_2_no",
+   "ast": {
+    "fn": "MIN",
+    "args": [
+     {
+      "f": "Qty"
+     },
+     {
+      "n": "2"
+     },
+     {
+      "f": "No"
+     }
+    ]
+   },
+   "expect": {
+    "kind": "number",
+    "currency": null
+   }
+  },
+  {
+   "name": "min_deadline_today",
+   "ast": {
+    "fn": "MIN",
+    "args": [
+     {
+      "f": "Deadline"
+     },
+     {
+      "fn": "TODAY",
+      "args": []
+     }
+    ]
+   },
+   "expect": {
+    "kind": "date",
+    "currency": null
+   }
+  },
+  {
+   "name": "max_price_other",
+   "ast": {
+    "fn": "MAX",
+    "args": [
+     {
+      "f": "Unit price"
+     },
+     {
+      "f": "Other price"
+     }
+    ]
+   },
+   "error": "currency_mismatch"
+  },
+  {
+   "name": "min_qty_price",
+   "ast": {
+    "fn": "MIN",
+    "args": [
+     {
+      "f": "Qty"
+     },
+     {
+      "f": "Unit price"
+     }
+    ]
+   },
+   "error": "bad_args"
+  },
+  {
+   "name": "min_single",
+   "ast": {
+    "fn": "MIN",
+    "args": [
+     {
+      "f": "Qty"
+     }
+    ]
+   },
+   "error": "bad_args"
+  },
+  {
+   "name": "foo",
+   "ast": {
+    "fn": "FOO",
+    "args": [
+     {
+      "n": "1"
+     }
+    ]
+   },
+   "error": "unknown_function"
+  },
+  {
+   "name": "note_times_2",
+   "ast": {
+    "op": "*",
+    "a": {
+     "f": "Note"
+    },
+    "b": {
+     "n": "2"
+    }
+   },
+   "error": "bad_kind"
+  },
+  {
+   "name": "injection_literal",
+   "ast": {
+    "n": "1);select 1"
+   },
+   "error": "bad_node"
+  },
+  {
+   "name": "extra_key",
+   "ast": {
+    "f": "Qty",
+    "x": 1
+   },
+   "error": "bad_node"
+  },
+  {
+   "name": "one_plus_two",
+   "ast": {
+    "op": "+",
+    "a": {
+     "n": "1"
+    },
+    "b": {
+     "n": "2"
+    }
+   },
+   "expect": {
+    "kind": "number",
+    "currency": null
+   }
+  },
+  {
+   "name": "nodes_100",
+   "ast": {
+    "fn": "MIN",
+    "args": [
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "kind": "number",
+    "currency": null
+   }
+  },
+  {
+   "name": "nodes_101",
+   "ast": {
+    "fn": "MIN",
+    "args": [
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     },
+     {
+      "fn": "MIN",
+      "args": [
+       {
+        "n": "1"
+       },
+       {
+        "n": "2"
+       },
+       {
+        "n": "3"
+       },
+       {
+        "n": "4"
+       },
+       {
+        "n": "5"
+       },
+       {
+        "n": "6"
+       },
+       {
+        "n": "7"
+       },
+       {
+        "n": "8"
+       },
+       {
+        "n": "9"
+       }
+      ]
+     }
+    ]
+   },
+   "error": "too_long"
+  },
+  {
+   "name": "depth_20",
+   "ast": {
+    "neg": {
+     "neg": {
+      "neg": {
+       "neg": {
+        "neg": {
+         "neg": {
+          "neg": {
+           "neg": {
+            "neg": {
+             "neg": {
+              "neg": {
+               "neg": {
+                "neg": {
+                 "neg": {
+                  "neg": {
+                   "neg": {
+                    "neg": {
+                     "neg": {
+                      "neg": {
+                       "n": "1"
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "expect": {
+    "kind": "number",
+    "currency": null
+   }
+  },
+  {
+   "name": "depth_21",
+   "ast": {
+    "neg": {
+     "neg": {
+      "neg": {
+       "neg": {
+        "neg": {
+         "neg": {
+          "neg": {
+           "neg": {
+            "neg": {
+             "neg": {
+              "neg": {
+               "neg": {
+                "neg": {
+                 "neg": {
+                  "neg": {
+                   "neg": {
+                    "neg": {
+                     "neg": {
+                      "neg": {
+                       "neg": {
+                        "n": "1"
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "error": "too_long"
+  }
+ ]
+}

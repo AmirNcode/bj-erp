@@ -1,6 +1,6 @@
 'use server';
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
 import { ADMIN_LOCALE } from '@/lib/admin/locale';
 import { buildViewAsPeople } from '@/lib/admin/viewAs';
@@ -9,7 +9,7 @@ import { requireCaller } from '@/lib/auth/context';
 import { getViewAs, probeViewAs } from '@/lib/auth/viewAs';
 import { dbErr, type DbErrorResult } from '@/lib/errors/db-error';
 import { createRealClient } from '@/lib/supabase/server';
-import { VIEW_AS_COOKIE, VIEW_AS_COOKIE_ATTRS } from '@/lib/supabase/constants';
+import { VIEW_AS_COOKIE, VIEW_AS_COOKIE_ATTRS, viewAsCookieAttrs } from '@/lib/supabase/constants';
 
 const adminErr = (raw: string) => dbErr(raw, { locale: ADMIN_LOCALE });
 
@@ -60,7 +60,8 @@ export async function startViewAs(targetId: string): Promise<{ ok: true } | DbEr
   const sessionId = data?.[0]?.session_id;
   if (!sessionId) return adminErr('view as unavailable');
   const jar = await cookies();
-  jar.set({ name: VIEW_AS_COOKIE, value: sessionId, ...VIEW_AS_COOKIE_ATTRS });
+  const proto = (await headers()).get('x-forwarded-proto');
+  jar.set({ name: VIEW_AS_COOKIE, value: sessionId, ...viewAsCookieAttrs(proto) });
   if (!(await probeViewAs(sessionId, targetId))) {
     await supabase.rpc('app_view_as_end');
     jar.delete({ name: VIEW_AS_COOKIE, path: VIEW_AS_COOKIE_ATTRS.path });

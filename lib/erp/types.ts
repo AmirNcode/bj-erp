@@ -1,0 +1,144 @@
+// ERP tables engine (FR-102) — JSON shapes of the app_erp_* functions.
+// Spec: docs/specs/2026-12-01-erp-tables-core-design.md. Written by the lead; implementers import, never edit.
+
+export type FieldType = 'text' | 'long_text' | 'number' | 'money' | 'currency' | 'date'
+  | 'single_select' | 'multi_select' | 'checkbox' | 'person' | 'auto_number' | 'link' | 'lookup' | 'rollup' | 'formula'
+  | 'email' | 'url' | 'phone' | 'percent' | 'duration' | 'rating'
+  | 'created_at' | 'created_by' | 'updated_at' | 'updated_by';
+/** Columns the system fills from the row itself; one of each per table, never written. */
+export const AUTOMATIC_TYPES = ['created_at', 'created_by', 'updated_at', 'updated_by'] as const;
+export const isAutomatic = (t: FieldType): boolean => (AUTOMATIC_TYPES as readonly string[]).includes(t);
+export type RollupFn = 'count' | 'count_filled' | 'sum' | 'avg' | 'min' | 'max';
+export type OptionColor = 'gray' | 'blue' | 'green' | 'yellow' | 'orange' | 'red' | 'purple';
+export type ListOption = { id: string; name_fa: string; name_en: string | null; color: OptionColor; active: boolean };
+export type FieldConfig = { decimals?: number;
+  /** rating: highest rating (3..10). auto_number: `next_number` sets the counter, `start_number` numbers existing rows (sent, never stored). */
+  max?: number; next_number?: number; start_number?: number; currency_field_id?: string; show_rial?: boolean; options?: ListOption[];
+  // person: `multiple` = "Allow several people", `assign` = "Counts as assignment"
+  assign?: boolean;
+  // link
+  target_table_id?: string; reverse_field_id?: string; multiple?: boolean; owner?: boolean;
+  // lookup + rollup
+  link_field_id?: string; target_field_id?: string;
+  // rollup
+  fn?: RollupFn; condition?: RowFilter;
+  // formula (kind / reads / currency_field_id derived by SQL; the client sends only ast, decimals, show_rial)
+  ast?: FormulaNode; kind?: FormulaKind; reads?: string[] };
+/** Non-builders get retired fields only as {id, name_fa, name_en, type, active:false} (A7): read config / position only when active. */
+export type ErpField = { id: string; table_id: string; type: FieldType; name_fa: string | null; name_en: string;
+  config: FieldConfig; position: number; active: boolean };
+export type CurrencyCell = { c: string; r: number | null };
+export type CellValue = string | number | boolean | string[] | CurrencyCell;
+export type Cells = Record<string, CellValue>;
+export type Person = { id: string; full_name: string; active: boolean };
+/** Raw primary cell of a linked row; `auto_no` set when the target primary is auto-number. */
+export type LinkRef = { id: string; p: CellValue | null; auto_no?: number | null };
+export type LinkValue = { rows: LinkRef[]; total: number };
+export type LookupItem = { row: string; v: CellValue; c?: string | null; rial?: string };
+export type MoneyRollup = { subtotals: { c: string | null; amount: number }[]; rial: string | null; missing_rate: boolean };
+export type ComputedValue = LinkValue | LookupItem[] | number | string | MoneyRollup | FormulaMoney;
+export type FormulaFn = 'TODAY' | 'DAYS' | 'WORKDAYS' | 'ROUND' | 'ABS' | 'MIN' | 'MAX';
+export type FormulaNode =
+  | { n: string } | { f: string } | { op: '+' | '-' | '*' | '/'; a: FormulaNode; b: FormulaNode }
+  | { neg: FormulaNode } | { fn: FormulaFn; args: FormulaNode[] };
+export type FormulaKind = 'number' | 'money' | 'date';
+/** computed[formulaFieldId]: number kind → number; date → 'YYYY-MM-DD'; money → FormulaMoney. Key absent = empty. */
+export type FormulaMoney = { v: number; c: string | null; rial?: string };
+/** Reverse-side link save value and reverse-side log entry: both keys always present. */
+export type LinkDelta = { added: string[]; removed: string[] };
+export type ErpRow = { id: string; version: number; auto_no: number | null; cells: Cells;
+  rial?: Record<string, string>; computed?: Record<string, ComputedValue>;
+  created_at: string; created_by: string | null; updated_at: string; updated_by: string | null };
+export type RowsPage = { rows: ErpRow[]; total: number; people: Record<string, Person> };
+export type Access = 'view' | 'form' | 'edit';
+export type ErpModule = { id: string; name_fa: string | null; name_en: string; position: number; retired: boolean };
+export type ErpTableSummary = { id: string; module_id: string; name_fa: string | null; name_en: string; position: number;
+  retired: boolean; access: Access };
+export type SortKey = { field: string; dir: 'asc' | 'desc' };          // field = field id
+export type FilterOp = 'contains' | 'not_contains' | 'is' | 'is_not' | 'empty' | 'not_empty'
+  | 'eq' | 'ne' | 'lt' | 'lte' | 'gt' | 'gte' | 'before' | 'after' | 'on_or_before' | 'on_or_after'
+  | 'any_of' | 'none_of' | 'all_of' | 'checked' | 'not_checked' | 'me';
+export type FilterCond = { field: string; op: FilterOp; value?: string | number | string[] };
+export type RowFilter = { mode: 'and' | 'or'; conds: FilterCond[] };
+export type RowQuery = { sort: SortKey[]; filter: RowFilter; search: string; offset: number; limit: number };
+export type GridPrefs = { sort: SortKey[]; filter: RowFilter; hidden: string[]; widths: Record<string, number>;
+  /** Ids of automatic fields the person shows; absent in blobs saved before field types. */
+  shown?: string[] };
+/** What the client needs to render values pulled from another table (spec §6.2 `linked`). */
+export type LinkedTable = { id: string; module_id: string; name_fa: string | null; name_en: string; retired: boolean;
+  primary_field_id: string; fields: ErpField[] };
+export type ErpTable = ErpTableSummary & { primary_field_id: string; schema_version: number; fields: ErpField[];
+  prefs: GridPrefs; build: boolean; linked: Record<string, LinkedTable>;
+  /** Sent by app_erp_table; optional because linkedCtx builds an ErpTable without them. */
+  auto_seq?: number; has_rows?: boolean };
+export type RowDetail = { row: ErpRow; people: Record<string, Person>;
+  table: LinkedTable & { schema_version: number }; can_edit: boolean; linked: Record<string, LinkedTable> };
+export type LinkOption = LinkRef & { linked: boolean };
+export type RowLinkGroup = { field_id: string; field_name_fa: string | null; field_name_en: string;
+  table_id: string; table_name_fa: string | null; table_name_en: string; primary: ErpField; total: number; rows: LinkRef[];
+  via: { field_id: string; name_fa: string | null; name_en: string; type: 'lookup' | 'rollup' }[] };
+export type RowLinks = Record<string, RowLinkGroup[]>;           // key = id of a row about to be deleted
+export type ErpCurrency = { id: string; iso_code: string; name_fa: string; name_en: string | null; symbol: string | null;
+  decimals: number; general_rate: string | null; rate_updated_at: string | null; rate_updated_by_name: string | null;
+  active: boolean; position: number; used: boolean };
+export type ErpBootstrap = { caps: { build: boolean }; me: string; modules: ErpModule[]; tables: ErpTableSummary[];
+  currencies: ErpCurrency[]; forms: ErpFormSummary[] };
+export type FormKind = 'create' | 'update';
+export type FormItem =
+  | { t: 'field'; field_id: string; label_fa?: string; label_en?: string; help_fa?: string; help_en?: string; required: boolean;
+      new_form?: string }
+  | { t: 'heading'; id: string; text_fa: string; text_en?: string };
+/** Bootstrap `forms` entry. */
+export type ErpFormSummary = { id: string; table_id: string; kind: FormKind; name_fa: string | null; name_en: string;
+  position: number; active: boolean };
+/** `private.erp_form_json`: returned by app_erp_save_form and app_erp_forms. */
+export type ErpFormDef = ErpFormSummary & { intro_fa: string | null; intro_en: string | null; items: FormItem[];
+  version: number; created_at: string; created_by: string | null; updated_at: string; updated_by: string | null };
+/** app_erp_form: the definition plus what the fill page needs. */
+export type ErpForm = ErpFormDef & {
+  table: { id: string; name_fa: string | null; name_en: string; schema_version: number; access: Access; primary_field_id: string };
+  fields: ErpField[]; linked: Record<string, LinkedTable>;
+  /** Child create forms of link items with `new_form` (sub-forms), keyed by child form id; absent / {} when none usable. */
+  subforms?: Record<string, ErpForm> };
+/** One new row of a sub-form submit (`p_new`). */
+export type NewRowInput = { id: string; form: string; form_version: number; field: string;
+  cells: Record<string, CellValue | LinkDelta | null> };
+export type NewRowResult = { id: string; table_id: string; p: CellValue | null; auto_no: number | null };
+export type FormInput = { id?: string; table_id?: string; kind?: FormKind; name_fa?: string | null; name_en?: string;
+  intro_fa?: string | null; intro_en?: string | null; items?: FormItem[]; position?: number; client_op?: string };
+export type FormRowOption = { id: string; p: CellValue | null; auto_no: number | null; updated_at: string };
+export type MyRow = FormRowOption & { table_id: string; created: boolean; assigned: boolean };
+export type ErpReason = 'name_required' | 'name_taken' | 'too_long' | 'bad_value' | 'bad_option' | 'bad_currency'
+  | 'bad_person' | 'too_many_fields' | 'too_many_options' | 'primary_retire' | 'primary_type' | 'currency_in_use'
+  | 'iso_locked' | 'auto_exists' | 'type_unsupported' | 'convert_failed' | 'use_change_type' | 'bad_query' | 'retired'
+  | 'link_single' | 'too_many_links' | 'in_use' | 'link_target'
+  | 'person_single' | 'too_many_people' | 'required' | 'bad_item' | 'too_many_forms'
+  | 'bad_formula' | 'too_many_new'
+  | 'bad_email' | 'bad_url' | 'bad_phone' | 'bad_percent' | 'bad_duration' | 'bad_rating' | 'rating_above_max'
+  | 'next_number_low' | 'automatic_column';
+/** Why one row blocks a type change (build.failReason.*). */
+export type TypeFailReason = 'bad_email' | 'bad_url' | 'bad_phone' | 'bad_percent' | 'bad_rating' | 'not_number' | 'not_date'
+  | 'too_long' | 'no_option' | 'several_options' | 'not_convertible';
+export type ConflictItem = { field_id: string; value: CellValue | null; actor_name: string; at: string };
+export type ErpError = { code: 'not_found' | 'forbidden' | 'invalid' | 'conflict' | 'read_only' | 'unknown';
+  reason?: ErpReason | 'cell' | 'schema' | 'busy' | 'form'; field_id?: string; count?: number; max?: number; names?: string[]; conflicts?: ConflictItem[];
+  /** Sub-forms: the new row the error is about; link_single: the clashing field (other side) and its names. */
+  new_row?: string; clash_field_id?: string; clash_name_fa?: string; clash_name_en?: string };
+export type ErpResult<T> = { ok: true; data: T } | ({ ok: false } & ErpError);
+/** create / delete entries carry old = new = null (the line reads "created / deleted the row"). */
+/** Link entries: old / new are id arrays (owner side) or a LinkDelta (reverse side); `refs` labels those ids. */
+export type HistoryEntry = { seq: string; at: string; actor_name: string; op: 'create' | 'update' | 'delete';
+  field_id: string | null; old: CellValue | LinkDelta | null; new: CellValue | LinkDelta | null;
+  refs?: Record<string, { p: CellValue | null; auto_no?: number | null; deleted: boolean }>;
+  form?: { id: string; name_fa: string | null; name_en: string; active: boolean } };
+export type TypeChangePreview = { convertible: number; failing_count: number; failing: { row_id: string; value: CellValue; name: string; reason: TypeFailReason }[] };
+export type AccessRow = { role_id: string; name: string; erp: boolean; level: Access | null };
+export type ModuleInput = { id?: string; name_fa?: string | null; name_en: string; position?: number; client_op?: string };
+export type TableInput = { id?: string; module_id: string; name_fa?: string | null; name_en: string; position?: number; client_op?: string };
+export type FieldInput = { id?: string; table_id: string; type?: FieldType; name_fa?: string | null; name_en: string;
+  config?: FieldConfig; client_op?: string };
+export type CurrencyInput = { id?: string; iso_code: string; name_fa: string; name_en?: string | null; symbol?: string | null;
+  decimals: number; general_rate?: string | null; position?: number; client_op?: string };
+
+/** app_erp_submit_form result: the row plus the rows its sub-forms created. */
+export type SubmitResult = ErpRow & { new_rows?: NewRowResult[] };

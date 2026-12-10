@@ -257,6 +257,7 @@ describe('ERP module (FR-94)', () => {
   it('without the sales permission it appears nowhere, whatever else is held', () => {
     const rest = fullPerms();
     delete rest.sales;
+    delete rest.erp;
     expect(tabsForRoles(['employee', 'hr'], rest).map((t) => t.key)).not.toContain('erp');
     expect(manageItemsForRoles(['employee', 'hr'], rest).map((i) => i.key)).not.toContain('erp');
     expect(tabsForRoles(['employee'], {}).map((t) => t.key)).not.toContain('erp');
@@ -291,5 +292,26 @@ describe('adminItemForRoles (FR-77)', () => {
     expect(adminItemForRoles(['hr', 'employee'])).toBeNull();
     expect(adminItemForRoles(['manager'])).toBeNull();
     expect(adminItemForRoles([])).toBeNull();
+  });
+});
+
+describe('ERP tables module (FR-102)', () => {
+  it('erp read alone gives an ERP tab to /erp', () => {
+    expect(tabsForRoles(['employee'], { erp: 'read' }).find((t) => t.key === 'erp')).toMatchObject({ href: '/erp' });
+  });
+  it('sales read alone still goes to /sales', () => {
+    expect(tabsForRoles(['employee'], { sales: 'read' }).find((t) => t.key === 'erp')).toMatchObject({ href: '/sales' });
+  });
+  it('neither gives no tab', () => {
+    expect(tabsForRoles(['employee'], {}).map((t) => t.key)).not.toContain('erp');
+  });
+  it('both go to /erp', () => {
+    expect(tabsForRoles(['employee'], { erp: 'read', sales: 'read' }).find((t) => t.key === 'erp')).toMatchObject({ href: '/erp' });
+  });
+  it('the Manage item follows the same href', () => {
+    expect(manageItemsForRoles(['admin'], fullPerms()).find((i) => i.key === 'erp')).toMatchObject({ href: '/erp', testId: 'nav-erp' });
+    const perms = { people: 'read', erp: 'read' } as const;
+    expect(manageItemsForRoles(['employee'], perms).find((i) => i.key === 'erp')).toMatchObject({ href: '/erp' });
+    expect(manageItemsForRoles(['employee'], { erp: 'read' }, false, true).find((i) => i.key === 'erp')).toMatchObject({ href: '/erp' });
   });
 });

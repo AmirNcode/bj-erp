@@ -7,8 +7,12 @@ const mocks = vi.hoisted(() => ({
   getViewAs: vi.fn(),
   probe: vi.fn(),
   requireCaller: vi.fn(),
+  headers: new Map<string, string>(),
 }));
-vi.mock('next/headers', () => ({ cookies: async () => ({ set: mocks.set, delete: mocks.del }) }));
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ set: mocks.set, delete: mocks.del }),
+  headers: async () => ({ get: (k: string) => mocks.headers.get(k) ?? null }),
+}));
 vi.mock('@/lib/supabase/server', () => ({ createRealClient: async () => ({ rpc: mocks.rpc }) }));
 vi.mock('@/lib/auth/viewAs', () => ({ getViewAs: mocks.getViewAs, probeViewAs: mocks.probe }));
 vi.mock('@/lib/auth/context', () => ({ requireCaller: mocks.requireCaller }));
@@ -21,6 +25,7 @@ const roleName = (r: string) => `role:${r}`;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.headers.clear();
   mocks.getViewAs.mockResolvedValue(null);
   mocks.requireCaller.mockResolvedValue({ ok: true });
 });

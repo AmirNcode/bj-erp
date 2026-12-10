@@ -75,8 +75,10 @@ const isAdmin = (roles: string[]) => roles.includes('admin');
 const FINANCE_TAB: Tab = { key: 'finance', href: '/finance', labelKey: 'finance' };
 // FR-70: procurement's booking list follows the same rule as Finance.
 const PROCUREMENT_TAB: Tab = { key: 'procurement', href: '/procurement', labelKey: 'procurement' };
-// FR-94: the ERP module (Sales today) follows the same rule; shown only with `sales` read.
-const ERP_TAB: Tab = { key: 'erp', href: '/sales', labelKey: 'erp' };
+// FR-94 / FR-102: the ERP module follows the same rule; shown with `sales` read or `erp` read.
+// The tables engine lives at /erp (and links to Sales from there); Sales-only callers keep /sales.
+const hasErp = (perms: Perms) => can(perms, 'sales', 'read') || can(perms, 'erp', 'read');
+const erpHref = (perms: Perms) => (can(perms, 'erp', 'read') ? '/erp' : '/sales');
 const FOLLOWS_GROUP: NavItemKey[] = ['finance', 'procurement', 'erp'];
 
 // Order is the side panel's order. Test ids are the ones the old Manage header
@@ -100,7 +102,7 @@ const MANAGE: ManageEntry[] = [
   // FR-62: inside Manage only for someone who has a Manage group anyway.
   { key: 'finance', href: '/finance', labelKey: 'finance', testId: 'nav-finance', allowed: (roles, perms, canApprove, hasReports, absencesPage) => can(perms, 'finance', 'read') && hasManageGroup(roles, perms, canApprove, hasReports, absencesPage) },
   { key: 'procurement', href: '/procurement', labelKey: 'procurement', testId: 'nav-procurement', allowed: (roles, perms, canApprove, hasReports, absencesPage) => can(perms, 'travel_booking', 'edit') && hasManageGroup(roles, perms, canApprove, hasReports, absencesPage) },
-  { key: 'erp', href: '/sales', labelKey: 'erp', testId: 'nav-erp', allowed: (roles, perms, canApprove, hasReports, absencesPage) => can(perms, 'sales', 'read') && hasManageGroup(roles, perms, canApprove, hasReports, absencesPage) },
+  { key: 'erp', href: '/sales', labelKey: 'erp', testId: 'nav-erp', allowed: (roles, perms, canApprove, hasReports, absencesPage) => hasErp(perms) && hasManageGroup(roles, perms, canApprove, hasReports, absencesPage) },
 ];
 
 /** True when the caller reaches a Manage page other than Finance/Procurement (which follow the group). */
@@ -119,7 +121,7 @@ export function tabsForRoles(
   const manage = hasManageGroup(roles, perms, canApprove, hasReports, absencesPage) || canDelegate === true;
   if (can(perms, 'finance', 'read') && !manage) tabs.push(FINANCE_TAB);
   if (can(perms, 'travel_booking', 'edit') && !manage) tabs.push(PROCUREMENT_TAB);
-  if (can(perms, 'sales', 'read') && !manage) tabs.push(ERP_TAB);
+  if (hasErp(perms) && !manage) tabs.push({ key: 'erp', href: erpHref(perms), labelKey: 'erp' });
   if (manage) tabs.push({ key: 'manage', href: '/manage', labelKey: 'manage' });
   return tabs;
 }
@@ -133,10 +135,10 @@ export function manageItemsForRoles(
     : item.key === 'procurement' && canDelegate === true
       ? can(perms, 'travel_booking', 'edit')
       : item.key === 'erp' && canDelegate === true
-        ? can(perms, 'sales', 'read')
+        ? hasErp(perms)
       : item.allowed(roles, perms, canApprove, hasReports, absencesPage)).map(({ key, href, labelKey, testId }) => ({
     key,
-    href,
+    href: key === 'erp' ? erpHref(perms) : href,
     labelKey,
     testId,
   }));
