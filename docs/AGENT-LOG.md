@@ -5,6 +5,13 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-10 — Umami: PR #47 + hotfix PR #48 merged and deployed (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `main`
+**#47** — owner: "clean addresses first then deploy" → replay/heatmap address cleaning (`scrubRecorderUpload`) added, merged (f657567), run 48667354571 success, `/api/health` 200, `/stats/script.js` 200, recorder-settings route 200.
+**#48 (security)** — automated review: the embedded-address regex backtracked quadratically (`/a/a/a…?x`: 80 KB → 2.4 s; ~2 min CPU for a 560 KB upload to the open `/stats/api/record`) → linear scan `scrubEmbeddedAddresses` (057f23f); second finding: a `?key=` with no address before it skipped a later address in the same token (`x?a=b/c?q=secret`) → fixed (c349d0f). Timing tests on hostile inputs; unit 2095. Owner OK'd the merge → f8acab8, run 48675892111 success, health 200. Vulnerable code was live ~15 min between the two deploys.
+**Left** — owner checks a real visit, replay and personnel-number tag in Umami. Worktree `../bj-umami` + branches kept.
+
 ## 2026-12-10 — Umami usage statistics + session replays (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/umami-analytics` (new worktree `../bj-umami`, from `main` 9f31039), uncommitted
