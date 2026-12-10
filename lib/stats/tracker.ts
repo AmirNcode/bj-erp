@@ -61,7 +61,9 @@ export const STATS_KEPT_QUERY = ['tab', 'stage', 'view'] as const;
  *
  * - Nothing is sent while viewing as someone (`STATS_OFF_FLAG`).
  * - Every report carries the personnel number as `id` once it is known
- *   (`STATS_ID_GLOBAL`); none on the sign-in pages.
+ *   (`STATS_ID_GLOBAL`); none on the sign-in pages. The id always comes from
+ *   the global: the tracker remembers the last `identify` and would otherwise
+ *   keep sending it after a sign-out by client navigation.
  * - UUID and all-digit path segments become `[id]`, so one screen is one row
  *   in the reports (`/sales/records/[id]`), whichever record was open.
  * - Query strings are dropped except `STATS_KEPT_QUERY` (their values get the
@@ -73,6 +75,7 @@ export const STATS_KEPT_QUERY = ['tab', 'stage', 'view'] as const;
 export const STATS_BEFORE_SEND_JS = `window.${STATS_BEFORE_SEND} = function (type, payload) {
   if (window.${STATS_OFF_FLAG}) return null;
   if (typeof window.${STATS_ID_GLOBAL} === "string" && window.${STATS_ID_GLOBAL}) payload.id = window.${STATS_ID_GLOBAL};
+  else delete payload.id;
   var ids = function (s) {
     return s
       .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "[id]")

@@ -151,6 +151,18 @@ describe('personnel number on every report', () => {
     expect(beforeSend()('event', { url: '/login' })?.id).toBeUndefined();
   });
 
+  it('drops a stale id the tracker kept after sign-out', () => {
+    const out = beforeSend()('event', { url: '/login', id: 'old' });
+    expect(out).not.toHaveProperty('id');
+    w.bjStatsId = '';
+    expect(beforeSend()('event', { url: '/login', id: 'old' })).not.toHaveProperty('id');
+  });
+
+  it('replaces a stale id with the signed-in number', () => {
+    new Function(statsIdJs('2001'))();
+    expect(beforeSend()('event', { url: '/home', id: 'old' })?.id).toBe('2001');
+  });
+
   it('can never close the script tag', () => {
     expect(statsIdJs('</script><script>alert(1)')).not.toContain('</script');
     new Function(statsIdJs('a</b'))();
