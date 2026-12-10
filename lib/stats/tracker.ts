@@ -175,17 +175,65 @@ export function shapeAddress(u: string): string {
 
 /** A whole string that is an address: absolute http(s), protocol-relative or a root path, no spaces. */
 const WHOLE_ADDRESS_RE = /^(?:https?:\/\/|\/)[^\s"'<>\\]*$/i;
+/** Characters that end an address inside other text (JSON quotes and escapes, markup, spaces, hash). */
+function endsAddress(c: string): boolean {
+  return c === '"' || c === "'" || c === '<' || c === '>' || c === '\\' || c === '#' || /\s/.test(c);
+}
+
+function isQueryKeyChar(c: string): boolean {
+  return /[A-Za-z0-9_.-]/.test(c);
+}
+
 /**
- * An address inside other text — a replay snapshot too big for one upload is
+ * Addresses inside other text — a replay snapshot too big for one upload is
  * sent as fragments of its JSON text, so its addresses sit inside strings.
  * Only ones carrying a `key=value` query are rewritten (their query is what
  * can hold typed text such as `?q=`); page text is otherwise left as recorded.
+ *
+ * A hand-written scan, not a regex: the route is open to anyone and an upload
+ * is up to 600 KB, and the obvious regex backtracks quadratically on input
+ * like `/a/a/a…?x` (security review, 2026-12-10). Every character is visited
+ * a bounded number of times: the walk back from a `?` never passes the end
+ * of the previous address.
  */
-const EMBEDDED_QUERY_RE = /(?:https?:\/\/[^\s"'<>\\/]+)?\/[^\s"'<>\\?#]*\?[A-Za-z0-9_.-]+=[^\s"'<>\\#]*/gi;
+function scrubEmbeddedAddresses(s: string): string {
+  let out = '';
+  let copied = 0; // s[0..copied) is already in out
+  let from = 0;
+  let floor = 0; // the walk back never passes the end of the previous address
+  for (;;) {
+    const q = s.indexOf('?', from);
+    if (q < 0) break;
+    // `?key=`: key of 1–64 characters, then '='.
+    let k = q + 1;
+    while (k < s.length && k - q <= 64 && isQueryKeyChar(s[k])) k++;
+    if (k === q + 1 || s[k] !== '=') {
+      from = q + 1;
+      continue;
+    }
+    // Back to the start of the token, never past what was already handled.
+    let start = q;
+    while (start > floor && !endsAddress(s[start - 1])) start--;
+    const token = s.slice(start, q);
+    const lower = token.slice(0, 8).toLowerCase();
+    const slash = token.indexOf('/');
+    const at = lower.startsWith('http://') || lower.startsWith('https://') ? start : slash < 0 ? -1 : start + slash;
+    // Forward to the end of the query.
+    let end = k;
+    while (end < s.length && !endsAddress(s[end])) end++;
+    if (at >= 0) {
+      out += s.slice(copied, at) + shapeAddress(s.slice(at, end));
+      copied = end;
+    }
+    from = end;
+    floor = end;
+  }
+  return copied === 0 ? s : out + s.slice(copied);
+}
 
 function scrubString(s: string): string {
   if (WHOLE_ADDRESS_RE.test(s)) return shapeAddress(s);
-  return s.includes('?') ? s.replace(EMBEDDED_QUERY_RE, (m) => shapeAddress(m)) : s;
+  return s.includes('?') ? scrubEmbeddedAddresses(s) : s;
 }
 
 function scrubDeep(value: unknown): unknown {
