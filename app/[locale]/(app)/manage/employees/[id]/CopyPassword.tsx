@@ -40,7 +40,7 @@ export function CopyPassword({ password }: { password: string }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span ref={passwordElement} dir="ltr" className="select-all break-all rounded-lg border border-success/20 bg-background px-4 py-2 font-mono text-xl tracking-widest">
+      <span ref={passwordElement} dir="ltr" className="rr-block select-all break-all rounded-lg border border-success/20 bg-background px-4 py-2 font-mono text-xl tracking-widest">
         {password}
       </span>
       <Button type="button" size="sm" variant="outline" onClick={copy}>{t('copyPassword')}</Button>

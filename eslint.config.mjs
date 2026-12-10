@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     // this, `npm run lint` recursively lints compiled third-party output.
     ".claude/**",
     ".codex/**",
+    // Vendored, minified Umami tracker + recorder (lib/stats/tracker.ts), not app code.
+    "public/stats/**",
     // Design handoff bundles (reference HTML + vendored support.js), not app code.
     "docs/design/**",
     ".superpowers/**",

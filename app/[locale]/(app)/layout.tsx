@@ -16,6 +16,8 @@ import { getMyPendingRequests } from '@/lib/actions/leave/outcomes';
 import { getOwnFontStep } from '@/lib/prefs/fontStep.server';
 import { AppShell } from './_components/AppShell';
 import { FontStepStyle } from './_components/FontStepStyle';
+import { StatsIdentify } from '@/components/stats/StatsIdentify';
+import { STATS_OFF_JS, STATS_WEBSITE_ID, statsIdJs } from '@/lib/stats/tracker';
 
 type Props = {
   children: React.ReactNode;
@@ -97,6 +99,18 @@ export default async function AppLayout({ children, params }: Props) {
   return (
     <>
       <FontStepStyle step={fontStep} />
+      {/* Usage statistics (lib/stats/tracker.ts). Inline scripts run while the
+          page loads, before the tracker's first report: while viewing as
+          someone nothing is sent (View as starts and ends with a full page
+          load); otherwise every report carries the personnel number.
+          StatsIdentify covers sign-in without a full load. */}
+      {STATS_WEBSITE_ID && view ? <script dangerouslySetInnerHTML={{ __html: STATS_OFF_JS }} /> : null}
+      {STATS_WEBSITE_ID && !view && profile.personnel_no ? (
+        <>
+          <script dangerouslySetInnerHTML={{ __html: statsIdJs(profile.personnel_no) }} />
+          <StatsIdentify personnelNo={profile.personnel_no} />
+        </>
+      ) : null}
       <AppShell
         roles={roles}
         perms={perms}
