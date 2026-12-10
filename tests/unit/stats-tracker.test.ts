@@ -4,7 +4,8 @@ import {
   STATS_BEFORE_SEND_JS,
   STATS_OFF_FLAG,
   STATS_RECORDER_LOADER_JS,
-  checkRecorderUpload,
+  scrubRecorderUpload,
+  shapeAddress,
   recorderSettings,
   statsForwardHeaders,
   statsIdJs,
@@ -109,19 +110,57 @@ describe('recorderSettings', () => {
   });
 });
 
-describe('checkRecorderUpload', () => {
+describe('scrubRecorderUpload', () => {
   it('accepts record and heatmap uploads with events', () => {
     const body = JSON.stringify({ type: 'record', payload: { website: 'w', events: [{ a: 1 }] } });
-    expect(checkRecorderUpload(body)).toBe(body);
+    expect(scrubRecorderUpload(body)).toBe(body);
     const heat = JSON.stringify({ type: 'heatmap', payload: { events: [{ x: 1 }] } });
-    expect(checkRecorderUpload(heat)).toBe(heat);
+    expect(scrubRecorderUpload(heat)).toBe(heat);
   });
 
   it('drops anything else', () => {
-    expect(checkRecorderUpload('not json')).toBeNull();
-    expect(checkRecorderUpload(JSON.stringify({ type: 'event', payload: { events: [1] } }))).toBeNull();
-    expect(checkRecorderUpload(JSON.stringify({ type: 'record', payload: { events: [] } }))).toBeNull();
-    expect(checkRecorderUpload(JSON.stringify({ type: 'record' }))).toBeNull();
+    expect(scrubRecorderUpload('not json')).toBeNull();
+    expect(scrubRecorderUpload(JSON.stringify({ type: 'event', payload: { events: [1] } }))).toBeNull();
+    expect(scrubRecorderUpload(JSON.stringify({ type: 'record', payload: { events: [] } }))).toBeNull();
+    expect(scrubRecorderUpload(JSON.stringify({ type: 'record' }))).toBeNull();
+  });
+
+  const uuid = '1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d';
+  const scrubbed = (payload: unknown) =>
+    JSON.parse(scrubRecorderUpload(JSON.stringify({ type: 'record', payload })) ?? 'null').payload;
+
+  it('shapes heatmap and replay addresses like page views', () => {
+    const out = scrubbed({
+      events: [
+        { url: `https://bjeng.app/sales/records?q=ali%20rezaei&tab=open` },
+        { type: 4, data: { href: `https://bjeng.app/sales/records/${uuid}?stage=${uuid}`, width: 1 } },
+        { type: 2, data: { node: { attributes: { href: '/manage/employees/42?search=0912' } } } },
+      ],
+    });
+    expect(out.events[0].url).toBe('https://bjeng.app/sales/records?tab=open');
+    expect(out.events[1].data.href).toBe('https://bjeng.app/sales/records/[id]?stage=[id]');
+    expect(out.events[2].data.node.attributes.href).toBe('/manage/employees/[id]');
+  });
+
+  it('cleans queries inside snapshot fragments, leaves page text alone', () => {
+    const fragment = `{"attributes":{"href":"/sales/records?q=secret+text"},"text":"Ali Rezaei 1042 and/or ok?"}`;
+    const out = scrubbed({ events: [{ type: 'umami:rrweb-event-fragment', data: fragment }] });
+    expect(out.events[0].data).toBe(`{"attributes":{"href":"/sales/records"},"text":"Ali Rezaei 1042 and/or ok?"}`);
+    expect(scrubbed({ events: [{ text: 'Leave 12/3 approved' }] }).events[0].text).toBe('Leave 12/3 approved');
+  });
+
+  it('matches the browser filter on the same addresses', () => {
+    const send = beforeSend();
+    for (const u of [
+      `/sales/records/${uuid}?stage=${uuid}&q=ali&tab=items#x`,
+      '/manage/employees?search=09121234567',
+      '/en/manage/employees/42/edit',
+      '/x?tab=a%20b',
+      `https://bjeng.app/erp/t/${uuid}`,
+      '/help/v2',
+    ]) {
+      expect(shapeAddress(u)).toBe(send('event', { url: u })?.url);
+    }
   });
 });
 

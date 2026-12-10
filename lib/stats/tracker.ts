@@ -153,14 +153,62 @@ export function recorderSettings(upstream: unknown): Record<string, unknown> {
   return out;
 }
 
+const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+const KEPT_QUERY_RE = new RegExp(`^(${STATS_KEPT_QUERY.join('|')})=[A-Za-z0-9_-]{1,64}$`);
+
+function shapeIds(s: string): string {
+  return s.replace(UUID_RE, '[id]').replace(/\/\d+(?=\/|$)/g, '/[id]');
+}
+
+/**
+ * One address shaped like the browser filter does for page views (the two are
+ * compared on the same cases in `tests/unit/stats-tracker.test.ts`): UUID and
+ * all-digit path segments → `[id]`, query dropped except `STATS_KEPT_QUERY`,
+ * hash dropped.
+ */
+export function shapeAddress(u: string): string {
+  const base = u.replace(/[?#].*$/, '');
+  const q = u.replace(/#.*$/, '').split('?')[1];
+  const keep = q ? q.split('&').filter((p) => KEPT_QUERY_RE.test(p)) : [];
+  return shapeIds(base) + (keep.length ? '?' + shapeIds(keep.join('&')) : '');
+}
+
+/** A whole string that is an address: absolute http(s), protocol-relative or a root path, no spaces. */
+const WHOLE_ADDRESS_RE = /^(?:https?:\/\/|\/)[^\s"'<>\\]*$/i;
+/**
+ * An address inside other text — a replay snapshot too big for one upload is
+ * sent as fragments of its JSON text, so its addresses sit inside strings.
+ * Only ones carrying a `key=value` query are rewritten (their query is what
+ * can hold typed text such as `?q=`); page text is otherwise left as recorded.
+ */
+const EMBEDDED_QUERY_RE = /(?:https?:\/\/[^\s"'<>\\/]+)?\/[^\s"'<>\\?#]*\?[A-Za-z0-9_.-]+=[^\s"'<>\\#]*/gi;
+
+function scrubString(s: string): string {
+  if (WHOLE_ADDRESS_RE.test(s)) return shapeAddress(s);
+  return s.includes('?') ? s.replace(EMBEDDED_QUERY_RE, (m) => shapeAddress(m)) : s;
+}
+
+function scrubDeep(value: unknown): unknown {
+  if (typeof value === 'string') return scrubString(value);
+  if (Array.isArray(value)) return value.map(scrubDeep);
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = scrubDeep(v);
+    return out;
+  }
+  return value;
+}
+
 /**
  * The recorder upload as it may reach the stats server, or null to drop it.
- * Only the two upload types the recorder sends are accepted. Contents are not
- * rewritten: at mask level "moderate" page text is recorded by choice, and no
- * bj address carries a bearer key. Secrets on screen (generated passwords)
- * are kept out with `rr-block` instead.
+ * Only the two upload types the recorder sends are accepted. The before-send
+ * filter never sees these, so every address in them (heatmap `url`, the
+ * replay's page address and link `href`s, address changes) is shaped here
+ * with the same rules: without it `?q=<search text>` and record IDs reached
+ * Umami. Page text itself is recorded as shown (mask level "moderate", by
+ * choice); secrets on screen are kept out with `rr-block`.
  */
-export function checkRecorderUpload(body: string): string | null {
+export function scrubRecorderUpload(body: string): string | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
@@ -171,7 +219,7 @@ export function checkRecorderUpload(body: string): string | null {
   const { type, payload } = parsed as { type?: unknown; payload?: { events?: unknown } };
   if ((type !== 'record' && type !== 'heatmap') || !payload || typeof payload !== 'object') return null;
   if (!Array.isArray(payload.events) || payload.events.length === 0) return null;
-  return body;
+  return JSON.stringify({ type, payload: scrubDeep(payload) });
 }
 
 /**

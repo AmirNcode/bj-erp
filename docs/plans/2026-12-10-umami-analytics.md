@@ -38,14 +38,14 @@ home server's address stays out of the page.
   `X-BJ-Client-IP` (set by Caddy from `{client_ip}`) → `x-forwarded-for`. 3 s timeout; any
   failure answers 204 quietly.
 - `app/stats/api/record/route.ts` — replay / heatmap uploads → `STATS_ORIGIN/api/record`,
-  ≤ 600 KB, same header rules, 5 s timeout. **Built differently (2026-12-10):** uploads are only
-  shape-checked (`checkRecorderUpload`), not rewritten — at mask level moderate page text is
-  recorded by choice and no bj address carries a bearer key; secrets are kept out by `rr-block`.
+  ≤ 600 KB, same header rules, 5 s timeout. **Built as (owner, 2026-12-10):** `scrubRecorderUpload`
+  shapes every address in the upload with the page-view rules (`shapeAddress`; whole-string
+  addresses, plus `key=value` queries inside snapshot fragments); page text stays as recorded.
 - `app/stats/api/websites/[id]/recorder/route.ts` — GET the recorder settings, only for our ID,
   fields allow-listed, mask level pinned (above); `Cache-Control` short (no CDN here: cache the
   answer in memory for 5 min in the route module).
 - `lib/stats/tracker.ts` — constants (`STATS_ORIGIN`, `STATS_WEBSITE_ID`, `STATS_DOMAINS`),
-  `statsForwardHeaders`, `recorderSettings`, `checkRecorderUpload`, and the before-send filter as a
+  `statsForwardHeaders`, `recorderSettings`, `scrubRecorderUpload`, and the before-send filter as a
   JS string (`STATS_BEFORE_SEND_JS`), printed inline before the tracker.
 - `proxy.ts` matcher: add `stats` to the excluded prefixes (else next-intl rewrites
   `/stats/api/*` to `/fa/stats/...` → 404). `public/sw.js` unchanged (allowlist; `/stats` never cached).
@@ -81,7 +81,7 @@ home server's address stays out of the page.
 1. Unit tests first (`tests/unit/stats-tracker.test.ts`): run `STATS_BEFORE_SEND_JS` in a
    sandbox — UUID / digit paths → `[id]`, query dropped except allow-list, referrer stripped;
    `statsForwardHeaders` drops cookie/authorization, sets x-forwarded-for; `recorderSettings`
-   pins mask level, drops unknown fields, `{enabled:false}` on junk; `checkRecorderUpload`.
+   pins mask level, drops unknown fields, `{enabled:false}` on junk; `scrubRecorderUpload`.
 2. The three route handlers + `proxy.ts` matcher.
 3. Layout wiring (root: filter + tracker + recorder loader; `(app)`: `StatsIdentify`; View-as skip).
 4. `rr-block` on password displays.
