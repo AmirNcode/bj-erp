@@ -45,7 +45,7 @@ home server's address stays out of the page.
   fields allow-listed, mask level pinned (above); `Cache-Control` short (no CDN here: cache the
   answer in memory for 5 min in the route module).
 - `lib/stats/tracker.ts` — constants (`STATS_ORIGIN`, `STATS_WEBSITE_ID`, `STATS_DOMAINS`),
-  `statsForwardHeaders`, `recorderSettings`, `scrubStatsString`, and the before-send filter as a
+  `statsForwardHeaders`, `recorderSettings`, `checkRecorderUpload`, and the before-send filter as a
   JS string (`STATS_BEFORE_SEND_JS`), printed inline before the tracker.
 - `proxy.ts` matcher: add `stats` to the excluded prefixes (else next-intl rewrites
   `/stats/api/*` to `/fa/stats/...` → 404). `public/sw.js` unchanged (allowlist; `/stats` never cached).
@@ -71,9 +71,9 @@ home server's address stays out of the page.
   `components/stats/StatsIdentify.tsx` covers sign-in by client navigation (sets the global, calls
   `umami.identify`, clears it on sign-out). Not rendered while viewing as someone; no personnel
   number → no tag.
-- Password display elements → `className="rr-block"`: `manage/employees/new/NewEmployeeForm.tsx`,
-  `manage/employees/[id]/EditEmployeeForm.tsx`, `manage/employees/EmployeesTable.tsx` (bulk reset /
-  import result). Implementer greps for any other place a generated password is rendered.
+- Password display elements → `className="rr-block"`. **Built on:** `NewEmployeeForm.tsx`,
+  `[id]/CopyPassword.tsx` (password reset), `components/CredentialsDownload.tsx` (bulk reset /
+  import credentials), Admin › SMS log password-reset texts (review fix).
 
 ## Tasks
 
@@ -81,7 +81,7 @@ home server's address stays out of the page.
 1. Unit tests first (`tests/unit/stats-tracker.test.ts`): run `STATS_BEFORE_SEND_JS` in a
    sandbox — UUID / digit paths → `[id]`, query dropped except allow-list, referrer stripped;
    `statsForwardHeaders` drops cookie/authorization, sets x-forwarded-for; `recorderSettings`
-   pins mask level, drops unknown fields, `{enabled:false}` on junk; `scrubStatsString`.
+   pins mask level, drops unknown fields, `{enabled:false}` on junk; `checkRecorderUpload`.
 2. The three route handlers + `proxy.ts` matcher.
 3. Layout wiring (root: filter + tracker + recorder loader; `(app)`: `StatsIdentify`; View-as skip).
 4. `rr-block` on password displays.
