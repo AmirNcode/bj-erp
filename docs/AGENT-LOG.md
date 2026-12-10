@@ -5,6 +5,17 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-10 — PR #46 squash-merged and deployed (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `main` (main checkout)
+**Trigger:** owner: merge PR #46 (ERP tables engine) and deploy to Liara. Owner confirmed (Thu ~midnight, company closed Fri, no active requests) the app was idle enough.
+**Preconditions** — PR #46 open, head `9608653`, CLEAN; `origin/main` 0 commits ahead of the branch.
+**Fresh Liara backup** — `sudo bash /opt/bj-erp/liara/backup.sh` → `daily-20261210T201726Z.dump`, 75,598,358 bytes, sha256 `3c5de1f5351d9bcb313cdbccd648c995992f034d95efb3edb32177db5f6f841a`. Files mirror: 1 file. Live counts before: profiles 150 · leave_requests 659 · leave_ledger 1136 · auth.users 150. (The handoff's count command fails without a password; ran it as `exec -T db sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -h 127.0.0.1 …'`, read only.)
+**Offsite + restore proof** — `pull-backups-to-mac.sh` ok (sha256 matches VM; files mirror 1 = 1). Docker Desktop was stopped; started it. Restored into scratch `x_premerge` in `bj-approvals-finance-db-1`: 20 restore errors, all pg_cron/graphql; counts 150|659|1136|150 = live. `x_premerge` dropped.
+**Merge** — `gh pr merge 46 --squash` with own subject/body → `5ec1535`; `grep -c "skip ci"` on its message = 0.
+**Deploy** — run [48638554833](https://github.com/AmirNcode/bj-erp/actions/runs/48638554833) green (build 4m24s: audit gate, lint, unit, deploy tests, package; deploy 3m51s). Pre-deploy dump on VM `/opt/bj-erp/backups/pre-5ec1535…-2026-12-10-142456.dump` (75.6 MB). `https://bjeng.app/api/health` 200. Live counts after: 150 · 659 · 1136 · 150 (unchanged); `erp_tables` 0; `bj_deploy.schema_migrations` 208 (= dry-run).
+**Left for the owner** — sign in as admin: ERP opens empty, leave balances look right. Remote branch `feat/tables-engine` not deleted (needs owner's yes; old commits hold screenshots with a real name — GitHub Support can purge PR refs). Worktree `../bj-tables` and local branch kept.
+
 ## 2026-12-09 — ERP tables engine: checkpoint PR to main, release prep (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `feat/tables-engine` (worktree `../bj-tables`), 133 commits ahead of `main` (0 behind)
