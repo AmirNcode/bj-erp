@@ -123,7 +123,8 @@ export default async function AdminSmsPage({ params, searchParams }: Props) {
                     {row.to_mobile && <span dir="ltr" className="text-xs text-muted-foreground tabular-nums">{row.to_mobile}</span>}
                     <span className="ms-auto text-xs text-muted-foreground">{formatPersianConsentTimestamp(row.created_at, ADMIN_LOCALE)}</span>
                   </div>
-                  <p dir="auto" className="whitespace-pre-line text-start text-muted-foreground">{row.body}</p>
+                  {/* A sent password text holds the temporary password: kept out of session replays (lib/stats/tracker.ts). */}
+                  <p dir="auto" className={cn('whitespace-pre-line text-start text-muted-foreground', row.event === 'password_reset' && 'rr-block')}>{row.body}</p>
                   {(row.skip_reason || row.error || row.attempts > 1) && (
                     <p className={cn('text-xs', row.status === 'failed' ? 'text-destructive' : 'text-muted-foreground')}>
                       {[skipLabel(row.skip_reason), row.error, row.attempts > 1 ? t('sms.attempts', { count: row.attempts }) : null]

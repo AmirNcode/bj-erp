@@ -9,6 +9,14 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### Usage statistics and session replays (Umami) — 2026-12-10, branch `feat/umami-analytics`
+
+- bjeng.app reports page views, session replays and heatmaps to the owner's self-hosted Umami (`stats.datafort.ca`, website `37c51425-…9d5f`), requested by the CEO to see how people use the app and to help when someone hits a problem.
+- The tracker and recorder are served from bjeng.app (`public/stats/`); reports go to `/stats/api/*`, which forwards them to Umami **without cookies**. LAN test stacks and dev builds send nothing.
+- Replays record page text as shown (mask level "moderate", owner's choice); typed input is masked; generated passwords (new employee, password reset, bulk credentials) are never recorded.
+- Each visit is tagged with the person's **personnel number** (no name). Nothing is sent while an admin is viewing as someone.
+- Record and ERP IDs in addresses become `[id]`; query strings are dropped except `tab`, `stage`, `view`.
+
 ### ERP tables engine (FR-102) — owner feedback, release prep — 2026-12-09, branch `feat/tables-engine`
 
 - The field-type list in Add / Edit field is no longer cut off by the dialog and scrolls with the mouse wheel.

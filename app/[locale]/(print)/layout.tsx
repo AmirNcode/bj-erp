@@ -19,6 +19,7 @@
 import { redirect } from 'next/navigation';
 import { getCachedUser, getCachedProfile } from '@/lib/auth/context';
 import { redirectIfViewDead } from '@/lib/auth/viewAs';
+import { STATS_OFF_JS, STATS_WEBSITE_ID, statsIdJs } from '@/lib/stats/tracker';
 
 type Props = {
   children: React.ReactNode;
@@ -40,6 +41,11 @@ export default async function PrintLayout({ children, params }: Props) {
   return (
     <div className="min-h-dvh bg-white text-black">
       <style>{':root:root:root{--font-scale:1}'}</style>
+      {/* Usage statistics as in (app)/layout.tsx: nothing while viewing as someone, else the personnel number. */}
+      {STATS_WEBSITE_ID && view ? <script dangerouslySetInnerHTML={{ __html: STATS_OFF_JS }} /> : null}
+      {STATS_WEBSITE_ID && !view && profile.personnel_no ? (
+        <script dangerouslySetInnerHTML={{ __html: statsIdJs(profile.personnel_no) }} />
+      ) : null}
       {children}
     </div>
   );

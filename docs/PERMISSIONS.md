@@ -31,6 +31,15 @@ A user may hold multiple roles (`user_roles` table). Highest applicable permissi
 inactive profile retains only read access to its own profile shell so the login flow can explain
 the disabled state; it has no business-data access and cannot use employee-facing RPCs.
 
+## Usage statistics (Umami, 2026-12-10)
+
+Outside RLS on purpose: bj sends page views, session replays and heatmaps to the owner's
+self-hosted Umami (`stats.datafort.ca`). Replays hold **page text as each person saw it** (mask
+level "moderate", owner + CEO decision 2026-12-10), so anyone signed in to Umami sees screens of
+data they might not see in bj. Umami access: the owner (admin) and the CEO only. Typed input is
+masked; generated passwords are `rr-block`ed; sessions carry the personnel number, never the name;
+View as sends nothing. Code: `lib/stats/tracker.ts`; plan `docs/plans/2026-12-10-umami-analytics.md`.
+
 ## Password recovery
 
 Active non-admin users can recover through their registered SMS mobile. HR can correct the number through existing personal-information permissions. The administrator can enable **Reset employee passwords** (`reset_employee_password`) on a custom role such as HR Head. It authorizes individual resets for other active, same-company non-admin employees, including HR. No preset receives the permission. Bulk reset and manual sign-out stay admin-only.

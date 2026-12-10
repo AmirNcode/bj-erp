@@ -3,6 +3,11 @@
 Open work only. Finished work lives in `docs/CHANGELOG.md` and git history, so delete an item when
 it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ blocked.
 
+## Usage statistics — Umami (branch `feat/umami-analytics`, worktree `../bj-umami`)
+
+- ◐ Built 2026-12-10, PR open; merge when the owner says. Umami → bjeng.app → Replays & Heatmaps already on (owner 2026-12-10: sample rates 1, mask moderate, max 5 min). After the Liara deploy the owner checks a visit, a replay (typed input masked, password boxes blank) and the personnel-number tag.
+- ☐ Later, if wanted: custom events (request filed, approval signed) + goals; `umami.captureException` once bj has error boundaries.
+
 ## FR-102 ERP tables engine (branch `feat/tables-engine`)
 
 - ◐ **Checkpoint release (owner 2026-12-09):** PR to `main` opened and reviewed; **merge + Liara deploy waits for the owner** (a weekend, nobody using the app), done by a separate session that first takes a fresh SSH backup from Liara and verifies it. ERP on Liara starts empty, visible to the admin and the CEO role only. The 25 migrations were dry-run on the 2026-12-09 live dump (14 s, HR data unchanged).

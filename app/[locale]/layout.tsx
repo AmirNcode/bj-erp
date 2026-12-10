@@ -6,7 +6,15 @@ import { hasLocale } from 'next-intl';
 import { notFound } from 'next/navigation';
 import { Direction } from 'radix-ui';
 import { routing } from '@/i18n/routing';
+import Script from 'next/script';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
+import {
+  STATS_BEFORE_SEND,
+  STATS_BEFORE_SEND_JS,
+  STATS_DOMAINS,
+  STATS_RECORDER_LOADER_JS,
+  STATS_WEBSITE_ID,
+} from '@/lib/stats/tracker';
 import '../globals.css';
 
 const vazirmatn = localFont({
@@ -76,6 +84,30 @@ export default async function LocaleLayout({ children, params }: Props) {
           </NextIntlClientProvider>
         </Direction.Provider>
         <ServiceWorkerRegister />
+        {/* Usage statistics + session replays (lib/stats/tracker.ts). The filter
+            must exist before the tracker runs, so it is inline and loads first;
+            only bjeng.app reports (`data-domains`). Off while viewing as
+            someone: the (app) layout sets STATS_OFF_FLAG. */}
+        {STATS_WEBSITE_ID ? (
+          <>
+            <Script id="stats-filter" strategy="afterInteractive">
+              {STATS_BEFORE_SEND_JS}
+            </Script>
+            <Script
+              src="/stats/script.js"
+              strategy="afterInteractive"
+              data-website-id={STATS_WEBSITE_ID}
+              data-domains={STATS_DOMAINS}
+              data-exclude-hash="true"
+              data-performance="true"
+              data-before-send={STATS_BEFORE_SEND}
+            />
+            {/* Replays and heatmaps; start after the tracker, whose visit they join. */}
+            <Script id="stats-recorder" strategy="lazyOnload">
+              {STATS_RECORDER_LOADER_JS}
+            </Script>
+          </>
+        ) : null}
       </body>
     </html>
   );

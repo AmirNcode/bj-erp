@@ -269,7 +269,7 @@ export function NewEmployeeForm({
           <h2 className="text-lg font-semibold text-success">{labels.tempPasswordLabel}</h2>
           <p
             data-testid="temp-password"
-            className="font-mono text-2xl bg-background border border-success/20 rounded-lg px-4 py-3 select-all tracking-widest"
+            className="rr-block font-mono text-2xl bg-background border border-success/20 rounded-lg px-4 py-3 select-all tracking-widest"
           >
             {tempPassword}
           </p>

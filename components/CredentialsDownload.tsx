@@ -96,7 +96,7 @@ export function CredentialsDownload({ credentials }: Props) {
                 <tr key={c.employeeCode}>
                   <td className="px-3 py-2">{c.fullName}</td>
                   <td className="px-3 py-2 font-mono" dir="ltr">{c.employeeCode}</td>
-                  <td className="px-3 py-2 font-mono select-all" dir="ltr">{c.password}</td>
+                  <td className="rr-block px-3 py-2 font-mono select-all" dir="ltr">{c.password}</td>
                 </tr>
               ))}
             </tbody>
@@ -125,7 +125,7 @@ export function CredentialsDownload({ credentials }: Props) {
                   <dt>{t('code')}</dt>
                   <dd className="font-mono text-base font-bold" dir="ltr">{c.employeeCode}</dd>
                   <dt>{t('slipPassword')}</dt>
-                  <dd className="font-mono text-base font-bold" dir="ltr">{c.password}</dd>
+                  <dd className="rr-block font-mono text-base font-bold" dir="ltr">{c.password}</dd>
                 </dl>
                 <p className="text-xs">{t('slipNote')}</p>
               </div>

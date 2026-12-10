@@ -195,6 +195,16 @@ Builds run off the VM. Upgrade capacity if measured use warrants it. Release
 artifacts and old images also consume the small disk; retain recovery images
 and remove superseded artifacts deliberately rather than pruning all volumes.
 
+### Usage statistics (Umami)
+
+bjeng.app forwards page views and replays from `/stats/api/*` to `https://stats.datafort.ca`
+(the owner's home server, Cloudflare Tunnel). Checked reachable from the VM on 2026-12-10
+(`curl https://stats.datafort.ca/api/heartbeat` → 200, ~1 s). A stats server that is off or
+unreachable costs each report one aborted request (3 s; 5 s for replays) and never an error.
+
+- Replays off: Umami → bjeng.app → Edit → Replays & Heatmaps (reaches people within 5 minutes).
+- Everything off: set `STATS_WEBSITE_ID = ''` in `lib/stats/tracker.ts` and deploy.
+
 ### Service worker kill switch
 
 `public/sw.js` (since 2026-11-24) caches only build files, icons, the logo and `public/offline.html`;

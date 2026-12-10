@@ -101,6 +101,6 @@ export default async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Match all pathnames except api routes, _next internals, and static files.
-  matcher: ['/((?!api|trpc|_next|_vercel|.*\\..*).*)'],
+  // Match all pathnames except api routes, the Umami proxy (/stats/api/*), _next internals, and static files.
+  matcher: ['/((?!api|stats|trpc|_next|_vercel|.*\\..*).*)'],
 };

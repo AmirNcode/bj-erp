@@ -269,6 +269,7 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
 - **ERP automatic columns (`created_at` / `created_by` / `updated_at` / `updated_by` types) read `erp_rows`' own columns like `auto_number`, never `cells`;** builder column rewrites (change type, person multi switch, takeover) must not stamp `updated_at` / `updated_by`.
 - **ERP names: `name_en` required, `name_fa` optional** (fields, tables, forms, modules); show with `erpLabel(x, locale)`, in SQL `coalesce(name_fa, name_en)`.
 - **Patching `schema.sql` on the ERP branch:** diff `pg_dump -s -O` of db `erp` before / after the migration (the before dump = `pg_restore -s -O` of the `stack.sh migrate` pre-dump) and `patch` only those hunks; dumps with owners don't apply.
+- **`/stats/*` is the Umami proxy (usage stats + replays, `lib/stats/tracker.ts`):** route handlers forward an allow-list of headers, never cookies; `proxy.ts` skips `stats`; mask level is pinned by `recorderSettings`. A new screen that shows a secret (generated password, key) wraps it in `className="rr-block"`.
 - More: `docs/MEMORY.md`.
 
 ## Working agreements
