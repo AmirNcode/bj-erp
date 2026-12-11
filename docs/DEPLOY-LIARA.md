@@ -76,6 +76,25 @@ the client's original server defaults. Do not use `liara deploy` for this VM.
    The known host is pinned from the already verified server key, not accepted
    blindly during CI. Only `main` is allowed to use this environment.
 
+**How the release reaches the VM** (`deploy/liara/ci-deliver-release.sh`, since 2026-12-11).
+Transfers into the VM from abroad can crawl (~10 KB/s on 2026-12-11, which cancelled a deploy
+at the 25-minute limit), while downloads the VM starts are fast but throttled per connection.
+So the build also stores `release.tar` unzipped (artifact `release.tar`), and the deploy:
+
+1. **Pull (up to 9 min):** CI asks the artifact API for a short-lived signed URL (job
+   permission `actions: read`) and hands it to the VM on SSH stdin; the VM downloads with
+   `curl`, drops any connection under 100 KB/s for 20 s and resumes on a new one with a fresh
+   URL. CI writes the expected checksum from the build itself. A refusal from GitHub (4xx) or a
+   checksum mismatch ends the pull at once.
+2. **Push (fallback, up to 12 min):** only if the pull did not finish — the old `scp` of the
+   zipped `liara-release` artifact.
+3. **Apply:** `bj-liara-apply <sha>` (unchanged) and the public health check.
+
+The log says which path delivered: `pull: delivered … bytes in … s (n attempts)` or
+`push: delivered by scp`. Partial files of other releases older than a day are deleted from
+`incoming/` at the start of each pull. Neither the signed URL nor the token is printed or put on
+a command line (curl reads them from stdin, `-K -`).
+
 CI uses a dedicated `bj-deploy` account. It can upload to
 `/var/lib/bj-deploy/incoming`, and sudo permits only the root-owned
 `/usr/local/sbin/bj-liara-apply` entrypoint with a validated commit SHA. That

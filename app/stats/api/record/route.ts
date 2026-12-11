@@ -14,6 +14,11 @@ export async function POST(request: Request) {
   if (body === null) return new Response(null, { status: 204, headers: STATS_NO_STORE });
 
   const upstream = await forwardToStats(request, '/api/record', body, 5000);
+  // Lost uploads used to vanish without a trace (2026-12-11: every big one
+  // stalled on the way); one line per failure, no body, keeps them visible.
+  if (!upstream || !upstream.ok) {
+    console.warn(`stats: record upload not delivered (${upstream ? upstream.status : 'timeout'}, ${body.length} chars)`);
+  }
   // The recorder ignores the answer; only a 400 (bad upload) is passed on.
   return new Response(null, { status: upstream?.status === 400 ? 400 : 204, headers: STATS_NO_STORE });
 }
