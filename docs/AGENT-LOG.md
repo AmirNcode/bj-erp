@@ -5,6 +5,12 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-11 — PR #50 merged and deployed (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `main`
+Owner: "Merge and deploy" → PR #50 merged (794da51; also ships PR #49, merged earlier but never deployed). Run 48856555496 success: build 4 min, deploy 5 min 19 s. **The pull worked as designed:** `pull: attempt 1 stopped (curl 28: slow or dropped)`, attempt 2 the same, attempt 3 finished → `pull: delivered 137400320 bytes in 165 s (3 attempts)`; download-artifact + push fallback skipped. VM: `bj-erp-app:794da51…` up, `/api/health` 200, `bjeng.app/stats/recorder.js` serves `m=2e4`. Partial `3cef1ca….tar` (10:46) still in `incoming/`; the first pull after 2026-12-12 10:46 VM time deletes it.
+**Left** — owner: a fresh visit on bjeng.app should replay in Umami; the Reports chart (PR #49) is live for checking. Worktree `../bj-pull-deploy` + branch kept.
+
 ## 2026-12-11 — Liara pull deploy built (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `fix/liara-pull-deploy` (worktree `../bj-pull-deploy`, from `main` 3cef1ca) · Medium, plan `docs/plans/2026-12-11-liara-pull-deploy.md` (owner approved)
