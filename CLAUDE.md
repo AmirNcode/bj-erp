@@ -270,6 +270,7 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
 - **ERP names: `name_en` required, `name_fa` optional** (fields, tables, forms, modules); show with `erpLabel(x, locale)`, in SQL `coalesce(name_fa, name_en)`.
 - **Patching `schema.sql` on the ERP branch:** diff `pg_dump -s -O` of db `erp` before / after the migration (the before dump = `pg_restore -s -O` of the `stack.sh migrate` pre-dump) and `patch` only those hunks; dumps with owners don't apply.
 - **`/stats/*` is the Umami proxy (usage stats + replays, `lib/stats/tracker.ts`):** route handlers forward an allow-list of headers, never cookies; `proxy.ts` skips `stats`; mask level is pinned by `recorderSettings`. A new screen that shows a secret (generated password, key) wraps it in `className="rr-block"`.
+- **Liara's international link is lopsided and changes by the day:** downloads the VM starts are fast (throttled per connection), transfers into it from abroad can drop to ~10 KB/s, a connection to `stats.datafort.ca` stalls after ~40–60 KB **in total** (fresh connections go through). So CI has the VM **pull** the release (`deploy/liara/ci-deliver-release.sh`, `scp` push only as fallback; `docs/DEPLOY-LIARA.md`), the Umami recorder upload cap is 20 KB (`m=2e4` in `public/stats/recorder.js`; keep it when re-copying the file) and `/stats` forwards go through `postFresh` (`agent: false`), never `fetch` (keeps connections alive). Time both directions from the VM before blaming the server.
 - More: `docs/MEMORY.md`.
 
 ## Working agreements

@@ -9,7 +9,17 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
-### Reports: one "Time off by department" chart — 2026-12-11, `main` (uncommitted)
+### Deploys survive a slow link into the Liara VM — 2026-12-11, branch `fix/liara-pull-deploy`
+
+- The VM now downloads each release itself (resuming on fresh connections; 134 MB took 63 s in a real test) instead of CI pushing it in by `scp`, which crawled at ~10 KB/s and cancelled the PR #49 deploy. The push stays as an automatic fallback; the deploy log says which path delivered.
+
+### Usage statistics: replays play again — 2026-12-11, branch `fix/liara-pull-deploy`
+
+- Every replay showed "Replay unavailable.": the first upload of each page (the full page snapshot, up to 500 KB) never reached Umami, because a connection from Liara to `stats.datafort.ca` stalls after ~40–60 KB in total. The recorder now sends uploads of at most 20 KB (it splits the snapshot; Umami joins the pieces), and bjeng.app forwards each one over a connection of its own. Replays recorded before this release stay unavailable.
+- The stats route logs one line per upload Umami did not receive.
+- Heatmaps keep a blank background: Umami draws the page there by framing the live site, which bjeng.app refuses (clickjacking protection), and the frame would not be signed in anyway.
+
+### Reports: one "Time off by department" chart — 2026-12-11, `main` (PR #49 merged; Liara deploy cancelled, not live)
 
 - Department capacity and Time off by department are merged into one full-width chart: bar + days off for the period, then (admin and hr) the department's headcount and how many people are off today. Departments with people but no time off are listed too, last.
 - A number off today above 0 opens a dialog: who is off (name, personnel number), leave type or errand, and dates. "Off today" = approved full-day leave or errand covering today (hourly and half-day leave do not count), as on the old capacity card; under 80 % present still shows the warning sign.

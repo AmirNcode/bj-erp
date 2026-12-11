@@ -6,7 +6,14 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 ## Usage statistics — Umami (branch `feat/umami-analytics`, worktree `../bj-umami`)
 
 - ◐ Built 2026-12-10, PR open; merge when the owner says. Umami → bjeng.app → Replays & Heatmaps already on (owner 2026-12-10: sample rates 1, mask moderate, max 5 min). After the Liara deploy the owner checks a visit, a replay (typed input masked, password boxes blank) and the personnel-number tag.
+- ◐ 2026-12-11: replays were all "Replay unavailable" (snapshot uploads > ~50 KB stall Liara → stats server) → recorder upload cap 20 KB (`public/stats/recorder.js` `m=2e4`) + one connection per forward (`postFresh`), on branch `fix/liara-pull-deploy`. After deploy: owner opens a new replay; check the app log for `stats: record upload not delivered`. If it shows, the stall threshold dropped further.
+- ☐ Heatmap page background: not possible with bj's framing rules (decided 2026-12-11: keep `frame-ancestors 'none'`); revisit only if Umami adds snapshot-based heatmaps.
 - ☐ Later, if wanted: custom events (request filed, approval signed) + goals; `umami.captureException` once bj has error boundaries.
+
+## Liara deploys stall on the international link (2026-12-11)
+
+- ☐ Run 48823002756 (PR #49) was cancelled at the 25-minute job limit while `scp` was still sending the 134 MB release (21.7 MB arrived ≈ 14 KB/s; the previous run took ~8 min in total). Measured the same day: transfers **into** the VM from abroad ≈ 10 KB/s (5 MB scp from Canada), while downloads the VM starts are fast (Cloudflare 5.4 MB/s, GitHub 1.35 MB/s). The server itself is healthy (disk 66 %, RAM ok, app `f8acab8` up, health 200). Options: re-run when the link recovers, or change the deploy so the VM **pulls** the release (e.g. a short-lived GitHub artifact URL) instead of the runner pushing it. Leftover partial file: `/var/lib/bj-deploy/incoming/3cef1ca….tar` (21.7 MB, owner may delete).
+- ◐ Built on `fix/liara-pull-deploy` (plan `docs/plans/2026-12-11-liara-pull-deploy.md`, owner-approved): VM pulls with resume, push as fallback. Proof only on the next push to `main`: the deploy log must say `pull: delivered …`. Watch the first run.
 
 ## FR-102 ERP tables engine (branch `feat/tables-engine`)
 
