@@ -16,11 +16,10 @@ import { can } from '@/lib/permissions/catalog';
 import { getReportData, getReportMonths } from '@/lib/actions/reports';
 import { getPayrollReport } from '@/lib/actions/payroll';
 import { formatCalendarDate } from '@/lib/leave/calendarMonth';
-import { getTodayPulse } from '@/lib/actions/home';
+import { getCalendarEntries } from '@/lib/actions/leave/calendar';
 import { createClient } from '@/lib/supabase/server';
 import { todayInAppTz } from '@/lib/appDate';
 import { localizedLeaveTypeName } from '@/lib/i18n/format';
-import { buildCapacity } from '@/lib/reports/reports';
 import { ListSkeleton } from '@/components/Skeletons';
 import { ReportsDashboard } from './ReportsDashboard';
 import { PayrollSection } from './PayrollSection';
@@ -41,17 +40,18 @@ async function ReportsData({
   locale: string;
   from?: string;
   to?: string;
-  /** Admin or hr: getTodayPulse is company-wide only for them (FR-55 M10). */
+  /** Admin or hr: today's figures are company-wide only for them (FR-55 M10). */
   companyWidePulse: boolean;
 }) {
   const t = await getTranslations('reports');
 
   const supabase = await createClient();
-  const [months, pulseRes, { data: departments }] = await Promise.all([
+  const today = todayInAppTz();
+  const [months, todayRes, { data: departments }] = await Promise.all([
     getReportMonths(),
     // hr/admin: company-wide, which is what this screen is for. For anyone else the
-    // pulse is team-scoped, which would mislabel a company report: no card at all.
-    companyWidePulse ? getTodayPulse() : null,
+    // calendar is team-scoped, which would mislabel a company report: no columns.
+    companyWidePulse ? getCalendarEntries(today, today) : null,
     supabase.from('departments').select('id, name_fa, name_en'),
   ]);
 
@@ -63,7 +63,6 @@ async function ReportsData({
   // searched for "month 1 whose end is on or after today", which never matches
   // (Farvardin always ends months before a mid-year today) and silently fell
   // back to the FIRST month on offer — the previous Jalali year.
-  const today = todayInAppTz();
   const currentMonth = months.find((m) => m.gregorianStart <= today && m.gregorianEnd >= today);
   const defaultFrom =
     months.find((m) => m.jalaliYear === currentMonth?.jalaliYear && m.jalaliMonth === 1)
@@ -82,18 +81,11 @@ async function ReportsData({
     getPayrollReport(rangeStart, rangeEnd),
   ]);
 
-  const deptNames = new Map(
-    (departments ?? []).map((d) => [d.id, localizedLeaveTypeName(d, locale)])
-  );
-  const capacity = !pulseRes
-    ? null
-    : pulseRes.ok
-      ? buildCapacity({
-          headcountByDepartment: pulseRes.pulse.headcountByDepartment,
-          absentByDepartment: pulseRes.pulse.absentByDepartment,
-          departmentName: (id) => deptNames.get(id) ?? t('noDepartment'),
-        })
-      : [];
+  // Department labels follow the UI language (the period's rows join on id).
+  const departmentNames: Record<string, string> = { '': t('noDepartment') };
+  for (const d of departments ?? []) departmentNames[d.id] = localizedLeaveTypeName(d, locale);
+  // A failed read hides today's columns rather than showing nobody off.
+  const todayEntries = todayRes?.ok ? todayRes.entries : null;
   if (!result.ok) {
     return (
       <p role="alert" className="text-sm text-destructive" data-testid="reports-error">
@@ -107,7 +99,8 @@ async function ReportsData({
       <ReportsDashboard
         data={result.data}
         months={months}
-        capacity={capacity}
+        todayEntries={todayEntries}
+        departmentNames={departmentNames}
         locale={locale}
       />
       {payroll.ok ? (

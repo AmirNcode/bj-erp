@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  absenceDaysByDepartment,
-  buildCapacity,
+  departmentTimeOff,
+  offSiteToday,
   minutesToDecimalDays,
   daysBetween,
   buildBalanceReport,
@@ -351,43 +351,92 @@ describe('tableToCsvRows', () => {
   });
 });
 
-describe('absenceDaysByDepartment', () => {
-  it('sums approved leave days per department, most first, ignoring errands', () => {
-    const employees = [
-      { id: 'a', departmentName: 'Prod' },
-      { id: 'b', departmentName: 'QC' },
-    ] as never[];
-    const req = (over: object) =>
-      ({ kind: 'leave', status: 'approved', requestedMinutes: 480, ...over }) as never;
-    expect(
-      absenceDaysByDepartment({
-        employees,
-        hoursPerDay: 8,
-        requests: [
-          req({ employeeId: 'a' }),
-          req({ employeeId: 'b' }),
-          req({ employeeId: 'b' }),
-          req({ employeeId: 'b', kind: 'errand' }),
-          req({ employeeId: 'a', status: 'pending' }),
-        ],
-      })
-    ).toEqual([
-      { department: 'QC', days: 2 },
-      { department: 'Prod', days: 1 },
-    ]);
+const entry = (over: object) =>
+  ({
+    id: 'x',
+    kind: 'leave',
+    employee_id: 'a1',
+    employee_name: 'A',
+    leave_type_name_fa: 'استحقاقی',
+    leave_type_name_en: 'Annual',
+    leave_type_color: null,
+    start_date: '2026-12-10',
+    end_date: '2026-12-12',
+    day_part: 'full',
+    unit: 'day',
+    start_time: null,
+    end_time: null,
+    status: 'approved',
+    ...over,
+  }) as never;
+
+describe('offSiteToday', () => {
+  it('keeps approved full-day entries covering today, one per person', () => {
+    const list = offSiteToday(
+      [
+        entry({ id: '1' }),
+        entry({ id: '2' }), // same person again
+        entry({ id: '3', employee_id: 'b', kind: 'errand' }),
+        entry({ id: '4', employee_id: 'c', unit: 'hour', start_time: '09:00', end_time: '11:00' }),
+        entry({ id: '5', employee_id: 'd', day_part: 'am' }),
+        entry({ id: '6', employee_id: 'e', status: 'pending' }),
+        entry({ id: '7', employee_id: 'f', start_date: '2026-12-12' }),
+      ],
+      '2026-12-11'
+    );
+    expect(list.map((e: { id: string }) => e.id)).toEqual(['1', '3']);
   });
 });
 
-describe('buildCapacity', () => {
-  it('flags departments under 80% present and drops empty ones', () => {
-    const rows = buildCapacity({
-      headcountByDepartment: { d1: 10, d2: 4, d3: 0 },
-      absentByDepartment: { d1: 1, d2: 1 },
-      departmentName: (id) => ({ d1: 'A', d2: 'B', d3: 'C' })[id] ?? '—',
+describe('departmentTimeOff', () => {
+  const employees = [
+    { id: 'a1', departmentId: 'd1', active: true },
+    { id: 'a2', departmentId: 'd1', active: true },
+    { id: 'b1', departmentId: 'd2', active: true },
+    { id: 'c1', departmentId: null, active: true },
+    { id: 'gone', departmentId: 'd3', active: false },
+  ] as never[];
+  const req = (over: object) =>
+    ({ kind: 'leave', status: 'approved', requestedMinutes: 480, ...over }) as never;
+  const requests = [
+    req({ employeeId: 'a1' }),
+    req({ employeeId: 'b1' }),
+    req({ employeeId: 'b1' }),
+    req({ employeeId: 'b1', kind: 'errand' }),
+    req({ employeeId: 'a2', status: 'pending' }),
+    req({ employeeId: 'gone' }), // left since: their days still count
+  ];
+  const names: Record<string, string> = { d1: 'Assembly', d2: 'QC', d3: 'Old', '': 'No department' };
+  const base = {
+    employees,
+    requests,
+    hoursPerDay: 8,
+    today: '2026-12-11',
+    departmentName: (id: string) => names[id],
+  };
+
+  it('joins days with headcount and who is off today, by department id', () => {
+    const rows = departmentTimeOff({
+      ...base,
+      todayEntries: [entry({ employee_id: 'a1' }), entry({ id: 'y', employee_id: 'gone' })],
     });
-    expect(rows).toEqual([
-      { department: 'A', present: 9, headcount: 10, low: false },
-      { department: 'B', present: 3, headcount: 4, low: true },
+    expect(
+      rows.map((r) => [r.id, r.department, r.days, r.headcount, r.offToday?.length, r.low])
+    ).toEqual([
+      ['d2', 'QC', 2, 1, 0, false],
+      ['d1', 'Assembly', 1, 2, 1, true],
+      ['d3', 'Old', 1, 0, 0, false],
+      ['', 'No department', 0, 1, 0, false],
+    ]);
+    expect(rows[1].offToday?.[0].employee_id).toBe('a1');
+  });
+
+  it('without today figures lists only departments with time off', () => {
+    const rows = departmentTimeOff({ ...base, todayEntries: null });
+    expect(rows.map((r) => [r.id, r.days, r.headcount, r.offToday])).toEqual([
+      ['d2', 2, null, null],
+      ['d1', 1, null, null],
+      ['d3', 1, null, null],
     ]);
   });
 });

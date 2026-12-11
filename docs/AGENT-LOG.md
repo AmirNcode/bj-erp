@@ -5,6 +5,16 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-11 — Reports: capacity + time off merged into one chart (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `main` (main checkout), uncommitted · Small tier
+**Trigger:** owner screenshot: merge the two side-by-side Reports cards into one full-width time-off chart with headcount + off-today per department; off-today > 0 opens a dialog of who is off; the time-off chart showed Farsi department names in English.
+**Root cause (names)** — `getReportData` sets `departmentName` to `name_fa` always (`lib/actions/reports.ts`), and the chart grouped by that string. Now `EmployeeRow.departmentId` is added and the chart joins on id, labelled from the page's locale map. CSV exports keep `name_fa` (unchanged).
+**What changed** — `lib/reports/reports.ts`: `absenceDaysByDepartment` + `buildCapacity` replaced by `offSiteToday` (approved full-day entry covering today, one per person — same rule as `buildTodayPulse`) and `departmentTimeOff` (days, headcount, off-today entries, low < 80 %; union of departments with days or headcount; null today entries = days only, for non-admin/hr). Page reads `getCalendarEntries(today, today)` (admin/hr only) instead of `getTodayPulse`. `ReportsDashboard`: one card, column headers, `OffTodayDialog` reusing `AbsenceRow`. Messages: `capacityTitle`/`capacitySub` removed; `colDays`, `colHeadcount`, `colOffToday`, `offTodayOpen`, `offTodayTitle`, `offTodaySub`, `close` added (fa + en). e2e `hr-role.spec.ts` asserts `report-off-today-header` instead of `report-capacity`.
+**Checks** — unit tests for both builders (written first); full unit 2101 passed; tsc + eslint clean. Browser check on `next dev :3000` with a temporary `app/[locale]/zz-reports-check` page (fake data; deleted, `.next/dev/types` removed): en desktop rows + dialog (2 people, hourly leave excluded, errand listed), fa RTL desktop + 375 px phone (bar hidden, names wrap). e2e not run; not checked with real data or a login.
+**Local stacks (owner)** — `:3502` closed: `.bj-deploy/erp-tables/stack.sh down` (containers + network removed; db `erp` and the `files` volume kept, `stack.sh up` restores). `:3501`: `scripts/local-stack.sh deploy reports-chart` from the uncommitted main working tree: pre-dump taken, **main's 25 ERP migrations applied to the shared local `postgres` DB** (ledger now ends at `20261209100002`), rest restarted, app rebuilt, health 200, sms off, cron 0. New strings confirmed in the built image.
+**Left** — owner tests on `:3501`; commit / deploy on the owner's word.
+
 ## 2026-12-10 — Umami: PR #47 + hotfix PR #48 merged and deployed (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `main`

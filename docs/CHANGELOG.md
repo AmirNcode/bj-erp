@@ -9,6 +9,12 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### Reports: one "Time off by department" chart — 2026-12-11, `main` (uncommitted)
+
+- Department capacity and Time off by department are merged into one full-width chart: bar + days off for the period, then (admin and hr) the department's headcount and how many people are off today. Departments with people but no time off are listed too, last.
+- A number off today above 0 opens a dialog: who is off (name, personnel number), leave type or errand, and dates. "Off today" = approved full-day leave or errand covering today (hourly and half-day leave do not count), as on the old capacity card; under 80 % present still shows the warning sign.
+- Fixed: department names in the chart were always Farsi; they now follow the language. Long names wrap instead of being cut; phones drop the bar.
+
 ### Usage statistics and session replays (Umami) — 2026-12-10, branch `feat/umami-analytics`
 
 - bjeng.app reports page views, session replays and heatmaps to the owner's self-hosted Umami (`stats.datafort.ca`, website `37c51425-…9d5f`), requested by the CEO to see how people use the app and to help when someone hits a problem.

@@ -14,6 +14,7 @@
  */
 
 import { daysBetween as isoDaysBetween } from '@/lib/leave/isoDate';
+import type { CalendarEntry } from '@/lib/actions/leave/calendar';
 
 export type ReportTable = {
   columns: string[];
@@ -40,6 +41,8 @@ export type EmployeeRow = {
   employeeCode: string;
   personnelNo: string | null;
   departmentName: string | null;
+  /** For joining with today's figures; the chart's label comes from the locale. */
+  departmentId?: string | null;
   managerName: string | null;
   hireDate: string | null;
   active: boolean;
@@ -208,53 +211,101 @@ export function buildAbsenceByDepartment(input: {
   };
 }
 
+/** Below this share present today, a department's off-today count turns to a warning. */
+export const CAPACITY_WARNING_RATIO = 0.8;
+
+/** One row of the Reports "Time off by department" chart. */
+export type DepartmentTimeOffRow = {
+  /** Department id; `''` = no department. */
+  id: string;
+  department: string;
+  /** Approved leave in the period, decimal days (errands excluded). */
+  days: number;
+  /** Active headcount; null when today's figures are not shown (not company-wide). */
+  headcount: number | null;
+  /** Who is off site today, one entry per person; null when not shown. */
+  offToday: CalendarEntry[] | null;
+  /** Fewer than CAPACITY_WARNING_RATIO of the headcount present today. */
+  low: boolean;
+};
+
 /**
- * The same approved-leave days as `buildAbsenceByDepartment`, as numbers for the
- * on-screen bar chart: one entry per department, most days first.
+ * Off site today: an approved full-day entry (leave or errand) covering `today`.
+ * Hourly and half-day leave leave the person present — the same rule as the
+ * Home pulse (`buildTodayPulse`). One entry per person.
  */
-export function absenceDaysByDepartment(input: {
+export function offSiteToday(entries: CalendarEntry[], today: string): CalendarEntry[] {
+  const seen = new Set<string>();
+  const out: CalendarEntry[] = [];
+  for (const e of entries) {
+    if (e.status !== 'approved' || e.start_date > today || e.end_date < today) continue;
+    if (e.unit !== 'day' || e.day_part !== 'full') continue;
+    if (seen.has(e.employee_id)) continue;
+    seen.add(e.employee_id);
+    out.push(e);
+  }
+  return out;
+}
+
+/**
+ * The Reports chart: approved leave days per department for the period, joined
+ * by department id with today's headcount and who is off site today.
+ *
+ * `todayEntries` null = today's columns hidden (the caller is not company-wide):
+ * only departments with time off are listed, as before. Otherwise every
+ * department with time off or active people is listed; most days first, then by
+ * name. Off-today people outside the active employees are ignored.
+ */
+export function departmentTimeOff(input: {
   requests: RequestRow[];
   employees: EmployeeRow[];
   hoursPerDay: number;
-}): { department: string; days: number }[] {
-  const deptOf = new Map(input.employees.map((e) => [e.id, e.departmentName ?? '—']));
+  today: string;
+  todayEntries: CalendarEntry[] | null;
+  departmentName: (id: string) => string;
+}): DepartmentTimeOffRow[] {
+  const deptOf = new Map(input.employees.map((e) => [e.id, e.departmentId ?? '']));
+
   const minutes = new Map<string, number>();
   for (const r of input.requests) {
     if (r.kind !== 'leave' || r.status !== 'approved') continue;
-    const dept = deptOf.get(r.employeeId) ?? '—';
-    minutes.set(dept, (minutes.get(dept) ?? 0) + r.requestedMinutes);
+    const d = deptOf.get(r.employeeId) ?? '';
+    minutes.set(d, (minutes.get(d) ?? 0) + r.requestedMinutes);
   }
-  return [...minutes.entries()]
-    .map(([department, m]) => ({ department, days: minutesToDecimalDays(m, input.hoursPerDay) }))
-    .sort((a, b) => b.days - a.days);
-}
 
-/** Below this share present today, a department's capacity row turns to a warning. */
-export const CAPACITY_WARNING_RATIO = 0.8;
+  const showToday = input.todayEntries !== null;
+  const headcount = new Map<string, number>();
+  const off = new Map<string, CalendarEntry[]>();
+  if (showToday) {
+    const active = new Set<string>();
+    for (const e of input.employees) {
+      if (!e.active) continue;
+      active.add(e.id);
+      const d = e.departmentId ?? '';
+      headcount.set(d, (headcount.get(d) ?? 0) + 1);
+    }
+    for (const e of offSiteToday(input.todayEntries ?? [], input.today)) {
+      if (!active.has(e.employee_id)) continue;
+      const d = deptOf.get(e.employee_id) ?? '';
+      off.set(d, [...(off.get(d) ?? []), e]);
+    }
+  }
 
-export type CapacityRow = { department: string; present: number; headcount: number; low: boolean };
-
-/**
- * Present-today per department from headcount and off-site counts keyed by
- * department id (`''` = no department). Departments with nobody are left out.
- */
-export function buildCapacity(input: {
-  headcountByDepartment: Record<string, number>;
-  absentByDepartment: Record<string, number>;
-  departmentName: (id: string) => string;
-}): CapacityRow[] {
-  return Object.entries(input.headcountByDepartment)
-    .filter(([, headcount]) => headcount > 0)
-    .map(([id, headcount]) => {
-      const present = Math.max(headcount - (input.absentByDepartment[id] ?? 0), 0);
+  const ids = new Set([...minutes.keys(), ...headcount.keys()]);
+  return [...ids]
+    .map((id) => {
+      const hc = showToday ? (headcount.get(id) ?? 0) : null;
+      const list = showToday ? (off.get(id) ?? []) : null;
       return {
+        id,
         department: input.departmentName(id),
-        present,
-        headcount,
-        low: present / headcount < CAPACITY_WARNING_RATIO,
+        days: minutesToDecimalDays(minutes.get(id) ?? 0, input.hoursPerDay),
+        headcount: hc,
+        offToday: list,
+        low: !!hc && (hc - (list?.length ?? 0)) / hc < CAPACITY_WARNING_RATIO,
       };
     })
-    .sort((a, b) => a.department.localeCompare(b.department));
+    .sort((a, b) => b.days - a.days || a.department.localeCompare(b.department));
 }
 
 // ---------------------------------------------------------------------------
