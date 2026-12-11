@@ -1,3 +1,5 @@
+import http from 'node:http';
+import https from 'node:https';
 import { CLIENT_IP_HEADER } from '@/lib/supabase/constants';
 import { STATS_NO_STORE, STATS_ORIGIN, statsForwardHeaders } from '@/lib/stats/tracker';
 
@@ -39,6 +41,50 @@ export async function readStatsBody(request: Request, maxBytes: number): Promise
   return new TextDecoder().decode(bytes);
 }
 
+/** Upstream answers are a small JSON token or empty; anything past this is cut off. */
+const MAX_ANSWER_BYTES = 64 * 1024;
+
+/**
+ * POSTs `body` over a connection of its own (`agent: false`), never a pooled one.
+ * From the Liara VM one connection to the stats server carries only ~40–60 KB in total before
+ * it stalls, while fresh connections all go through (timed 2026-12-11, docs/AGENT-LOG.md);
+ * `fetch` keeps connections alive and would send every replay upload down one of them.
+ * Gives the answer as a web `Response`, or `null` on any error or after `timeoutMs`.
+ */
+export function postFresh(url: string, headers: Headers, body: string, timeoutMs: number): Promise<globalThis.Response | null> {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (r: globalThis.Response | null) => {
+      if (!done) {
+        done = true;
+        resolve(r);
+      }
+    };
+    try {
+      const data = Buffer.from(body, 'utf8');
+      const plain: Record<string, string> = {};
+      headers.forEach((v, k) => (plain[k] = v));
+      plain['content-length'] = String(data.byteLength);
+      const target = new URL(url);
+      const send = target.protocol === 'http:' ? http.request : https.request;
+      const req = send(target, { method: 'POST', headers: plain, agent: false, signal: AbortSignal.timeout(timeoutMs) }, (res) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on('data', (c: Buffer) => {
+          size += c.byteLength;
+          if (size <= MAX_ANSWER_BYTES) chunks.push(c);
+        });
+        res.on('end', () => finish(new Response(Buffer.concat(chunks), { status: res.statusCode ?? 502 })));
+        res.on('error', () => finish(null));
+      });
+      req.on('error', () => finish(null));
+      req.end(data);
+    } catch {
+      finish(null);
+    }
+  });
+}
+
 /**
  * POSTs one report to the stats server with the allow-listed headers only
  * (`statsForwardHeaders`: never cookies). Statistics are never worth a wait or
@@ -51,15 +97,10 @@ export async function forwardToStats(
   body: string,
   timeoutMs: number,
 ): Promise<globalThis.Response | null> {
-  try {
-    return await fetch(`${STATS_ORIGIN}${path}`, {
-      method: 'POST',
-      headers: statsForwardHeaders(request.headers, request.headers.get(CLIENT_IP_HEADER)),
-      body,
-      signal: AbortSignal.timeout(timeoutMs),
-      cache: 'no-store',
-    });
-  } catch {
-    return null;
-  }
+  return postFresh(
+    `${STATS_ORIGIN}${path}`,
+    statsForwardHeaders(request.headers, request.headers.get(CLIENT_IP_HEADER)),
+    body,
+    timeoutMs,
+  );
 }

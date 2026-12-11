@@ -235,3 +235,16 @@ describe('personnel number on every report', () => {
     expect(w.bjStatsId).toBe('a</b');
   });
 });
+
+describe('vendored recorder upload size', () => {
+  // Liara → stats server: uploads past ~50 KB stall and never arrive (timed
+  // 2026-12-11), so the full page snapshot was lost and every replay showed
+  // "Replay unavailable". The recorder's own size cap (minified as m=…) is
+  // lowered to 20 KB; it splits bigger events into fragments Umami rejoins.
+  it('caps each recorder upload at 20 KB', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('public/stats/recorder.js', 'utf8');
+    expect(src).toContain('m=2e4,');
+    expect(src).not.toContain('m=5e5');
+  });
+});
