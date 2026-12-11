@@ -93,6 +93,36 @@ describe('postFresh', () => {
     expect(Date.now() - t0).toBeLessThan(2000);
   });
 
+  // `new Response(<buffer>, { status: 204 })` throws; inside the 'end' listener that was an
+  // uncaught exception and a promise that never settled (the route hung).
+  it.each([204, 304])('answers a %i without a body', async (status) => {
+    const origin = await start((req, res) => {
+      req.resume();
+      req.on('end', () => res.writeHead(status).end());
+    });
+    const r = await postFresh(`${origin}/api/record`, new Headers(), 'x', 2000);
+    expect(r?.status).toBe(status);
+    expect(await r?.text()).toBe('');
+  });
+
+  it('gives null when the answer starts but never ends', async () => {
+    const origin = await start((req, res) => {
+      req.resume();
+      req.on('end', () => res.writeHead(200).write('{"cache":'));
+    });
+    const t0 = Date.now();
+    expect(await postFresh(`${origin}/api/send`, new Headers(), 'x', 300)).toBeNull();
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
+  it('gives null for an answer over 64 KB rather than a cut-off one', async () => {
+    const origin = await start((req, res) => {
+      req.resume();
+      req.on('end', () => res.writeHead(200).end('x'.repeat(70 * 1024)));
+    });
+    expect(await postFresh(`${origin}/api/send`, new Headers(), 'x', 2000)).toBeNull();
+  });
+
   it('gives null when nothing listens', async () => {
     expect(await postFresh('http://127.0.0.1:9/api/record', new Headers(), 'x', 1000)).toBeNull();
   });

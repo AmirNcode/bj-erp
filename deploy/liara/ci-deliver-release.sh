@@ -26,6 +26,7 @@ INCOMING=${LIARA_INCOMING:-/var/lib/bj-deploy/incoming}
 KEY=${LIARA_SSH_KEY_FILE:-$HOME/.ssh/liara}
 SSH_OPTS=(-i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ServerAliveInterval=30)
 TAR="$INCOMING/$VERSION.tar"
+URL_OK='^https://[]!#-[^-~]+$'
 SUM="$INCOMING/$VERSION.sha256"
 
 vm() { ssh -T -p "$PORT" "${SSH_OPTS[@]}" "$USER_AT" "$1"; }
@@ -70,8 +71,9 @@ pull() {
       4??) echo "pull: GitHub refused the artifact ($code), giving up" >&2; return 3 ;;
       *) echo "pull: attempt $attempt: GitHub answered $code, retrying" >&2; sleep "$pause"; continue ;;
     esac
-    # The URL goes into a curl config: refuse anything that could break out of the quotes.
-    if [[ "$url" != https://* ]] || [[ "$url" == *'"'* ]] || [[ "$url" == *\\* ]]; then
+    # The URL goes into a curl config: refuse anything that could break out of the quotes or
+    # the line (quotes, backslashes, spaces, control characters).
+    if ! [[ "$url" =~ $URL_OK ]]; then
       echo "pull: attempt $attempt: unusable download URL" >&2
       sleep "$pause"; continue
     fi
@@ -99,6 +101,9 @@ pull() {
 
 push() {
   sha256sum --check release.sha256
+  # A pull cut off by the step timeout may leave the VM's curl appending to this path for a
+  # moment; a new file (new inode) keeps its bytes out of the pushed one.
+  vm "rm -f '$TAR' '$SUM'"
   scp -P "$PORT" "${SSH_OPTS[@]}" release.tar "$USER_AT:$TAR"
   scp -P "$PORT" "${SSH_OPTS[@]}" release.sha256 "$USER_AT:$SUM"
   echo 'push: delivered by scp'

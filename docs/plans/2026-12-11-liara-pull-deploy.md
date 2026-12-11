@@ -34,7 +34,7 @@ abroad ≈ 10 KB/s; downloads **started by the VM** are fast but throttled per c
      runner (today's `download-artifact`) and `scp` it as today. Log which path delivered.
    - Then `sudo -n /usr/local/sbin/bj-liara-apply <sha>` and the health check, as today.
    - The script prints only sizes, timings and the path used; never the signed URL or token.
-3. **Job limit:** keep 25 min (10 pull + 12 push + apply fits); revisit only if apply grows.
+3. **Job limit:** 35 min (review: 10 pull + 12 push + ~3 apply + setup did not fit in 25, so the limit could land inside `bj-liara-apply`); `Apply release` has its own 10-minute step limit.
 4. **Leftovers:** the script deletes `incoming/*.tar` / `*.sha256` older than 1 day for other SHAs
    before starting (the cancelled run left a 21.7 MB `3cef1ca….tar`).
 

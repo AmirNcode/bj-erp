@@ -56,7 +56,8 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' && vars.LIARA_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # 10 pull + 12 push + apply (~2–3 min) + setup: the job limit must never land inside apply.
+    timeout-minutes: 35
     permissions:
       contents: read
       actions: read # the pull asks the artifact API for a short-lived download URL
@@ -101,6 +102,7 @@ jobs:
         timeout-minutes: 12
         run: bash deploy/liara/ci-deliver-release.sh push "$GITHUB_SHA"
       - name: Apply release
+        timeout-minutes: 10
         run: bash deploy/liara/ci-deliver-release.sh apply "$GITHUB_SHA"
       - name: Remove SSH key
         if: always()

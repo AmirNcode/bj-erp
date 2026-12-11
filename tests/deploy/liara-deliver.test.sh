@@ -37,6 +37,7 @@ case "$cfg" in
   *api.github.test*)
     n=$(cat "$W/api.count" 2>/dev/null || echo 0); echo $((n+1)) > "$W/api.count"
     [ -f "$W/api.refuse" ] && { printf '403 '; exit 0; }
+    [ -f "$W/api.badurl" ] && { printf '302 https://blob.test/r.tar?a="\nheader = "X: y'; exit 0; }
     printf '302 https://blob.test/release.tar?try=%s&%s' "$((n+1))" "$SECRET_FOR_FAKE"; exit 0 ;;
   *blob.test*)
     out=$(printf '%s\n' "$cfg" | sed -n 's/^output = "\(.*\)"$/\1/p')
@@ -61,7 +62,7 @@ export LIARA_INCOMING="$W/vm" LIARA_SSH_KEY_FILE="$W/key" GITHUB_TOKEN=tok-xyz \
   RELEASE_SHA256="$SHA" RELEASE_SIZE="$SIZE" PULL_SECONDS=30 PULL_RETRY_SLEEP=0
 S="$ROOT/deploy/liara/ci-deliver-release.sh"
 
-reset() { rm -rf "$W/vm"; mkdir -p "$W/vm"; rm -f "$W"/*.log "$W"/*.count "$W/ssh.fail" "$W/api.refuse"; printf '%s\n' "$@" > "$W/dl.plan"; }
+reset() { rm -rf "$W/vm"; mkdir -p "$W/vm"; rm -f "$W"/*.log "$W"/*.count "$W/ssh.fail" "$W/api.refuse" "$W/api.badurl"; printf '%s\n' "$@" > "$W/dl.plan"; }
 fail() { echo "FAIL: $*"; exit 1; }
 delivered() { cmp -s "$W/vm/$V.tar" "$W/release.tar" && grep -q "^$SHA " "$W/vm/$V.sha256"; }
 
@@ -140,3 +141,20 @@ set +e; t0=$SECONDS; PULL_SECONDS=30 PULL_RETRY_SLEEP=1 bash "$S" pull "$V" >/de
 [ "$rc" = 3 ] && [ $((SECONDS - t0)) -lt 5 ] || fail "(i) expected a quick exit 3, got $rc"
 [ ! -f "$W/vm/$V.tar" ] || fail "(i) short file left behind"
 echo "ok - (i) clean finish at the wrong size falls back at once"
+
+# (j) a signed URL that could break out of the curl config is never used
+reset full
+touch "$W/api.badurl"
+set +e; PULL_SECONDS=2 bash "$S" pull "$V" >/dev/null 2>&1; rc=$?; set -e
+[ "$rc" = 3 ] || fail "(j) expected exit 3, got $rc"
+[ ! -f "$W/dl.count" ] || fail "(j) downloaded from an unsafe URL"
+echo "ok - (j) unsafe download URL refused"
+
+# (k) push replaces whatever a cut-off pull left (new file, not appended to)
+reset
+echo partial > "$W/vm/$V.tar"
+(cd "$W" && sha256sum release.tar > release.sha256)
+(cd "$W" && bash "$S" push "$V" >/dev/null 2>&1) || fail "(k) push failed"
+grep -q "^ssh .*rm -f '$W/vm/$V.tar'" "$W/argv.log" || fail "(k) old file not removed first"
+cmp -s "$W/vm/$V.tar" "$W/release.tar" || fail "(k) pushed file differs"
+echo "ok - (k) push starts from a fresh file"

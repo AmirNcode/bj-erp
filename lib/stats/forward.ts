@@ -41,8 +41,9 @@ export async function readStatsBody(request: Request, maxBytes: number): Promise
   return new TextDecoder().decode(bytes);
 }
 
-/** Upstream answers are a small JSON token or empty; anything past this is cut off. */
+/** Upstream answers are a small JSON token or empty; a bigger one counts as no answer. */
 const MAX_ANSWER_BYTES = 64 * 1024;
+const NULL_BODY_STATUS = new Set([101, 103, 204, 205, 304]);
 
 /**
  * POSTs `body` over a connection of its own (`agent: false`), never a pooled one.
@@ -72,9 +73,20 @@ export function postFresh(url: string, headers: Headers, body: string, timeoutMs
         let size = 0;
         res.on('data', (c: Buffer) => {
           size += c.byteLength;
-          if (size <= MAX_ANSWER_BYTES) chunks.push(c);
+          if (size <= MAX_ANSWER_BYTES) return void chunks.push(c);
+          // A cut-off token would reach the tracker as broken JSON: treat it as no answer.
+          req.destroy();
+          finish(null);
         });
-        res.on('end', () => finish(new Response(Buffer.concat(chunks), { status: res.statusCode ?? 502 })));
+        res.on('end', () => {
+          // A 204 / 205 / 304 may not carry a body, even an empty one: `Response` throws.
+          const status = res.statusCode ?? 502;
+          try {
+            finish(new Response(NULL_BODY_STATUS.has(status) ? null : Buffer.concat(chunks), { status }));
+          } catch {
+            finish(null);
+          }
+        });
         res.on('error', () => finish(null));
       });
       req.on('error', () => finish(null));
