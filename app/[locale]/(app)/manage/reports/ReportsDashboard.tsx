@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * HR reports (FR-37), kept basic on purpose (2026-10 redesign): two bar cards —
- * department capacity today and approved time off by department for the
- * period — while the head of HR decides what else belongs on screen.
+ * HR reports (FR-37), kept basic on purpose (2026-10 redesign): one full-width
+ * bar chart of approved time off by department for the period; for admin and hr
+ * each row also shows today's headcount and who is off site today (a dialog
+ * lists them). Merged from two side-by-side cards on 2026-12-11 (owner).
  *
  * The five tabular reports from `lib/reports/reports.ts` remain available
  * through the Excel export menu, each as CSV with a UTF-8 BOM (`buildCsv`),
@@ -15,21 +16,30 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, TriangleAlert } from 'lucide-react';
+import type { CalendarEntry } from '@/lib/actions/leave/calendar';
 import { downloadCsv } from '@/lib/csv/download';
 import { nativeSelectClass } from '@/lib/native-select';
 import { formatNumber } from '@/lib/i18n/format';
 import {
-  absenceDaysByDepartment,
+  departmentTimeOff,
   buildAbsenceByDepartment,
   buildBalanceReport,
   buildHeadcount,
   buildPendingAgeing,
   buildRequestSummary,
   tableToCsvRows,
-  type CapacityRow,
+  type DepartmentTimeOffRow,
 } from '@/lib/reports/reports';
 import type { ReportData, JalaliMonthOption } from '@/lib/actions/reports';
 import { Card } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { AbsenceRow } from '../../absences/AbsencesBoard';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/EmptyState';
 import { cn } from '@/lib/utils';
@@ -43,9 +53,12 @@ type Labels = {
   export: string;
   download: string;
   empty: string;
-  capacityTitle: string;
-  capacitySub: string;
   lowCapacity: string;
+  colDays: string;
+  colHeadcount: string;
+  colOffToday: string;
+  /** Raw: {department}. */
+  offTodayOpen: string;
   absenceChartTitle: string;
   /** Raw: {from} {to}. */
   absenceChartSub: string;
@@ -96,9 +109,11 @@ function useLabels(): Labels {
     export: t('export'),
     download: t('download'),
     empty: t('empty'),
-    capacityTitle: t('capacityTitle'),
-    capacitySub: t('capacitySub'),
     lowCapacity: t('lowCapacity'),
+    colDays: t('colDays'),
+    colHeadcount: t('colHeadcount'),
+    colOffToday: t('colOffToday'),
+    offTodayOpen: t.raw('offTodayOpen'),
     // .raw(): the dashboard fills these as the period and totals change.
     absenceChartTitle: t('absenceChartTitle'),
     absenceChartSub: t.raw('absenceChartSub'),
@@ -169,10 +184,12 @@ type Props = {
   data: ReportData;
   months: JalaliMonthOption[];
   /**
-   * Present today per department (server-side, from the pulse read). Null hides the
-   * card: the pulse is company-wide for admin and hr only (FR-55 M10).
+   * Today's calendar entries (approved and pending). Null hides the headcount and
+   * off-today columns: the calendar is company-wide for admin and hr only (FR-55 M10).
    */
-  capacity: CapacityRow[] | null;
+  todayEntries: CalendarEntry[] | null;
+  /** Department id → label in the UI language; `''` = no department. */
+  departmentNames: Record<string, string>;
   locale: string;
 };
 
@@ -244,7 +261,7 @@ function ExportMenu({
   );
 }
 
-export function ReportsDashboard({ data, months, capacity, locale }: Props) {
+export function ReportsDashboard({ data, months, todayEntries, departmentNames, locale }: Props) {
   const labels = useLabels();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -304,19 +321,26 @@ export function ReportsDashboard({ data, months, capacity, locale }: Props) {
     };
   }, [data, labels]);
 
-  const absence = useMemo(
+  const rows = useMemo(
     () =>
-      absenceDaysByDepartment({
+      departmentTimeOff({
         requests: data.requests,
         employees: data.employees,
         hoursPerDay: data.hoursPerDay,
+        today: data.today,
+        todayEntries,
+        departmentName: (id) => departmentNames[id] ?? departmentNames[''] ?? '—',
       }),
-    [data]
+    [data, todayEntries, departmentNames]
   );
-  const maxDays = absence.reduce((m, r) => Math.max(m, r.days), 0);
-  const totalAbsence = Math.round(absence.reduce((sum, r) => sum + r.days, 0) * 100) / 100;
-  const present = (capacity ?? []).reduce((sum, r) => sum + r.present, 0);
-  const headcount = (capacity ?? []).reduce((sum, r) => sum + r.headcount, 0);
+  const showToday = todayEntries !== null;
+  const maxDays = rows.reduce((m, r) => Math.max(m, r.days), 0);
+  const totalAbsence = Math.round(rows.reduce((sum, r) => sum + r.days, 0) * 100) / 100;
+  const personnelNo = useMemo(
+    () => new Map(data.employees.map((e) => [e.id, e.personnelNo])),
+    [data.employees]
+  );
+  const [openRow, setOpenRow] = useState<DepartmentTimeOffRow | null>(null);
 
   const fromMonth = months.find((m) => m.gregorianStart === data.rangeStart);
   const toMonth = months.find((m) => m.gregorianEnd === data.rangeEnd);
@@ -376,94 +400,154 @@ export function ReportsDashboard({ data, months, capacity, locale }: Props) {
         </div>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        {capacity && (
-          <Card className="gap-4 px-[22px] py-5" data-testid="report-capacity">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-base font-semibold">{labels.capacityTitle}</h2>
-                <p className="text-13 text-muted-foreground">{labels.capacitySub}</p>
-              </div>
-              <span className="whitespace-nowrap text-sm font-semibold" dir="ltr">
-                {num(present)} / {num(headcount)}
-              </span>
-            </div>
-            {capacity.length === 0 ? (
-              <EmptyState message={labels.empty} />
-            ) : (
-              <ul className="grid grid-cols-[minmax(0,130px)_1fr_56px] items-center gap-x-3.5 gap-y-3 text-sm">
-                {capacity.map((row) => {
-                  const pct = Math.round((row.present / row.headcount) * 100);
-                  return (
-                    <li key={row.department} className="contents">
-                      <span
-                        className={cn('flex items-center gap-1 truncate', row.low && 'text-warning')}
-                        title={row.low ? labels.lowCapacity : undefined}
-                      >
-                        {row.low && <TriangleAlert aria-label={labels.lowCapacity} className="size-3.5 shrink-0" />}
-                        <span className="truncate">{row.department}</span>
-                      </span>
-                      <span
-                        className={cn(
-                          'h-2.5 overflow-hidden rounded-full',
-                          row.low ? 'bg-warning-foreground' : 'bg-muted'
-                        )}
-                      >
-                        <span
-                          className={cn('block h-full rounded-full', row.low ? 'bg-warning' : 'bg-primary')}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </span>
-                      <span
-                        className={cn('whitespace-nowrap text-end text-muted-foreground', row.low && 'text-warning')}
-                        dir="ltr"
-                      >
-                        {num(row.present)} / {num(row.headcount)}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-        )}
-
-        <Card className="gap-4 px-[22px] py-5" data-testid="report-absence-chart">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold">{labels.absenceChartTitle}</h2>
-              <p className="text-13 text-muted-foreground">
-                {labels.absenceChartSub
-                  .replace('{from}', fromMonth ? monthLabel(fromMonth) : data.rangeStart)
-                  .replace('{to}', toMonth ? monthLabel(toMonth) : data.rangeEnd)}
-              </p>
-            </div>
-            <span className="whitespace-nowrap text-sm font-semibold">
-              {labels.totalDays.replace('{days}', num(totalAbsence))}
-            </span>
+      <Card className="gap-4 px-[22px] py-5" data-testid="report-absence-chart">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">{labels.absenceChartTitle}</h2>
+            <p className="text-13 text-muted-foreground">
+              {labels.absenceChartSub
+                .replace('{from}', fromMonth ? monthLabel(fromMonth) : data.rangeStart)
+                .replace('{to}', toMonth ? monthLabel(toMonth) : data.rangeEnd)}
+            </p>
           </div>
-          {absence.length === 0 ? (
-            <EmptyState message={labels.empty} />
-          ) : (
-            <ul className="grid grid-cols-[minmax(0,130px)_1fr_auto] items-center gap-x-3.5 gap-y-3 text-sm">
-              {absence.map((row) => (
-                <li key={row.department} className="contents">
-                  <span className="truncate">{row.department}</span>
-                  <span className="h-3.5">
-                    <span
-                      className="block h-full rounded-[3px] bg-primary"
-                      style={{ width: `${maxDays > 0 ? Math.max((row.days / maxDays) * 100, 2) : 0}%` }}
-                    />
+          <span className="whitespace-nowrap text-sm font-semibold">
+            {labels.totalDays.replace('{days}', num(totalAbsence))}
+          </span>
+        </div>
+        {rows.length === 0 ? (
+          <EmptyState message={labels.empty} />
+        ) : (
+          <ul
+            className={cn(
+              'grid items-center gap-x-4 gap-y-3 text-sm',
+              // Phones drop the bar so the full department name keeps its room.
+              showToday
+                ? 'grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:grid-cols-[minmax(0,15rem)_minmax(2.5rem,1fr)_auto_auto_auto]'
+                : 'grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,15rem)_minmax(2.5rem,1fr)_auto]'
+            )}
+          >
+            <li aria-hidden="true" className="contents text-xs font-medium text-muted-foreground">
+              <span />
+              <span className="hidden sm:block" />
+              <span className="text-end">{labels.colDays}</span>
+              {showToday && <span className="text-end">{labels.colHeadcount}</span>}
+              {showToday && (
+                <span className="text-end" data-testid="report-off-today-header">
+                  {labels.colOffToday}
+                </span>
+              )}
+            </li>
+            {rows.map((row) => {
+              const off = row.offToday?.length ?? 0;
+              return (
+                <li key={row.id} className="contents" data-testid={`report-dept-${row.id || 'none'}`}>
+                  <span className="min-w-0 break-words">{row.department}</span>
+                  <span className="hidden h-3.5 sm:block">
+                    {row.days > 0 && (
+                      <span
+                        className="block h-full rounded-[3px] bg-primary"
+                        style={{ width: `${maxDays > 0 ? Math.max((row.days / maxDays) * 100, 2) : 0}%` }}
+                      />
+                    )}
                   </span>
-                  <span className="whitespace-nowrap text-muted-foreground">
+                  <span className="whitespace-nowrap text-end tabular-nums text-muted-foreground">
                     {labels.daysValue.replace('{days}', num(row.days))}
                   </span>
+                  {showToday && (
+                    <span className="text-end tabular-nums text-muted-foreground">{num(row.headcount ?? 0)}</span>
+                  )}
+                  {showToday && (
+                    <span
+                      className={cn(
+                        'flex items-center justify-end gap-1 tabular-nums',
+                        row.low ? 'text-warning' : 'text-muted-foreground'
+                      )}
+                      title={row.low ? labels.lowCapacity : undefined}
+                    >
+                      {row.low && <TriangleAlert aria-label={labels.lowCapacity} className="size-3.5 shrink-0" />}
+                      {off > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setOpenRow(row)}
+                          aria-label={labels.offTodayOpen.replace('{department}', row.department)}
+                          className="rounded-sm font-semibold underline underline-offset-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+                          data-testid="report-off-today"
+                        >
+                          {num(off)}
+                        </button>
+                      ) : (
+                        num(0)
+                      )}
+                    </span>
+                  )}
                 </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      <OffTodayDialog
+        row={openRow}
+        onClose={() => setOpenRow(null)}
+        personnelNo={personnelNo}
+        locale={locale}
+      />
     </div>
+  );
+}
+
+/** Who in one department is off site today, with what and until when. */
+function OffTodayDialog({
+  row,
+  onClose,
+  personnelNo,
+  locale,
+}: {
+  row: DepartmentTimeOffRow | null;
+  onClose: () => void;
+  personnelNo: Map<string, string | null>;
+  locale: string;
+}) {
+  const t = useTranslations('reports');
+  const list = row?.offToday ?? [];
+  return (
+    <Dialog open={row !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent closeLabel={t('close')} className="max-h-[85vh] overflow-y-auto" data-testid="report-off-today-dialog">
+        <DialogHeader>
+          <DialogTitle>{t('offTodayTitle', { department: row?.department ?? '' })}</DialogTitle>
+          <DialogDescription>
+            {t('offTodaySub', {
+              n: formatNumber(list.length, locale),
+              total: formatNumber(row?.headcount ?? 0, locale),
+            })}
+          </DialogDescription>
+        </DialogHeader>
+        <ul className="divide-y">
+          {list.map((e) => (
+            <AbsenceRow
+              key={e.id}
+              locale={locale}
+              a={{
+                id: e.id,
+                kind: e.kind,
+                unit: e.unit,
+                employeeName: e.employee_name,
+                personnelNo: personnelNo.get(e.employee_id) ?? null,
+                // The dialog's title already names the department.
+                departmentNameFa: null,
+                departmentNameEn: null,
+                leaveTypeNameFa: e.leave_type_name_fa,
+                leaveTypeNameEn: e.leave_type_name_en,
+                startDate: e.start_date,
+                endDate: e.end_date,
+                startTime: e.start_time,
+                endTime: e.end_time,
+              }}
+            />
+          ))}
+        </ul>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -102,7 +102,7 @@ export async function getReportData(
     c.supabase
       .from('profiles')
       .select(
-        `id, full_name, employee_code, personnel_no, hire_date, active, manager_id,
+        `id, full_name, employee_code, personnel_no, hire_date, active, manager_id, department_id,
          departments!profiles_department_id_fkey(name_fa, name_en, manager_id)`
       )
       .eq('company_id', c.companyId)
@@ -138,6 +138,7 @@ export async function getReportData(
     hire_date: string | null;
     active: boolean;
     manager_id: string | null;
+    department_id: string | null;
     departments: { name_fa: string; name_en: string | null; manager_id: string | null } | null;
   };
   type ReqRow = {
@@ -219,6 +220,7 @@ export async function getReportData(
         employeeCode: e.employee_code,
         personnelNo: e.personnel_no,
         departmentName: e.departments?.name_fa ?? e.departments?.name_en ?? null,
+        departmentId: e.department_id,
         managerName: e.manager_id ? (nameById.get(e.manager_id) ?? null) : null,
         hireDate: e.hire_date,
         active: e.active,

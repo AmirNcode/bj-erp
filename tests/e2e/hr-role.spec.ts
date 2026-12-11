@@ -434,8 +434,8 @@ test('hr opens the reports screen and downloads a CSV that matches the table', a
   await page.goto('/manage/reports');
   await expect(page.locator('[data-testid="reports-dashboard"]')).toBeVisible({ timeout: 30_000 });
 
-  // The screen keeps two bar cards; the five tabular reports live in the export.
-  await expect(page.locator('[data-testid="report-capacity"]')).toBeVisible();
+  // One chart (time off + headcount + off today); the five tabular reports live in the export.
+  await expect(page.locator('[data-testid="report-off-today-header"]')).toBeVisible();
   await expect(page.locator('[data-testid="report-absence-chart"]')).toBeVisible();
 
   // ── the export ────────────────────────────────────────────────────────────
