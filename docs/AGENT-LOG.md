@@ -5,6 +5,12 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-12 — PR #51 merged and deployed (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `main`
+Owner: "no review, merge it" → PR #51 merged (4df4989). Run 49028653687 success; `pull: delivered 137431040 bytes in 44 s (1 attempts)`. `bjeng.app/api/health` 200 (0.6 s); live `/stats/recorder.js` carries `credentials:"same-origin"`. Not run: review agent (owner), local `:3501` stack (tracking only runs on bjeng.app). Worktree `../bj-stats-admin` + branch removed after deploy (owner). Logged from that worktree: the main checkout held another session's uncommitted AGENT-LOG entry (request-tabs plan), left untouched.
+**Left** — owner: an admin visit on bjeng.app should add no Umami session; delete old admin sessions on the stats server if wanted.
+
 ## 2026-12-12 — Umami: admin never tracked (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `fix/stats-skip-admin` (worktree `../bj-stats-admin`, from `main` f6af168) · Small (no migration, no permission change), but reads the auth cookie → `/wrap-up` with review
