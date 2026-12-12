@@ -1,13 +1,16 @@
+import { isAdminStatsRequest } from '@/lib/stats/admin';
 import { forwardToStats, readStatsBody } from '@/lib/stats/forward';
 import { STATS_MAX_BODY_BYTES, STATS_NO_STORE, STATS_WEBSITE_ID } from '@/lib/stats/tracker';
 
 /**
  * The tracker's page views and identify reports, passed on to the stats server
  * (lib/stats/tracker.ts). A route handler rather than a rewrite: a rewrite
- * forwards the whole request, the `bj-auth` session cookie included.
+ * forwards the whole request, the `bj-auth` session cookie included. The
+ * tracker sends same-origin cookies only so the admin's reports can be dropped
+ * here (`isAdminStatsRequest`); none is passed on.
  */
 export async function POST(request: Request) {
-  if (!STATS_WEBSITE_ID) return new Response(null, { status: 204, headers: STATS_NO_STORE });
+  if (!STATS_WEBSITE_ID || isAdminStatsRequest(request)) return new Response(null, { status: 204, headers: STATS_NO_STORE });
   const body = await readStatsBody(request, STATS_MAX_BODY_BYTES);
   if (typeof body !== 'string') return body;
 

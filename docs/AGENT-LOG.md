@@ -5,6 +5,15 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-12 — Umami: admin never tracked (Claude, lead)
+
+**Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `fix/stats-skip-admin` (worktree `../bj-stats-admin`, from `main` f6af168) · Small (no migration, no permission change), but reads the auth cookie → `/wrap-up` with review
+**Owner ask:** admin must not show up in Umami (sessions, replays, etc.).
+**Why server-side:** the recorder ignores `bjStatsOff`/before-send once loaded, and sign-in is a client navigation (no inline script runs), so a layout-only flag would miss the admin's first session after signing in. Both Umami files sent `credentials:"omit"`, so the routes could not see who calls.
+**What changed** — `lib/stats/admin.ts` `isAdminStatsRequest`: reads the `bj-auth` cookie (single or `.0…N` chunks, `base64-` + base64url, format checked in installed `@supabase/ssr` `cookies.js` / `chunker.js`), decodes the access token payload **without verifying** and checks `app_roles` has `admin` (a forged token only hides its sender's own stats; `getClaims` could refresh the session from a beacon, and `proxy.ts` skips `/stats`). `/stats/api/send` + `/stats/api/record` answer 204 and forward nothing for admin; cookies are still never forwarded. Tracker tag `data-fetch-credentials="same-origin"` (an Umami 3.5.0 option in `script.js`, `N=k("fetch-credentials")||"omit"`); `public/stats/recorder.js` upload fetch patched `omit` → `same-origin` (settings read stays `omit`), header comment says so. `(app)` layout: `statsOff = view || roles.includes('admin')` → inline off flag, no personnel id, recorder never loads on a full page load; `components/stats/StatsOff.tsx` (admin, not View as) sets the flag after a client-nav sign-in and clears it on unmount, because sign-out is a client navigation (server action `redirect`) and the next person on that tab would stay untracked. Checked: Umami's `k` reads `data-<name>` from the script tag; no `/stats` rule in Caddyfile / `next.config.ts` / `sw.js`. Docs: CHANGELOG, TASKS, CLAUDE.md stats gotcha.
+**Checks** — `tests/unit/stats-admin.test.ts` (helper: admin, chunks, expired, other roles / no cookie / garbage; routes: admin → 204 no forward, others forwarded; pins for the tracker attribute + recorder patch). Unit 2113 passed, tsc clean, eslint clean. Not run: `npm run build` (no `.env.local` in the worktree) and a browser check (the tracker only reports on `bjeng.app`). Nothing committed. After an admin sign-out the recorder stays unloaded on that tab until a reload (tracker resumes at once).
+**Left** — owner: commit / PR / deploy; then an admin visit on bjeng.app should add no session. Old admin sessions stay in Umami (delete on the stats server if wanted). The anonymous `/login` visit before signing in is still counted (nobody known yet).
+
 ## 2026-12-11 — PR #50 merged and deployed (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `main`
