@@ -5,6 +5,13 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-12 — PR #52 review and Request keyboard navigation
+
+**Agent:** Codex · **Branch:** `perf/request-one-page` in `../bj-perf`. Reviewed `0bb2300...0f16d34` against the approved request tabs and page speed plan.
+**Publication** — The owner requested publication. The lead preserved all seven files from the prior agent in `50484e3`, fast-forwarded local `main` to `0bb2300` and integrated it into draft PR #52, resolving journal and changelog overlaps.
+**Review** — Verified the merged layout retains admin and View as stats exclusions. Checked the live role fallback, localized redirects, request defaults, timings and post-health warm-up. The tab handler intercepted browser Back/Forward shortcuts. Both locale tests reproduced this before the fix. Only plain arrow keys now change tabs. Extended the saved-signature spec to switch tabs, check fresh consent and wait for the updated list before asserting the active tab and success message.
+**Checks** — 121 focused Vitest tests in 14 files passed, including the new keyboard cases. The sandbox first denied localhost binds for six stats tests, which passed with loopback access. All 15 fake delivery checks and changed-file lint passed. Playwright listed 94 tests in 49 files. No browser specs, database, production access, push or merge by the reviewer. Isolated browser checks and post-release measurements remain in TASKS.
+
 ## 2026-12-12 — Request forms on one page and page speed, Part B
 
 **Agent:** Codex · **Branch:** `perf/request-one-page` in `../bj-perf`, from local main `f6af1683`. The approved plan and planning edits stayed in the main checkout. Local main trailed origin/main by three commits.

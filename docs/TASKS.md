@@ -5,7 +5,8 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 
 ## Request forms and page speed
 
-- ☐ Lead: review branch `perf/request-one-page`, then Part C of `docs/plans/2026-12-12-request-tabs-and-page-speed.md`. Run the browser specs on the isolated stack and verify successful submission, refresh and saved signatures.
+- ☐ Run the Request browser specs on the isolated stack. Check that saved signatures prefill across tabs, consent resets, and the submitted request and confirmation appear together after refresh.
+- ☐ After deployment, follow Part C, Task 10 of `docs/plans/2026-12-12-request-tabs-and-page-speed.md` for redirect, font, tab and server timings, then compare Umami vitals after seven days.
 
 ## Usage statistics — Umami (branch `feat/umami-analytics`, worktree `../bj-umami`)
 

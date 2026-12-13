@@ -52,6 +52,8 @@ export function RequestTypeTabs({ active, onSelect }: Props) {
               onClick={() => onSelect(value)}
               onKeyDown={(event) => {
                 if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                // Leave browser shortcuts such as Alt+Left (Back) to the browser.
+                if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                 event.preventDefault();
                 const step = (event.key === 'ArrowLeft') === rtl ? 1 : -1;
                 const next = tabs[(index + step + tabs.length) % tabs.length];
