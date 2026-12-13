@@ -101,16 +101,20 @@ export const getCachedAbsenceWatch = cache(async (userId: string): Promise<Absen
   return data ? watchFromRow(data) : null;
 });
 
+const getCachedLiveRoles = cache(async (userId: string): Promise<string[] | null> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('user_roles').select('role').eq('user_id', userId);
+  if (error || !data) return null;
+  return data.map((r) => r.role).filter((r): r is NonNullable<typeof r> => r != null);
+});
+
 /**
  * FR-76: whether the caller files requests and holds leave. Live user_roles, not the claim: when
  * HR adds or removes Employee, the Request tab and pages follow on the next page load instead of
  * after the token refresh (up to 1h). On a failed read, the claim decides.
  */
 export const getCachedTimeOff = cache(async (userId: string): Promise<boolean> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from('user_roles').select('role').eq('user_id', userId);
-  if (error || !data) return hasTimeOff(await getCachedRoles(userId));
-  return hasTimeOff(data.map((r) => r.role).filter((r): r is NonNullable<typeof r> => r != null));
+  return hasTimeOff((await getCachedLiveRoles(userId)) ?? await getCachedRoles(userId));
 });
 
 /**
@@ -119,12 +123,7 @@ export const getCachedTimeOff = cache(async (userId: string): Promise<boolean> =
  * limits (`private.is_test_account`); this only shapes the UI.
  */
 export const getCachedTestAccount = cache(async (userId: string): Promise<boolean> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from('user_roles').select('role').eq('user_id', userId);
-  const roles = error || !data
-    ? await getCachedRoles(userId)
-    : data.map((r) => r.role).filter((r): r is NonNullable<typeof r> => r != null);
-  return isTestAccount(roles);
+  return isTestAccount((await getCachedLiveRoles(userId)) ?? await getCachedRoles(userId));
 });
 
 /** The caller's own profile row (all columns), fetched at most once per request. */

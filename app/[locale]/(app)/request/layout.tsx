@@ -19,6 +19,10 @@ export default async function RequestLayout({ children, params }: Props) {
   const { locale } = await params;
   const user = await getCachedUser();
   if (!user) redirect(`/${locale}/login`);
-  if (!(await getCachedTimeOff(user.id))) redirect(`/${locale}/home`);
-  return <TestAccountProvider value={await getCachedTestAccount(user.id)}>{children}</TestAccountProvider>;
+  const [timeOff, test] = await Promise.all([
+    getCachedTimeOff(user.id),
+    getCachedTestAccount(user.id),
+  ]);
+  if (!timeOff) redirect(`/${locale}/home`);
+  return <TestAccountProvider value={test}>{children}</TestAccountProvider>;
 }
