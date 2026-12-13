@@ -11,6 +11,7 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 
 - ◐ Built 2026-12-10, PR open; merge when the owner says. Umami → bjeng.app → Replays & Heatmaps already on (owner 2026-12-10: sample rates 1, mask moderate, max 5 min). After the Liara deploy the owner checks a visit, a replay (typed input masked, password boxes blank) and the personnel-number tag.
 - ◐ 2026-12-11: replays were all "Replay unavailable" (snapshot uploads > ~50 KB stall Liara → stats server) → recorder upload cap 20 KB (`public/stats/recorder.js` `m=2e4`) + one connection per forward (`postFresh`), on branch `fix/liara-pull-deploy`. After deploy: owner opens a new replay; check the app log for `stats: record upload not delivered`. If it shows, the stall threshold dropped further.
+- ◐ 2026-12-12: admin left out of the stats (branch `fix/stats-skip-admin`). After deploy: an admin visit on bjeng.app adds no session in Umami; optionally delete the admin's old sessions on the stats server.
 - ☐ Heatmap page background: not possible with bj's framing rules (decided 2026-12-11: keep `frame-ancestors 'none'`); revisit only if Umami adds snapshot-based heatmaps.
 - ☐ Later, if wanted: custom events (request filed, approval signed) + goals; `umami.captureException` once bj has error boundaries.
 

@@ -15,6 +15,10 @@ was deployed; semantic versioning starts at the first tag.
 - Request guards share one live role lookup. The app reads custom roles alongside other layout data. Redirects and prefetches use canonical locale paths. Rubik ships as one full variable WOFF2 file.
 - Server logs report page data timings. After a successful health check, CI warms Login and Home and warns if the gateway still closes connections.
 
+### Usage statistics leave the admin out — 2026-12-12, branch `fix/stats-skip-admin`
+
+- The admin account no longer shows up in Umami: no visits, page views, replays or heatmaps, including while viewing as someone and on print pages. Only a short anonymous sign-in page visit before the admin signs in can still be counted. Admin sessions stored before this release stay in Umami until deleted there.
+
 ### Deploys survive a slow link into the Liara VM — 2026-12-11, branch `fix/liara-pull-deploy`
 
 - The VM now downloads each release itself (resuming on fresh connections; 134 MB took 63 s in a real test) instead of CI pushing it in by `scp`, which crawled at ~10 KB/s and cancelled the PR #49 deploy. The push stays as an automatic fallback; the deploy log says which path delivered.

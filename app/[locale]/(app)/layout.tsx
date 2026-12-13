@@ -18,6 +18,7 @@ import { getOwnFontStep } from '@/lib/prefs/fontStep.server';
 import { AppShell } from './_components/AppShell';
 import { FontStepStyle } from './_components/FontStepStyle';
 import { StatsIdentify } from '@/components/stats/StatsIdentify';
+import { StatsOff } from '@/components/stats/StatsOff';
 import { STATS_OFF_JS, STATS_WEBSITE_ID, statsIdJs } from '@/lib/stats/tracker';
 
 type Props = {
@@ -103,16 +104,22 @@ export default async function AppLayout({ children, params }: Props) {
     .then((r) => (r.ok ? r.requests : []))
     .catch(() => []);
 
+  // `roles` are the viewed person's while viewing as someone; that case is off anyway.
+  const statsOff = Boolean(view) || roles.includes('admin');
+
   return (
     <>
       <FontStepStyle step={fontStep} />
       {/* Usage statistics (lib/stats/tracker.ts). Inline scripts run while the
           page loads, before the tracker's first report: while viewing as
           someone nothing is sent (View as starts and ends with a full page
-          load); otherwise every report carries the personnel number.
-          StatsIdentify covers sign-in without a full load. */}
-      {STATS_WEBSITE_ID && view ? <script dangerouslySetInnerHTML={{ __html: STATS_OFF_JS }} /> : null}
-      {STATS_WEBSITE_ID && !view && profile.personnel_no ? (
+          load) or signed in as the admin (owner, 2026-12-12: never in the
+          stats; after a sign-in without a full load the /stats routes drop the
+          admin's reports instead); otherwise every report carries the
+          personnel number. StatsIdentify covers sign-in without a full load. */}
+      {STATS_WEBSITE_ID && statsOff ? <script dangerouslySetInnerHTML={{ __html: STATS_OFF_JS }} /> : null}
+      {STATS_WEBSITE_ID && !view && roles.includes('admin') ? <StatsOff /> : null}
+      {STATS_WEBSITE_ID && !statsOff && profile.personnel_no ? (
         <>
           <script dangerouslySetInnerHTML={{ __html: statsIdJs(profile.personnel_no) }} />
           <StatsIdentify personnelNo={profile.personnel_no} />

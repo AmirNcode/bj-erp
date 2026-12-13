@@ -84,8 +84,9 @@ export default async function LocaleLayout({ children, params }: Props) {
         <ServiceWorkerRegister />
         {/* Usage statistics + session replays (lib/stats/tracker.ts). The filter
             must exist before the tracker runs, so it is inline and loads first;
-            only bjeng.app reports (`data-domains`). Off while viewing as
-            someone: the (app) layout sets STATS_OFF_FLAG. */}
+            only bjeng.app reports (`data-domains`). Off for the admin and while
+            viewing as someone: the (app) layout sets STATS_OFF_FLAG, and the
+            /stats routes drop the admin's reports (cookies sent only for that). */}
         {STATS_WEBSITE_ID ? (
           <>
             <Script id="stats-filter" strategy="afterInteractive">
@@ -99,6 +100,7 @@ export default async function LocaleLayout({ children, params }: Props) {
               data-exclude-hash="true"
               data-performance="true"
               data-before-send={STATS_BEFORE_SEND}
+              data-fetch-credentials="same-origin"
             />
             {/* Replays and heatmaps; start after the tracker, whose visit they join. */}
             <Script id="stats-recorder" strategy="lazyOnload">
