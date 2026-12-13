@@ -85,7 +85,7 @@ function useLabels(maxHourlyMinutesPerDay: number): Labels {
     remainingBalanceLabel: t('remainingBalanceLabel'),
     unpaidTimeOffLabel: t('unpaidTimeOffLabel'),
     noBalance: t('noBalance'),
-    success: t('success'),
+    success: tHourly('success'),
     errorLabel: t('error'),
     validationSelectType: t('validationSelectType'),
     validationSelectDate: t('validationSelectDate'),
