@@ -1,57 +1,6 @@
-/**
- * Hourly work errand — ماموریت ساعتی, the client's BJ-F 50207 form.
- *
- * A third screen alongside the two leave forms, for the same reason they are
- * separate (D13 of the leave v2 spec): workers already know the paper forms, and
- * each screen stays simple. An errand is WORK — no leave type, no balance line,
- * no replacement picker.
- */
+import { localeRedirect } from '@/lib/i18n/redirect';
 
-export const dynamic = 'force-dynamic';
-
-import { Suspense } from 'react';
-import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { getCachedUser } from '@/lib/auth/context';
-import { getWorkSettings } from '@/lib/actions/leave/reference';
-import { WORK_SETTINGS_FALLBACK } from '@/lib/leave/workSettings';
-import { ErrandRequestForm } from './ErrandRequestForm';
-import { PageHeader } from '../../_components/PageHeader';
-import { RequestTypeTabs } from '../_components/RequestTypeTabs';
-import { FormSkeleton } from '@/components/Skeletons';
-
-type Props = {
-  params: Promise<{ locale: string }>;
-};
-
-async function ErrandRequestData({ locale }: { locale: string }) {
-
-  const user = await getCachedUser();
-  if (!user) return null;
-
-  const workSettingsResult = await getWorkSettings();
-  const workSettings = workSettingsResult.ok ? workSettingsResult.settings : WORK_SETTINGS_FALLBACK;
-
-  return (
-    <ErrandRequestForm
-      workSettings={workSettings}
-      locale={locale}
-    />
-  );
-}
-
-export default async function ErrandRequestPage({ params }: Props) {
+export default async function LegacyRequestPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
-  setRequestLocale(locale);
-
-  const t = await getTranslations('errand');
-
-  return (
-    <main className="p-6 max-w-3xl mx-auto">
-      <PageHeader title={t('title')} />
-      <RequestTypeTabs active="errand" />
-      <Suspense fallback={<FormSkeleton className="rounded-t-none" />}>
-        <ErrandRequestData locale={locale} />
-      </Suspense>
-    </main>
-  );
+  localeRedirect('/request?form=errand', locale);
 }

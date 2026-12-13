@@ -1,5 +1,6 @@
 'use client';
 
+import { RequestFormHeading } from '../_components/RequestTypeTabs';
 import { useTestAccount } from '../_components/TestAccount';
 import { signatureLabelsFrom } from '@/lib/leave/signatureLabels';
 import { durationLabelsFrom } from '@/lib/leave/durationLabels';
@@ -202,6 +203,7 @@ export function HourlyRequestForm({ leaveTypes, workSettings, locale }: Props) {
   return (
     <Card className="rounded-t-none">
       <CardContent>
+        <RequestFormHeading name="hourly" />
         <form onSubmit={handleSubmit} className="space-y-5" data-testid="hourly-form">
           {/* Only types the admin enabled for hourly */}
           <LeaveTypeSelect

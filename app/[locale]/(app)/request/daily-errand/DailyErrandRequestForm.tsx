@@ -1,5 +1,6 @@
 'use client';
 
+import { RequestFormHeading } from '../_components/RequestTypeTabs';
 import { useTestAccount } from '../_components/TestAccount';
 import { signatureLabelsFrom } from '@/lib/leave/signatureLabels';
 import { durationLabelsFrom } from '@/lib/leave/durationLabels';
@@ -145,6 +146,7 @@ export function DailyErrandRequestForm({ workSettings, locale, perDiemAllowed }:
   return (
     <Card className="rounded-t-none">
       <CardContent>
+        <RequestFormHeading name="dailyErrand" />
         <form onSubmit={handleSubmit} className="space-y-5" data-testid="daily-errand-form">
           <p className="rounded-lg border border-border bg-secondary/40 px-4 py-3 text-sm text-muted-foreground">
             {labels.hint}

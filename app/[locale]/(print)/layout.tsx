@@ -8,8 +8,8 @@
  * printed sheet only ever contains the form.
  *
  * The path is `/print/...` rather than `/request/...` on purpose: route groups
- * do not add a segment, so `(print)/request/[id]` would collide with the real
- * `(app)/request/hourly`, `/errand` and `/daily-errand` screens.
+ * do not add a segment, so `(print)/request/[id]` would share the namespace of
+ * the single Request page and its legacy redirects.
  *
  * The auth guard is duplicated from `(app)/layout.tsx` because this group does
  * not sit under it. RLS is still the actual authority for which request a caller

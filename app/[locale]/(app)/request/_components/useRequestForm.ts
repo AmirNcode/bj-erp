@@ -1,4 +1,5 @@
-import { useEffect, useState, useTransition } from 'react';
+import { RequestDefaults, type InitialBalance } from './RequestDefaults';
+import { useContext, useEffect, useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { getRequestDelegationPreview } from '@/lib/actions/leave/delegation';
 import type { DelegationPreviewQuery, RequestDelegationPreview } from '@/lib/leave/delegation';
@@ -6,7 +7,7 @@ import type { Json } from '@/lib/supabase/types';
 import { useRouter } from 'next/navigation';
 import { getMyBalance } from '@/lib/actions/leave/balances';
 import { getReplacementCandidates } from '@/lib/actions/leave/requests';
-import { projectLeaveBalance, type BalanceRule } from '@/lib/leave/duration';
+import { projectLeaveBalance } from '@/lib/leave/duration';
 import type { ReplacementCandidate } from '@/lib/leave/replacement';
 import type { SignatureLabels } from './RequestSignature';
 import type { DbErrorResult } from '@/lib/errors/db-error';
@@ -76,38 +77,31 @@ export function useSignature() {
 
 /** The caller's availability for the chosen leave type, and what this request leaves of it. */
 export function useLeaveBalance(leaveTypeId: string, requestedMinutes: number | null) {
-  const [fetched, setFetched] = useState<{
-    typeId: string;
-    minutes: number | null;
-    pendingMinutes: number;
-    rule: BalanceRule;
-  } | null>(null);
+  const initial = useContext(RequestDefaults)?.initialBalance;
+  const preloaded = initial?.typeId === leaveTypeId ? initial.result : null;
+  const [fetched, setFetched] = useState<InitialBalance | null>(null);
 
   useEffect(() => {
-    if (!leaveTypeId) return;
+    if (!leaveTypeId || preloaded) return;
     let cancelled = false;
-    getMyBalance(leaveTypeId).then((res) => {
-      if (cancelled) return;
-      setFetched(
-        res.ok
-          ? { typeId: leaveTypeId, minutes: res.balanceMinutes, pendingMinutes: res.pendingMinutes, rule: res.rule }
-          : { typeId: leaveTypeId, minutes: null, pendingMinutes: 0, rule: 'split' }
-      );
+    getMyBalance(leaveTypeId).then((result) => {
+      if (!cancelled) setFetched({ typeId: leaveTypeId, result });
     });
     return () => {
       cancelled = true;
     };
-  }, [leaveTypeId]);
+  }, [leaveTypeId, preloaded]);
 
-  const current = fetched && fetched.typeId === leaveTypeId ? fetched : null;
+  const result = preloaded ?? (fetched?.typeId === leaveTypeId ? fetched.result : null);
+  const current = result?.ok ? result : null;
   // The database reads a missing ledger row as 0 (current_leave_balance), so the strict block and
   // the manager's confirm must too; only the split rule has nothing to project without a balance.
   const balanceForProjection =
-    current && current.minutes === null && (current.rule === 'strict' || current.rule === 'overdraft')
+    current && current.balanceMinutes === null && (current.rule === 'strict' || current.rule === 'overdraft')
       ? 0
-      : current?.minutes ?? null;
+      : current?.balanceMinutes ?? null;
   return {
-    loading: !!leaveTypeId && fetched?.typeId !== leaveTypeId,
+    loading: !!leaveTypeId && !result,
     pendingMinutes: current?.pendingMinutes ?? 0,
     projection:
       requestedMinutes !== null && current && balanceForProjection !== null
