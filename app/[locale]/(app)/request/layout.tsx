@@ -6,7 +6,7 @@
  * FR-95: a test account keeps the pages, with a notice and every Submit button disabled.
  */
 
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getCachedUser, getCachedTimeOff, getCachedTestAccount } from '@/lib/auth/context';
 import { TestAccountProvider } from './_components/TestAccount';
 
@@ -18,11 +18,11 @@ type Props = {
 export default async function RequestLayout({ children, params }: Props) {
   const { locale } = await params;
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const [timeOff, test] = await Promise.all([
     getCachedTimeOff(user.id),
     getCachedTestAccount(user.id),
   ]);
-  if (!timeOff) redirect(`/${locale}/home`);
+  if (!timeOff) localeRedirect('/home', locale);
   return <TestAccountProvider value={test}>{children}</TestAccountProvider>;
 }

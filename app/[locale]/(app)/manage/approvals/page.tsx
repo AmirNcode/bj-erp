@@ -9,7 +9,7 @@
 export const dynamic = 'force-dynamic';
 
 import { Suspense } from 'react';
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { can } from '@/lib/permissions/catalog';
 import { parseRequestFilters, matchesRequest, type RequestFilters as Filters } from '@/lib/leave/requestFilters';
@@ -86,11 +86,11 @@ export default async function ApprovalsPage({ params, searchParams }: Props) {
   setRequestLocale(locale);
 
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const capabilities = await getApprovalCapabilities();
   const perms = await getCachedPermissions(user.id);
   const canReview = can(perms, 'leave_requests', 'read');
-  if (!capabilities.canApprove && !canReview) redirect(`/${locale}/home`);
+  if (!capabilities.canApprove && !canReview) localeRedirect('/home', locale);
 
   const t = await getTranslations('approvals');
 

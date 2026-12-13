@@ -8,7 +8,7 @@
  */
 export const dynamic = 'force-dynamic';
 
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getCachedUser, getCachedRoles, getCachedPermissions } from '@/lib/auth/context';
 import { can } from '@/lib/permissions/catalog';
@@ -25,9 +25,9 @@ export default async function DepartmentsPage({ params }: Props) {
   setRequestLocale(locale);
 
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const [roles, perms] = await Promise.all([getCachedRoles(user.id), getCachedPermissions(user.id)]);
-  if (!can(perms, 'departments', 'read')) redirect(`/${locale}/manage/employees`);
+  if (!can(perms, 'departments', 'read')) localeRedirect('/manage/employees', locale);
 
   const tNav = await getTranslations('nav');
   const supabase = await createClient();

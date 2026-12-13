@@ -1,7 +1,7 @@
 'use server';
 
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { createClient } from '@/lib/supabase/server';
 import { requireCaller } from '@/lib/auth/context';
 import { invalidateAppCache } from '@/lib/cache/invalidate-app';
@@ -65,7 +65,7 @@ export async function signOut(locale: string): Promise<void> {
   if ((await cookies()).get(VIEW_AS_COOKIE)?.value) return;
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect(`/${locale}/login`);
+  localeRedirect('/login', locale);
 }
 
 export type ChangePasswordResult = { ok: true } | DbErrorResult;

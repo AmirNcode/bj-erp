@@ -7,7 +7,7 @@
 export const dynamic = 'force-dynamic';
 
 import Image from 'next/image';
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getCachedUser, getCachedProfile } from '@/lib/auth/context';
 import { signOut } from '@/lib/actions/profile';
@@ -24,10 +24,10 @@ export default async function SetPasswordPage({ params }: Props) {
   setRequestLocale(locale);
 
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const profile = await getCachedProfile(user.id);
-  if (!profile?.active) redirect(`/${locale}/login`);
-  if (!profile.must_change_password) redirect(`/${locale}/home`);
+  if (!profile?.active) localeRedirect('/login', locale);
+  if (!profile.must_change_password) localeRedirect('/home', locale);
 
   const [t, tLogin] = await Promise.all([
     getTranslations('setPassword'),

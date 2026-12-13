@@ -16,7 +16,7 @@
  * may read — this only stops a logged-out visitor reaching the route at all.
  */
 
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getCachedUser, getCachedProfile } from '@/lib/auth/context';
 import { redirectIfViewDead } from '@/lib/auth/viewAs';
 import { STATS_OFF_JS, STATS_WEBSITE_ID, statsIdJs } from '@/lib/stats/tracker';
@@ -31,11 +31,11 @@ export default async function PrintLayout({ children, params }: Props) {
   // FR-86: same dead-view check and identity as (app)/layout.tsx.
   const view = await redirectIfViewDead(locale);
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
 
   const profile = await getCachedProfile(user.id);
-  if (!profile?.active) redirect(`/${locale}/login`);
-  if (profile.must_change_password && !view) redirect(`/${locale}/set-password`);
+  if (!profile?.active) localeRedirect('/login', locale);
+  if (profile.must_change_password && !view) localeRedirect('/set-password', locale);
 
   // Print never scales: pin the multiplier above any per-person text size.
   return (

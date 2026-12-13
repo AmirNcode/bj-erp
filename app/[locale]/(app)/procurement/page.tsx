@@ -6,7 +6,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getCachedUser, getCachedPermissions } from '@/lib/auth/context';
 import { can } from '@/lib/permissions/catalog';
@@ -20,9 +20,9 @@ export default async function ProcurementPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const perms = await getCachedPermissions(user.id);
-  if (!can(perms, 'travel_booking', 'edit')) redirect(`/${locale}/home`);
+  if (!can(perms, 'travel_booking', 'edit')) localeRedirect('/home', locale);
 
   const [t, result] = await Promise.all([getTranslations('travel'), listTravelBookings()]);
   return (

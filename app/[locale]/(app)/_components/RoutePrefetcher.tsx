@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { manageItemsForRoles, tabsForRoles } from '@/lib/nav/tabs';
+import { DEFAULT_LOCALE, isAppLocale, withLocalePrefix } from '@/lib/i18n/locale';
 import type { Perms } from '@/lib/permissions/catalog';
 
 type Props = {
@@ -31,7 +32,7 @@ export function RoutePrefetcher({ roles, perms, locale, canApprove, canDelegate,
 
   useEffect(() => {
     for (const href of hrefs) {
-      router.prefetch(`/${locale}${href}`);
+      router.prefetch(withLocalePrefix(href, isAppLocale(locale) ? locale : DEFAULT_LOCALE));
     }
   }, [locale, router, hrefs]);
 

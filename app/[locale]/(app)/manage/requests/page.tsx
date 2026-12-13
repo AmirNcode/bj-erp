@@ -1,5 +1,5 @@
 /** Legacy archive links now open the unified Approvals page, whose guard preserves access. */
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 export default async function RequestsReviewPage({ params, searchParams }: {
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -9,5 +9,5 @@ export default async function RequestsReviewPage({ params, searchParams }: {
   for (const [key, value] of Object.entries(await searchParams)) {
     if (typeof value === 'string') query.set(key, value);
   }
-  redirect(`/${locale}/manage/approvals${query.size ? `?${query}` : ''}`);
+  localeRedirect(`/manage/approvals${query.size ? `?${query}` : ''}`, locale);
 }

@@ -3,7 +3,7 @@
  * Reads the session via the server client; redirects to /login if absent.
  */
 
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getTranslations } from 'next-intl/server';
 import { getCachedUser, getCachedRoles, getCachedProfile, getCachedPermissions } from '@/lib/auth/context';
 import { redirectIfViewDead } from '@/lib/auth/viewAs';
@@ -31,7 +31,7 @@ export default async function AppLayout({ children, params }: Props) {
   const user = await getCachedUser();
 
   if (!user) {
-    redirect(`/${locale}/login`);
+    localeRedirect('/login', locale);
   }
 
   const [roles, profile, perms, capabilities, fontStep] = await Promise.all([
@@ -42,13 +42,13 @@ export default async function AppLayout({ children, params }: Props) {
     getOwnFontStep(),
   ]);
   if (!profile?.active) {
-    redirect(`/${locale}/login`);
+    localeRedirect('/login', locale);
   }
   // FR-50: an account still on its admin-issued password sees only the
   // set-password screen until it chooses its own. Not while viewing (FR-86):
   // that screen needs a write, so such a person could not be viewed at all.
   if (profile.must_change_password && !view) {
-    redirect(`/${locale}/set-password`);
+    localeRedirect('/set-password', locale);
   }
 
   const [t, tRoles] = await Promise.all([

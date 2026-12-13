@@ -7,7 +7,7 @@
  * permission it needs.
  */
 
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getCachedUser, getCachedRoles, getCachedPermissions } from '@/lib/auth/context';
 import { getApprovalCapabilities } from '@/lib/auth/approval-capabilities';
 import { manageItemsForRoles } from '@/lib/nav/tabs';
@@ -22,14 +22,14 @@ export default async function ManageLayout({ children, params }: Props) {
   const user = await getCachedUser();
 
   if (!user) {
-    redirect(`/${locale}/login`);
+    localeRedirect('/login', locale);
   }
 
   const [roles, perms, capabilities] = await Promise.all([getCachedRoles(user.id), getCachedPermissions(user.id), getApprovalCapabilities()]);
   const canAccess = manageItemsForRoles(roles, perms, capabilities.canApprove, undefined, capabilities.hasReports, capabilities.absencesPage).length > 0 || capabilities.canDelegate;
 
   if (!canAccess) {
-    redirect(`/${locale}/home`);
+    localeRedirect('/home', locale);
   }
 
   return (

@@ -10,7 +10,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getCachedUser, getCachedRoles, getCachedAbsenceWatch } from '@/lib/auth/context';
 import { watchedSections } from '@/lib/absences/watch';
@@ -32,10 +32,10 @@ export default async function AbsencesPage({ params, searchParams }: Props) {
   setRequestLocale(locale);
 
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const [roles, watch] = await Promise.all([getCachedRoles(user.id), getCachedAbsenceWatch(user.id)]);
   const admin = roles.includes('admin');
-  if (!admin && !watch?.fullPage) redirect(`/${locale}/home`);
+  if (!admin && !watch?.fullPage) localeRedirect('/home', locale);
   // The admin sees every type here, whatever their own watcher row says.
   const sections = watchedSections(admin ? null : watch);
 

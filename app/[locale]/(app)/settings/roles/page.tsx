@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 import { setRequestLocale } from 'next-intl/server';
 import { getRoleHolders, listRoles } from '@/lib/actions/roles';
 import { SettingsTabs } from '../_components/SettingsTabs';
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getCachedUser } from '@/lib/auth/context';
 import { getApprovalCapabilities } from '@/lib/auth/approval-capabilities';
 import { getDelegationContext, searchDelegates } from '@/lib/actions/approval-delegation';
@@ -19,9 +19,9 @@ export default async function RolesPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const capabilities = await getApprovalCapabilities();
-  if (!capabilities.isAdmin && !capabilities.canDelegate) redirect(`/${locale}/home`);
+  if (!capabilities.isAdmin && !capabilities.canDelegate) localeRedirect('/home', locale);
   const [context, list] = await Promise.all([
     getDelegationContext(),
     capabilities.isAdmin ? listRoles() : Promise.resolve(null),

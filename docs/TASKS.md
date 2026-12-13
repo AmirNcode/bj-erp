@@ -384,12 +384,6 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
   away (23503). Delete the junk users' `leave_requests` first inside `app_cleanup_e2e_users`. Decide whether to store both
   languages at decision time or print a localized summary beside the recorded original.
 
-- ☐ **Farsi route prefetch takes two redirects per tab** (pre-existing, found 2026-10-19):
-  `RoutePrefetcher.tsx` prefetches `/${locale}${href}`, so in Farsi every `/fa/…?_rsc` prefetch is
-  307'd to `/…` and again to `/…?_rsc`. Harmless but wasted round-trips on the nav-perf path; use the
-  next-intl router/`Link` locale handling (as-needed: no `fa` prefix) and verify with a network trace.
-  The language switch's soft navigation similarly leaves `/fa/profile` in the address bar until reload.
-
 - ☐ **Encrypt backups** now that they hold national IDs and bank details (FR-53): the Liara backup
   copies on the owner's Mac belong on an encrypted disk (owner action), or encrypt the dump files.
 
