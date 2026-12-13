@@ -63,6 +63,10 @@ the client's original server defaults. Do not use `liara deploy` for this VM.
 
 ## Releases and GitHub Actions
 
+After apply and the required public health check, CI warms `/login` and signed-out `/home` through
+the VM's loopback gateway. Warm-up failures only warn. If CI reports `Connection: close` on
+`/login`, restart the gateway to pick up the current configuration and check the headers again.
+
 `.github/workflows/deploy-liara.yml` runs on pushes to `main` and manual dispatch:
 
 1. Install the lockfile, audit runtime dependencies, run lint/unit/deploy tests.

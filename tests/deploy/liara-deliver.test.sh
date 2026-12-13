@@ -19,6 +19,7 @@ printf '%s\n' "ssh $*" >> "$W/argv.log"
 while [ $# -gt 0 ] && [[ "$1" != *@* ]]; do shift; done
 shift
 [ -f "$W/ssh.fail" ] && exit 255
+if [[ "$*" == "sudo -n /usr/local/sbin/bj-liara-apply "* ]]; then echo apply >> "$W/order.log"; exit 0; fi
 exec bash -c "$*"
 FAKE
 cat > "$W/bin/scp" <<'FAKE'
@@ -30,6 +31,18 @@ FAKE
 cat > "$W/bin/curl" <<'FAKE'
 #!/usr/bin/env bash
 printf '%s\n' "curl $*" >> "$W/argv.log"
+case "$*" in
+  *bjeng.app/api/health) echo health >> "$W/order.log"; exit 0 ;;
+  *"--resolve bjeng.app:443:127.0.0.1 https://bjeng.app/"*)
+    if [[ "$*" == *-fsI* ]]; then
+      echo headers >> "$W/order.log"
+      printf 'Connection: %s\r\n' "${CONNECTION:-keep-alive}"
+    else
+      echo "${!#}" | sed 's|.*/||' >> "$W/order.log"
+      [ -f "$W/warm.fail" ] && exit 28
+    fi
+    exit 0 ;;
+esac
 cfg=""
 prev=""; for a in "$@"; do [ "$prev" = "-K" ] && [ "$a" = "-" ] && cfg=$(cat); prev=$a; done
 printf '%s\n' "$cfg" >> "$W/curlcfg.log"
@@ -52,7 +65,7 @@ case "$cfg" in
       short) tail -c +"$((have+1))" "$W/release.tar" | head -c 1000 >> "$out"; exit 0 ;;
       bad)  head -c "$SIZE_FOR_FAKE" /dev/zero > "$out"; exit 0 ;;
     esac ;;
-  *) [[ "$*" == *bjeng.app/api/health* ]] && exit 0; echo "unexpected curl $* / $cfg" >&2; exit 9 ;;
+  *) echo "unexpected curl $* / $cfg" >&2; exit 9 ;;
 esac
 FAKE
 chmod +x "$W/bin/"*
@@ -158,3 +171,21 @@ echo partial > "$W/vm/$V.tar"
 grep -q "^ssh .*rm -f '$W/vm/$V.tar'" "$W/argv.log" || fail "(k) old file not removed first"
 cmp -s "$W/vm/$V.tar" "$W/release.tar" || fail "(k) pushed file differs"
 echo "ok - (k) push starts from a fresh file"
+
+reset
+out=$(bash "$S" apply "$V" 2>&1) || fail "(l) apply failed: $out"
+[ "$(cat "$W/order.log")" = "$(printf 'apply\nhealth\nlogin\nhome\nheaders')" ] || fail "(l) warm-up order"
+[ "$(grep -c '^ssh .*curl .*--resolve bjeng.app:443:127.0.0.1' "$W/argv.log")" = 3 ] || fail "(l) expected VM probes"
+[[ "$out" != *::warning::* ]] || fail "(l) unexpected warning: $out"
+echo "ok - (l) warm login and home after apply and health, then check headers"
+
+reset
+touch "$W/warm.fail"
+out=$(bash "$S" apply "$V" 2>&1) || fail "(m) warm-up blocked apply"
+[[ "$out" == *"warm-up failed for /login"*"/home"* ]] || fail "(m) missing warnings: $out"
+echo "ok - (m) failed warm-ups only warn"
+
+reset
+out=$(CONNECTION=close bash "$S" apply "$V" 2>&1) || fail "(n) stale gateway blocked apply"
+[[ "$out" == *"::warning::Liara gateway still sends Connection: close"* ]] || fail "(n) missing gateway warning"
+echo "ok - (n) stale gateway only warns"
