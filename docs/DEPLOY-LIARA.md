@@ -56,6 +56,13 @@ users in Iran come first (owner decision); a fresh TLS handshake per request was
 costly on slow links. If Canada stalls again, reach the app through a VPN or the
 SSH tunnel; if Iran stalls, revert that commit. Step 1b (`protocols h1 h2`) waits
 for the owner's test of 1a from Iran and Canada. Record the results here.
+**1a only went live on 2026-12-12** (gateway restart): the gateway mounts the single file
+`/opt/bj-erp/liara/Caddyfile`, and a deploy that replaces the file is not seen by the running
+container, so until then the 2026-11-22 copy (`Connection: close`, gzip) was still serving.
+After the restart, from Canada: `/login` + 17 files over 1 connection in ~5 s (was 18
+connections, ~14 s). **After any Caddyfile change, restart the gateway** and check
+`curl -sI -H 'Accept-Encoding: zstd, gzip' https://bjeng.app/login` until deploys do it
+(speed plan 2026-12-12, step 2.2).
 TLS verification remains enabled; private service connections reuse connections.
 
 Do not run `bj-deploy ... client` for Liara: that target intentionally retains
