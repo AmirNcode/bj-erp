@@ -214,6 +214,11 @@ Builds run off the VM. Upgrade capacity if measured use warrants it. Release
 artifacts and old images also consume the small disk; retain recovery images
 and remove superseded artifacts deliberately rather than pruning all volumes.
 
+### Page timing
+
+Read server data timings with `docker logs --since 1h bj-erp-app-1 | grep '^perf '`.
+Only fixed labels and elapsed milliseconds (≥ 1 ms) are logged. Set `BJ_PERF_LOG=0` to disable.
+
 ### Usage statistics (Umami)
 
 bjeng.app forwards page views and replays from `/stats/api/*` to `https://stats.datafort.ca`

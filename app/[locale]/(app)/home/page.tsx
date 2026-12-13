@@ -7,6 +7,7 @@
 
 export const dynamic = 'force-dynamic';
 
+import { timed } from '@/lib/perf/timing';
 import { Suspense } from 'react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getCachedUser, getCachedRoles, getCachedProfile, getCachedPermissions, getCachedAbsenceWatch } from '@/lib/auth/context';
@@ -118,7 +119,7 @@ async function HomeBoardData({
     travelBookings,
     dismissedIds,
     pendingExtensions,
-  ] = await Promise.all([
+  ] = await timed('home-page-data', () => Promise.all([
     getCachedProfile(userId),
     timeOff ? getMyLeaveRequests() : Promise.resolve(null),
     timeOff ? getMyBalanceUsage() : Promise.resolve(null),
@@ -137,7 +138,7 @@ async function HomeBoardData({
     getMyHomeDismissals(),
     // FR-70: trip extensions HR decides ([] for anyone who does not act as travel HR).
     canApprove ? listPendingExtensions() : Promise.resolve([]),
-  ]);
+  ]));
 
   const workSettings = workSettingsRes.ok ? workSettingsRes.settings : WORK_SETTINGS_FALLBACK;
   const hoursPerDay = workSettings.hoursPerDay;

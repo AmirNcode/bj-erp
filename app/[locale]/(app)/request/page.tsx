@@ -6,6 +6,7 @@
 
 export const dynamic = 'force-dynamic';
 
+import { timed } from '@/lib/perf/timing';
 import { Suspense } from 'react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getCachedUser } from '@/lib/auth/context';
@@ -50,7 +51,7 @@ async function RequestPageData({
   if (!user) return null;
 
   // Fetch everything in parallel
-  const [leaveTypesResult, requestsResult, workSettingsResult, travelBookings, coverResult, editKeys] = await Promise.all([
+  const [leaveTypesResult, requestsResult, workSettingsResult, travelBookings, coverResult, editKeys] = await timed('request-page-data', () => Promise.all([
     getActiveLeaveTypes(),
     getMyLeaveRequests(),
     getWorkSettings(),
@@ -59,7 +60,7 @@ async function RequestPageData({
     getMyReplacementRequests(),
     // FR-91: Edit on the caller's own approved requests.
     getRequestEditKeys(),
-  ]);
+  ]));
 
   const leaveTypes = leaveTypesResult.ok ? leaveTypesResult.types : [];
   const requests = requestsResult.ok ? requestsResult.requests : [];
