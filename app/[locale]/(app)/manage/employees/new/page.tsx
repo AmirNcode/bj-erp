@@ -9,7 +9,7 @@
 import { Suspense } from 'react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { createClient } from '@/lib/supabase/server';
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getCachedUser, getCachedRoles, getCachedPermissions } from '@/lib/auth/context';
 import { getCurrentJalaliMonthStart } from '@/lib/actions/leave/balances';
 import { listRoles } from '@/lib/actions/roles';
@@ -102,10 +102,10 @@ export default async function NewEmployeePage({ params }: Props) {
   // The Manage layout admits anyone with a Manage item; adding people needs
   // people_create (FR-74: managers cannot add).
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const perms = await getCachedPermissions(user.id);
   if (!can(perms, 'people_create')) {
-    redirect(`/${locale}/home`);
+    localeRedirect('/home', locale);
   }
 
   const t = await getTranslations('manage');

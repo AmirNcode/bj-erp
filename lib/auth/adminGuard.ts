@@ -1,3 +1,4 @@
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { redirect } from 'next/navigation';
 import { getCachedRoles, getCachedUser } from '@/lib/auth/context';
 
@@ -7,7 +8,7 @@ import { getCachedRoles, getCachedUser } from '@/lib/auth/context';
  */
 export async function requireAdminPage(locale: string, fallback = '/settings'): Promise<void> {
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const roles = await getCachedRoles(user.id);
   if (!roles.includes('admin')) redirect(`/${locale}${fallback}`);
 }

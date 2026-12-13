@@ -12,7 +12,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getCachedUser, getCachedPermissions } from '@/lib/auth/context';
 import { can } from '@/lib/permissions/catalog';
@@ -36,9 +36,9 @@ export default async function FinancePage({ params, searchParams }: Props) {
   setRequestLocale(locale);
 
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const perms = await getCachedPermissions(user.id);
-  if (!can(perms, 'finance', 'read')) redirect(`/${locale}/home`);
+  if (!can(perms, 'finance', 'read')) localeRedirect('/home', locale);
 
   const [t, months, settings] = await Promise.all([
     getTranslations('finance'),

@@ -11,7 +11,7 @@
 export const dynamic = 'force-dynamic';
 
 import { Suspense } from 'react';
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { createClient } from '@/lib/supabase/server';
 import { getCachedUser, getCachedPermissions } from '@/lib/auth/context';
@@ -47,10 +47,10 @@ export default async function NewDepartmentPage({ params }: Props) {
   setRequestLocale(locale);
 
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const perms = await getCachedPermissions(user.id);
   // FR-55: creating a department needs departments edit (RLS departments_insert_editor).
-  if (!can(perms, 'departments', 'edit')) redirect(`/${locale}/manage/employees`);
+  if (!can(perms, 'departments', 'edit')) localeRedirect('/manage/employees', locale);
 
   const t = await getTranslations('manage.departments');
 

@@ -120,6 +120,10 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
 
 ## Gotchas
 
+- **Request forms share `/request`** with client tabs selected by `?form=`. Switching tabs clears the draft.
+- **Server page redirects use `localeRedirect(path, locale)`** to avoid a second redirect through the default Farsi prefix.
+- **Server `perf` lines** use fixed labels with no user data. Set `BJ_PERF_LOG=0` to disable.
+
 - **Push to `main` deploys to Liara** (`LIARA_DEPLOY_ENABLED=true`): audit → lint → unit →
   deploy tests → package → SSH apply. Docs-only commits: add `[skip ci]`. GitHub skips the **whole
   push** if its newest commit has `[skip ci]`, so never end a code push with one.
@@ -271,6 +275,7 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
 - **Patching `schema.sql` on the ERP branch:** diff `pg_dump -s -O` of db `erp` before / after the migration (the before dump = `pg_restore -s -O` of the `stack.sh migrate` pre-dump) and `patch` only those hunks; dumps with owners don't apply.
 - **`/stats/*` is the Umami proxy (usage stats + replays, `lib/stats/tracker.ts`):** route handlers forward an allow-list of headers, never cookies; `proxy.ts` skips `stats`; mask level is pinned by `recorderSettings`. A new screen that shows a secret (generated password, key) wraps it in `className="rr-block"`. The admin is never tracked: tracker + recorder send same-origin cookies (`data-fetch-credentials`, recorder patch pinned in `stats-admin.test.ts`) only so the routes drop the admin's reports (`lib/stats/admin.ts`, unverified token decode on purpose; never reuse it for access).
 - **Liara's international link is lopsided and changes by the day:** downloads the VM starts are fast (throttled per connection), transfers into it from abroad can drop to ~10 KB/s, a connection to `stats.datafort.ca` stalls after ~40–60 KB **in total** (fresh connections go through). So CI has the VM **pull** the release (`deploy/liara/ci-deliver-release.sh`, `scp` push only as fallback; `docs/DEPLOY-LIARA.md`), the Umami recorder upload cap is 20 KB (`m=2e4` in `public/stats/recorder.js`; keep it when re-copying the file) and `/stats` forwards go through `postFresh` (`agent: false`), never `fetch` (keeps connections alive). Time both directions from the VM before blaming the server.
+- **Liara gateway mounts the single file `liara/Caddyfile`:** a deploy that replaces it isn't loaded until `restart gateway`; check the live headers (`curl -sI -H 'Accept-Encoding: zstd, gzip' https://bjeng.app/login`) after any Caddyfile change.
 - More: `docs/MEMORY.md`.
 
 ## Working agreements

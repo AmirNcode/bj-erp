@@ -25,10 +25,8 @@ const vazirmatn = localFont({
 });
 
 const rubik = localFont({
-  src: [
-    { path: './../fonts/Rubik-VariableFont_wght.ttf', style: 'normal', weight: '300 900' },
-    { path: './../fonts/Rubik-Italic-VariableFont_wght.ttf', style: 'italic', weight: '300 900' },
-  ],
+  src: './../fonts/Rubik-VariableFont_wght.woff2',
+  weight: '300 900',
   variable: '--font-rubik',
   display: 'swap',
 });

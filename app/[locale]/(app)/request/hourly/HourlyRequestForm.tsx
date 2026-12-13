@@ -1,5 +1,6 @@
 'use client';
 
+import { RequestFormHeading } from '../_components/RequestTypeTabs';
 import { useTestAccount } from '../_components/TestAccount';
 import { signatureLabelsFrom } from '@/lib/leave/signatureLabels';
 import { durationLabelsFrom } from '@/lib/leave/durationLabels';
@@ -85,7 +86,7 @@ function useLabels(maxHourlyMinutesPerDay: number): Labels {
     remainingBalanceLabel: t('remainingBalanceLabel'),
     unpaidTimeOffLabel: t('unpaidTimeOffLabel'),
     noBalance: t('noBalance'),
-    success: t('success'),
+    success: tHourly('success'),
     errorLabel: t('error'),
     validationSelectType: t('validationSelectType'),
     validationSelectDate: t('validationSelectDate'),
@@ -202,6 +203,7 @@ export function HourlyRequestForm({ leaveTypes, workSettings, locale }: Props) {
   return (
     <Card className="rounded-t-none">
       <CardContent>
+        <RequestFormHeading name="hourly" />
         <form onSubmit={handleSubmit} className="space-y-5" data-testid="hourly-form">
           {/* Only types the admin enabled for hourly */}
           <LeaveTypeSelect

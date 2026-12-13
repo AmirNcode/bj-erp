@@ -112,6 +112,18 @@ push() {
 apply() {
   vm "sudo -n /usr/local/sbin/bj-liara-apply $VERSION"
   curl --fail --retry 3 --max-time 20 https://bjeng.app/api/health
+
+  # Best effort after the required public check. Keep the signed-out Home redirect.
+  local path headers
+  for path in login home; do
+    vm "curl -fs -o /dev/null --max-time 30 --resolve bjeng.app:443:127.0.0.1 https://bjeng.app/$path" ||
+      echo "::warning::Liara warm-up failed for /$path"
+  done
+  if ! headers=$(vm "curl -fsI --max-time 30 --resolve bjeng.app:443:127.0.0.1 https://bjeng.app/login"); then
+    echo '::warning::Could not check Liara gateway headers'
+  elif grep -Eiq '^connection:[[:space:]]*close[[:space:]]*$' <<< "$headers"; then
+    echo '::warning::Liara gateway still sends Connection: close — the running Caddy has an old Caddyfile; restart the gateway (docs/DEPLOY-LIARA.md)'
+  fi
 }
 
 case "$MODE" in

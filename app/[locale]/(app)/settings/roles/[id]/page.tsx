@@ -4,7 +4,8 @@
  */
 export const dynamic = 'force-dynamic';
 
-import { notFound, redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
+import { notFound } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
 import { listRoles } from '@/lib/actions/roles';
 import { SettingsTabs } from '../../_components/SettingsTabs';
@@ -21,7 +22,7 @@ export default async function EditRolePage({ params }: Props) {
   const list = await listRoles();
   const role = list.ok ? list.roles.find((r) => r.id === id) : undefined;
   if (!role) notFound();
-  if (role.kind === 'system') redirect(`/${locale}/settings/roles`);
+  if (role.kind === 'system') localeRedirect('/settings/roles', locale);
 
   return (
     <div className="flex w-full flex-col gap-5">

@@ -3,7 +3,8 @@
  * Reads the session via the server client; redirects to /login if absent.
  */
 
-import { redirect } from 'next/navigation';
+import { timed } from '@/lib/perf/timing';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getTranslations } from 'next-intl/server';
 import { getCachedUser, getCachedRoles, getCachedProfile, getCachedPermissions } from '@/lib/auth/context';
 import { redirectIfViewDead } from '@/lib/auth/viewAs';
@@ -25,57 +26,63 @@ type Props = {
   params: Promise<{ locale: string }>;
 };
 
-export default async function AppLayout({ children, params }: Props) {
-  const { locale } = await params;
-  // FR-86: a dead view clears its cookie before anything reads the profile.
-  const view = await redirectIfViewDead(locale);
-  const user = await getCachedUser();
-
-  if (!user) {
-    redirect(`/${locale}/login`);
-  }
-
-  const [roles, profile, perms, capabilities, fontStep] = await Promise.all([
-    getCachedRoles(user.id),
-    getCachedProfile(user.id),
-    getCachedPermissions(user.id),
-    getApprovalCapabilities(),
-    getOwnFontStep(),
-  ]);
-  if (!profile?.active) {
-    redirect(`/${locale}/login`);
-  }
-  // FR-50: an account still on its admin-issued password sees only the
-  // set-password screen until it chooses its own. Not while viewing (FR-86):
-  // that screen needs a write, so such a person could not be viewed at all.
-  if (profile.must_change_password && !view) {
-    redirect(`/${locale}/set-password`);
-  }
-
-  const [t, tRoles] = await Promise.all([
-    getTranslations({ locale, namespace: 'nav' }),
-    getTranslations({ locale, namespace: 'roles' }),
-  ]);
+async function readCustomRoles(userId: string, roles: string[]): Promise<{ name: string; permissions: Perms }[]> {
   // The role under the name: the most senior built-in one held; with none but
   // Employee, the caller's custom role with the most access (role names, FR-55).
   // Custom roles are read (own rows, RLS) only in that case.
-  let customRoles: { name: string; permissions: Perms }[] = [];
-  if (!ROLE_PRIORITY.some((r) => r !== 'employee' && roles.includes(r))) {
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from('user_roles')
-      .select('role:roles(name, kind, role_permissions(permission, level))')
-      .eq('user_id', user.id);
-    customRoles = (data ?? []).flatMap(({ role }) =>
-      role && role.kind === 'custom'
-        ? [{
-            name: role.name,
-            permissions:
-              parsePermsClaim(Object.fromEntries(role.role_permissions.map((p) => [p.permission, p.level]))) ?? {},
-          }]
-        : []
-    );
-  }
+  if (ROLE_PRIORITY.some((r) => r !== 'employee' && roles.includes(r))) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('user_roles')
+    .select('role:roles(name, kind, role_permissions(permission, level))')
+    .eq('user_id', userId);
+  return (data ?? []).flatMap(({ role }) =>
+    role && role.kind === 'custom'
+      ? [{
+          name: role.name,
+          permissions:
+            parsePermsClaim(Object.fromEntries(role.role_permissions.map((p) => [p.permission, p.level]))) ?? {},
+        }]
+      : []
+  );
+}
+
+export default async function AppLayout({ children, params }: Props) {
+  const { locale } = await params;
+  const { view, user, roles, profile, perms, capabilities, fontStep, customRoles, t, tRoles } = await timed('app-layout', async () => {
+    // FR-86: a dead view clears its cookie before anything reads the profile.
+    const view = await redirectIfViewDead(locale);
+    const user = await getCachedUser();
+
+    if (!user) {
+      localeRedirect('/login', locale);
+    }
+
+    const roleRead = getCachedRoles(user.id);
+    const [roles, profile, perms, capabilities, fontStep, customRoles] = await Promise.all([
+      roleRead,
+      getCachedProfile(user.id),
+      getCachedPermissions(user.id),
+      getApprovalCapabilities(),
+      getOwnFontStep(),
+      roleRead.then((roles) => readCustomRoles(user.id, roles)),
+    ]);
+    if (!profile?.active) {
+      localeRedirect('/login', locale);
+    }
+    // FR-50: an account still on its admin-issued password sees only the
+    // set-password screen until it chooses its own. Not while viewing (FR-86):
+    // that screen needs a write, so such a person could not be viewed at all.
+    if (profile.must_change_password && !view) {
+      localeRedirect('/set-password', locale);
+    }
+
+    const [t, tRoles] = await Promise.all([
+      getTranslations({ locale, namespace: 'nav' }),
+      getTranslations({ locale, namespace: 'roles' }),
+    ]);
+    return { view, user, roles, profile, perms, capabilities, fontStep, customRoles, t, tRoles };
+  });
   const shown = subtitleRole(roles, customRoles);
   const profileSummary = {
     id: user.id,

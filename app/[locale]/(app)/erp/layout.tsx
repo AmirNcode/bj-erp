@@ -8,7 +8,8 @@
 
 export const dynamic = 'force-dynamic';
 
-import { notFound, redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
+import { notFound } from 'next/navigation';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages } from 'next-intl/server';
 import { getCachedUser } from '@/lib/auth/context';
@@ -20,7 +21,7 @@ type Props = { children: React.ReactNode; params: Promise<{ locale: string }> };
 export default async function ErpLayout({ children, params }: Props) {
   const { locale } = await params;
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const boot = await loadErpBootstrap();
   if (!boot) notFound();
   const messages = await getMessages();

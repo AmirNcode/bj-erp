@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -10,5 +10,5 @@ type Props = {
 
 export default async function AccountRedirect({ params }: Props) {
   const { locale } = await params;
-  redirect(`/${locale}/profile/preferences`);
+  localeRedirect('/profile/preferences', locale);
 }

@@ -7,7 +7,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { createClient } from '@/lib/supabase/server';
 import { getCachedUser, getCachedRoles, getCachedPermissions } from '@/lib/auth/context';
@@ -23,12 +23,12 @@ export default async function ImportPage({ params }: Props) {
   setRequestLocale(locale);
 
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const [roles, perms] = await Promise.all([getCachedRoles(user.id), getCachedPermissions(user.id)]);
   // hr bulk-onboards too (FR-35 D4). app_bulk_create_employees clamps every
   // row's role to 'employee' for a non-admin caller, so the CSV cannot smuggle one in.
   if (!can(perms, 'people_create')) {
-    redirect(`/${locale}/manage/employees`);
+    localeRedirect('/manage/employees', locale);
   }
   // Opening balances are leave_balances edit (FR-55), as on the Add Employee form;
   // app_bulk_import_employees refuses a non-zero one without it.

@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic';
 
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { redirect } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
 import { getCachedUser, getCachedRoles, getCachedPermissions } from '@/lib/auth/context';
@@ -19,11 +20,11 @@ export default async function SettingsPage({ params, searchParams }: Props) {
   setRequestLocale(locale);
 
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const [roles, perms] = await Promise.all([getCachedRoles(user.id), getCachedPermissions(user.id)]);
   const capabilities = await getApprovalCapabilities();
   const settingsItem = settingsItemForRoles(roles, perms, capabilities.canDelegate);
-  if (!settingsItem) redirect(`/${locale}/home`);
+  if (!settingsItem) localeRedirect('/home', locale);
   if (settingsItem.href !== '/settings') redirect(`/${locale}${settingsItem.href}`);
   const canEditWork = can(perms, 'work_settings');
   const canEditHolidays = can(perms, 'holidays');

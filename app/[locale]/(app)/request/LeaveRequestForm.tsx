@@ -1,5 +1,6 @@
 'use client';
 
+import { RequestFormHeading } from './_components/RequestTypeTabs';
 import { useTestAccount } from './_components/TestAccount';
 import { useRequestLabels } from './_components/useRequestLabels';
 import { useState } from 'react';
@@ -124,6 +125,7 @@ export function LeaveRequestForm({ leaveTypes, workSettings, locale }: Props) {
   return (
     <Card className="rounded-t-none">
       <CardContent>
+        <RequestFormHeading name="daily" />
         <form onSubmit={handleSubmit} className="space-y-5">
           <LeaveTypeSelect
             id="leave_type_id"
@@ -206,6 +208,7 @@ export function LeaveRequestForm({ leaveTypes, workSettings, locale }: Props) {
 
           <Button pending={isPending}
             type="submit"
+            data-testid="daily-submit"
             disabled={isPending || delegation.blocked || balance.loading || !!projection?.blocked || testAccount}
             className="w-full"
           >

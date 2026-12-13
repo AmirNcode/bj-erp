@@ -6,6 +6,7 @@
 
 export const dynamic = 'force-dynamic';
 
+import { timed } from '@/lib/perf/timing';
 import { Suspense } from 'react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getCachedUser } from '@/lib/auth/context';
@@ -15,9 +16,10 @@ import { getMyTravelBookings } from '@/lib/actions/travel';
 import { getMyReplacementRequests } from '@/lib/actions/leave/replacement';
 import { getRequestEditKeys } from '@/lib/actions/leave/edit';
 import { WORK_SETTINGS_FALLBACK } from '@/lib/leave/workSettings';
-import { LeaveRequestForm } from './LeaveRequestForm';
+import { isCallerHrHead } from '@/lib/actions/approval-delegation';
+import { getMyBalance } from '@/lib/actions/leave/balances';
 import { MyRequestsList } from './MyRequestsList';
-import { RequestTypeTabs } from './_components/RequestTypeTabs';
+import { RequestForms } from './_components/RequestForms';
 import { MyBalancesStrip } from './_components/MyBalancesStrip';
 import { ListSkeleton } from '@/components/Skeletons';
 import { CollapsibleSection } from '@/components/CollapsibleSection';
@@ -29,7 +31,7 @@ function RequestPageSkeleton() {
 
 type Props = {
   params: Promise<{ locale: string }>;
-  /** `form=1` opens the new-request section; `all=1` opens My Requests with every request. */
+  /** Any `form` value opens the new-request section; `all=1` opens My Requests with every request. */
   searchParams: Promise<{ form?: string; all?: string }>;
 };
 
@@ -49,19 +51,26 @@ async function RequestPageData({
 
   if (!user) return null;
 
-  // Fetch everything in parallel
-  const [leaveTypesResult, requestsResult, workSettingsResult, travelBookings, coverResult, editKeys] = await Promise.all([
-    getActiveLeaveTypes(),
-    getMyLeaveRequests(),
-    getWorkSettings(),
-    getMyTravelBookings(),
-    // FR-88: requests naming this person as replacement.
-    getMyReplacementRequests(),
-    // FR-91: Edit on the caller's own approved requests.
-    getRequestEditKeys(),
-  ]);
+  const [types, requestsResult, workSettingsResult, travelBookings, coverResult, editKeys, perDiemAllowed] =
+    await timed('request-page-data', () => Promise.all([
+      getActiveLeaveTypes().then(async (result) => {
+        const leaveTypes = result.ok ? result.types : [];
+        const hourlyLeaveTypes = leaveTypes.filter((type) => type.allow_hourly);
+        // Either form can preselect a lone type. If both do, it is the same type.
+        const lone = leaveTypes.length === 1 ? leaveTypes : hourlyLeaveTypes;
+        const initialBalance = lone.length === 1
+          ? { typeId: lone[0].id, result: await getMyBalance(lone[0].id) }
+          : null;
+        return { leaveTypes, hourlyLeaveTypes, initialBalance };
+      }),
+      getMyLeaveRequests(),
+      getWorkSettings(),
+      getMyTravelBookings(),
+      getMyReplacementRequests(),
+      getRequestEditKeys(),
+      isCallerHrHead(),
+    ]));
 
-  const leaveTypes = leaveTypesResult.ok ? leaveTypesResult.types : [];
   const requests = requestsResult.ok ? requestsResult.requests : [];
   const workSettings = workSettingsResult.ok
     ? workSettingsResult.settings
@@ -70,12 +79,10 @@ async function RequestPageData({
   return (
     <div className="space-y-4">
       <MyBalancesStrip locale={locale} hoursPerDay={workSettings.hoursPerDay} />
-      {/* Both sections start closed (My Requests opens itself when something is
-          pending). The tabs live inside: the other request types are pages. */}
       <CollapsibleSection title={t('newRequestSection')} defaultOpen={openForm} testId="new-request">
-        <RequestTypeTabs active="daily" />
-        <LeaveRequestForm
-          leaveTypes={leaveTypes}
+        <RequestForms
+          {...types}
+          perDiemAllowed={perDiemAllowed}
           workSettings={workSettings}
           locale={locale}
         />
@@ -110,7 +117,7 @@ export default async function RequestPage({ params, searchParams }: Props) {
     <main className="p-6 max-w-3xl mx-auto">
       <h1 className="mb-6 text-2xl font-bold max-md:sr-only">{t('title')}</h1>
       <Suspense fallback={<RequestPageSkeleton />}>
-        <RequestPageData locale={locale} openForm={form === '1'} showAll={all === '1'} />
+        <RequestPageData locale={locale} openForm={form !== undefined} showAll={all === '1'} />
       </Suspense>
     </main>
   );

@@ -98,15 +98,21 @@ test('saved signature pre-fills requests; personal info view-only for self, edit
   await page.click('[data-testid="daily-signature-use-saved"]');
   await expect(page.locator('[data-testid="daily-signature-use-saved"]')).toHaveCount(0);
 
-  // A request goes through with the saved signature and only the consent tick.
-  await page.goto('/en/request/daily-errand');
+  // Carry the saved image into a different form, never the previous consent.
+  await page.getByTestId('daily-signature-authorized').check();
+  await page.getByTestId('request-tab-dailyErrand').click();
   await expect(page.locator('[data-testid="daily-errand-form"]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('daily-errand-signature-authorized')).not.toBeChecked();
   await fillDailyErrandDateRange(page, jalali2DayRange(21));
   await page.fill('[data-testid="daily-errand-location"]', 'FR52 saved signature');
   await expect(page.locator('[data-testid="daily-errand-signature-clear"]')).toBeEnabled({ timeout: 30_000 });
   await page.check('[data-testid="daily-errand-signature-authorized"]');
   await page.click('[data-testid="daily-errand-submit"]');
-  await expect(page.locator('[data-testid="daily-errand-success"]')).toBeVisible({ timeout: 30_000 });
+  // Wait for fresh list data before checking which tab and feedback survived the refresh.
+  await expect(page.locator('[data-testid^="request-row-"]').first()).toContainText('FR52 saved signature', { timeout: 30_000 });
+  await expect(page.getByTestId('request-tab-dailyErrand')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('daily-errand-success')).toHaveText('Daily work errand submitted.');
+  await expect(page.getByTestId('daily-errand-signature-authorized')).not.toBeChecked();
 
   // ── replace it with an uploaded photo ────────────────────────────────────
   await page.goto('/en/profile');

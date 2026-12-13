@@ -5,7 +5,7 @@
  * Old links land on the right one for the caller's permissions (FR-55).
  */
 
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getCachedUser, getCachedRoles, getCachedPermissions } from '@/lib/auth/context';
 import { settingsItemForRoles } from '@/lib/nav/tabs';
 import { can } from '@/lib/permissions/catalog';
@@ -15,9 +15,9 @@ type Props = { params: Promise<{ locale: string }> };
 export default async function OldSettingsPage({ params }: Props) {
   const { locale } = await params;
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const [roles, perms] = await Promise.all([getCachedRoles(user.id), getCachedPermissions(user.id)]);
-  if (settingsItemForRoles(roles, perms)) redirect(`/${locale}/settings`);
-  if (can(perms, 'approval_steps', 'read')) redirect(`/${locale}/manage/approval-steps`);
-  redirect(`/${locale}/home`);
+  if (settingsItemForRoles(roles, perms)) localeRedirect('/settings', locale);
+  if (can(perms, 'approval_steps', 'read')) localeRedirect('/manage/approval-steps', locale);
+  localeRedirect('/home', locale);
 }

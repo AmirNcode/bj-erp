@@ -6,7 +6,7 @@
 export const dynamic = 'force-dynamic';
 
 import { Suspense } from 'react';
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getCachedUser, getCachedTestAccount } from '@/lib/auth/context';
 import { getOrgChart } from '@/lib/actions/org';
@@ -20,7 +20,7 @@ export default async function OrganizationPage({ params }: Props) {
   setRequestLocale(locale);
 
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
 
   const [tNav, t] = await Promise.all([getTranslations('nav'), getTranslations('org')]);
   const [chart, limited] = await Promise.all([getOrgChart(), getCachedTestAccount(user.id)]);

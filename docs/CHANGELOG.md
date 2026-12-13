@@ -9,6 +9,12 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### Request forms and page speed — 2026-12-12, branch `perf/request-one-page`
+
+- All four forms share the Request page. Switching tabs clears the draft and updates browser history locally. Each heading, submit button and confirmation names the form in Farsi and English. Old form links still work.
+- Request guards share one live role lookup. The app reads custom roles alongside other layout data. Redirects and prefetches use canonical locale paths. Rubik ships as one full variable WOFF2 file.
+- Server logs report page data timings. After a successful health check, CI warms Login and Home and warns if the gateway still closes connections.
+
 ### Usage statistics leave the admin out — 2026-12-12, branch `fix/stats-skip-admin`
 
 - The admin account no longer shows up in Umami: no visits, page views, replays or heatmaps, including while viewing as someone and on print pages. Only a short anonymous sign-in page visit before the admin signs in can still be counted. Admin sessions stored before this release stay in Umami until deleted there.

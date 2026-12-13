@@ -7,7 +7,7 @@
  */
 export const dynamic = 'force-dynamic';
 
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getCachedUser, getCachedPermissions } from '@/lib/auth/context';
 import { can } from '@/lib/permissions/catalog';
@@ -24,9 +24,9 @@ export default async function ApprovalStepsPage({ params }: Props) {
   setRequestLocale(locale);
 
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const perms = await getCachedPermissions(user.id);
-  if (!can(perms, 'approval_steps', 'read')) redirect(`/${locale}/home`);
+  if (!can(perms, 'approval_steps', 'read')) localeRedirect('/home', locale);
 
   const tNav = await getTranslations('nav');
   const canEdit = can(perms, 'approval_steps');

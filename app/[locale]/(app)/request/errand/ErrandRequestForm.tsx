@@ -1,5 +1,6 @@
 'use client';
 
+import { RequestFormHeading } from '../_components/RequestTypeTabs';
 import { useTestAccount } from '../_components/TestAccount';
 import { signatureLabelsFrom } from '@/lib/leave/signatureLabels';
 import { durationLabelsFrom } from '@/lib/leave/durationLabels';
@@ -155,6 +156,7 @@ export function ErrandRequestForm({ workSettings, locale }: Props) {
   return (
     <Card className="rounded-t-none">
       <CardContent>
+        <RequestFormHeading name="errand" />
         <form onSubmit={handleSubmit} className="space-y-5" data-testid="errand-form">
           {/* An errand is work — say so before anything is filled in. */}
           <p

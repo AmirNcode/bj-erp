@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { RequestDefaults } from './RequestDefaults';
+import { useContext, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { getApproverSignature, getRequestSignature } from '@/lib/actions/leave/signatures';
 import type { SignatureLabels } from '@/lib/leave/signature';
 import { formatPersianConsentTimestamp } from '@/lib/i18n/format';
@@ -204,7 +205,9 @@ export function RequestSignatureFields({
   onAuthorizedChange,
   labels,
 }: SignatureFieldsProps) {
-  const saved = useSavedSignature();
+  const defaults = useContext(RequestDefaults);
+  const standalone = useSavedSignature(!defaults);
+  const saved = defaults ? defaults.saved : standalone;
   // Set once the person clears the box, so an empty value is not refilled.
   const [declinedSaved, setDeclinedSaved] = useState(false);
 

@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { ChevronLeft, ChevronRight, ClipboardCheck, IdCard, Lock, Plus, Upload } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { createClient } from '@/lib/supabase/server';
@@ -267,7 +267,7 @@ export default async function EmployeesPage({ params, searchParams }: Props) {
   ]);
 
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
   const [myRoles, perms, capabilities] = await Promise.all([
     getCachedRoles(user.id),
     getCachedPermissions(user.id),
@@ -277,7 +277,7 @@ export default async function EmployeesPage({ params, searchParams }: Props) {
   // The Manage layout admits anyone with a Manage item; this page is the
   // Employees one (lib/nav/tabs.ts): `people` read only (owner, 2026-11-02);
   // a manager without it finds their team on the org chart.
-  if (!can(perms, 'people', 'read')) redirect(`/${locale}/organization`);
+  if (!can(perms, 'people', 'read')) localeRedirect('/organization', locale);
   const canSeePersonalInfo = can(perms, 'personal_info', 'read');
   // FR-74: only `people` edit (HR, admin) changes employees; everyone else reads.
   const readOnly = !can(perms, 'people');

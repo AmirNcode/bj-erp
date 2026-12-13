@@ -3,6 +3,11 @@
 Open work only. Finished work lives in `docs/CHANGELOG.md` and git history, so delete an item when
 it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ blocked.
 
+## Request forms and page speed
+
+- ☐ Run the Request browser specs on the isolated stack. Check that saved signatures prefill across tabs, consent resets, and the submitted request and confirmation appear together after refresh.
+- ☐ After deployment, follow Part C, Task 10 of `docs/plans/2026-12-12-request-tabs-and-page-speed.md` for redirect, font, tab and server timings, then compare Umami vitals after seven days.
+
 ## Usage statistics — Umami (branch `feat/umami-analytics`, worktree `../bj-umami`)
 
 - ◐ Built 2026-12-10, PR open; merge when the owner says. Umami → bjeng.app → Replays & Heatmaps already on (owner 2026-12-10: sample rates 1, mask moderate, max 5 min). After the Liara deploy the owner checks a visit, a replay (typed input masked, password boxes blank) and the personnel-number tag.
@@ -104,8 +109,8 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 
 ## Speed on slow links (spec 2026-11-24)
 
-- ☐ **Owner: restart the Liara gateway so Caddy loads the new Caddyfile** (`cd /opt/bj-erp && sudo docker compose -f docker-compose.yml -f docker-compose.liara.yml restart gateway`): after #34's deploy, bjeng.app still sends `Connection: close` and gzip (single-file bind mount holds the old inode). Check: `curl -sI -H 'Accept-Encoding: zstd, gzip' https://bjeng.app/login` → no `Connection: close`, `Content-Encoding: zstd`.
-- ◐ **Part 1 — Liara Caddy:** step 1a (keep-alive + zstd) applied on disk 2026-11-24 (not yet loaded, see above) (PR #33, owner applied the Caddyfile on the VM, run 45445230881). Owner: test from an Iranian mobile network, the office network and Canada (spec §5). Iran OK → step 1b (`protocols h1 h2`, plan Task 2; again needs the Caddyfile applied on the VM before CI deploys) + update the HTTP/1.1 paragraph in `docs/DEPLOY-LIARA.md`. Iran stalls → revert.
+- ◐ Gateway restarted 2026-12-12 22:26 UTC (owner OK): keep-alive + zstd now live (18 → 1 connection, page + files 14 s → 5 s from Canada). Watch for stall reports from Iran; revert copy `/var/tmp/Caddyfile.loaded-until-2026-12-12` on the VM. Deploys still don't reload Caddy by themselves: plan `docs/plans/2026-12-12-request-tabs-and-page-speed.md` step 2.2.
+- ◐ **Part 1 — Liara Caddy:** step 1a (keep-alive + zstd) applied on disk 2026-11-24, **live since 2026-12-12** (see above) (PR #33, owner applied the Caddyfile on the VM, run 45445230881). Owner: test from an Iranian mobile network, the office network and Canada (spec §5). Iran OK → step 1b (`protocols h1 h2`, plan Task 2; again needs the Caddyfile applied on the VM before CI deploys) + update the HTTP/1.1 paragraph in `docs/DEPLOY-LIARA.md`. Iran stalls → revert.
 - ◐ **Parts 2–3 merged (PR #34)** (pending buttons/links, section skeletons, service worker + offline page): owner check on `:3501` with DevTools "Slow 4G" (signed in: save a Sales stage, file a leave request, switch tabs); run `nav.spec`, `leave.spec`, `settings.spec`, `sales-products.spec` e2e (not run yet).
 - [ ] Owner measures real user speeds from Iran (mobile + office) before/after the Caddy change.
 - [ ] Later, if needed: ERP offline level 2 (IndexedDB read cache) and level 3 (offline edits); resumable uploads for users under ~1.4 Mbps; optimistic update for `TravelTickToggle` (spec §8).
@@ -384,12 +389,6 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
   `ON DELETE SET NULL` update on `leave_request_approvals` re-checks a request row already cascaded
   away (23503). Delete the junk users' `leave_requests` first inside `app_cleanup_e2e_users`. Decide whether to store both
   languages at decision time or print a localized summary beside the recorded original.
-
-- ☐ **Farsi route prefetch takes two redirects per tab** (pre-existing, found 2026-10-19):
-  `RoutePrefetcher.tsx` prefetches `/${locale}${href}`, so in Farsi every `/fa/…?_rsc` prefetch is
-  307'd to `/…` and again to `/…?_rsc`. Harmless but wasted round-trips on the nav-perf path; use the
-  next-intl router/`Link` locale handling (as-needed: no `fa` prefix) and verify with a network trace.
-  The language switch's soft navigation similarly leaves `/fa/profile` in the address bar until reload.
 
 - ☐ **Encrypt backups** now that they hold national IDs and bank details (FR-53): the Liara backup
   copies on the owner's Mac belong on an encrypted disk (owner action), or encrypt the dump files.

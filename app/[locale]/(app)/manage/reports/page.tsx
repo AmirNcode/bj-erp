@@ -9,7 +9,7 @@
 export const dynamic = 'force-dynamic';
 
 import { Suspense } from 'react';
-import { redirect } from 'next/navigation';
+import { localeRedirect } from '@/lib/i18n/redirect';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getCachedUser, getCachedPermissions, getCachedRoles } from '@/lib/auth/context';
 import { can } from '@/lib/permissions/catalog';
@@ -124,12 +124,12 @@ export default async function ReportsPage({ params, searchParams }: Props) {
   setRequestLocale(locale);
 
   const user = await getCachedUser();
-  if (!user) redirect(`/${locale}/login`);
+  if (!user) localeRedirect('/login', locale);
 
   // Narrower than the /manage layout, which also admits managers.
   const [perms, roles] = await Promise.all([getCachedPermissions(user.id), getCachedRoles(user.id)]);
   if (!can(perms, 'reports', 'read')) {
-    redirect(`/${locale}/home`);
+    localeRedirect('/home', locale);
   }
 
   const { from, to } = await searchParams;
