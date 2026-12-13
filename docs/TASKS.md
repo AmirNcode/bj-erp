@@ -3,6 +3,10 @@
 Open work only. Finished work lives in `docs/CHANGELOG.md` and git history, so delete an item when
 it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ blocked.
 
+## Request forms and page speed
+
+- ☐ Lead: review branch `perf/request-one-page`, then Part C of `docs/plans/2026-12-12-request-tabs-and-page-speed.md`. Run the browser specs on the isolated stack and verify successful submission, refresh and saved signatures.
+
 ## Usage statistics — Umami (branch `feat/umami-analytics`, worktree `../bj-umami`)
 
 - ◐ Built 2026-12-10, PR open; merge when the owner says. Umami → bjeng.app → Replays & Heatmaps already on (owner 2026-12-10: sample rates 1, mask moderate, max 5 min). After the Liara deploy the owner checks a visit, a replay (typed input masked, password boxes blank) and the personnel-number tag.

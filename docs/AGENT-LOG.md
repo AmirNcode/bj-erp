@@ -5,6 +5,16 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-12 — Request forms on one page and page speed, Part B
+
+**Agent:** Codex · **Branch:** `perf/request-one-page` in `../bj-perf`, from local main `f6af1683`. The approved plan and planning edits stayed in the main checkout. Local main trailed origin/main by three commits.
+**Changed** — Named each form in both languages and the Farsi guide. Shared the live role read, canonicalized 56 redirects across 30 files and fixed prefetches. Converted full Rubik to WOFF2, dropped italic, timed four server data paths and overlapped the custom-role lookup. Added history-aware Request tabs, legacy redirects, browser coverage and post-health warm-up with a stale gateway warning.
+**Implementation notes** — A lone leave type auto-selects and used to fetch its balance on mount. Load that balance with the page and keep the signature hook above the keyed form so remounts never retry either read. The warm-up uses curl's fail flag to warn on HTTP errors too.
+**Checks** — TypeScript and ESLint per task, focused tests for labels (4), redirects (6), timing (4), forms and signatures (12 including labels), daily travel (2), fake delivery (15). Audit clean. Full Vitest 2,118 passed, 5 skipped because the private personnel CSV is absent. All 9 deploy suites passed (57 ok lines). Production build generated 121 pages. Playwright listed 94 tests in 49 files without running specs.
+**Local verification** — Signed-out Home in both languages returned one 307 to Login then 200. Two WOFF2 preloads matched the files, no TTF. All 1,154 Rubik glyphs, horizontal metrics, character map and weight axis preserved. Login and synthetic HomeBoard screenshots before and after were identical (scratch folder `/tmp/bjperf-visual`). The synthetic Request preview showed zero requests on switches and history navigation, reset drafts and kept `all=1`. See 16 images in `docs/design-review/2026-12-12-request-one-page/`. Temporary preview pages removed.
+**Retries** — Corrected a redirect-edit script to count replacements. The dev server looped on Login when bound to 127.0.0.1, so used localhost. Fixed the verification loop's zsh path variable and decoded the escaped Vazirmatn filename before comparing bytes.
+**Left** — No real roster, signed-in submission, e2e execution, live access, release or Part C work. Lead to review on the isolated stack, including successful refresh and signature prefill, then follow Part C with owner approval.
+
 ## 2026-12-11 — PR #50 merged and deployed (Claude, lead)
 
 **Agent:** Claude Opus 5.5 via Claude Code · **Branch:** `main`

@@ -9,6 +9,12 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### Request forms and page speed — 2026-12-12, branch `perf/request-one-page`
+
+- All four forms share the Request page. Switching tabs clears the draft and updates browser history locally. Each heading, submit button and confirmation names the form in Farsi and English. Old form links still work.
+- Request guards share one live role lookup. The app reads custom roles alongside other layout data. Redirects and prefetches use canonical locale paths. Rubik ships as one full variable WOFF2 file.
+- Server logs report page data timings. After a successful health check, CI warms Login and Home and warns if the gateway still closes connections.
+
 ### Deploys survive a slow link into the Liara VM — 2026-12-11, branch `fix/liara-pull-deploy`
 
 - The VM now downloads each release itself (resuming on fresh connections; 134 MB took 63 s in a real test) instead of CI pushing it in by `scp`, which crawled at ~10 KB/s and cancelled the PR #49 deploy. The push stays as an automatic fallback; the deploy log says which path delivered.
