@@ -66,7 +66,7 @@ test('errand request: submit, manager approves, leave balance untouched', async 
 
   // ── the employee files a 09:00–11:00 errand ───────────────────────────────
   await login(page, code, password);
-  await page.goto('/request/errand');
+  await page.goto('/request?form=errand');
   await expect(page.locator('[data-testid="errand-form"]')).toBeVisible({ timeout: 20_000 });
 
   // A single working date, from the same helper the daily specs use, so the
@@ -140,13 +140,13 @@ test('daily work errand: date range submission and signed manager approval', asy
   await login(page, code, password);
   await page.goto('/request?form=1&all=1');
   await expect(page.locator('[data-testid="request-tab-dailyErrand"]')).toContainText(
-    /Daily Work Errands|ماموریت روزانه/
+    /Daily Work Errand|ماموریت روزانه/
   );
   await expect(page.locator('[data-testid="request-tab-errand"]')).toContainText(
     /Hourly Work Errand|ماموریت ساعتی/
   );
   await page.locator('[data-testid="request-tab-dailyErrand"]').click();
-  await expect(page).toHaveURL(/\/request\/daily-errand$/);
+  await expect(page).toHaveURL(/\/request\?form=daily-errand&all=1$/);
   await expect(page.locator('[data-testid="daily-errand-form"]')).toBeVisible();
 
   await fillDailyErrandDateRange(page, jalali2DayRange(14));

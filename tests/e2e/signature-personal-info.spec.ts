@@ -99,7 +99,7 @@ test('saved signature pre-fills requests; personal info view-only for self, edit
   await expect(page.locator('[data-testid="daily-signature-use-saved"]')).toHaveCount(0);
 
   // A request goes through with the saved signature and only the consent tick.
-  await page.goto('/en/request/daily-errand');
+  await page.goto('/en/request?form=daily-errand');
   await expect(page.locator('[data-testid="daily-errand-form"]')).toBeVisible({ timeout: 30_000 });
   await fillDailyErrandDateRange(page, jalali2DayRange(21));
   await page.fill('[data-testid="daily-errand-location"]', 'FR52 saved signature');

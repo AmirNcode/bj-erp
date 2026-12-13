@@ -37,7 +37,7 @@ test('hourly request: submit, approve, and the per-day cap', async ({ page }) =>
 
   // ── the employee files a 2h request ────────────────────────────────────────
   await login(page, code, password);
-  await page.goto('/request/hourly');
+  await page.goto('/request?form=hourly');
   await expect(page.locator('[data-testid="hourly-form"]')).toBeVisible({ timeout: 20_000 });
 
   // A single working date, taken from the same helper the daily specs use so the
@@ -63,7 +63,7 @@ test('hourly request: submit, approve, and the per-day cap', async ({ page }) =>
   // ── a second hourly leave on the same day is refused ───────────────────────
   // Since FR-65–67 (2026-10-13) one hourly leave per day is allowed, and that
   // rule answers before the per-day cap (2h + 3h > 4h) would.
-  await page.goto('/request/hourly');
+  await page.goto('/request?form=hourly');
   await expect(page.locator('[data-testid="hourly-form"]')).toBeVisible({ timeout: 20_000 });
   await submitHourly('11:00', '14:00');
   const dayError = page.locator('[data-testid="hourly-error"]');
@@ -124,7 +124,7 @@ test('sick leave is not offered hourly', async ({ page }) => {
   test.setTimeout(180_000);
 
   await login(page, ADMIN_CODE, ADMIN_PASSWORD);
-  await page.goto('/request/hourly');
+  await page.goto('/request?form=hourly');
   await expect(page.locator('[data-testid="hourly-form"]')).toBeVisible({ timeout: 20_000 });
 
   // allow_hourly is false for sick leave, so it must not be selectable at all.
