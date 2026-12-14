@@ -421,19 +421,23 @@ begin
     v_paid := r.requested_minutes - r.unpaid_minutes;
     v_unpaid := r.unpaid_minutes;
   end if;
-  v_out := jsonb_build_object('minutes', v_minutes, 'rule', s.rule,
-                              'paid_before', r.requested_minutes - r.unpaid_minutes,
-                              'unpaid_before', r.unpaid_minutes);
+  v_out := jsonb_build_object('minutes', v_minutes);
+  -- The split reveals the balance (vary the dates and read it off): only for a caller who may read
+  -- balances. Everyone else gets the minutes, plus the message of a refused own edit.
+  if not (private.is_admin(v_uid) or private.has_perm(v_uid, 'leave_balances', 'read')) then
+    if s.error is not null then v_out := v_out || jsonb_build_object('error', s.error); end if;
+    return v_out;
+  end if;
+  v_out := v_out || jsonb_build_object('rule', s.rule,
+                                       'paid_before', r.requested_minutes - r.unpaid_minutes,
+                                       'unpaid_before', r.unpaid_minutes);
   if s.error is not null then
     v_out := v_out || jsonb_build_object('error', s.error);
   else
     v_out := v_out || jsonb_build_object('paid', v_paid, 'unpaid', v_unpaid);
   end if;
-  -- Balances only for a caller who may read them.
-  if private.is_admin(v_uid) or private.has_perm(v_uid, 'leave_balances', 'read') then
-    if s.balance is not null then v_out := v_out || jsonb_build_object('balance', s.balance); end if;
-    if s.available is not null then v_out := v_out || jsonb_build_object('available', s.available); end if;
-  end if;
+  if s.balance is not null then v_out := v_out || jsonb_build_object('balance', s.balance); end if;
+  if s.available is not null then v_out := v_out || jsonb_build_object('available', s.available); end if;
   return v_out;
 end $$;
 revoke all on function public.app_request_edit_preview(uuid, public.leave_unit, date, date, public.day_part, time, time)

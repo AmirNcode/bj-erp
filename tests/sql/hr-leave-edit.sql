@@ -233,17 +233,10 @@ select pg_temp.expect('c4 480 requested, 480 back',pg_temp.row_of('c4')||'/'||pg
 -- ============================================================ 5. preview privacy
 select pg_temp.setbal('e5','annual',180);
 select pg_temp.mkh('c5','e5','annual','2027-03-08','09:00','11:00');
-select pg_temp.expect('c5 without leave_balances read: no balance key',
-  pg_temp.as_scalar('hrnb',format('select ((%s)::jsonb ? ''balance'')::text',
-    format('public.app_request_edit_preview(%L,''day'',''2027-03-08'',''2027-03-08'',''full'',null,null)',pg_temp.fx('c5')))),'false');
-select pg_temp.expect('c5 without leave_balances read: no available key',
-  pg_temp.as_scalar('hrnb',format('select ((%s)::jsonb ? ''available'')::text',
-    format('public.app_request_edit_preview(%L,''day'',''2027-03-08'',''2027-03-08'',''full'',null,null)',pg_temp.fx('c5')))),'false');
-select pg_temp.expect('c5 without leave_balances read: the split is there',
-  pg_temp.as_scalar('hrnb',format('select ((%s)::jsonb->>''paid'')||''/''||((%s)::jsonb->>''unpaid'')',
-    format('public.app_request_edit_preview(%L,''day'',''2027-03-08'',''2027-03-08'',''full'',null,null)',pg_temp.fx('c5')),
-    format('public.app_request_edit_preview(%L,''day'',''2027-03-08'',''2027-03-08'',''full'',null,null)',pg_temp.fx('c5')))),
-  '180/300');
+select pg_temp.expect('c5 without leave_balances read: only the minutes',
+  pg_temp.preview('hrnb','c5','day','2027-03-08','2027-03-08','full',null,null),'{"minutes": 480}');
+select pg_temp.expect('c5 with leave_balances read: the split is there',
+  (pg_temp.preview('hrbal','c5','day','2027-03-08','2027-03-08','full',null,null))::jsonb->>'paid','180');
 
 -- ============================================================ 6. own edit, split: still refused
 select pg_temp.setbal('own','sick',960);
@@ -252,8 +245,9 @@ select pg_temp.expect('c6 own edit cannot make leave unpaid',
   pg_temp.edit('own','c6','day','2027-03-09','2027-03-11','full',null,null),pg_temp.msg('22023','an edit cannot make leave unpaid'));
 select pg_temp.expect('c6 own preview returns the error and raises nothing',
   (pg_temp.preview('own','c6','day','2027-03-09','2027-03-11','full',null,null))::jsonb->>'error','an edit cannot make leave unpaid');
-select pg_temp.expect('c6 own preview has no paid key',
-  pg_temp.as_scalar('own',format('select ((public.app_request_edit_preview(%L,''day'',''2027-03-09'',''2027-03-11'',''full'',null,null))::jsonb ? ''paid'')::text',pg_temp.fx('c6'))),'false');
+select pg_temp.expect('c6 own preview has only minutes and the error',
+  (pg_temp.preview('own','c6','day','2027-03-09','2027-03-11','full',null,null))::jsonb::text,
+  '{"error": "an edit cannot make leave unpaid", "minutes": 1440}');
 
 -- ============================================================ 7. own edit, strict: still refused
 select pg_temp.setbal('own','annual',480);
