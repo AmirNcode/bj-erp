@@ -134,7 +134,7 @@ export default async function EditEmployeePage({ params }: Props) {
 
   // Fetch departments and potential managers
   const [{ data: departments }, { data: managers }] = await Promise.all([
-    supabase.from('departments').select('id, name_fa, name_en').order('name_fa'),
+    supabase.from('departments').select('id, name_fa, name_en, manager_id').order('name_fa'),
     supabase
       .from('profiles')
       .select('id, full_name, employee_code')
