@@ -3,9 +3,9 @@
 Open work only. Finished work lives in `docs/CHANGELOG.md` and git history, so delete an item when
 it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ blocked.
 
-## FR-103 HR leave corrections (spec 2026-12-14, not built)
+## FR-103 HR leave corrections (built, branch `feat/hr-leave-corrections`, owner-tested on :3501)
 
-- ☐ Plan → plan-reviewer → build from `docs/specs/2026-12-14-hr-leave-corrections-design.md`.
+- ☐ Run `tests/e2e/hr-leave-corrections.spec.ts` once with the admin password (never run by an agent).
 - ☐ **Watch (owner, 2026-12-14):** HR cancel of a leave whose negative balance was already converted to unpaid is refused (spec D5). If HR ever hits it, design the fix then (undo the conversion vs keep it). Same gap exists for FR-91 edits that shorten such a leave.
 - ☐ `app_edit_request` does not refuse a `test-*` caller (`private.is_test_account`); FR-103's new functions do. Decide whether to add it there too.
 
