@@ -5,6 +5,22 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-14 — Finer server timing labels (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · **Branch:** `perf/finer-timing` in `../bj-perf-timing` (from `origin/main` `1d3c6e3`). Small tier, owner: "Yes, add timings".
+**Changed** — each read inside `app-layout` (`view-check`, `user`, `profile`, `perms`, `capabilities`, `font-step`, `custom-roles`, `messages`), inside `getApprovalCapabilities` (`caps.rpc|reports|absence-watch|time-off`) and inside Home (`home.*`: 13 burst reads + `profile-reminder`, `absences`) now logs its own `perf` line via `timed`. Existing totals kept. No behaviour change; CLAUDE.md perf gotcha updated.
+**Checks** — tsc, eslint on the 3 files, full Vitest 2,129 passed / 5 skipped. Not built; not deployed.
+**Left** — after deploy, aggregate `perf` lines per label (same read-only log grep) to find the slow reads.
+
+## 2026-12-14 — PR #52 post-release review + Umami read (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · **Branch:** `main` (main checkout), read-only. No code, server or DB touched.
+**Reviewed** — PR #52 code (request tabs, live-role read, `localeRedirect`, Rubik woff2 110 KB, `timed` perf lines, CI warm-up). No bugs found; no internal links to the legacy `/request/hourly|daily-errand|errand` paths remain; legacy redirects drop `?all=1` (harmless). e2e still never run; Part C Task 10 not done.
+**Umami (owner screenshots, last 24 h, n=223, hard loads only)** — p75 TTFB 1.99 s / FCP 2.57 / LCP 3.04 vs pre-release 2.30 / 2.76 / 3.31: ~10 % better, all still above targets 1.0 / 1.8 / 2.5. Not attributable to PR #52 alone (gateway restart 4 h earlier, admin excluded since PR #51). FCP − TTFB ≈ 0.4–0.6 s at every percentile → first byte is the bottleneck; fonts/bundle are second-order. `/home` worst (p75 3.62, p95 9.93).
+**Hypotheses (unmeasured)** — signed-in server time never measured on production (`perf app-layout|home-page-data|request-page-data` lines exist for it); `(app)/layout.tsx` awaits ~7 parallel PostgREST reads before first byte; PWA `start_url '/'` adds a redirect hop to every launch (needs `id` kept to preserve installed-app identity).
+**Live perf log read (owner OK "Yes", read-only)** — `ssh liara-bj-vm`, `docker logs -t --since 40h bj-erp-app-1 | grep perf`, aggregated locally (2,331 lines, 2026-12-13 02 → 12-14 16 UTC). ms p50/p75/p95: `app-layout` 263/506/758 (n 1111, blocks first byte); `home-page-data` 427/836/1877 (n 605, streams, holds Home LCP); `request-layout` 129/284/604; `request-page-data` 247/456/965. VM: 1 vCPU, 1.9 GB RAM, load 0.38, app up 38 h. App→PostgREST goes via the Caddy gateway (`http://gateway:8080`). Quiet hours show higher p50 than busy ones. A follow-up `pg_stat_statements` read was refused by the permission check; not run. Nothing changed on the VM.
+**Conclusion** — signed-in server time is a real share of TTFB (≈0.26 s typical, ≈0.76 s p95) and Home data adds up to ~1.9 s at p95; earlier "server is tens of ms" held only for signed-out pages. Next: finer `timed` labels inside Home data + layout to find the slow reads, then one bootstrap RPC for the layout (migration, Medium tier) and/or 2 vCPU.
+
 ## 2026-12-12 — PR #52 review and Request keyboard navigation
 
 **Agent:** Codex · **Branch:** `perf/request-one-page` in `../bj-perf`. Reviewed `0bb2300...0f16d34` against the approved request tabs and page speed plan.
