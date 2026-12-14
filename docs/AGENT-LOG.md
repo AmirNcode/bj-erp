@@ -5,6 +5,10 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-14 — PR #54 (FR-103) merged and deployed (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `main`. pr-reviewer: 2 minor preview fixes (`02f0ebe` Available balance for split/overdraft types, `3cbe6db` no unpaid note on own edits / refused previews); 2 minor left (cancel dialog's "Back to the balance" on non-balance paid types; saved unpaid part in history lets a no-balance-read HR editor infer a balance after a signed edit). Owner tested on :3501 and said merge → `25934ec`, Deploy Liara run 49411440580 ✓ (build + deploy), `https://bjeng.app/api/health` ok; the two FR-103 migrations ran in that deploy. Cleanup: worktree `../bj-hr-corrections` + local branch removed; `:3501` back on `main` @ `25934ec` (`deploy main-25934ec`, health 200, sms off, cron 0). Still open: e2e `hr-leave-corrections.spec.ts` never run (TASKS).
+
 ## 2026-12-14 — PR #53 merged and deployed (Claude, lead)
 
 **Agent:** Claude Opus 5.5 · `main`. pr-reviewer: no fixes (note: ~10× more `perf` lines, ~15k/day; VM Docker log rotation unchecked; `cache`d reads may log wait time on another caller's fetch). Owner said merge → `bc5bfef`, Deploy Liara run 49335334082 ✓ (VM pulled the release; push fallback skipped), `https://bjeng.app/api/health` ok. Next: after ~1 day, aggregate `perf` lines per label (read-only) and choose the fix.
