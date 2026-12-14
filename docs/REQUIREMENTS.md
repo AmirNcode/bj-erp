@@ -423,8 +423,8 @@ Validation/release status stays in `docs/TASKS.md`.
   what the balance can cover (strict annual: available = balance − own pending; split types: balance)
   and the rest is recorded as unpaid on the same request. Borrowers (`annual_leave_borrow`) stay fully
   paid and go negative. Existing unpaid time never turns back into paid; shortening removes unpaid time
-  first. Own edits (`edit_requests_own`) keep the FR-91 refusals. The Edit dialog previews requested time,
-  and for the admin and `leave_balances` readers also paid / unpaid / balance / available
+  first. Own edits (`edit_requests_own`) keep the FR-91 refusals. The Edit dialog previews the original and updated request,
+  and for the admin and `leave_balances` readers also the available balance and the unpaid amount
   (`app_request_edit_preview`; without that read, only the requested time and a note). (2) *Came to work
   on an approved leave day:* **Cancel leave** on Manage › Requests and Approvals history
   (`app_hr_cancel_request`) cancels an approved leave of someone else on **any date**, gated by the

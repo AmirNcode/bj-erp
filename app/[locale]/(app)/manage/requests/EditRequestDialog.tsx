@@ -266,11 +266,9 @@ export function EditRequestDialog({ request, units, locale, workWindow, hoursPer
           <div className="space-y-2 border-t pt-3 text-sm" data-testid="edit-preview">
             <p className="font-medium">{t('preview.title')}</p>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-              <dt className="text-muted-foreground">{tSummary('requested')}</dt><dd>{amount(preview.minutes)}</dd>
-              {preview.paid !== undefined && <><dt className="text-muted-foreground">{t('preview.paid')}</dt><dd>{amount(preview.paid)}</dd></>}
-              {preview.unpaid !== undefined && <><dt className="text-muted-foreground">{t('preview.unpaid')}</dt><dd>{amount(preview.unpaid)}</dd></>}
-              {preview.balance !== undefined && <><dt className="text-muted-foreground">{tSummary('balanceNow')}</dt><dd>{amount(preview.balance)}</dd></>}
-              {preview.available !== undefined && <><dt className="text-muted-foreground">{tSummary('available')}</dt><dd>{amount(preview.available)}</dd></>}
+              <dt className="text-muted-foreground">{t('preview.original')}</dt><dd>{amount(request.requested_minutes)}</dd>
+              <dt className="text-muted-foreground">{t('preview.updated')}</dt><dd>{amount(preview.minutes)}</dd>
+              {preview.available !== undefined && <><dt className="text-muted-foreground">{t('preview.available')}</dt><dd>{amount(preview.available)}</dd></>}
             </dl>
             {preview.paid === undefined && (
               <p className="text-muted-foreground" data-testid="edit-preview-nosplit">{t('preview.noSplit')}</p>

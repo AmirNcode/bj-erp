@@ -170,7 +170,7 @@ describe('EditRequestDialog preview (FR-103)', () => {
   afterEach(() => { vi.useRealTimers(); });
   const settle = async () => { await vi.advanceTimersByTimeAsync(350); };
 
-  it('after a change it lists requested / paid / unpaid and warns about new unpaid time', async () => {
+  it('after a change it lists original / updated / available and warns about new unpaid time', async () => {
     mocks.preview.mockResolvedValue({ ok: true, preview: { minutes: 960, rule: 'split', paid: 660, unpaid: 300, paid_before: 960, unpaid_before: 0, balance: 660, available: 660 } });
     open(leave, ['day']);
     type('edit-end-r1', '2027-03-04');
@@ -179,18 +179,20 @@ describe('EditRequestDialog preview (FR-103)', () => {
       requestId: 'r1', unit: 'day', start: '2027-03-01', end: '2027-03-04', dayPart: 'full', startTime: null, endTime: null,
     });
     const list = await screen.findByTestId('edit-preview');
-    expect(list.textContent).toContain('Paid');
-    expect(list.textContent).toContain('Unpaid');
-    expect(list.textContent).toContain('Balance now');
+    expect(list.textContent).toContain('Original request');
+    expect(list.textContent).toContain('Updated request');
+    expect(list.textContent).toContain('Available balance');
+    expect(list.textContent).not.toContain('Paid');
     expect(screen.getByTestId('edit-unpaid-warning').textContent).toBe('5 hours will be recorded as unpaid leave.');
   });
 
-  it('without balance figures there is no Balance now row, only the note', async () => {
+  it('without balance figures there is no Available balance row, only the note', async () => {
     open(leave, ['day']);
     type('edit-end-r1', '2027-03-02');
     await settle();
     const list = await screen.findByTestId('edit-preview');
-    expect(list.textContent).not.toContain('Balance now');
+    expect(list.textContent).toContain('Original request');
+    expect(list.textContent).not.toContain('Available balance');
     expect(screen.getByTestId('edit-preview-nosplit')).toBeTruthy();
     expect(screen.queryByTestId('edit-unpaid-warning')).toBeNull();
   });

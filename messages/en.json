@@ -2414,8 +2414,9 @@
     "printSigned": "Signed as {signed}",
     "preview": {
       "title": "What this edit records",
-      "paid": "Paid",
-      "unpaid": "Unpaid",
+      "original": "Original request",
+      "updated": "Updated request",
+      "available": "Available balance",
       "noSplit": "Any time the balance cannot cover will be recorded as unpaid leave."
     },
     "unpaidWarning": "{amount} will be recorded as unpaid leave.",

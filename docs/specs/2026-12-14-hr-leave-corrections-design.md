@@ -68,8 +68,8 @@ end time), not only the hourly → daily case: that is the same situation with d
 
 ### 4.2 What HR sees (Manage › Requests › Edit, `EditRequestDialog`)
 
-- Below the new dates/times, a preview: **Requested** always; **Paid**, **Unpaid**, **Balance now**
-  and **Available** (strict only) **only when the viewer is admin or has `leave_balances` read**
+- Below the new dates/times, a preview (owner, 2026-12-14: simpler rows): **Original request** and
+  **Updated request** always; **Available balance** and the "X will be recorded as unpaid leave" line **only when the viewer is admin or has `leave_balances` read**
   (security review 2026-12-14: the split alone lets an editor work out the balance by trying dates);
   without it, a note that time the balance can't cover becomes unpaid — edit keys
   depend only on `leave_requests` read, so balances must not leak to editors who can't see them
