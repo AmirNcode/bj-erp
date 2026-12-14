@@ -151,7 +151,7 @@ export async function ApprovalHistoryContent({ locale, page, hoursPerDay, filter
                         {t('view')}
                       </Link>
                     </Button>
-                    <RequestReviewActions request={r} locale={locale} travelTicks={travelTicks} viewerId={viewerId} className="contents" buttonClassName={ACTION} canCancel={canCancel} editKeys={editKeys} workWindow={workWindow} />
+                    <RequestReviewActions request={r} locale={locale} travelTicks={travelTicks} viewerId={viewerId} className="contents" buttonClassName={ACTION} canCancel={canCancel} editKeys={editKeys} workWindow={workWindow} hoursPerDay={hoursPerDay} />
                   </div>
                 </Card>
               </li>

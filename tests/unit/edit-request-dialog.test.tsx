@@ -7,8 +7,8 @@ import { gregorianToPersianDateObject } from '@/lib/leave/dateConvert';
 import { EditRequestDialog } from '@/app/[locale]/(app)/manage/requests/EditRequestDialog';
 import type { ReviewActionRequest } from '@/app/[locale]/(app)/manage/requests/RequestReviewActions';
 
-const mocks = vi.hoisted(() => ({ edit: vi.fn(), refresh: vi.fn() }));
-vi.mock('@/lib/actions/leave/edit', () => ({ editRequest: mocks.edit }));
+const mocks = vi.hoisted(() => ({ edit: vi.fn(), preview: vi.fn(), refresh: vi.fn() }));
+vi.mock('@/lib/actions/leave/edit', () => ({ editRequest: mocks.edit, previewRequestEdit: mocks.preview }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 vi.mock('@/components/PersianDateField', () => ({
   PersianDateField: ({ id, onChange }: { id?: string; onChange: (v: unknown) => void }) => (
@@ -25,7 +25,7 @@ vi.mock('@/app/[locale]/(app)/request/_components/RequestSignature', () => ({
 const window_ = { start: '07:00', end: '15:00' };
 const leave: ReviewActionRequest = {
   id: 'r1', employee_id: 'e', kind: 'leave', unit: 'day', status: 'approved', start_date: '2027-03-01', end_date: '2027-03-03',
-  start_time: null, end_time: null, day_part: 'full', per_diem_rials: null,
+  start_time: null, end_time: null, day_part: 'full', per_diem_rials: null, requested_minutes: 1440, unpaid_minutes: 0,
 };
 const trip: ReviewActionRequest = { ...leave, kind: 'errand', per_diem_rials: 1000000 };
 const errand: ReviewActionRequest = { ...leave, kind: 'errand', unit: 'hour', start_date: '2027-03-01', end_date: '2027-03-01', start_time: '09:00:00', end_time: '10:00:00' };
@@ -33,7 +33,7 @@ const errand: ReviewActionRequest = { ...leave, kind: 'errand', unit: 'hour', st
 function open(request: ReviewActionRequest, units: ('day' | 'hour')[]) {
   render(
     <NextIntlClientProvider locale="en" messages={en}>
-      <EditRequestDialog request={request} units={units} locale="en" workWindow={window_} />
+      <EditRequestDialog request={request} units={units} locale="en" workWindow={window_} hoursPerDay={8} />
     </NextIntlClientProvider>
   );
   fireEvent.click(screen.getByTestId(`edit-request-${request.id}`));
@@ -45,6 +45,7 @@ const reasonField = () => screen.getByLabelText('Reason for the edit');
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.edit.mockResolvedValue({ ok: true });
+  mocks.preview.mockResolvedValue({ ok: true, preview: { minutes: 960 } });
 });
 afterEach(cleanup);
 
@@ -161,5 +162,53 @@ describe('EditRequestDialog (FR-91)', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('needs more leave');
     expect(screen.getByTestId('edit-submit')).toBeTruthy();
     expect(mocks.refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe('EditRequestDialog preview (FR-103)', () => {
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
+  afterEach(() => { vi.useRealTimers(); });
+  const settle = async () => { await vi.advanceTimersByTimeAsync(350); };
+
+  it('after a change it lists requested / paid / unpaid and warns about new unpaid time', async () => {
+    mocks.preview.mockResolvedValue({ ok: true, preview: { minutes: 960, rule: 'split', paid: 660, unpaid: 300, paid_before: 960, unpaid_before: 0, balance: 660, available: 660 } });
+    open(leave, ['day']);
+    type('edit-end-r1', '2027-03-04');
+    await settle();
+    expect(mocks.preview).toHaveBeenCalledWith({
+      requestId: 'r1', unit: 'day', start: '2027-03-01', end: '2027-03-04', dayPart: 'full', startTime: null, endTime: null,
+    });
+    const list = await screen.findByTestId('edit-preview');
+    expect(list.textContent).toContain('Paid');
+    expect(list.textContent).toContain('Unpaid');
+    expect(list.textContent).toContain('Balance now');
+    expect(screen.getByTestId('edit-unpaid-warning').textContent).toBe('5 hours will be recorded as unpaid leave.');
+  });
+
+  it('without balance figures there is no Balance now row, only the note', async () => {
+    open(leave, ['day']);
+    type('edit-end-r1', '2027-03-02');
+    await settle();
+    const list = await screen.findByTestId('edit-preview');
+    expect(list.textContent).not.toContain('Balance now');
+    expect(screen.getByTestId('edit-preview-nosplit')).toBeTruthy();
+    expect(screen.queryByTestId('edit-unpaid-warning')).toBeNull();
+  });
+
+  it('an error from the preview shows and disables Save', async () => {
+    mocks.preview.mockResolvedValue({ ok: true, preview: { minutes: 960, error: 'An edit cannot make leave unpaid.' } });
+    open(leave, ['day']);
+    type('edit-end-r1', '2027-03-04');
+    fireEvent.change(reasonField(), { target: { value: 'Longer' } });
+    await settle();
+    expect((await screen.findByTestId('edit-preview-error')).textContent).toBe('An edit cannot make leave unpaid.');
+    expect(submit().disabled).toBe(true);
+  });
+
+  it('an errand never asks for a preview', async () => {
+    open(errand, ['hour']);
+    fireEvent.change(screen.getByTestId('edit-time-r1-to'), { target: { value: '11:00' } });
+    await settle();
+    expect(mocks.preview).not.toHaveBeenCalled();
   });
 });

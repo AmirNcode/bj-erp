@@ -36,6 +36,8 @@ export type ReviewRequestRow = {
   end_time: string | null;
   day_part: DayPart;
   requested_minutes: number;
+  /** FR-103: the part of `requested_minutes` that is unpaid. */
+  unpaid_minutes: number;
   /** FR-84: prefills the Correct dialog. */
   per_diem_rials?: number | null;
   serial_year: number;
@@ -63,7 +65,7 @@ export async function getReviewRequests(): Promise<
     .from('leave_requests')
     .select(
       `id, employee_id, kind, unit, status, start_date, end_date, start_time, end_time, day_part,
-       requested_minutes, per_diem_rials, serial_year, serial_seq, signature_consent_at,
+       requested_minutes, unpaid_minutes, per_diem_rials, serial_year, serial_seq, signature_consent_at,
        approver_signature_consent_at, created_at,
        profiles!leave_requests_employee_id_fkey(
          full_name, personnel_no,
@@ -87,6 +89,7 @@ export async function getReviewRequests(): Promise<
     end_time: string | null;
     day_part: DayPart;
     requested_minutes: number;
+    unpaid_minutes: number | null;
     per_diem_rials: number | null;
     serial_year: number;
     serial_seq: number;
@@ -121,6 +124,7 @@ export async function getReviewRequests(): Promise<
       end_time: r.end_time,
       day_part: r.day_part,
       requested_minutes: r.requested_minutes,
+      unpaid_minutes: r.unpaid_minutes ?? 0,
       per_diem_rials: r.per_diem_rials,
       serial_year: r.serial_year,
       serial_seq: r.serial_seq,

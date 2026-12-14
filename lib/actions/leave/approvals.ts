@@ -324,6 +324,8 @@ export async function getPendingApprovalIds(): Promise<
 const APPROVAL_HISTORY_PAGE_SIZE = 20;
 
 export type ApprovalHistoryRow = {
+  /** FR-103: the unpaid part of `requested_minutes`. */
+  unpaid_minutes: number;
   employee_id: string;
   per_diem_rials: number | null;
   day_part: DayPart;

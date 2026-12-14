@@ -229,7 +229,7 @@ export function RequestsReview({ requests, locale, hoursPerDay, travelTicks = nu
                   </div>
 
                   <div className="flex shrink-0 items-center gap-3">
-                    <RequestReviewActions request={r} locale={locale} travelTicks={travelTicks} viewerId={viewerId ?? ''} editKeys={editKeys} workWindow={workWindow} />
+                    <RequestReviewActions request={r} locale={locale} travelTicks={travelTicks} viewerId={viewerId ?? ''} editKeys={editKeys} workWindow={workWindow} hoursPerDay={hoursPerDay} />
                     <StatusBadge status={r.status} labels={statusLabels} />
                     <Link
                       href={`/${locale}/print/request/${r.id}`}
