@@ -639,13 +639,23 @@ ones. `app_edit_request` also rewrites unit, day part, times, `requested_minutes
 `per_diem_rials` on `leave_requests`. **Ledger:** a leave edit that changes the paid minutes posts one
 row (note `request edited`) for the difference: `reversal` when shorter (time returned), `consumption`
 when longer (time taken), so Home's "used" follows it (migration `20261110130000`);
-the ledger stays append-only. **An edit may not create or grow an unpaid part** (a new request may run
-past the balance; an edit is refused with "an edit cannot make leave unpaid"); shrinking a request that
-already has an unpaid part is allowed. A trip edited to an hourly errand clears `per_diem_rials`
+the ledger stays append-only. **An own edit may not create or grow an unpaid part** (refused with
+"an edit cannot make leave unpaid" / "request exceeds available balance"); shrinking a request that
+already has an unpaid part is allowed. **FR-103 (migrations `20261214100000`, `…100001`):** an edit by
+someone else (HR) is never refused for balance: `private.edit_balance_split(request, new_minutes, hr)`
+(shared with `app_request_edit_preview`) pays the extra from what the balance covers (strict: balance −
+own pending; split: balance; overdraft: all) and records the rest as `unpaid_minutes`; old unpaid time
+never becomes paid; shorter = unpaid removed first. New columns `action` (`edit` | `cancel`, default
+`edit`), `unpaid_before`, `unpaid_after` (null on older rows and errands). `app_hr_cancel_request` writes
+an `action = 'cancel'` row (old = new values, `minutes_after` / `unpaid_after` 0), sets the request
+`cancelled`, posts a `reversal` of the paid part (note `request cancelled by HR`) and audit
+`leave.hr_cancel`; refused when a `leave_unpaid_conversions` row for that employee + type has
+`converted_at` (Tehran date) ≥ `start_date`. A trip edited to an hourly errand clears `per_diem_rials`
 (FR-61) and deletes its `travel_bookings` row; refused once procurement has started booking
 (`first_saved_at` or `done_at` set) or while an extension is pending. An hourly errand turned into a trip
 enters procurement as a newly approved one.
-`request_trip_corrections(id)` reads history without the signature (and now the ten new columns); `app_travel_booking` returns
+`request_trip_corrections(id)` reads history without the signature (and now the ten new columns, plus
+FR-103 `action`, `unpaid_before`, `unpaid_after`); `app_approval_history_v2` rows carry `unpaid_minutes`; `app_travel_booking` returns
 `last_correction`; `finance_requests` returns `corrected_at`.
 
 ### `home_dismissed_requests` (2026-10-21, FR-72, unreleased)

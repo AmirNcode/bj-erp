@@ -9,6 +9,12 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### HR leave corrections (FR-103) — 2026-12-14, branch `feat/hr-leave-corrections`
+
+- HR can extend an approved leave even when the balance runs out: the part the balance can't cover is recorded as unpaid leave on the same request (people allowed a negative annual balance go negative instead). The Edit dialog shows what will be paid and unpaid before saving; balance figures only for people who may read balances.
+- HR can cancel an approved leave on any date when the employee came to work ("Cancel leave", reason and signature required); the paid time goes back to the balance. A leave whose negative balance was already converted to unpaid can't be cancelled this way.
+- Request history and the printed form show each cancel and the unpaid part of an edit.
+
 ### Request forms and page speed — 2026-12-12, branch `perf/request-one-page`
 
 - All four forms share the Request page. Switching tabs clears the draft and updates browser history locally. Each heading, submit button and confirmation names the form in Farsi and English. Old form links still work.
