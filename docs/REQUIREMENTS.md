@@ -47,7 +47,9 @@ Validation/release status stays in `docs/TASKS.md`.
   balance: approval atomically consumes only the available paid minutes, leaves that balance at
   zero, and records the rest as unpaid time. Durations use the configured workday, default 8 hours.
   *(Extended 2026-08-05.)* **Amended 2026-11-12 (FR-92):** the split now follows a per-person rule —
-  Managers' annual leave is paid in full (balance may go negative), other employees cannot exceed
+  people whose role holds **Allow negative annual leave balance** (`annual_leave_borrow`, off for every
+  role by default since 2026-11-22; no built-in Manager exception) are paid in full (balance may go
+  negative), other employees cannot exceed
   available (balance minus their own pending requests, shown on the form), and only other balance types
   (sick) still split; the form shows available, not just balance.
 - **FR-14** ☑ **Approval**: the employee's **direct manager** approves/rejects; **admin can
@@ -61,7 +63,8 @@ Validation/release status stays in `docs/TASKS.md`.
   CEO evidence under explicit recorded authority; it never invents the CEO's signature.
 - **FR-15** ☑ Employee can **cancel** a pending request, and an **approved future** request
   (`start_date` after today) — balance restored via a `reversal` ledger row. *(Pending-cancel
-  shipped in Phase 2; approved-future in Phase 6.)*
+  shipped in Phase 2; approved-future in Phase 6.)* **Amended 2026-12-14 (FR-103):** HR cancels an
+  approved leave of someone else on any date.
 
 - **FR-26** ☑ **Hourly leave (مرخصی ساعتی).** A worker requests hours on a single date from a separate
   screen mirroring form BJ-F 50208: one date, a from-time and a to-time drawn from the company
@@ -415,6 +418,22 @@ Validation/release status stays in `docs/TASKS.md`.
   until its return-to-work day (hourly / same-day return: through that day); cancelled ones leave at
   once; a rejected one can be removed with **Remove** (`app_dismiss_home_request`; the Requests tab
   keeps it). *(2026-10-21; same spec; unreleased.)*
+- **FR-103** ◐ **HR leave corrections (HR feedback).** (1) *Absent after hourly leave:* an HR edit of an
+  approved leave (FR-91, editor ≠ requester) is never refused for lack of balance; the extra time uses
+  what the balance can cover (strict annual: available = balance − own pending; split types: balance)
+  and the rest is recorded as unpaid on the same request. Borrowers (`annual_leave_borrow`) stay fully
+  paid and go negative. Existing unpaid time never turns back into paid; shortening removes unpaid time
+  first. Own edits (`edit_requests_own`) keep the FR-91 refusals. The Edit dialog previews the original and updated request,
+  and for the admin and `leave_balances` readers also the available balance and the unpaid amount
+  (`app_request_edit_preview`; without that read, only the requested time and a note). (2) *Came to work
+  on an approved leave day:* **Cancel leave** on Manage › Requests and Approvals history
+  (`app_hr_cancel_request`) cancels an approved leave of someone else on **any date**, gated by the
+  FR-91 per-type edit key of its unit, with a reason and HR's signature; the paid part returns by a
+  `reversal` row, the unpaid part is dropped; refused when that leave type's negative balance was converted
+  to unpaid on or after the leave's start (D5; owner to revisit if HR hits it), for own requests, for
+  errands and for test accounts. History and print show a line per cancel and the unpaid part of an
+  edit; no SMS. Amends FR-15, FR-91 and FR-92 for HR corrections only. *(2026-12-14; spec
+  `2026-12-14-hr-leave-corrections-design.md`; branch `feat/hr-leave-corrections`, unreleased.)*
 - **FR-102** ◐ **ERP tables engine — (a) Core.** An in-house, Airtable-style engine for ERP and
   later business modules (HR stays as it is). Admins build **modules → tables → typed fields** (text,
   long text, number, money, currency, date (Jalali in the UI), single / multi list, yes/no, person,

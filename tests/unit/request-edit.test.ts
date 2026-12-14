@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editKeyFor, editableUnits, type EditKey } from '@/lib/leave/requestEdit';
+import { canHrCancel, editKeyFor, editableUnits, type EditKey } from '@/lib/leave/requestEdit';
 
 const ALL: EditKey[] = ['edit_leave_daily', 'edit_leave_hourly', 'edit_errand_daily', 'edit_errand_hourly', 'edit_requests_own'];
 const viewer = (keys: EditKey[]) => ({ id: 'v', keys });
@@ -45,5 +45,25 @@ describe('editableUnits (FR-91)', () => {
     expect(editableUnits(row({ kind: 'errand' }), viewer(['edit_leave_daily', 'edit_leave_hourly']))).toEqual([]);
     expect(editableUnits(row({ kind: 'errand' }), viewer(['edit_errand_daily', 'edit_leave_hourly']))).toEqual(['day']);
     expect(editableUnits(row({ kind: 'errand', unit: 'hour' }), viewer(['edit_errand_hourly', 'edit_errand_daily']))).toEqual(['hour', 'day']);
+  });
+});
+
+describe('canHrCancel (FR-103)', () => {
+  it('approved leave of someone else with the unit key, daily and hourly', () => {
+    expect(canHrCancel(row(), viewer(['edit_leave_daily']))).toBe(true);
+    expect(canHrCancel(row({ unit: 'hour' }), viewer(['edit_leave_hourly']))).toBe(true);
+  });
+  it('never the viewer\'s own, even with edit_requests_own', () => {
+    expect(canHrCancel(row({ employee_id: 'v' }), viewer(ALL))).toBe(false);
+  });
+  it('not pending or cancelled, not an errand', () => {
+    expect(canHrCancel(row({ status: 'pending' }), viewer(ALL))).toBe(false);
+    expect(canHrCancel(row({ status: 'cancelled' }), viewer(ALL))).toBe(false);
+    expect(canHrCancel(row({ kind: 'errand' }), viewer(ALL))).toBe(false);
+  });
+  it('needs the key of this unit; no keys is false; all keys is true', () => {
+    expect(canHrCancel(row(), viewer(['edit_leave_hourly']))).toBe(false);
+    expect(canHrCancel(row(), viewer([]))).toBe(false);
+    expect(canHrCancel(row(), viewer(ALL))).toBe(true);
   });
 });

@@ -239,7 +239,10 @@ surface); `EXECUTE` is granted to `authenticated` only. Policies reference them 
   Rejection by any one required approver is immediate and unilateral.
 - **DELETE**: none (cancel via status; preserve history). `cancel_leave_request` admits the owner,
   the admin, or (FR-55) `leave_requests` edit in the caller's company, never on the admin's
-  request.
+  request. **FR-103:** `app_hr_cancel_request` cancels an *approved leave* of someone else on any
+  date for the admin or a holder of the FR-91 edit key of its unit (`private.can_edit_request`, so the
+  admin's requests included, as for edits); never own requests, errands or `test-*` callers; reason +
+  signature required.
 - **Signatures (FR-32 + FR-14)**: all four submission wrappers require the requester's PNG plus
   explicit authorization, and manual/delegated approval requires a PNG and authorization from the
   actual actor. Automatic CEO steps have no human signer or PNG; HR exemptions are not signatures.
@@ -432,6 +435,9 @@ risk, not a new activation gate. Single-person resets follow the Password recove
   (owner decision 2026-11-10; `cancel_leave_request` still excludes the admin's requests). Needs a signature; the bytes stay out of
   `audit_log`. `app_correct_trip` is a wrapper kept for the old app under the same gate;
   `app_my_request_edit_types()` returns the caller's five keys for the Edit button.
+  **FR-103:** an edit by someone other than the requester may record unpaid time (no balance refusal).
+  `app_request_edit_preview` (same gate, read-only) returns the paid / unpaid split and balances only to
+  the admin or `leave_balances` readers — the split alone would reveal a balance.
 - **`request_corrections`:** no client access. `request_trip_corrections(id)` follows
   `can_read_approval_request`.
 - **`app_add_leave_balance`:** the gates of `set_leave_balance`: admin or `leave_balances` edit, never own

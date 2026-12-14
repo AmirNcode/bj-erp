@@ -60,6 +60,10 @@ describe('dbErr FR-91 edit-request messages', () => {
     ['only an approved request can be edited', 'requestEditNotApproved'],
     ['nothing to edit', 'requestEditNothing'],
     ['an edit cannot make leave unpaid', 'requestEditUnpaid'],
+    ['only an approved request can be cancelled here', 'requestHrCancelNotApproved'],
+    ['you cannot cancel your own approved leave here', 'requestHrCancelOwn'],
+    ['leave was already converted to unpaid', 'requestHrCancelConverted'],
+    ['not allowed to cancel this request', 'requestCancelNotAllowed'],
     ['procurement has started booking this trip', 'requestEditBookingStarted'],
     ['an extended trip cannot become an hourly errand', 'requestEditExtended'],
   ])('maps %s', async (raw, key) => {

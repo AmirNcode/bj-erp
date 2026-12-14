@@ -40,6 +40,10 @@ export type RequestCorrection = {
   new_end_time: string | null;
   minutes_before: number | null;
   minutes_after: number | null;
+  /** FR-103: `cancel` = HR cancelled the approved leave (old = new values, minutes after 0). Absent from the old app. */
+  action?: 'edit' | 'cancel';
+  unpaid_before?: number | null;
+  unpaid_after?: number | null;
 };
 
 export type TripChange = {

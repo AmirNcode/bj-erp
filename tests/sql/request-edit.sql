@@ -368,8 +368,13 @@ select pg_temp.expect('grow back within the balance',
   pg_temp.err(pg_temp.edit('ed_all','s1','day','2027-06-01','2027-06-03','full',null,null,null)),'ok');
 select pg_temp.expect('ledger takes it again',pg_temp.ledger('s1'),'consumption:-1440,reversal:480,consumption:-480');
 select pg_temp.expect('balance back to 960',pg_temp.bal('e2','annual'),'960');
-select pg_temp.expect('grow past the balance is refused',
-  pg_temp.edit('ed_all','s1','day','2027-06-01','2027-06-06','full',null,null,null),pg_temp.msg('22023','an edit cannot make leave unpaid'));
+-- FR-103: an HR edit may grow past the balance; the uncovered part is recorded as unpaid time.
+savepoint fr103_1;
+select pg_temp.expect('FR-103: HR grows past the balance, the extra is unpaid',
+  pg_temp.err(pg_temp.edit('ed_all','s1','day','2027-06-01','2027-06-06','full',null,null,null)),'ok');
+select pg_temp.expect('FR-103: HR grows past the balance: split',
+  (select requested_minutes||'/'||unpaid_minutes from public.leave_requests where id=pg_temp.fx('s1'))||'/'||pg_temp.bal('e2','annual'),'2880/480/0');
+rollback to savepoint fr103_1;
 select pg_temp.expect('that wrote nothing',
   pg_temp.row_of('s1')||'/'||pg_temp.bal('e2','annual')||'/'||pg_temp.history('s1'),'day/2027-06-01/2027-06-03/full/-/-/1440/0/null/960/2');
 select pg_temp.expect('growing up to exactly the balance is fine',
@@ -385,8 +390,13 @@ select pg_temp.expect('shrink by a day: the unpaid part shrinks, nothing returns
   pg_temp.err(pg_temp.edit('ed_all','u1','day','2027-07-01','2027-07-06','full',null,null,null)),'ok');
 select pg_temp.expect('unpaid 480, no new ledger row',pg_temp.row_of('u1')||'/'||pg_temp.ledger('u1')||'/'||pg_temp.bal('e3','annual'),
   'day/2027-07-01/2027-07-06/full/-/-/2880/480/null/consumption:-2400/0');
-select pg_temp.expect('growing the unpaid part is refused',
-  pg_temp.edit('ed_all','u1','day','2027-07-01','2027-07-07','full',null,null,null),pg_temp.msg('22023','an edit cannot make leave unpaid'));
+-- FR-103: an HR edit may grow the unpaid part again.
+savepoint fr103_2;
+select pg_temp.expect('FR-103: HR grows the unpaid part',
+  pg_temp.err(pg_temp.edit('ed_all','u1','day','2027-07-01','2027-07-07','full',null,null,null)),'ok');
+select pg_temp.expect('FR-103: HR grows the unpaid part: split',
+  (select requested_minutes||'/'||unpaid_minutes from public.leave_requests where id=pg_temp.fx('u1'))||'/'||pg_temp.bal('e3','annual'),'3360/960/0');
+rollback to savepoint fr103_2;
 select pg_temp.expect('shrink into the paid part returns the surplus',
   pg_temp.err(pg_temp.edit('ed_all','u1','day','2027-07-01','2027-07-04','full',null,null,null)),'ok');
 select pg_temp.expect('unpaid 0, 480 returned',pg_temp.row_of('u1')||'/'||pg_temp.ledger('u1')||'/'||pg_temp.bal('e3','annual'),
@@ -431,8 +441,13 @@ select pg_temp.expect('the history row records the type change',
   (select old_unit||'>'||new_unit||'/'||coalesce(new_start_time::text,'-')||'-'||coalesce(new_end_time::text,'-')||'/'||coalesce(old_start_time::text,'-')
      ||'/'||minutes_before||'>'||minutes_after from public.request_corrections where request_id=pg_temp.fx('dh')),
   'day>hour/09:00:00-11:00:00/-/480>120');
-select pg_temp.expect('hourly to a daily leave that would be unpaid is refused',
-  pg_temp.edit('ed_all','dh','day','2027-09-01','2027-09-06','full',null,null,null),pg_temp.msg('22023','an edit cannot make leave unpaid'));
+-- FR-103: an HR edit from hourly to a longer daily leave records the uncovered part as unpaid.
+savepoint fr103_3;
+select pg_temp.expect('FR-103: HR turns hourly into a daily leave past the balance',
+  pg_temp.err(pg_temp.edit('ed_all','dh','day','2027-09-01','2027-09-06','full',null,null,null)),'ok');
+select pg_temp.expect('FR-103: HR turns hourly into a daily leave past the balance: split',
+  (select requested_minutes||'/'||unpaid_minutes from public.leave_requests where id=pg_temp.fx('dh'))||'/'||pg_temp.bal('e5','annual'),'2880/480/0');
+rollback to savepoint fr103_3;
 select pg_temp.expect('hourly to two days',
   pg_temp.err(pg_temp.edit('ed_all','dh','day','2027-09-01','2027-09-02','full',null,null,null)),'ok');
 select pg_temp.expect('a daily shape again',pg_temp.row_of('dh'),'day/2027-09-01/2027-09-02/full/-/-/960/0/null');
@@ -604,7 +619,7 @@ select pg_temp.assert('no signature in the history read',
 select pg_temp.expect('the history read has the new columns',
   (select string_agg(a.attname,',' order by a.attnum) from pg_proc p, unnest(p.proargnames) with ordinality a(attname,attnum)
     where p.oid='public.request_trip_corrections(uuid)'::regprocedure and a.attnum>10),
-  'old_unit,new_unit,old_day_part,new_day_part,old_start_time,new_start_time,old_end_time,new_end_time,minutes_before,minutes_after');
+  'old_unit,new_unit,old_day_part,new_day_part,old_start_time,new_start_time,old_end_time,new_end_time,minutes_before,minutes_after,action,unpaid_before,unpaid_after'); -- FR-103 added the last three
 select pg_temp.expect('the requester reads their request''s edits',pg_temp.as_scalar('e7',format(
   'select count(*)::text from public.request_trip_corrections(%L)',pg_temp.fx('ov'))),'2');
 select pg_temp.expect('the reader sees the new fields',pg_temp.as_scalar('e2',format(

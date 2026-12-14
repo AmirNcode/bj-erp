@@ -1,7 +1,8 @@
 /**
  * FR-91: the edits of an approved request, as before/after snapshots. A request keeps its signed
  * values; every later edit is one `request_corrections` row. Pure: the screens and the print
- * form both read the same list. A row written before FR-91 (trip dates only, FR-84) has no unit,
+ * form both read the same list. FR-103: a row may also be an HR cancel (`kind: 'cancel'`; its
+ * `before` is the request as it stood) and carries the unpaid minutes before / after. A row written before FR-91 (trip dates only, FR-84) has no unit,
  * day part, times or minutes: it reads as a daily request of unknown minutes.
  */
 
@@ -22,6 +23,9 @@ export type RequestSnapshot = {
 };
 
 export type RequestChange = {
+  kind: 'edit' | 'cancel';
+  unpaidBefore: number | null;
+  unpaidAfter: number | null;
   at: string;
   by: string | null;
   reason: string;
@@ -57,6 +61,9 @@ export function correctionChanges(corrections: readonly RequestCorrection[]): Re
   return [...corrections]
     .sort((a, b) => a.corrected_at.localeCompare(b.corrected_at))
     .map((c) => ({
+      kind: c.action ?? 'edit',
+      unpaidBefore: c.unpaid_before ?? null,
+      unpaidAfter: c.unpaid_after ?? null,
       at: c.corrected_at,
       by: c.corrected_by_name,
       reason: c.reason,

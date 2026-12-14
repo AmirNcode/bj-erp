@@ -25,3 +25,13 @@ export function editableUnits(
   const other = r.unit === 'day' ? 'hour' : 'day';
   return viewer.keys.includes(editKeyFor({ kind: r.kind, unit: other })) ? [r.unit, other] : [r.unit];
 }
+
+/** FR-103: HR "Cancel leave" on an approved leave of someone else. Mirror of the gate of
+ *  `app_hr_cancel_request` (approved leave, not own, the edit key for its unit). */
+export function canHrCancel(
+  r: RequestShape & { status: string; employee_id: string },
+  viewer: { id: string; keys: readonly EditKey[] }
+): boolean {
+  return r.kind === 'leave' && r.status === 'approved' && r.employee_id !== viewer.id
+    && viewer.keys.includes(editKeyFor(r));
+}

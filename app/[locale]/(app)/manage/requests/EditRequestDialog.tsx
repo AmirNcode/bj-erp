@@ -5,10 +5,11 @@
  * switch when the caller may save the request as either, then the date range (day part for a
  * single leave day) or one date with a time range, the per diem of a daily trip, a reason and
  * the editor's signature. The signed values stay on record; the database applies the same
- * limits as for a new request and refuses a change that would make leave unpaid.
+ * limits as for a new request. FR-103: an HR edit may record the part the balance cannot cover
+ * as unpaid leave (the preview under the fields says how much); own edits are still refused.
  */
 
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
@@ -20,11 +21,14 @@ import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { editRequest } from '@/lib/actions/leave/edit';
+import { editRequest, previewRequestEdit, type EditPreview } from '@/lib/actions/leave/edit';
 import type { ReviewActionRequest } from './RequestReviewActions';
 import { dateObjectToGregorian, gregorianToPersianDateObject, type PickerDate } from '@/lib/leave/dateConvert';
+import { formatDuration } from '@/lib/leave/duration';
+import { durationLabelsFrom } from '@/lib/leave/durationLabels';
 import { timeSlots } from '@/lib/leave/hourly';
 import { parseRials } from '@/lib/leave/perDiem';
+import { WORK_SETTINGS_FALLBACK } from '@/lib/leave/workSettings';
 import { signatureLabelsFrom } from '@/lib/leave/signatureLabels';
 import { nativeSelectClass } from '@/lib/native-select';
 import { subTabClass, subTabListClass } from '@/lib/ui/tabs';
@@ -37,13 +41,17 @@ type DayPart = 'full' | 'am' | 'pm';
 const ERRAND_WINDOW = { start: '00:00', end: '23:30' };
 const hm = (t: string | null) => (t ? t.slice(0, 5) : '');
 
-export function EditRequestDialog({ request, units, locale, workWindow, buttonClassName }: {
+export function EditRequestDialog({ request, units, locale, workWindow, hoursPerDay = WORK_SETTINGS_FALLBACK.hoursPerDay, own = false, buttonClassName }: {
   request: ReviewActionRequest;
   /** Units the caller may save the request as, the current one first. */
   units: Unit[];
   locale: string;
   /** Company working hours: the choices of the hourly time selects. */
   workWindow: { start: string; end: string };
+  /** For the amounts in the preview (default: the company fallback). */
+  hoursPerDay?: number;
+  /** The viewer edits their own request: uncovered time is refused there, never made unpaid. */
+  own?: boolean;
   buttonClassName?: string;
 }) {
   const t = useTranslations('requestEdit');
@@ -51,6 +59,8 @@ export function EditRequestDialog({ request, units, locale, workWindow, buttonCl
   const tHourly = useTranslations('hourly');
   const tErrand = useTranslations('errand');
   const tPerDiem = useTranslations('travel.correction');
+  const tSummary = useTranslations('approvals.summary');
+  const tLeave = useTranslations('leave');
   const tc = useTranslations('common');
   const tSignature = useTranslations('signature');
   const router = useRouter();
@@ -109,6 +119,37 @@ export function EditRequestDialog({ request, units, locale, workWindow, buttonCl
     || (unit === 'hour' && (startTime !== hm(request.start_time) || endTime !== hm(request.end_time)))
     || perDiemChanged;
   const ready = changed && reason.trim() !== '' && !!signatureData && signatureAuthorized;
+
+  // FR-103: what the edit would record, asked 300 ms after the last change. The answer is kept
+  // with the target it was asked for, so a stale one never shows.
+  const targetKey = isLeave && open && changed && startIso && endIso && (unit === 'day' || endTime > startTime)
+    ? JSON.stringify([unit, startIso, endIso, targetDayPart, unit === 'hour' ? startTime : null, unit === 'hour' ? endTime : null])
+    : null;
+  const [previewState, setPreviewState] = useState<{ key: string; preview: EditPreview | null; error: string } | null>(null);
+  const latest = useRef(0);
+  useEffect(() => {
+    if (!targetKey) return;
+    const n = ++latest.current;
+    const timer = setTimeout(async () => {
+      const res = await previewRequestEdit({
+        requestId: request.id, unit, start: startIso, end: endIso, dayPart: targetDayPart,
+        startTime: unit === 'hour' ? startTime : null, endTime: unit === 'hour' ? endTime : null,
+      });
+      if (n !== latest.current) return;
+      setPreviewState(res.ok ? { key: targetKey, preview: res.preview, error: res.preview.error ?? '' } : { key: targetKey, preview: null, error: res.error });
+    }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- targetKey encodes every other input
+  }, [targetKey, request.id]);
+  const shown = targetKey && previewState?.key === targetKey ? previewState : null;
+  const preview = shown?.preview ?? null;
+  const previewError = shown?.error ?? '';
+  const amount = (m: number) => <bdi>{formatDuration(m, hoursPerDay, locale, durationLabelsFrom(tLeave))}</bdi>;
+  const unpaidAdded = preview && preview.unpaid !== undefined ? preview.unpaid - (preview.unpaid_before ?? 0) : 0;
+  const balanceAfter = preview && preview.balance !== undefined && preview.paid !== undefined
+    ? preview.balance - (preview.paid - (preview.paid_before ?? 0)) : null;
+  const availableFigure = preview?.available ?? preview?.balance;
+  const overdraft = preview?.rule === 'overdraft' && balanceAfter !== null && balanceAfter < 0 ? -balanceAfter : 0;
 
   const submit = () => {
     setError('');
@@ -224,6 +265,32 @@ export function EditRequestDialog({ request, units, locale, workWindow, buttonCl
           </div>
         )}
 
+        {preview && (
+          <div className="space-y-2 border-t pt-3 text-sm" data-testid="edit-preview">
+            <p className="font-medium">{t('preview.title')}</p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              <dt className="text-muted-foreground">{t('preview.original')}</dt><dd>{amount(request.requested_minutes)}</dd>
+              <dt className="text-muted-foreground">{t('preview.updated')}</dt><dd>{amount(preview.minutes)}</dd>
+              {/* Strict types send `available` (balance minus pending); the others only `balance`. */}
+              {availableFigure !== undefined && <><dt className="text-muted-foreground">{t('preview.available')}</dt><dd>{amount(availableFigure)}</dd></>}
+            </dl>
+            {preview.paid === undefined && !preview.error && !own && (
+              <p className="text-muted-foreground" data-testid="edit-preview-nosplit">{t('preview.noSplit')}</p>
+            )}
+            {unpaidAdded > 0 && (
+              <p className="rounded-sm bg-destructive/10 px-2 py-1 text-destructive" data-testid="edit-unpaid-warning">
+                {t('unpaidWarning', { amount: formatDuration(unpaidAdded, hoursPerDay, locale, durationLabelsFrom(tLeave)) })}
+              </p>
+            )}
+            {overdraft > 0 && (
+              <p className="rounded-sm bg-warning/10 px-2 py-1 text-warning" data-testid="edit-overdraft">
+                {tSummary('overdraft', { value: formatDuration(overdraft, hoursPerDay, locale, durationLabelsFrom(tLeave)) })}
+              </p>
+            )}
+          </div>
+        )}
+        {previewError && <p role="alert" className="text-sm text-destructive" data-testid="edit-preview-error">{previewError}</p>}
+
         <div className="space-y-1.5">
           <Label htmlFor={`edit-reason-${id}`}>{t('reason')}</Label>
           <Textarea id={`edit-reason-${id}`} maxLength={1000} value={reason}
@@ -240,7 +307,7 @@ export function EditRequestDialog({ request, units, locale, workWindow, buttonCl
         {error && <p role="alert" className="text-sm text-destructive" data-testid="edit-error">{error}</p>}
         <AlertDialogFooter>
           <AlertDialogCancel>{tc('dismiss')}</AlertDialogCancel>
-          <Button pending={pending} disabled={pending || !ready} onClick={submit} data-testid="edit-submit">{t('submit')}</Button>
+          <Button pending={pending} disabled={pending || !ready || !!previewError} onClick={submit} data-testid="edit-submit">{t('submit')}</Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

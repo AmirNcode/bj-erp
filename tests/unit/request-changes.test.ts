@@ -105,3 +105,19 @@ describe('printedChanges (print form)', () => {
     expect(p.changes).toHaveLength(1);
   });
 });
+
+describe('FR-103 cancel rows and unpaid parts', () => {
+  it('maps action and unpaid amounts, defaulting to an edit with null', () => {
+    const { changes } = requestChanges(current, [
+      fix({ corrected_at: '2027-03-05T10:00:00Z' }),
+      fix({ corrected_at: '2027-03-06T10:00:00Z', action: 'cancel', unpaid_before: 120, unpaid_after: 0 }),
+    ]);
+    expect(changes[0]).toMatchObject({ kind: 'edit', unpaidBefore: null, unpaidAfter: null });
+    expect(changes[1]).toMatchObject({ kind: 'cancel', unpaidBefore: 120, unpaidAfter: 0 });
+  });
+  it('a request whose only row is a cancel prints that row\'s before', () => {
+    const r = printedChanges({ ...current, end: '2027-03-02' }, [fix({ action: 'cancel', old_end_date: '2027-03-03', new_end_date: '2027-03-03' })]);
+    expect(r.body.end).toBe('2027-03-03');
+    expect(r.signedLine).toBeNull();
+  });
+});
