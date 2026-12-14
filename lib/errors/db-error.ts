@@ -194,6 +194,11 @@ const RULES: Rule[] = [
   { re: /^only an approved request can be edited$/, key: 'requestEditNotApproved' },
   { re: /^nothing to edit$/, key: 'requestEditNothing' },
   { re: /^an edit cannot make leave unpaid$/, key: 'requestEditUnpaid' },
+  // FR-103: HR cancels an approved leave on any date.
+  { re: /^only an approved request can be cancelled here$/, key: 'requestHrCancelNotApproved' },
+  { re: /^you cannot cancel your own approved leave here$/, key: 'requestHrCancelOwn' },
+  { re: /^leave was already converted to unpaid$/, key: 'requestHrCancelConverted' },
+  { re: /^not allowed to cancel this request$/, key: 'requestCancelNotAllowed' },
   { re: /^procurement has started booking this trip$/, key: 'requestEditBookingStarted' },
   { re: /^an extended trip cannot become an hourly errand$/, key: 'requestEditExtended' },
   // FR-92 strict balance for employees on an overdraft-enabled type.

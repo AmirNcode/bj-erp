@@ -2590,7 +2590,33 @@ export type Database = {
           new_end_time: string | null
           minutes_before: number | null
           minutes_after: number | null
+          action: 'edit' | 'cancel'
+          unpaid_before: number | null
+          unpaid_after: number | null
         }[]
+      }
+      // FR-103: paid / unpaid split an edit would record (balances only with leave_balances read).
+      app_request_edit_preview: {
+        Args: {
+          p_request: string
+          p_unit: Database["public"]["Enums"]["leave_unit"]
+          p_start: string
+          p_end: string
+          p_day_part: Database["public"]["Enums"]["day_part"]
+          p_start_time: string | null
+          p_end_time: string | null
+        }
+        Returns: Json
+      }
+      // FR-103: HR cancels an approved leave on any date; returns the request_corrections id.
+      app_hr_cancel_request: {
+        Args: {
+          p_request: string
+          p_reason: string
+          p_signature_data: string
+          p_signature_authorized: boolean
+        }
+        Returns: string
       }
       // FR-91: edit an approved request (all four types); returns the request_corrections id.
       app_edit_request: {

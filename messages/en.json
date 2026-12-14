@@ -1437,6 +1437,10 @@
     "requestEditNotApproved": "Only an approved request can be edited.",
     "requestEditNothing": "Nothing was changed.",
     "requestEditUnpaid": "This change needs more leave than the balance holds. An edit cannot make leave unpaid.",
+    "requestHrCancelNotApproved": "Only an approved leave can be cancelled here.",
+    "requestHrCancelOwn": "You cannot cancel your own approved leave here.",
+    "requestHrCancelConverted": "This leave's negative balance was already converted to unpaid, so it can't be cancelled here. Tell the system administrator.",
+    "requestCancelNotAllowed": "You are not allowed to cancel this request.",
     "requestExceedsBalance": "The employee has too little annual leave available for this request. Reduce the paid time or retry when more leave is available.",
     "convertExceedsNegative": "The amount is more than the negative balance.",
     "convertNotNegative": "The balance is not negative.",
@@ -2407,7 +2411,26 @@
     "line": "{before} → {after}",
     "by": "Edited by {name} on {date}",
     "printLine": "Edited to {after}",
-    "printSigned": "Signed as {signed}"
+    "printSigned": "Signed as {signed}",
+    "preview": {
+      "title": "What this edit records",
+      "paid": "Paid",
+      "unpaid": "Unpaid"
+    },
+    "unpaidWarning": "{amount} will be recorded as unpaid leave.",
+    "unpaidPart": ", of which {amount} unpaid",
+    "cancelLine": "Cancelled by {name}: {reason}"
+  },
+  "requestHrCancel": {
+    "open": "Cancel leave",
+    "title": "Cancel this leave",
+    "body": "The employee came to work. The leave is cancelled and its paid time goes back to their balance. This cannot be undone.",
+    "paidBack": "Back to the balance: {amount}",
+    "unpaidDropped": "Unpaid time removed: {amount}",
+    "reason": "Reason for cancelling",
+    "reasonRequired": "Write why this leave is being cancelled.",
+    "submit": "Cancel leave",
+    "done": "Leave cancelled."
   },
   "help": {
     "title": "Help & guides",
