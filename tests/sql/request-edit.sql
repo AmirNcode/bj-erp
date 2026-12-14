@@ -619,7 +619,7 @@ select pg_temp.assert('no signature in the history read',
 select pg_temp.expect('the history read has the new columns',
   (select string_agg(a.attname,',' order by a.attnum) from pg_proc p, unnest(p.proargnames) with ordinality a(attname,attnum)
     where p.oid='public.request_trip_corrections(uuid)'::regprocedure and a.attnum>10),
-  'old_unit,new_unit,old_day_part,new_day_part,old_start_time,new_start_time,old_end_time,new_end_time,minutes_before,minutes_after');
+  'old_unit,new_unit,old_day_part,new_day_part,old_start_time,new_start_time,old_end_time,new_end_time,minutes_before,minutes_after,action,unpaid_before,unpaid_after'); -- FR-103 added the last three
 select pg_temp.expect('the requester reads their request''s edits',pg_temp.as_scalar('e7',format(
   'select count(*)::text from public.request_trip_corrections(%L)',pg_temp.fx('ov'))),'2');
 select pg_temp.expect('the reader sees the new fields',pg_temp.as_scalar('e2',format(

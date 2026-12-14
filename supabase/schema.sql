@@ -1365,6 +1365,74 @@ $$;
 
 
 --
+-- Name: edit_balance_split(uuid, integer, boolean); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.edit_balance_split(p_request uuid, p_new_minutes integer, p_hr boolean) RETURNS TABLE(rule text, paid integer, unpaid integer, balance integer, available integer, error text)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  r public.leave_requests%rowtype;
+  lt public.leave_types%rowtype;
+  v_rule text;
+  v_old_paid integer;
+  v_extra integer;
+  v_balance integer;
+  v_avail integer;
+  v_paid integer;
+  v_unpaid integer;
+  v_error text;
+begin
+  select * into r from public.leave_requests where id = p_request;
+  select * into lt from public.leave_types where id = r.leave_type_id;
+  v_old_paid := r.requested_minutes - r.unpaid_minutes;
+  v_extra := p_new_minutes - r.requested_minutes;
+
+  if not coalesce(lt.affects_balance, false) then
+    -- No balance: a paid type is never unpaid, an unpaid type always is.
+    v_unpaid := case when not coalesce(lt.is_paid, false) then p_new_minutes else 0 end;
+    return query select 'none'::text, p_new_minutes - v_unpaid, v_unpaid, null::integer, null::integer, null::text;
+    return;
+  end if;
+
+  v_balance := public.current_leave_balance(r.employee_id, r.leave_type_id);
+  v_rule := private.balance_rule(r.employee_id, r.leave_type_id);
+  if v_rule = 'strict' then
+    v_avail := v_balance - private.pending_leave_minutes(r.employee_id, r.leave_type_id, r.id);
+  end if;
+
+  if v_rule = 'overdraft' then
+    v_paid := p_new_minutes;
+  elsif p_hr then
+    if v_extra > 0 then
+      v_paid := v_old_paid + least(v_extra,
+        greatest(case when v_rule = 'strict' then v_avail else v_balance end, 0));
+    else
+      v_paid := least(p_new_minutes, v_old_paid);
+    end if;
+  elsif v_rule = 'strict' then
+    -- Own edit. Preserve historical unpaid time on increases. Reductions remove unpaid time first.
+    v_paid := least(p_new_minutes, v_old_paid) + greatest(p_new_minutes - r.requested_minutes, 0);
+    if v_paid > v_old_paid and v_paid - v_old_paid > v_avail then
+      v_error := 'request exceeds available balance';
+    end if;
+  else
+    v_paid := least(p_new_minutes, greatest(v_balance, 0) + v_old_paid);
+    if p_new_minutes - v_paid > r.unpaid_minutes then
+      v_error := 'an edit cannot make leave unpaid';
+    end if;
+  end if;
+
+  if v_error is not null then
+    return query select v_rule, null::integer, null::integer, v_balance, v_avail, v_error;
+  else
+    return query select v_rule, v_paid, p_new_minutes - v_paid, v_balance, v_avail, null::text;
+  end if;
+end $$;
+
+
+--
 -- Name: department_step_applies(uuid); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -1403,7 +1471,7 @@ declare
   v_shape_changed boolean;
   v_dates_changed boolean;
   v_balance integer;
-  v_rule text;
+  s record;
   v_old_paid integer;
   v_new_paid integer;
   v_delta integer := 0;
@@ -1571,35 +1639,19 @@ begin
         using errcode = '22023';
     end if;
 
-    -- Balance. A new request may run past the balance; an edit may not create or grow an unpaid part.
+    -- Balance (FR-103). The requester's own edit may not create or grow an unpaid part; an HR edit
+    -- records what the balance does not cover as unpaid time. One rule, shared with the preview.
     if r.kind = 'leave' then
-      if lt.affects_balance then
+      select * into s from private.edit_balance_split(r.id, v_minutes, p_uid <> r.employee_id);
+      if s.error is not null then
+        raise exception using message = s.error, errcode = '22023';
+      end if;
+      v_unpaid := s.unpaid;
+      v_balance := s.balance;
+      if s.rule <> 'none' then
         v_old_paid := r.requested_minutes - r.unpaid_minutes;
-        v_balance := public.current_leave_balance(r.employee_id, r.leave_type_id);
-        v_rule := private.balance_rule(r.employee_id, r.leave_type_id);
-        if v_rule = 'overdraft' then
-          v_new_paid := v_minutes;
-          v_unpaid := 0;
-        elsif v_rule = 'strict' then
-          -- Preserve historical unpaid time on increases. Reductions remove unpaid time first.
-          v_new_paid := least(v_minutes, v_old_paid) + greatest(v_minutes - r.requested_minutes, 0);
-          if v_new_paid > v_old_paid and v_new_paid - v_old_paid >
-              v_balance - private.pending_leave_minutes(r.employee_id, r.leave_type_id, r.id) then
-            raise exception 'request exceeds available balance' using errcode = '22023';
-          end if;
-          v_unpaid := v_minutes - v_new_paid;
-        else
-          v_new_paid := least(v_minutes, greatest(v_balance, 0) + v_old_paid);
-          v_unpaid := v_minutes - v_new_paid;
-          if v_unpaid > r.unpaid_minutes then
-            raise exception 'an edit cannot make leave unpaid' using errcode = '22023';
-          end if;
-        end if;
+        v_new_paid := s.paid;
         v_delta := v_old_paid - v_new_paid;   -- > 0 returns time, < 0 takes it
-      elsif not coalesce(lt.is_paid, false) then
-        v_unpaid := v_minutes;
-      else
-        v_unpaid := 0;
       end if;
     else
       v_unpaid := 0;
@@ -1612,13 +1664,15 @@ begin
     per_diem_before, per_diem_after, reason, corrected_by, corrected_at,
     signature_data, signature_consent_at,
     old_unit, new_unit, old_day_part, new_day_part,
-    old_start_time, new_start_time, old_end_time, new_end_time, minutes_before, minutes_after
+    old_start_time, new_start_time, old_end_time, new_end_time, minutes_before, minutes_after,
+    unpaid_before, unpaid_after
   ) values (
     r.id, r.company_id, r.start_date, p_start, r.end_date, p_end,
     r.per_diem_rials, v_per_diem, v_reason, p_uid, v_now,
     p_signature_data, v_now,
     r.unit, p_unit, r.day_part, v_part,
-    r.start_time, p_start_time, r.end_time, p_end_time, r.requested_minutes, v_minutes
+    r.start_time, p_start_time, r.end_time, p_end_time, r.requested_minutes, v_minutes,
+    case when r.kind = 'leave' then r.unpaid_minutes end, case when r.kind = 'leave' then v_unpaid end
   ) returning id into v_id;
 
   update public.leave_requests
@@ -6182,7 +6236,7 @@ end; $$;
 -- Name: request_data_request_trip_corrections(uuid, boolean); Type: FUNCTION; Schema: private; Owner: -
 --
 
-CREATE FUNCTION private.request_data_request_trip_corrections(p_id uuid, p_print boolean) RETURNS TABLE(old_start_date date, new_start_date date, old_end_date date, new_end_date date, per_diem_before bigint, per_diem_after bigint, reason text, corrected_by_name text, corrected_at timestamp with time zone, old_unit public.leave_unit, new_unit public.leave_unit, old_day_part public.day_part, new_day_part public.day_part, old_start_time time without time zone, new_start_time time without time zone, old_end_time time without time zone, new_end_time time without time zone, minutes_before integer, minutes_after integer)
+CREATE FUNCTION private.request_data_request_trip_corrections(p_id uuid, p_print boolean) RETURNS TABLE(old_start_date date, new_start_date date, old_end_date date, new_end_date date, per_diem_before bigint, per_diem_after bigint, reason text, corrected_by_name text, corrected_at timestamp with time zone, old_unit public.leave_unit, new_unit public.leave_unit, old_day_part public.day_part, new_day_part public.day_part, old_start_time time without time zone, new_start_time time without time zone, old_end_time time without time zone, new_end_time time without time zone, minutes_before integer, minutes_after integer, action text, unpaid_before integer, unpaid_after integer)
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -6196,7 +6250,8 @@ begin
            c.per_diem_before, c.per_diem_after, c.reason, p.full_name, c.corrected_at,
            c.old_unit, c.new_unit, c.old_day_part, c.new_day_part,
            c.old_start_time, c.new_start_time, c.old_end_time, c.new_end_time,
-           c.minutes_before, c.minutes_after
+           c.minutes_before, c.minutes_after,
+           c.action, c.unpaid_before, c.unpaid_after
       from public.request_corrections c
       left join public.profiles p on p.id = c.corrected_by
      where c.request_id = p_id
@@ -10819,6 +10874,7 @@ CREATE FUNCTION public.app_approval_history_v2(p_limit integer DEFAULT 20, p_off
         'start_time', r.start_time,
         'end_time', r.end_time,
         'requested_minutes', r.requested_minutes,
+        'unpaid_minutes', r.unpaid_minutes,
         'errand_location', r.errand_location,
         'decided_at', pg.decided_at,
         'my_decisions', coalesce((
@@ -14440,6 +14496,123 @@ CREATE FUNCTION public.app_health() RETURNS boolean
 
 
 --
+-- Name: app_hr_cancel_request(uuid, text, text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_hr_cancel_request(p_request uuid, p_reason text, p_signature_data text, p_signature_authorized boolean) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare
+  v_uid uuid := auth.uid();
+  v_reason text := btrim(coalesce(p_reason, ''));
+  r public.leave_requests%rowtype;
+  lt public.leave_types%rowtype;
+  v_paid integer;
+  v_returned integer := 0;
+  v_now timestamptz;
+  v_rows integer;
+  v_id uuid;
+begin
+  if v_uid is null then raise exception 'not authenticated' using errcode = '42501'; end if;
+  if not private.is_active(v_uid) then raise exception 'account is inactive' using errcode = '42501'; end if;
+  select * into r from public.leave_requests where id = p_request;
+  if r.id is null then raise exception 'request not found' using errcode = 'P0002'; end if;
+  if r.company_id is distinct from (select p.company_id from public.profiles p where p.id = v_uid)
+     or private.is_test_account(v_uid) then
+    raise exception 'not allowed to cancel this request' using errcode = '42501';
+  end if;
+  if r.kind <> 'leave' or r.status <> 'approved' then
+    raise exception 'only an approved request can be cancelled here' using errcode = '22023';
+  end if;
+  if r.employee_id = v_uid then
+    raise exception 'you cannot cancel your own approved leave here' using errcode = '22023';
+  end if;
+  if not private.can_edit_request(v_uid, p_request, r.unit) then
+    raise exception 'not allowed to cancel this request' using errcode = '42501';
+  end if;
+  if v_reason = '' then raise exception 'a reason is required' using errcode = '22023'; end if;
+  if char_length(v_reason) > 1000 then raise exception 'reason is too long' using errcode = '22023'; end if;
+  if not coalesce(p_signature_authorized, false) or p_signature_data is null
+     or p_signature_data !~ '^data:image/png;base64,[A-Za-z0-9+/]+=*$' then
+    raise exception 'signature is required' using errcode = '22023';
+  end if;
+
+  -- Lock order: the company's approval lock, then the employee's leave lock.
+  perform private.approval_lock(r.company_id);
+  perform pg_advisory_xact_lock(hashtextextended('leave:' || r.employee_id::text, 0));
+  select * into r from public.leave_requests where id = p_request for update;
+  if r.id is null then raise exception 'request not found' using errcode = 'P0002'; end if;
+  -- The gate again: roles, activity and the request itself may have changed while waiting.
+  if not private.is_active(v_uid) then raise exception 'account is inactive' using errcode = '42501'; end if;
+  if r.company_id is distinct from (select p.company_id from public.profiles p where p.id = v_uid)
+     or private.is_test_account(v_uid) then
+    raise exception 'not allowed to cancel this request' using errcode = '42501';
+  end if;
+  if r.kind <> 'leave' or r.status <> 'approved' then
+    raise exception 'only an approved request can be cancelled here' using errcode = '22023';
+  end if;
+  if r.employee_id = v_uid then
+    raise exception 'you cannot cancel your own approved leave here' using errcode = '22023';
+  end if;
+  if not private.can_edit_request(v_uid, p_request, r.unit) then
+    raise exception 'not allowed to cancel this request' using errcode = '42501';
+  end if;
+
+  select * into lt from public.leave_types where id = r.leave_type_id;
+  v_paid := r.requested_minutes - r.unpaid_minutes;
+  -- Time already converted to unpaid after the leave began is not given back (owner decision D5).
+  if coalesce(lt.affects_balance, false) and v_paid > 0
+     and exists (select 1 from public.leave_unpaid_conversions c
+                  where c.employee_id = r.employee_id and c.leave_type_id = r.leave_type_id
+                    and (c.converted_at at time zone 'Asia/Tehran')::date >= r.start_date) then
+    raise exception 'leave was already converted to unpaid' using errcode = '22023';
+  end if;
+
+  v_now := clock_timestamp();
+  update public.leave_requests
+     set status = 'cancelled', decided_by = v_uid, decided_at = v_now
+   where id = r.id and status = 'approved';
+  get diagnostics v_rows = row_count;
+  if v_rows <> 1 then
+    raise exception 'only an approved request can be cancelled here' using errcode = '22023';
+  end if;
+
+  if coalesce(lt.affects_balance, false) and v_paid > 0 then
+    insert into public.leave_ledger(employee_id, leave_type_id, request_id, entry_type,
+                                    delta_minutes, balance_after_minutes, note)
+    values (r.employee_id, r.leave_type_id, r.id, 'reversal', v_paid,
+            public.current_leave_balance(r.employee_id, r.leave_type_id) + v_paid,
+            'request cancelled by HR');
+    v_returned := v_paid;
+  end if;
+
+  insert into public.request_corrections (
+    request_id, company_id, old_start_date, new_start_date, old_end_date, new_end_date,
+    per_diem_before, per_diem_after, reason, corrected_by, corrected_at,
+    signature_data, signature_consent_at,
+    old_unit, new_unit, old_day_part, new_day_part,
+    old_start_time, new_start_time, old_end_time, new_end_time,
+    minutes_before, minutes_after, unpaid_before, unpaid_after, action
+  ) values (
+    r.id, r.company_id, r.start_date, r.start_date, r.end_date, r.end_date,
+    r.per_diem_rials, r.per_diem_rials, v_reason, v_uid, v_now,
+    p_signature_data, v_now,
+    r.unit, r.unit, r.day_part, r.day_part,
+    r.start_time, r.start_time, r.end_time, r.end_time,
+    r.requested_minutes, 0, r.unpaid_minutes, 0, 'cancel'
+  ) returning id into v_id;
+
+  -- Values only; never the signature.
+  insert into public.audit_log (actor_id, action, entity, entity_id, after)
+  values (v_uid, 'leave.hr_cancel', 'leave_requests', r.id,
+          jsonb_build_object('employee_id', r.employee_id, 'paid_minutes_returned', v_returned,
+                             'unpaid_minutes_dropped', r.unpaid_minutes, 'correction_id', v_id));
+  return v_id;
+end $_$;
+
+
+--
 -- Name: app_import_personal_info(jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -15169,6 +15342,104 @@ begin
     'start_time',p_start_time,'end_time',p_end_time);
   return v_result||jsonb_build_object('preview_token',md5(v_result::text));
 end; $$;
+
+
+--
+-- Name: app_request_edit_preview(uuid, public.leave_unit, date, date, public.day_part, time without time zone, time without time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_request_edit_preview(p_request uuid, p_unit public.leave_unit, p_start date, p_end date, p_day_part public.day_part, p_start_time time without time zone, p_end_time time without time zone) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_uid uuid := auth.uid();
+  v_part public.day_part := coalesce(p_day_part, 'full');
+  r public.leave_requests%rowtype;
+  s record;
+  v_minutes integer;
+  v_same boolean;
+  v_paid integer;
+  v_unpaid integer;
+  v_out jsonb;
+begin
+  if v_uid is null then raise exception 'not authenticated' using errcode = '42501'; end if;
+  select * into r from public.leave_requests where id = p_request;
+  if r.id is null then raise exception 'request not found' using errcode = 'P0002'; end if;
+  if private.is_test_account(v_uid) or not private.can_edit_request(v_uid, p_request, p_unit) then
+    raise exception 'not allowed to edit this request' using errcode = '42501';
+  end if;
+  if r.status <> 'approved' then
+    raise exception 'only an approved request can be edited' using errcode = '22023';
+  end if;
+
+  if p_unit is null or p_start is null or p_end is null then
+    raise exception 'start and end dates are required' using errcode = '22023';
+  end if;
+  if p_end < p_start then
+    raise exception 'start date must not be after end date' using errcode = '22023';
+  end if;
+  if p_end - p_start > 366 then
+    raise exception 'date range too long' using errcode = '22023';
+  end if;
+  if p_unit = 'hour' then
+    if p_start <> p_end or p_start_time is null or p_end_time is null or p_end_time <= p_start_time then
+      raise exception 'end time must be after start time' using errcode = '22023';
+    end if;
+    if v_part <> 'full' then raise exception 'invalid request shape' using errcode = '22023'; end if;
+  else
+    if p_start_time is not null or p_end_time is not null
+       or (r.kind = 'errand' and v_part <> 'full') then
+      raise exception 'invalid request shape' using errcode = '22023';
+    end if;
+  end if;
+
+  v_same := (p_unit, p_start, p_end, v_part, p_start_time, p_end_time)
+    is not distinct from (r.unit, r.start_date, r.end_date, r.day_part, r.start_time, r.end_time);
+  if v_same then
+    v_minutes := r.requested_minutes;
+  else
+    v_minutes := public.compute_requested_minutes(
+      r.company_id, p_start, p_end, v_part, p_unit, p_start_time, p_end_time, r.kind);
+    if v_minutes <= 0
+       and not (r.kind = 'leave' and p_unit = 'hour'
+                and p_end_time > p_start_time
+                and private.is_working_day(r.company_id, p_start)) then
+      raise exception 'requested days must be greater than 0 (all days fall on weekend/holiday or dates invalid)'
+        using errcode = '22023';
+    end if;
+  end if;
+
+  if r.kind <> 'leave' then
+    return jsonb_build_object('minutes', v_minutes);
+  end if;
+
+  select * into s from private.edit_balance_split(r.id, v_minutes, v_uid <> r.employee_id);
+  v_paid := s.paid;
+  v_unpaid := s.unpaid;
+  if v_same and s.error is null then
+    v_paid := r.requested_minutes - r.unpaid_minutes;
+    v_unpaid := r.unpaid_minutes;
+  end if;
+  v_out := jsonb_build_object('minutes', v_minutes);
+  -- The split reveals the balance (vary the dates and read it off): only for a caller who may read
+  -- balances. Everyone else gets the minutes, plus the message of a refused own edit.
+  if not (private.is_admin(v_uid) or private.has_perm(v_uid, 'leave_balances', 'read')) then
+    if s.error is not null then v_out := v_out || jsonb_build_object('error', s.error); end if;
+    return v_out;
+  end if;
+  v_out := v_out || jsonb_build_object('rule', s.rule,
+                                       'paid_before', r.requested_minutes - r.unpaid_minutes,
+                                       'unpaid_before', r.unpaid_minutes);
+  if s.error is not null then
+    v_out := v_out || jsonb_build_object('error', s.error);
+  else
+    v_out := v_out || jsonb_build_object('paid', v_paid, 'unpaid', v_unpaid);
+  end if;
+  if s.balance is not null then v_out := v_out || jsonb_build_object('balance', s.balance); end if;
+  if s.available is not null then v_out := v_out || jsonb_build_object('available', s.available); end if;
+  return v_out;
+end $$;
 
 
 --
@@ -21519,7 +21790,7 @@ $$;
 -- Name: request_trip_corrections(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.request_trip_corrections(p_id uuid) RETURNS TABLE(old_start_date date, new_start_date date, old_end_date date, new_end_date date, per_diem_before bigint, per_diem_after bigint, reason text, corrected_by_name text, corrected_at timestamp with time zone, old_unit public.leave_unit, new_unit public.leave_unit, old_day_part public.day_part, new_day_part public.day_part, old_start_time time without time zone, new_start_time time without time zone, old_end_time time without time zone, new_end_time time without time zone, minutes_before integer, minutes_after integer)
+CREATE FUNCTION public.request_trip_corrections(p_id uuid) RETURNS TABLE(old_start_date date, new_start_date date, old_end_date date, new_end_date date, per_diem_before bigint, per_diem_after bigint, reason text, corrected_by_name text, corrected_at timestamp with time zone, old_unit public.leave_unit, new_unit public.leave_unit, old_day_part public.day_part, new_day_part public.day_part, old_start_time time without time zone, new_start_time time without time zone, old_end_time time without time zone, new_end_time time without time zone, minutes_before integer, minutes_after integer, action text, unpaid_before integer, unpaid_after integer)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -22988,6 +23259,10 @@ CREATE TABLE public.request_corrections (
     new_end_time time without time zone,
     minutes_before integer,
     minutes_after integer,
+    action text DEFAULT 'edit'::text NOT NULL,
+    unpaid_before integer,
+    unpaid_after integer,
+    CONSTRAINT request_corrections_action_check CHECK ((action = ANY (ARRAY['edit'::text, 'cancel'::text]))),
     CONSTRAINT request_corrections_dates CHECK ((new_start_date <= new_end_date)),
     CONSTRAINT request_corrections_reason_check CHECK (((char_length(reason) >= 1) AND (char_length(reason) <= 1000)))
 );
@@ -22997,7 +23272,7 @@ CREATE TABLE public.request_corrections (
 -- Name: TABLE request_corrections; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON TABLE public.request_corrections IS 'FR-84/FR-91: one row per edit of an approved request (any of the four types). Append-only; RPCs only. Rows from before FR-91 are daily trips: unit day, day part full, minutes null.';
+COMMENT ON TABLE public.request_corrections IS 'FR-84/FR-91/FR-103: one row per edit (action edit) or HR cancel (action cancel) of an approved request. Append-only; RPCs only. Rows from before FR-91 are daily trips: unit day, day part full, minutes null. unpaid_before/after: leave only, null before FR-103.';
 
 
 --
@@ -28651,6 +28926,13 @@ REVOKE ALL ON FUNCTION private.department_step_applies(p_emp uuid) FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION edit_balance_split(p_request uuid, p_new_minutes integer, p_hr boolean); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.edit_balance_split(p_request uuid, p_new_minutes integer, p_hr boolean) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION edit_request_impl(p_uid uuid, p_request uuid, p_unit public.leave_unit, p_start date, p_end date, p_day_part public.day_part, p_start_time time without time zone, p_end_time time without time zone, p_per_diem_rials bigint, p_reason text, p_signature_data text, p_signature_authorized boolean); Type: ACL; Schema: private; Owner: -
 --
 
@@ -31105,6 +31387,16 @@ GRANT ALL ON FUNCTION public.app_health() TO service_role;
 
 
 --
+-- Name: FUNCTION app_hr_cancel_request(p_request uuid, p_reason text, p_signature_data text, p_signature_authorized boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_hr_cancel_request(p_request uuid, p_reason text, p_signature_data text, p_signature_authorized boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_hr_cancel_request(p_request uuid, p_reason text, p_signature_data text, p_signature_authorized boolean) TO postgres;
+GRANT ALL ON FUNCTION public.app_hr_cancel_request(p_request uuid, p_reason text, p_signature_data text, p_signature_authorized boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.app_hr_cancel_request(p_request uuid, p_reason text, p_signature_data text, p_signature_authorized boolean) TO service_role;
+
+
+--
 -- Name: FUNCTION app_import_personal_info(p_rows jsonb); Type: ACL; Schema: public; Owner: -
 --
 
@@ -31332,6 +31624,16 @@ REVOKE ALL ON FUNCTION public.app_request_delegation_preview(p_start date, p_end
 GRANT ALL ON FUNCTION public.app_request_delegation_preview(p_start date, p_end date, p_unit public.leave_unit, p_day_part public.day_part, p_start_time time without time zone, p_end_time time without time zone, p_replacement_id uuid) TO postgres;
 GRANT ALL ON FUNCTION public.app_request_delegation_preview(p_start date, p_end date, p_unit public.leave_unit, p_day_part public.day_part, p_start_time time without time zone, p_end_time time without time zone, p_replacement_id uuid) TO service_role;
 GRANT ALL ON FUNCTION public.app_request_delegation_preview(p_start date, p_end date, p_unit public.leave_unit, p_day_part public.day_part, p_start_time time without time zone, p_end_time time without time zone, p_replacement_id uuid) TO authenticated;
+
+
+--
+-- Name: FUNCTION app_request_edit_preview(p_request uuid, p_unit public.leave_unit, p_start date, p_end date, p_day_part public.day_part, p_start_time time without time zone, p_end_time time without time zone); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_request_edit_preview(p_request uuid, p_unit public.leave_unit, p_start date, p_end date, p_day_part public.day_part, p_start_time time without time zone, p_end_time time without time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_request_edit_preview(p_request uuid, p_unit public.leave_unit, p_start date, p_end date, p_day_part public.day_part, p_start_time time without time zone, p_end_time time without time zone) TO postgres;
+GRANT ALL ON FUNCTION public.app_request_edit_preview(p_request uuid, p_unit public.leave_unit, p_start date, p_end date, p_day_part public.day_part, p_start_time time without time zone, p_end_time time without time zone) TO authenticated;
+GRANT ALL ON FUNCTION public.app_request_edit_preview(p_request uuid, p_unit public.leave_unit, p_start date, p_end date, p_day_part public.day_part, p_start_time time without time zone, p_end_time time without time zone) TO service_role;
 
 
 --
