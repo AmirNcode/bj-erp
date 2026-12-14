@@ -172,7 +172,7 @@ export function MyRequestsList({
                     </span>
 
                     {editUnits.length > 0 && (
-                      <EditRequestDialog request={editRow} units={editUnits} locale={locale} workWindow={workWindow} />
+                      <EditRequestDialog request={editRow} units={editUnits} locale={locale} workWindow={workWindow} hoursPerDay={hoursPerDay} />
                     )}
 
                     <RequestCancelButton
