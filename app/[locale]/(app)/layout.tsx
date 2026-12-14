@@ -51,8 +51,8 @@ export default async function AppLayout({ children, params }: Props) {
   const { locale } = await params;
   const { view, user, roles, profile, perms, capabilities, fontStep, customRoles, t, tRoles } = await timed('app-layout', async () => {
     // FR-86: a dead view clears its cookie before anything reads the profile.
-    const view = await redirectIfViewDead(locale);
-    const user = await getCachedUser();
+    const view = await timed('app-layout.view-check', () => redirectIfViewDead(locale));
+    const user = await timed('app-layout.user', () => getCachedUser());
 
     if (!user) {
       localeRedirect('/login', locale);
@@ -61,11 +61,11 @@ export default async function AppLayout({ children, params }: Props) {
     const roleRead = getCachedRoles(user.id);
     const [roles, profile, perms, capabilities, fontStep, customRoles] = await Promise.all([
       roleRead,
-      getCachedProfile(user.id),
-      getCachedPermissions(user.id),
-      getApprovalCapabilities(),
-      getOwnFontStep(),
-      roleRead.then((roles) => readCustomRoles(user.id, roles)),
+      timed('app-layout.profile', () => getCachedProfile(user.id)),
+      timed('app-layout.perms', () => getCachedPermissions(user.id)),
+      timed('app-layout.capabilities', () => getApprovalCapabilities()),
+      timed('app-layout.font-step', () => getOwnFontStep()),
+      roleRead.then((roles) => timed('app-layout.custom-roles', () => readCustomRoles(user.id, roles))),
     ]);
     if (!profile?.active) {
       localeRedirect('/login', locale);
@@ -77,10 +77,10 @@ export default async function AppLayout({ children, params }: Props) {
       localeRedirect('/set-password', locale);
     }
 
-    const [t, tRoles] = await Promise.all([
+    const [t, tRoles] = await timed('app-layout.messages', () => Promise.all([
       getTranslations({ locale, namespace: 'nav' }),
       getTranslations({ locale, namespace: 'roles' }),
-    ]);
+    ]));
     return { view, user, roles, profile, perms, capabilities, fontStep, customRoles, t, tRoles };
   });
   const shown = subtitleRole(roles, customRoles);

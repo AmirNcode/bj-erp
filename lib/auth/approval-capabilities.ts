@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { timed } from '@/lib/perf/timing';
 import { getCachedAbsenceWatch, getCachedTimeOff, requireCaller } from '@/lib/auth/context';
 import type { ApprovalCapabilities } from '@/lib/leave/delegation';
 
@@ -10,15 +11,15 @@ export const getApprovalCapabilities = cache(async (): Promise<ApprovalCapabilit
   };
   if (!c.ok) return denied;
   const [{ data, error }, reports, watch, timeOff] = await Promise.all([
-    c.supabase.rpc('app_approval_capabilities'),
+    timed('caps.rpc', async () => c.supabase.rpc('app_approval_capabilities')),
     // FR-74: RLS lets anyone read their direct reports; a head-only count.
     // Inactive reports count too: the list and the employee page show them.
-    c.supabase
+    timed('caps.reports', async () => c.supabase
       .from('profiles')
       .select('id', { count: 'exact', head: true })
-      .eq('manager_id', c.user.id),
-    getCachedAbsenceWatch(c.user.id),
-    getCachedTimeOff(c.user.id),
+      .eq('manager_id', c.user.id)),
+    timed('caps.absence-watch', () => getCachedAbsenceWatch(c.user.id)),
+    timed('caps.time-off', () => getCachedTimeOff(c.user.id)),
   ]);
   const hasReports = (reports.count ?? 0) > 0;
   const absencesPage = watch?.fullPage === true;

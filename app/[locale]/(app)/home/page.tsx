@@ -120,24 +120,24 @@ async function HomeBoardData({
     dismissedIds,
     pendingExtensions,
   ] = await timed('home-page-data', () => Promise.all([
-    getCachedProfile(userId),
-    timeOff ? getMyLeaveRequests() : Promise.resolve(null),
-    timeOff ? getMyBalanceUsage() : Promise.resolve(null),
-    canApprove ? Promise.resolve(null) : getCalendarEntries(today, rangeEnd),
-    canApprove ? Promise.resolve(null) : getMyTeamDirectory(),
-    canApprove ? getPendingApprovals() : Promise.resolve(null),
+    timed('home.profile', () => getCachedProfile(userId)),
+    timeOff ? timed('home.requests', () => getMyLeaveRequests()) : Promise.resolve(null),
+    timeOff ? timed('home.balance-usage', () => getMyBalanceUsage()) : Promise.resolve(null),
+    canApprove ? Promise.resolve(null) : timed('home.calendar', () => getCalendarEntries(today, rangeEnd)),
+    canApprove ? Promise.resolve(null) : timed('home.directory', () => getMyTeamDirectory()),
+    canApprove ? timed('home.approvals', () => getPendingApprovals()) : Promise.resolve(null),
     // Balances and durations are stored in minutes; rendering them as days and
     // hours needs the company day length.
-    getWorkSettings(),
+    timed('home.work-settings', () => getWorkSettings()),
     // Requests this person is the named cover for, over the same 90-day window.
-    getMyCoverDuties(today, rangeEnd),
-    canApprove ? getTodayPulse() : Promise.resolve(null),
-    getNextHoliday(),
+    timed('home.cover-duties', () => getMyCoverDuties(today, rangeEnd)),
+    canApprove ? timed('home.pulse', () => getTodayPulse()) : Promise.resolve(null),
+    timed('home.holiday', () => getNextHoliday()),
     // FR-72: procurement's note under "Show more", and rejected requests removed from Home.
-    getMyTravelBookings(),
-    getMyHomeDismissals(),
+    timed('home.travel', () => getMyTravelBookings()),
+    timed('home.dismissals', () => getMyHomeDismissals()),
     // FR-70: trip extensions HR decides ([] for anyone who does not act as travel HR).
-    canApprove ? listPendingExtensions() : Promise.resolve([]),
+    canApprove ? timed('home.extensions', () => listPendingExtensions()) : Promise.resolve([]),
   ]));
 
   const workSettings = workSettingsRes.ok ? workSettingsRes.settings : WORK_SETTINGS_FALLBACK;
@@ -357,10 +357,10 @@ async function HomeBoardData({
 // ── FR-52/53 nudge: two tiny own-row reads, streamed separately ─────────────
 async function ProfileReminder({ locale, userId }: { locale: string; userId: string }) {
   const supabase = await createClient();
-  const [{ data: info }, { count }] = await Promise.all([
+  const [{ data: info }, { count }] = await timed('home.profile-reminder', () => Promise.all([
     supabase.from('employee_personal_info').select('complete').eq('employee_id', userId).maybeSingle(),
     supabase.from('user_signatures').select('user_id', { count: 'exact', head: true }).eq('user_id', userId),
-  ]);
+  ]));
   // FR-63: only someone who may edit their own personal information
   // (personal_info_own) is asked to complete it; everyone else's is kept up to date by HR.
   const needsInfo = info && canEditOwnPersonalInfo(await getCachedPermissions(userId)) ? !info.complete : false;
@@ -376,7 +376,7 @@ async function HomeAbsences({ locale, userId }: { locale: string; userId: string
   const watch = await getCachedAbsenceWatch(userId);
   if (!homeAbsencesBoard(watch)) return null;
   const ahead = upcomingAbsenceWindow(todayInAppTz());
-  const upcoming = await getUpcomingAbsences(ahead.from, ahead.to);
+  const upcoming = await timed('home.absences', () => getUpcomingAbsences(ahead.from, ahead.to));
   return upcoming.ok ? (
     <div data-testid="home-absences">
       {/* The function already filters a watcher's rows; this also filters an admin's (who gets all). */}

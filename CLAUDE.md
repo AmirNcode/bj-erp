@@ -122,7 +122,7 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
 
 - **Request forms share `/request`** with client tabs selected by `?form=`. Switching tabs clears the draft.
 - **Server page redirects use `localeRedirect(path, locale)`** to avoid a second redirect through the default Farsi prefix.
-- **Server `perf` lines** use fixed labels with no user data. Set `BJ_PERF_LOG=0` to disable.
+- **Server `perf` lines** use fixed labels with no user data (`app-layout.*`, `caps.*`, `home.*` per read; only ≥ 1 ms, so cached reads stay silent). Set `BJ_PERF_LOG=0` to disable. Read live: `docker logs -t --since 24h bj-erp-app-1 | grep ' perf '`.
 
 - **Push to `main` deploys to Liara** (`LIARA_DEPLOY_ENABLED=true`): audit → lint → unit →
   deploy tests → package → SSH apply. Docs-only commits: add `[skip ci]`. GitHub skips the **whole
