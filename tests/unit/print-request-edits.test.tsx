@@ -76,6 +76,19 @@ describe('printed edits (FR-91)', () => {
     expect(screen.getAllByTestId('print-correction')).toHaveLength(1);
   });
 
+  it('FR-103: an edit line carries the unpaid part and a cancel prints its own line', async () => {
+    serve(
+      { kind: 'leave', unit: 'day', status: 'cancelled', start_date: '2027-03-01', end_date: '2027-03-02', requested_minutes: 960 },
+      [
+        fix({ new_end_date: '2027-03-02', minutes_after: 960, action: 'edit', unpaid_before: 0, unpaid_after: 300 }),
+        fix({ corrected_at: '2027-03-09T10:00:00Z', old_end_date: '2027-03-02', new_end_date: '2027-03-02', action: 'cancel', reason: 'Came in', unpaid_before: 300, unpaid_after: 0 }),
+      ]
+    );
+    await renderPage();
+    expect(screen.getByTestId('print-correction').textContent).toContain(', of which 5 hours unpaid');
+    expect(screen.getByTestId('print-cancel').textContent).toBe('Cancelled by HR: Came in');
+  });
+
   it('an hourly errand edit prints the signed times and an edit line', async () => {
     serve(
       { kind: 'errand', unit: 'hour', start_date: '2027-03-01', end_date: '2027-03-01', start_time: '10:00:00', end_time: '12:00:00', requested_minutes: 120, errand_location: 'Plant' },

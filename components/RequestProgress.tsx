@@ -14,6 +14,8 @@ import { getRequestProgress, type ProgressStep } from '@/lib/actions/leave/progr
 import type { RequestExtension } from '@/lib/actions/travel';
 import type { RequestCorrection } from '@/lib/travel/extensions';
 import { correctionChanges, describeSnapshot } from '@/lib/leave/requestChanges';
+import { formatDuration } from '@/lib/leave/duration';
+import { WORK_SETTINGS_FALLBACK } from '@/lib/leave/workSettings';
 import { durationLabelsFrom } from '@/lib/leave/durationLabels';
 import { formatRials } from '@/lib/leave/perDiem';
 import { formatCalendarDate } from '@/lib/leave/calendarMonth';
@@ -191,10 +193,21 @@ export function RequestProgress({
                   const when = formatPersianConsentTimestamp(c.at, locale);
                   const before = describe(c.before);
                   const after = describe(c.after);
+                  if (c.kind === 'cancel') {
+                    return (
+                      <li key={c.at}>
+                        <bdi>{tEdit('cancelLine', { name: c.by ?? '—', reason: c.reason })}</bdi>
+                        <span className="text-muted-foreground">{' · '}{when}</span>
+                      </li>
+                    );
+                  }
+                  const unpaidPart = c.unpaidAfter !== null && c.unpaidAfter > 0 && c.unpaidAfter !== c.unpaidBefore
+                    ? tEdit('unpaidPart', { amount: formatDuration(c.unpaidAfter, hoursPerDay ?? WORK_SETTINGS_FALLBACK.hoursPerDay, locale, durationLabelsFrom(tLeave)) })
+                    : '';
                   return (
                     <li key={c.at}>
                       {/* A per-diem-only correction leaves the dates as they were: no "x → x" line. */}
-                      {before !== after && <><bdi>{tEdit('line', { before, after })}</bdi>{' '}</>}
+                      {before !== after && <><bdi>{tEdit('line', { before, after })}{unpaidPart}</bdi>{' '}</>}
                       {c.after.perDiem !== c.before.perDiem && c.after.perDiem !== null && (
                         <>{tc('perDiem', { amount: formatRials(c.after.perDiem, locale) })}{' '}</>
                       )}

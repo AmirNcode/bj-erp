@@ -75,6 +75,28 @@ describe('RequestProgress: trip extensions (FR-70)', () => {
     expect(items[1].textContent).toContain('Left early');
   });
 
+  it('FR-103: a cancel row reads "Cancelled by"; an edit adds its unpaid part', async () => {
+    const row = {
+      old_start_date: '2027-03-01', new_start_date: '2027-03-01', old_end_date: '2027-03-01', new_end_date: '2027-03-01',
+      per_diem_before: null, per_diem_after: null, reason: 'Came in', corrected_by_name: 'Fixture HR', corrected_at: '2027-03-02T10:00:00Z',
+      old_unit: 'day', new_unit: 'day', old_day_part: 'full', new_day_part: 'full',
+      old_start_time: null, new_start_time: null, old_end_time: null, new_end_time: null, minutes_before: 480, minutes_after: 480,
+    };
+    mocks.progress.mockResolvedValue({
+      ok: true, steps: [], extensions: [],
+      corrections: [
+        { ...row, action: 'cancel', unpaid_before: 0, unpaid_after: 0, corrected_at: '2027-03-09T10:00:00Z' },
+        { ...row, new_end_date: '2027-03-02', minutes_after: 960, action: 'edit', unpaid_before: 0, unpaid_after: 300 },
+      ],
+    });
+    render(<NextIntlClientProvider locale="en" messages={en}><RequestProgress requestId="r5" hoursPerDay={8} defaultOpen /></NextIntlClientProvider>);
+    await waitFor(() => expect(screen.getByTestId('progress-corrections-r5')).toBeTruthy());
+    const items = screen.getByTestId('progress-corrections-r5').querySelectorAll('li');
+    expect(items[0].textContent).toContain(', of which 5 hours unpaid');
+    expect(items[1].textContent).toContain('Cancelled by Fixture HR: Came in');
+    expect(items[1].textContent).not.toContain('→');
+  });
+
   it('shows nothing extra when there are no extensions', async () => {
     mocks.progress.mockResolvedValue({ ok: true, steps: [], extensions: [] });
     render(<NextIntlClientProvider locale="en" messages={en}><RequestProgress requestId="r2" defaultOpen /></NextIntlClientProvider>);

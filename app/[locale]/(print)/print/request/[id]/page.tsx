@@ -129,11 +129,17 @@ export default async function PrintRequestPage({ params }: Props) {
   const tripEnd = tripLines ? trip.signedEnd : r.end_date;
   const tripPerDiem = tripLines ? trip.signedPerDiem : (r.per_diem_rials ?? null);
   const editLines = tripLines ? [] : [
-    ...edits.changes.map((c) => ({
+    ...edits.changes.map((c) => c.kind === 'cancel' ? ({
+      at: c.at,
+      testId: 'print-cancel',
+      text: tEdit('cancelLine', { name: c.by ?? '—', reason: c.reason }),
+    }) : ({
       at: c.at,
       testId: 'print-correction',
       text: [
-        tEdit('printLine', { after: describe(c.after) }),
+        tEdit('printLine', { after: describe(c.after) })
+          + (c.unpaidAfter !== null && c.unpaidAfter > 0 && c.unpaidAfter !== c.unpaidBefore
+            ? tEdit('unpaidPart', { amount: formatDuration(c.unpaidAfter, hoursPerDay, locale, durationLabels) }) : ''),
         c.after.perDiem !== c.before.perDiem && c.after.perDiem !== null
           ? tc('printPerDiem', { amount: formatRials(c.after.perDiem, locale) }) : null,
         c.reason,
