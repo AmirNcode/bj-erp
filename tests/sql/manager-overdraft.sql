@@ -260,17 +260,22 @@ select pg_temp.expect('edit mgr negative: balance more negative',pg_temp.bal('mg
 select pg_temp.expect('edit mgr negative: unpaid stays 0',pg_temp.unpaid('ed1'),'0');
 select pg_temp.expect('edit mgr negative: ledger carries the extra 3 days',pg_temp.ledger('ed1'),'consumption:-480,consumption:-1440');
 
--- an employee: 2 days balance, 1-day approved request, edit to 4 days is refused.
+-- an employee: 2 days balance, 1-day approved request, edit to 4 days: HR edits record the uncovered part as unpaid time (FR-103).
 select pg_temp.setbal('emp2','annual',3*480);
 select pg_temp.mk('ed2','emp2','annual',60,1);
 select pg_temp.expect('edit emp: approved',pg_temp.approve('ed2'),'ok');
-select pg_temp.expect('edit emp unpaid refused',
-  pg_temp.as_scalar('ed',format('select public.app_edit_request(%L,''day'',%L,%L,''full'',null,null,null,''r'',%L,true)::text',
-    pg_temp.fx('ed2'),pg_temp.d(60),pg_temp.d(63),pg_temp.sig())),
-  'ERROR 22023 request exceeds available balance');
+savepoint fr103_1;
+select pg_temp.expect('edit emp unpaid: an HR edit records it',
+  pg_temp.err(pg_temp.as_scalar('ed',format('select public.app_edit_request(%L,''day'',%L,%L,''full'',null,null,null,''r'',%L,true)::text',
+    pg_temp.fx('ed2'),pg_temp.d(60),pg_temp.d(63),pg_temp.sig()))),'ok');
+select pg_temp.assert('edit emp unpaid: the request has an unpaid part',pg_temp.unpaid('ed2')::int>0);
+rollback to savepoint fr103_1;
 
-select pg_temp.expect('pending reservations block even a one-day increase',
-  pg_temp.err(pg_temp.edit('ed','ed2',60,2)),'22023');
+savepoint fr103_2;
+select pg_temp.expect('pending reservations: an HR one-day increase is ok',
+  pg_temp.err(pg_temp.edit('ed','ed2',60,2)),'ok');
+select pg_temp.assert('pending reservations: the increase is unpaid',pg_temp.unpaid('ed2')::int>0);
+rollback to savepoint fr103_2;
 select pg_temp.setbal('emp2','annual',3*480);
 select pg_temp.expect('increase exactly fits after other pending',pg_temp.err(pg_temp.edit('ed','ed2',60,2)),'ok');
 select pg_temp.setbal('emp2','annual',-480);
