@@ -5,6 +5,10 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-14 — PR #53 merged and deployed (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `main`. pr-reviewer: no fixes (note: ~10× more `perf` lines, ~15k/day; VM Docker log rotation unchecked; `cache`d reads may log wait time on another caller's fetch). Owner said merge → `bc5bfef`, Deploy Liara run 49335334082 ✓ (VM pulled the release; push fallback skipped), `https://bjeng.app/api/health` ok. Next: after ~1 day, aggregate `perf` lines per label (read-only) and choose the fix.
+
 ## 2026-12-14 — Finer server timing labels (Claude, lead)
 
 **Agent:** Claude Opus 5.5 · **Branch:** `perf/finer-timing` in `../bj-perf-timing` (from `origin/main` `1d3c6e3`). Small tier, owner: "Yes, add timings".
