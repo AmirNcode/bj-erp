@@ -5,6 +5,12 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-14 — PR #55 review (Claude, pr-reviewer)
+
+**Agent:** Claude Opus 5.5 · **Branch:** `feat/qol-dept-manager-signature` in `../bj-qol`. No server or DB touched.
+**Fixed** — `whitenBackground`: a grid cell fully covered by ink (estimate ≥ 96, e.g. ink 100 on paper 150) became that cell's white point and, through the 3×3 min, its neighbours' — solid ink and nearby strokes went to 255; ink cells are now also those below 70 % of the median tinted cell (a 0.85 rule was tried and dropped: it left a 150-vs-200 hand shadow grey). `hasGreyBackground` read the whole-box median, so a narrow grey photo between white margins counted as clean (and the clean flag then stopped the check for good): now the 90th percentile of the middle 20 % × 20 %. Home card: no fetch under View as; clean flag = one key holding the person's id (shared browsers); a decode failure no longer counts as clean. Unit tests added for each.
+**Left** — faint ink at ≥ 85 % of the paper level fades to ≥ 235 (≥ 88 % → white) by design of the 88 % white point; the preview shows it before saving.
+
 ## 2026-12-14 — Department fills in manager; white signature backgrounds (Claude, lead)
 
 **Agent:** Claude Opus 5.5 · **Branch:** `feat/qol-dept-manager-signature` in `../bj-qol` (from `main` `371b3a4`). Small tier (no migration, no permission change). Owner request via /start.

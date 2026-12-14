@@ -246,10 +246,17 @@ export function whitenBackground(gray: ArrayLike<number>, width: number, height:
     }
   }
   // A cell can only be ink-filled when a stroke covers 90% of it; such a dark
-  // estimate would erase that ink, so it borrows the typical paper level.
-  const valid = Array.from(paper).filter((v) => v >= 96).sort((a, b) => a - b);
+  // estimate would erase that ink (and, through step 2, the strokes in the
+  // cells around it), so it borrows the typical paper level. "Dark" is below
+  // 96, or below 70% of the median tinted cell (white cells are the margin of
+  // a saved signature run again, or a drawn one): a shadow across the paper
+  // is lighter than that, so it is still whitened.
+  const tinted = Array.from(paper).filter((v) => v < 250).sort((a, b) => a - b);
+  const median = tinted.length ? tinted[Math.floor(tinted.length / 2)] : 255;
+  const inkCell = (v: number) => v < 96 || v < median * 0.7;
+  const valid = Array.from(paper).filter((v) => !inkCell(v)).sort((a, b) => a - b);
   const typical = valid.length ? valid[Math.floor(valid.length / 2)] : 255;
-  for (let i = 0; i < paper.length; i++) if (paper[i] < 96) paper[i] = typical;
+  for (let i = 0; i < paper.length; i++) if (inkCell(paper[i])) paper[i] = typical;
 
   // 2. Darkest estimate around each cell.
   const level = new Float64Array(gw * gh);
@@ -292,10 +299,19 @@ export function whitenBackground(gray: ArrayLike<number>, width: number, height:
 
 /**
  * True when a saved signature still has a grey background (saved before
- * 2026-12-14): most of a clean signature is white, so its median is white.
+ * 2026-12-14). The photo sits centred in the 3:1 box, with white margins
+ * either side when the signature is narrow, so only the middle of the box is
+ * read: its 90th percentile is the paper unless ink covers nearly all of it.
  */
-export function hasGreyBackground(gray: ArrayLike<number>): boolean {
-  return gray.length > 0 && percentile(gray, 0.5) < 235;
+export function hasGreyBackground(gray: ArrayLike<number>, width: number, height: number): boolean {
+  if (!width || !height || gray.length < width * height) return false;
+  const x0 = Math.floor(width * 0.4);
+  const x1 = Math.max(x0 + 1, Math.ceil(width * 0.6));
+  const y0 = Math.floor(height * 0.4);
+  const y1 = Math.max(y0 + 1, Math.ceil(height * 0.6));
+  const middle: number[] = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) middle.push(gray[y * width + x]);
+  return percentile(middle, 0.9) < 235;
 }
 
 export type ProcessResult =
@@ -367,16 +383,16 @@ export function processSignature(source: CanvasImageSource, width: number, heigh
 }
 
 /** Whether a decoded saved signature still has a grey background (see `hasGreyBackground`). */
-export function imageHasGreyBackground(image: HTMLImageElement): boolean {
+export function imageHasGreyBackground(image: HTMLImageElement): boolean | null {
   const w = image.naturalWidth;
   const h = image.naturalHeight;
-  if (!w || !h) return false;
+  if (!w || !h) return null;
   const { context } = canvas2d(w, h);
-  if (!context) return false;
+  if (!context) return null;
   context.fillStyle = '#ffffff';
   context.fillRect(0, 0, w, h);
   context.drawImage(image, 0, 0);
-  return hasGreyBackground(toGray(context.getImageData(0, 0, w, h).data, w * h));
+  return hasGreyBackground(toGray(context.getImageData(0, 0, w, h).data, w * h), w, h);
 }
 
 /** Decodes an uploaded image file (any format the browser can show). */

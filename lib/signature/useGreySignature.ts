@@ -9,15 +9,16 @@
 import { useEffect, useState } from 'react';
 import { imageHasGreyBackground } from './process';
 
-const known = new Map<string, Promise<boolean>>();
+const known = new Map<string, Promise<boolean | null>>();
 
-export function signatureIsGrey(dataUrl: string): Promise<boolean> {
+/** null when the image could not be decoded or read (unknown, not clean). */
+export function signatureIsGrey(dataUrl: string): Promise<boolean | null> {
   let result = known.get(dataUrl);
   if (!result) {
-    result = new Promise<boolean>((resolve) => {
+    result = new Promise<boolean | null>((resolve) => {
       const image = new Image();
       image.onload = () => resolve(imageHasGreyBackground(image));
-      image.onerror = () => resolve(false);
+      image.onerror = () => resolve(null);
       image.src = dataUrl;
     });
     known.set(dataUrl, result);
@@ -33,7 +34,7 @@ export function useGreySignature(dataUrl: string | null | undefined): boolean {
     if (!dataUrl) return;
     let live = true;
     signatureIsGrey(dataUrl).then((grey) => {
-      if (live && grey) setGreyData(dataUrl);
+      if (live && grey === true) setGreyData(dataUrl);
     });
     return () => {
       live = false;

@@ -367,11 +367,11 @@ async function ProfileReminder({ locale, userId }: { locale: string; userId: str
   const needsInfo = info && canEditOwnPersonalInfo(await getCachedPermissions(userId)) ? !info.complete : false;
   const needsSignature = count === 0;
   // A saved signature may still have a grey background (checked in the browser).
-  if (!needsInfo && !needsSignature) return <GreySignatureCard />;
+  if (!needsInfo && !needsSignature) return <GreySignatureCard userId={userId} />;
   return (
     <>
       <ProfileReminderCard locale={locale} needsInfo={needsInfo} needsSignature={needsSignature} />
-      {!needsSignature && <GreySignatureCard />}
+      {!needsSignature && <GreySignatureCard userId={userId} />}
     </>
   );
 }
