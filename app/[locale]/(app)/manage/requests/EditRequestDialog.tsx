@@ -146,6 +146,7 @@ export function EditRequestDialog({ request, units, locale, workWindow, hoursPer
   const unpaidAdded = preview && preview.unpaid !== undefined ? preview.unpaid - (preview.unpaid_before ?? 0) : 0;
   const balanceAfter = preview && preview.balance !== undefined && preview.paid !== undefined
     ? preview.balance - (preview.paid - (preview.paid_before ?? 0)) : null;
+  const availableFigure = preview?.available ?? preview?.balance;
   const overdraft = preview?.rule === 'overdraft' && balanceAfter !== null && balanceAfter < 0 ? -balanceAfter : 0;
 
   const submit = () => {
@@ -268,7 +269,8 @@ export function EditRequestDialog({ request, units, locale, workWindow, hoursPer
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               <dt className="text-muted-foreground">{t('preview.original')}</dt><dd>{amount(request.requested_minutes)}</dd>
               <dt className="text-muted-foreground">{t('preview.updated')}</dt><dd>{amount(preview.minutes)}</dd>
-              {preview.available !== undefined && <><dt className="text-muted-foreground">{t('preview.available')}</dt><dd>{amount(preview.available)}</dd></>}
+              {/* Strict types send `available` (balance minus pending); the others only `balance`. */}
+              {availableFigure !== undefined && <><dt className="text-muted-foreground">{t('preview.available')}</dt><dd>{amount(availableFigure)}</dd></>}
             </dl>
             {preview.paid === undefined && (
               <p className="text-muted-foreground" data-testid="edit-preview-nosplit">{t('preview.noSplit')}</p>

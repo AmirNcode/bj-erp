@@ -186,6 +186,17 @@ describe('EditRequestDialog preview (FR-103)', () => {
     expect(screen.getByTestId('edit-unpaid-warning').textContent).toBe('5 hours will be recorded as unpaid leave.');
   });
 
+  it('a split-rule type (no strict available figure) still shows its balance as Available balance', async () => {
+    // app_request_edit_preview sends `available` only for the strict rule; sick leave sends `balance`.
+    mocks.preview.mockResolvedValue({ ok: true, preview: { minutes: 960, rule: 'split', paid: 660, unpaid: 300, paid_before: 480, unpaid_before: 0, balance: 180 } });
+    open(leave, ['day']);
+    type('edit-end-r1', '2027-03-04');
+    await settle();
+    const list = await screen.findByTestId('edit-preview');
+    expect(list.textContent).toContain('Available balance');
+    expect(list.textContent).toContain('3 hours');
+  });
+
   it('without balance figures there is no Available balance row, only the note', async () => {
     open(leave, ['day']);
     type('edit-end-r1', '2027-03-02');
