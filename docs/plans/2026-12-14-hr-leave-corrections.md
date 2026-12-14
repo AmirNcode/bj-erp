@@ -422,6 +422,7 @@ Code:
      rule?: 'overdraft' | 'strict' | 'split' | 'none';
      paid?: number; unpaid?: number; paid_before?: number; unpaid_before?: number;
      balance?: number; available?: number;
+     /** Absent unless the caller is admin or holds `leave_balances` read (only `minutes` then). */
      /** Own-edit refusal, already localized. */
      error?: string;
    };
@@ -535,6 +536,10 @@ Needs Tasks 3 and 4. Files: `app/[locale]/(app)/manage/requests/EditRequestDialo
      of the request forms' balance notes (`MyBalancesStrip` / `FormParts`; no new colours).
    - `rule === 'overdraft'` and `balance` present and `balance − (paid − paid_before) < 0` → instead
      `approvals.summary.overdraft` with value = `formatDuration(−(balance − (paid − paid_before)))`.
+   - **No split (lead change after the security review, commit `c852106`):** a viewer who is neither
+     admin nor holds `leave_balances` read gets only `{minutes}` (no `paid`/`unpaid`/`rule`/balances).
+     Then show only `approvals.summary.requested` plus the note `requestEdit.preview.noSplit`
+     (`data-testid="edit-preview-nosplit"`), no warning lines. Test it in step 4.
    - `preview.error` → show it in the dialog's error line and disable Save. A failed call
      (`ok: false`) → show `res.error` there; Save stays as it was (the save reports its own errors).
    Update the header comment: HR edits may now record the uncovered part as unpaid (FR-103); own edits

@@ -2415,7 +2415,8 @@
     "preview": {
       "title": "What this edit records",
       "paid": "Paid",
-      "unpaid": "Unpaid"
+      "unpaid": "Unpaid",
+      "noSplit": "Any time the balance cannot cover will be recorded as unpaid leave."
     },
     "unpaidWarning": "{amount} will be recorded as unpaid leave.",
     "unpaidPart": ", of which {amount} unpaid",

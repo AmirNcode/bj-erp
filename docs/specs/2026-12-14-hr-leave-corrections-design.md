@@ -68,8 +68,10 @@ end time), not only the hourly → daily case: that is the same situation with d
 
 ### 4.2 What HR sees (Manage › Requests › Edit, `EditRequestDialog`)
 
-- Below the new dates/times, a preview: **Requested**, **Paid**, **Unpaid** (always), plus **Balance
-  now** and **Available** (strict only) **only when the viewer has `leave_balances` read** — edit keys
+- Below the new dates/times, a preview: **Requested** always; **Paid**, **Unpaid**, **Balance now**
+  and **Available** (strict only) **only when the viewer is admin or has `leave_balances` read**
+  (security review 2026-12-14: the split alone lets an editor work out the balance by trying dates);
+  without it, a note that time the balance can't cover becomes unpaid — edit keys
   depend only on `leave_requests` read, so balances must not leak to editors who can't see them
   elsewhere. Source: new stable read `public.app_request_edit_preview(p_request, p_unit, p_start,
   p_end, p_day_part, p_start_time, p_end_time)` → `{minutes, paid, unpaid, rule, balance?, available?}`,
