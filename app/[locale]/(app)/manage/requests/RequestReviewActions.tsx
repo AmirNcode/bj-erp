@@ -47,7 +47,7 @@ export function RequestReviewActions({ request: r, locale, travelTicks, viewerId
           ticked={!!travelTicks[r.id]} started={travelTicks[r.id]?.started ?? false} />
       )}
       {units.length > 0 && (
-        <EditRequestDialog request={r} units={units} locale={locale} workWindow={workWindow} hoursPerDay={hoursPerDay} buttonClassName={buttonClassName} />
+        <EditRequestDialog request={r} units={units} locale={locale} workWindow={workWindow} hoursPerDay={hoursPerDay} own={own} buttonClassName={buttonClassName} />
       )}
       {hrCancel && (
         <HrCancelRequestDialog requestId={r.id} requestedMinutes={r.requested_minutes} unpaidMinutes={r.unpaid_minutes}

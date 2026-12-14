@@ -30,10 +30,10 @@ const leave: ReviewActionRequest = {
 const trip: ReviewActionRequest = { ...leave, kind: 'errand', per_diem_rials: 1000000 };
 const errand: ReviewActionRequest = { ...leave, kind: 'errand', unit: 'hour', start_date: '2027-03-01', end_date: '2027-03-01', start_time: '09:00:00', end_time: '10:00:00' };
 
-function open(request: ReviewActionRequest, units: ('day' | 'hour')[]) {
+function open(request: ReviewActionRequest, units: ('day' | 'hour')[], own = false) {
   render(
     <NextIntlClientProvider locale="en" messages={en}>
-      <EditRequestDialog request={request} units={units} locale="en" workWindow={window_} hoursPerDay={8} />
+      <EditRequestDialog request={request} units={units} locale="en" workWindow={window_} hoursPerDay={8} own={own} />
     </NextIntlClientProvider>
   );
   fireEvent.click(screen.getByTestId(`edit-request-${request.id}`));
@@ -216,6 +216,23 @@ describe('EditRequestDialog preview (FR-103)', () => {
     await settle();
     expect((await screen.findByTestId('edit-preview-error')).textContent).toBe('An edit cannot make leave unpaid.');
     expect(submit().disabled).toBe(true);
+  });
+
+  it('a refused own edit shows no "will be recorded as unpaid" note next to the refusal', async () => {
+    mocks.preview.mockResolvedValue({ ok: true, preview: { minutes: 960, error: 'An edit cannot make leave unpaid.' } });
+    open(leave, ['day']);
+    type('edit-end-r1', '2027-03-04');
+    await settle();
+    await screen.findByTestId('edit-preview-error');
+    expect(screen.queryByTestId('edit-preview-nosplit')).toBeNull();
+  });
+
+  it('an own edit never shows the unpaid note (own edits are refused, not made unpaid)', async () => {
+    open(leave, ['day'], true);
+    type('edit-end-r1', '2027-03-02');
+    await settle();
+    await screen.findByTestId('edit-preview');
+    expect(screen.queryByTestId('edit-preview-nosplit')).toBeNull();
   });
 
   it('an errand never asks for a preview', async () => {

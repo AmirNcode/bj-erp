@@ -41,7 +41,7 @@ type DayPart = 'full' | 'am' | 'pm';
 const ERRAND_WINDOW = { start: '00:00', end: '23:30' };
 const hm = (t: string | null) => (t ? t.slice(0, 5) : '');
 
-export function EditRequestDialog({ request, units, locale, workWindow, hoursPerDay = WORK_SETTINGS_FALLBACK.hoursPerDay, buttonClassName }: {
+export function EditRequestDialog({ request, units, locale, workWindow, hoursPerDay = WORK_SETTINGS_FALLBACK.hoursPerDay, own = false, buttonClassName }: {
   request: ReviewActionRequest;
   /** Units the caller may save the request as, the current one first. */
   units: Unit[];
@@ -50,6 +50,8 @@ export function EditRequestDialog({ request, units, locale, workWindow, hoursPer
   workWindow: { start: string; end: string };
   /** For the amounts in the preview (default: the company fallback). */
   hoursPerDay?: number;
+  /** The viewer edits their own request: uncovered time is refused there, never made unpaid. */
+  own?: boolean;
   buttonClassName?: string;
 }) {
   const t = useTranslations('requestEdit');
@@ -272,7 +274,7 @@ export function EditRequestDialog({ request, units, locale, workWindow, hoursPer
               {/* Strict types send `available` (balance minus pending); the others only `balance`. */}
               {availableFigure !== undefined && <><dt className="text-muted-foreground">{t('preview.available')}</dt><dd>{amount(availableFigure)}</dd></>}
             </dl>
-            {preview.paid === undefined && (
+            {preview.paid === undefined && !preview.error && !own && (
               <p className="text-muted-foreground" data-testid="edit-preview-nosplit">{t('preview.noSplit')}</p>
             )}
             {unpaidAdded > 0 && (
