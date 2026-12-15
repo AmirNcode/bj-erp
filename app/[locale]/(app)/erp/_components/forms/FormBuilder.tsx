@@ -134,10 +134,11 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
       id: def.id, name_fa: nameF, name_en: nameE, intro_fa: introFa.trim() || null,
       intro_en: introEn.trim() || null, kind, items: clean,
     });
+    let accessSaved = true;
     if (r.ok && (restricted !== accessBase.restricted || !sameIds(roleIds, accessBase.roles))) {
       const a = await setFormAccess(def.id, restricted, roleIds);
       if (a.ok) setAccessBase({ restricted, roles: roleIds });
-      else setAlert(erpErrorText(t, a, preview.fields, locale));
+      else { accessSaved = false; setAlert(erpErrorText(t, a, preview.fields, locale)); }
     }
     setPending(false);
     if (r.ok) {
@@ -149,7 +150,8 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
       setIntroEn(r.data.intro_en ?? '');
       setItems(r.data.items);
       router.refresh();
-      setSavedOpen(true);
+      // The role limit did not save: the alert stays in view, not behind "Form saved".
+      if (accessSaved) setSavedOpen(true);
       return;
     }
     if (r.reason === 'name_taken') setNameError(t('forms.nameTaken'));
@@ -209,7 +211,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
         <Card>
           <CardContent className="grid gap-3">
             <fieldset className="grid gap-1.5" disabled={!!viewAs}>
-              <legend className="mb-1 text-sm font-medium">{t('forms.whoTitle')}</legend>
+              <legend className="sr-only">{t('forms.whoTitle')}</legend>
               {([false, true] as const).map((v) => (
                 <label key={String(v)} className="flex min-h-9 items-center gap-2 text-sm">
                   <input type="radio" name={`${uid}-who`} className="size-4 accent-primary" checked={restricted === v}

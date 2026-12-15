@@ -185,6 +185,15 @@ describe('Who can use this form', () => {
     expect(mocks.saveForm.mock.invocationCallOrder[0]).toBeLessThan(mocks.setAccess.mock.invocationCallOrder[0]);
   });
 
+  it('a refused role limit shows its error and never says the form is saved', async () => {
+    mocks.setAccess.mockResolvedValue({ ok: false, code: 'forbidden' });
+    builder({ restricted: true, roles: ['r1'] });
+    fireEvent.click(await screen.findByRole('radio', { name: en.erp.forms.whoAll }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(en.erp.errors.forbidden)).toBeTruthy();
+    expect(screen.queryByText(en.erp.forms.savedTitle)).toBeNull();
+  });
+
   it('warns when limited and nothing is chosen', async () => {
     builder({ restricted: true, roles: [] });
     expect(await screen.findByText(en.erp.forms.whoNone)).toBeTruthy();
