@@ -82,7 +82,7 @@ describe('cell input and filters', () => {
 describe('field types', () => {
   it('sit in the choices group after checkbox, with icon and keywords', () => {
     const g = TYPE_GROUPS.find((x) => x.key === 'choices')!;
-    expect(g.types.slice(-3)).toEqual(['checkbox', 'province', 'city']);
+    expect(g.types.slice(-4)).toEqual(['checkbox', 'province', 'city', 'names']);
     expect(TYPE_ICONS.province).toBeTruthy();
     expect(TYPE_ICONS.city).toBeTruthy();
     expect(TYPE_KEYWORDS.province).toBe('Province استان');

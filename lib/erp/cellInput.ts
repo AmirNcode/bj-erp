@@ -1,9 +1,10 @@
 // Client mirror of SQL `erp_cell`: instant feedback before a save. Pure; the server stays the judge.
 import { formatPhone } from '@/lib/erp/phone';
 import { normaliseDigits } from '@/lib/erp/query';
-import type { CellValue, CurrencyCell, ErpField, ErpReason } from '@/lib/erp/types';
+import { parseNames } from '@/lib/erp/names';
+import type { CellValue, CurrencyCell, ErpField, ErpReason, NameItem } from '@/lib/erp/types';
 
-export type CellRaw = string | string[] | boolean | CurrencyCell | null;
+export type CellRaw = string | string[] | boolean | CurrencyCell | NameItem[] | null;
 export type CellParse = { value: CellValue | null } | { error: ErpReason };
 
 const LIMIT = 1e15;
@@ -150,8 +151,19 @@ export function parseCellInput(f: ErpField, raw: CellRaw): CellParse {
     case 'multi_select': {
       if (raw === null) return { value: null };
       if (!Array.isArray(raw)) return bad;
-      const ids = [...new Set(raw.filter((x) => typeof x === 'string' && x !== ''))];
+      const ids = [...new Set(raw.filter((x): x is string => typeof x === 'string' && x !== ''))];
       return ids.length ? { value: ids } : { value: null };
+    }
+    case 'names': {
+      if (raw === null) return { value: null };
+      if (!Array.isArray(raw)) return bad;
+      const items: NameItem[] = [];
+      for (const x of raw) {
+        if (typeof x !== 'object' || x === null || typeof x.id !== 'string' || typeof x.text !== 'string') return bad;
+        items.push({ id: x.id, text: x.text });
+      }
+      const r = parseNames(items);
+      return r.ok ? { value: r.value } : { error: r.reason };
     }
     case 'checkbox':
       if (raw === null || raw === false) return { value: null };

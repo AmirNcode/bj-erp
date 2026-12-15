@@ -1,0 +1,96 @@
+// The automation confirmation (FR-105 §5.4): repeat a save with the plan's token, and the words of the dialog. No Next.js imports.
+import { erpLabel, formatNumber } from '@/lib/erp/format';
+import type { AutoNote, ConfirmEntry, ConfirmPlan, ErpResult } from '@/lib/erp/types';
+
+type Tr = (key: string, values?: Record<string, string | number>) => string;
+type Locale = 'fa' | 'en';
+
+export type Cancelled = { ok: false; code: 'cancelled' };
+
+/**
+ * Runs a save; when the database answers `confirm`, asks the person and repeats it with the plan's token.
+ * A new plan in the answer is asked again (a refused token must show what changed). A thrown request error
+ * is passed on as it is, never turned into a cancel. The same token coming back is returned as the error, not asked again.
+ */
+export async function runWithConfirm<T>(
+  run: (confirm: string | null) => Promise<ErpResult<T>>,
+  ask: (plan: ConfirmPlan) => Promise<boolean>,
+): Promise<ErpResult<T> | Cancelled> {
+  let token: string | null = null;
+  for (;;) {
+    const r = await run(token);
+    if (r.ok || r.code !== 'confirm' || !r.plan || r.plan.token === token) return r;
+    if (!(await ask(r.plan))) return { ok: false, code: 'cancelled' };
+    token = r.plan.token;
+  }
+}
+
+export type ConfirmGroup = { line: string; names: string[]; notes: string[] };
+export type ConfirmText = { title: string; groups: ConfirmGroup[]; footer: string; button: string };
+
+const sameName = (a: { name_fa: string | null; name_en: string }, b: { name_fa: string | null; name_en: string }) =>
+  a.name_en === b.name_en && a.name_fa === b.name_fa;
+
+const triggerKey = (e: ConfirmEntry): string =>
+  typeof e.trigger.value === 'boolean'
+    ? `${e.trigger.field.name_en}|${e.trigger.value}`
+    : `${e.trigger.field.name_en}|${e.trigger.value.name_en}`;
+
+const sourceKey = (e: ConfirmEntry): string => `${e.source.table.name_en}|${e.source.auto_no ?? ''}|${e.source.title}`;
+
+/**
+ * The words of the confirmation. One group per source row (and trigger); `why: 'names'` (new names added while the row
+ * already sits at the trigger value) has its own line. The title names the table when every entry creates in the same one.
+ */
+export function confirmCopy(t: Tr, plan: ConfirmPlan, locale: Locale): ConfirmText {
+  const num = (n: number) => formatNumber(n, 0, locale);
+  // Record numbers are identifiers: no thousands separator ("#8990"), Persian digits in Farsi.
+  const recordNo = (n: number) => (locale === 'fa' ? String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]) : String(n));
+  const total = plan.creates.reduce((n, e) => n + e.names.length, 0);
+  const target = plan.creates[0]?.target;
+  const oneTarget = !!target && plan.creates.every((e) => sameName(e.target, target));
+  const title = oneTarget
+    ? t('auto.confirmTitle', { count: total, n: num(total), table: erpLabel(target, locale) })
+    : t('auto.confirmTitleMany', { count: total, n: num(total) });
+
+  const groups = new Map<string, { entries: ConfirmEntry[] }>();
+  for (const e of plan.creates) {
+    const key = e.why === 'names' ? `${sourceKey(e)}|names` : `${sourceKey(e)}|reached|${triggerKey(e)}`;
+    const g = groups.get(key);
+    if (g) g.entries.push(e);
+    else groups.set(key, { entries: [e] });
+  }
+
+  const noteText = (n: AutoNote): string =>
+    t(n.k === 'no_option' ? 'auto.noteNoOption' : 'auto.noteInactive', { field: erpLabel(n.field, locale), value: n.value });
+
+  const out: ConfirmGroup[] = [...groups.values()].map(({ entries }) => {
+    const first = entries[0];
+    const src = first.source;
+    const tableName = erpLabel(src.table, locale);
+    const source = src.auto_no !== null
+      ? t('auto.sourceNo', { table: tableName, no: recordNo(src.auto_no) })
+      : t('auto.sourceName', { table: tableName, name: src.title });
+    const mixed = entries.some((e) => !sameName(e.target, first.target));
+    const names = entries.flatMap((e) =>
+      e.names.map((n) => (mixed ? t('auto.confirmIn', { name: n, table: erpLabel(e.target, locale) }) : n)));
+    const notes = [...new Set(entries.flatMap((e) => e.notes.map(noteText)))];
+    let line: string;
+    if (first.why === 'names') line = t('auto.confirmNames', { source });
+    else {
+      const v = first.trigger.value;
+      const value = typeof v === 'boolean' ? t(v ? 'common.yes' : 'common.no') : erpLabel(v, locale);
+      line = t('auto.confirmReached', { source, field: erpLabel(first.trigger.field, locale), value });
+    }
+    return { line, names, notes };
+  });
+
+  const sources = plan.creates.map((e) => e.source.table);
+  const oneSource = sources.length > 0 && sources.every((s) => sameName(s, sources[0]));
+  return {
+    title,
+    groups: out,
+    footer: oneSource ? t('auto.noUndo', { table: erpLabel(sources[0], locale) }) : t('auto.noUndoMany'),
+    button: t('auto.confirmButton', { count: total, n: num(total) }),
+  };
+}

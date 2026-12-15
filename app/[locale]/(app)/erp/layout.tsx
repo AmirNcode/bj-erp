@@ -15,6 +15,7 @@ import { getMessages } from 'next-intl/server';
 import { getCachedUser } from '@/lib/auth/context';
 import { loadErpBootstrap } from './_components/load';
 import { ErpBootstrapProvider } from './_components/ErpBootContext';
+import { AutomationConfirmProvider } from './_components/AutomationConfirm';
 
 type Props = { children: React.ReactNode; params: Promise<{ locale: string }> };
 
@@ -28,7 +29,9 @@ export default async function ErpLayout({ children, params }: Props) {
 
   return (
     <NextIntlClientProvider messages={messages}>
-      <ErpBootstrapProvider value={boot}>{children}</ErpBootstrapProvider>
+      <ErpBootstrapProvider value={boot}>
+        <AutomationConfirmProvider>{children}</AutomationConfirmProvider>
+      </ErpBootstrapProvider>
     </NextIntlClientProvider>
   );
 }
