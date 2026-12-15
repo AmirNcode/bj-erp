@@ -1981,6 +1981,67 @@ end; $$;
 
 
 --
+-- Name: erp_assign_rebuild(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_assign_rebuild(p_table uuid) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select private.erp_assign_sync(p_table, null);
+$$;
+
+
+--
+-- Name: erp_assign_row(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_assign_row() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  perform private.erp_assign_sync(new.table_id, new.id);
+  return new;
+end; $$;
+
+
+--
+-- Name: erp_assign_sync(uuid, uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_assign_sync(p_table uuid, p_row uuid) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+  with scope as materialized (
+    select r.id, r.company_id, r.cells, r.deleted_at
+      from public.erp_rows r
+     where r.table_id = p_table and (p_row is null or r.id = p_row)
+  ), wanted as materialized (
+    select distinct r.id as row_id, p.id as user_id, r.company_id
+      from scope r
+      join public.erp_fields f on f.table_id = p_table and f.active and f.type = 'person'
+        and f.config->>'assign' = 'true' and r.cells ? f.id::text
+      cross join lateral jsonb_array_elements_text(
+        case when jsonb_typeof(r.cells->f.id::text) = 'array' then r.cells->f.id::text
+             else jsonb_build_array(r.cells->f.id::text) end) person(uid)
+      join public.profiles p on p.company_id = r.company_id and p.id =
+          case when person.uid ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then person.uid::uuid end
+     where r.deleted_at is null
+  ), removed as (
+    delete from public.erp_assignments a using scope s
+     where a.row_id = s.id and not exists (
+       select from wanted w where w.row_id = a.row_id and w.user_id = a.user_id)
+  )
+  insert into public.erp_assignments(row_id, user_id, company_id, assigned_by, seen_at)
+    select w.row_id, w.user_id, w.company_id, auth.uid(), case when p_row is null then now() end
+      from wanted w
+    on conflict (row_id, user_id) do nothing;
+$_$;
+
+
+--
 -- Name: erp_auto_begin(jsonb, uuid[], uuid[]); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -3671,6 +3732,19 @@ end; $$;
 
 
 --
+-- Name: erp_due_state(date, integer, date); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_due_state(p_date date, p_days integer, p_today date) RETURNS text
+    LANGUAGE sql IMMUTABLE STRICT
+    SET search_path TO ''
+    AS $$
+  select case when p_date < p_today then 'overdue'
+              when p_date <= p_today + p_days then 'due_soon' end;
+$$;
+
+
+--
 -- Name: erp_field_config(text, jsonb, jsonb, uuid, uuid); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -3976,7 +4050,12 @@ CREATE FUNCTION private.erp_field_users(p_ids uuid[]) RETURNS text[]
     select hits.nm, hits.id from hits
     union all
     -- active automations that read or write one of these fields: "<table> › <rule>"
-    select private.erp_automation_label(r.rid), r.rid from unnest(private.erp_automation_users(p_ids)) as r(rid)) h;
+    select private.erp_automation_label(r.rid), r.rid from unnest(private.erp_automation_users(p_ids)) as r(rid)
+    union all
+    select coalesce(t.name_fa, t.name_en) || ' › #work', t.id from public.erp_tables t, ids
+     where t.company_id = private.erp_company() and t.work is not null
+       and (t.work #>> '{finished,field_id}' = any(ids.a)
+            or exists (select from jsonb_array_elements(t.work->'reminders') rem where rem->>'field_id' = any(ids.a)))) h;
 $$;
 
 
@@ -5880,7 +5959,7 @@ CREATE FUNCTION private.erp_table_json(p_id uuid) RETURNS jsonb
     AS $$
   select jsonb_build_object('id', t.id, 'module_id', t.module_id, 'name_fa', t.name_fa, 'name_en', t.name_en,
     'position', t.position, 'retired', t.retired_at is not null, 'access', 'edit',
-    'primary_field_id', t.primary_field_id, 'schema_version', t.schema_version)
+    'primary_field_id', t.primary_field_id, 'schema_version', t.schema_version, 'work', t.work)
     from public.erp_tables t where t.id = p_id;
 $$;
 
@@ -13846,6 +13925,7 @@ begin
       perform private.erp_log('row', (e ->> 'id')::uuid, v_tbl.id, (e ->> 'id')::uuid, p_field, 'update', v_rv,
         e -> 'o', e -> 'n', null);
     end loop;
+    if v_f.type = 'person' or p_type = 'person' then perform private.erp_assign_rebuild(v_tbl.id); end if;
     return private.erp_field_json(p_field);
   exception when check_violation or not_null_violation or foreign_key_violation or unique_violation
       or invalid_text_representation or string_data_right_truncation or numeric_value_out_of_range then
@@ -14445,6 +14525,7 @@ begin
     where id = v_table returning schema_version into v_ver;
   perform private.erp_log('field', p_id, v_table, null, p_id, case when p_active then 'restore' else 'retire' end, v_ver,
     v_oldj, private.erp_field_json(p_id), null);
+  if v_f.type = 'person' then perform private.erp_assign_rebuild(v_table); end if;
 end; $$;
 
 
@@ -15093,6 +15174,13 @@ begin
     if not v_exists and v_type in ('province', 'city') then perform private.erp_places_seed(v_co); end if;
     v_cfg := private.erp_field_config(v_type, case when jsonb_typeof(p->'config') = 'object' then p->'config' end,
       case when v_exists then v_old.config end, v_table, v_id);
+    -- An option counted as finished must stay active while the table uses it.
+    if v_tbl.work #>> '{finished,field_id}' = v_id::text and exists (
+      select from jsonb_array_elements_text(v_tbl.work #> '{finished,options}') as needed(opt)
+       where not exists (select from jsonb_array_elements(v_cfg->'options') o
+                          where o->>'id' = needed.opt and o->>'active' = 'true')) then
+      perform private.erp_invalid('in_use', v_id, 1, array[coalesce(v_tbl.name_fa, v_tbl.name_en) || ' › #work']);
+    end if;
     -- automations (FR-105): the active rules using this field that are sound now; checked again after the write
     if v_exists and v_cfg is distinct from v_old.config then
       select coalesce(array_agg(r.rid), '{}') into v_gr
@@ -15205,6 +15293,10 @@ begin
       select array_agg(private.erp_automation_label(g.x) order by private.erp_automation_label(g.x) collate "C", g.x) into v_gn
         from unnest(v_gr) as g(x) where private.erp_automation_problem(g.x, true) is not null;
       if v_gn is not null then perform private.erp_invalid('in_use', v_id, array_length(v_gn, 1), v_gn); end if;
+    end if;
+    if v_type = 'person' and v_exists and (v_old.config->'assign' is distinct from v_cfg->'assign'
+       or v_old.config->'multiple' is distinct from v_cfg->'multiple') then
+      perform private.erp_assign_rebuild(v_table);
     end if;
     v_new := private.erp_field_json(v_id);
     v_nw := v_new || case when v_back is not null then jsonb_build_object('backfilled', v_back) else '{}'::jsonb end
@@ -15526,6 +15618,77 @@ begin
       or invalid_text_representation or string_data_right_truncation or numeric_value_out_of_range then
     perform private.erp_invalid('bad_value');
   end;
+end; $$;
+
+
+--
+-- Name: app_erp_save_table_work(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_save_table_work(p_table uuid, p jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_co uuid := private.erp_company(); v_table public.erp_tables;
+  v_finished jsonb := p->'finished'; v_reminders jsonb := p->'reminders'; v_options jsonb;
+  v_r jsonb; v_seen text[] := '{}'; v_days numeric;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  select * into v_table from public.erp_tables where id = p_table and company_id = v_co for update;
+  if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+  if v_table.retired_at is not null or exists (
+    select from public.erp_modules where id = v_table.module_id and retired_at is not null) then
+    perform private.erp_invalid('retired'); end if;
+
+  if jsonb_typeof(p) is distinct from 'object' or v_finished is null
+     or jsonb_typeof(v_reminders) is distinct from 'array' then perform private.erp_invalid('bad_work'); end if;
+  if p - 'finished' - 'reminders' <> '{}'::jsonb or jsonb_array_length(v_reminders) > 3 then
+    perform private.erp_invalid('bad_work'); end if;
+  if v_finished <> 'null'::jsonb then
+    if jsonb_typeof(v_finished) <> 'object' or jsonb_typeof(v_finished->'options') is distinct from 'array' then
+      perform private.erp_invalid('bad_work'); end if;
+    select f.config->'options' into v_options from public.erp_fields f
+     where f.table_id = p_table and f.active and f.type = 'single_select' and f.id::text = v_finished->>'field_id';
+    if not found or v_finished - 'field_id' - 'options' <> '{}'::jsonb
+       or jsonb_array_length(v_finished->'options') = 0
+       or jsonb_array_length(v_finished->'options') <> (select count(distinct o->>'id')
+         from jsonb_array_elements(v_options) o where o->>'active' = 'true'
+           and v_finished->'options' ? (o->>'id')) then
+      perform private.erp_invalid('bad_work'); end if;
+  end if;
+  for v_r in select value from jsonb_array_elements(v_reminders) loop
+    if jsonb_typeof(v_r) <> 'object' or jsonb_typeof(v_r->'days') is distinct from 'number' then
+      perform private.erp_invalid('bad_work'); end if;
+    v_days := (v_r->>'days')::numeric;
+    if v_r - 'field_id' - 'days' <> '{}'::jsonb or v_days <> trunc(v_days) or v_days not between 0 and 60
+       or v_r->>'field_id' = any(v_seen) or not exists (
+         select from public.erp_fields f where f.table_id = p_table and f.active
+           and f.type = 'date' and f.id::text = v_r->>'field_id') then
+      perform private.erp_invalid('bad_work'); end if;
+    v_seen := array_append(v_seen, v_r->>'field_id');
+  end loop;
+  if v_table.work is not distinct from p then return; end if;
+  update public.erp_tables set work = p, updated_by = auth.uid(), updated_at = now() where id = p_table;
+  perform private.erp_log('table', p_table, p_table, null, null, 'update', v_table.schema_version,
+    jsonb_build_object('work', v_table.work), jsonb_build_object('work', p), null);
+end; $$;
+
+
+--
+-- Name: app_erp_seen(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_seen(p_row uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_table uuid;
+begin
+  select r.table_id into v_table from public.erp_rows r where r.id = p_row and r.company_id = private.erp_company();
+  if not private.erp_can(v_table, 'view') then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  update public.erp_assignments set seen_at = now()
+   where row_id = p_row and user_id = auth.uid() and seen_at is null;
 end; $$;
 
 
@@ -15910,6 +16073,62 @@ begin
   select t.schema_version into v_ver from public.erp_tables t where t.id = v_table;
   return public.app_erp_save_row(p_row, p_base_version, v_ver,
     jsonb_build_object(p_field::text, jsonb_build_object('c', v_cell ->> 'c', 'r', trim_scale(v_rate))));
+end; $$;
+
+
+--
+-- Name: app_erp_work(integer, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_work(p_offset integer DEFAULT 0, p_limit integer DEFAULT 20) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_uid uuid := auth.uid(); v_co uuid := private.erp_company();
+  v_today date := (now() at time zone 'Asia/Tehran')::date; v_result jsonb;
+begin
+  if not private.erp_reader() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  if p_offset is null or p_offset < 0 or p_limit is null or p_limit not between 1 and 100 then
+    perform private.erp_invalid('bad_value'); end if;
+
+  with mine as materialized (
+    select r.id, r.table_id, r.cells, r.updated_at, r.auto_no,
+           (a.seen_at is null and a.assigned_by is distinct from a.user_id) as is_new
+      from public.erp_assignments a join public.erp_rows r on r.id = a.row_id
+     where a.user_id = v_uid and a.company_id = v_co and r.deleted_at is null
+  ), visible as materialized (
+    select t.id, t.work, t.primary_field_id
+      from (select distinct table_id from mine) m
+      join public.erp_tables t on t.id = m.table_id
+      join public.erp_modules mo on mo.id = t.module_id
+     where t.company_id = v_co and t.retired_at is null and mo.retired_at is null and private.erp_can(t.id, 'view')
+  ), items as materialized (
+    select r.id, r.table_id, r.cells->t.primary_field_id::text as p, r.auto_no,
+           r.updated_at, r.is_new, d.field_id, d.due_date, d.state
+      from mine r join visible t on t.id = r.table_id
+      left join lateral (
+        select reminder->>'field_id' as field_id, day.due_date, day.state
+          from jsonb_array_elements(t.work->'reminders') reminder
+          cross join lateral (select (r.cells->>(reminder->>'field_id'))::date as dt) dates
+          cross join lateral (select dt as due_date,
+             private.erp_due_state(dt, (reminder->>'days')::numeric::int, v_today) as state) day
+         where day.state is not null order by day.due_date, field_id limit 1
+      ) d on true
+     where (t.work #> '{finished,options}' ? (r.cells->>(t.work #>> '{finished,field_id}'))) is not true
+  ), page as (
+    select i.*, row_number() over (order by case i.state when 'overdue' then 1 when 'due_soon' then 2 else 3 end,
+      i.is_new desc, i.updated_at desc, i.id) as n from items i order by n offset p_offset limit p_limit
+  )
+  select jsonb_build_object(
+    'totals', (select jsonb_build_object('all',count(*),'new',count(*) filter (where is_new),
+      'overdue',count(*) filter (where state = 'overdue'),'due_soon',count(*) filter (where state = 'due_soon')) from items),
+    'rows', coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'table_id', q.table_id,
+      'title', private.erp_row_title(q.id), 'p', q.p, 'auto_no', q.auto_no, 'new', q.is_new,
+      'due', case when q.state is not null then jsonb_build_object(
+        'field_id', q.field_id, 'date', q.due_date, 'state', q.state) end) order by q.n) from page q), '[]'::jsonb))
+  into v_result;
+  return v_result;
 end; $$;
 
 
@@ -24284,6 +24503,20 @@ COMMENT ON TABLE public.employee_personal_info IS 'FR-53: identity, bank, contac
 
 
 --
+-- Name: erp_assignments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.erp_assignments (
+    row_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    assigned_at timestamp with time zone DEFAULT now() NOT NULL,
+    assigned_by uuid,
+    seen_at timestamp with time zone
+);
+
+
+--
 -- Name: erp_automation_runs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -24484,6 +24717,7 @@ CREATE TABLE public.erp_tables (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by uuid,
     retired_at timestamp with time zone,
+    work jsonb,
     CONSTRAINT erp_tables_name_en_check CHECK (((name_en IS NULL) OR ((char_length(name_en) >= 1) AND (char_length(name_en) <= 80)))),
     CONSTRAINT erp_tables_name_fa_check CHECK (((char_length(name_fa) >= 1) AND (char_length(name_fa) <= 80)))
 );
@@ -25976,6 +26210,14 @@ ALTER TABLE ONLY public.employee_personal_info
 
 
 --
+-- Name: erp_assignments erp_assignments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_assignments
+    ADD CONSTRAINT erp_assignments_pkey PRIMARY KEY (row_id, user_id);
+
+
+--
 -- Name: erp_automation_runs erp_automation_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -26770,6 +27012,13 @@ CREATE INDEX employee_leave_policies_employee_idx ON public.employee_leave_polic
 --
 
 CREATE INDEX employee_personal_info_company_idx ON public.employee_personal_info USING btree (company_id, complete);
+
+
+--
+-- Name: erp_assignments_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX erp_assignments_user_idx ON public.erp_assignments USING btree (user_id);
 
 
 --
@@ -27620,6 +27869,13 @@ CREATE TRIGGER employee_personal_info_before_update BEFORE UPDATE ON public.empl
 
 
 --
+-- Name: erp_rows erp_assign_row; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER erp_assign_row AFTER INSERT OR UPDATE OF cells, deleted_at ON public.erp_rows FOR EACH ROW EXECUTE FUNCTION private.erp_assign_row();
+
+
+--
 -- Name: erp_changes erp_changes_no_truncate; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -28126,6 +28382,38 @@ ALTER TABLE ONLY public.employee_personal_info
 
 ALTER TABLE ONLY public.employee_personal_info
     ADD CONSTRAINT employee_personal_info_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: erp_assignments erp_assignments_assigned_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_assignments
+    ADD CONSTRAINT erp_assignments_assigned_by_fkey FOREIGN KEY (assigned_by) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: erp_assignments erp_assignments_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_assignments
+    ADD CONSTRAINT erp_assignments_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id);
+
+
+--
+-- Name: erp_assignments erp_assignments_row_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_assignments
+    ADD CONSTRAINT erp_assignments_row_id_fkey FOREIGN KEY (row_id) REFERENCES public.erp_rows(id) ON DELETE CASCADE;
+
+
+--
+-- Name: erp_assignments erp_assignments_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_assignments
+    ADD CONSTRAINT erp_assignments_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id) ON DELETE CASCADE;
 
 
 --
@@ -29705,6 +29993,12 @@ CREATE POLICY employee_personal_info_update ON public.employee_personal_info FOR
 
 
 --
+-- Name: erp_assignments; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.erp_assignments ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: erp_automation_runs; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -30733,6 +31027,27 @@ REVOKE ALL ON FUNCTION private.enroll_request_delegation(p_request uuid, p_auto_
 
 
 --
+-- Name: FUNCTION erp_assign_rebuild(p_table uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_assign_rebuild(p_table uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_assign_row(); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_assign_row() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_assign_sync(p_table uuid, p_row uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_assign_sync(p_table uuid, p_row uuid) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION erp_auto_begin(p_saves jsonb, p_update uuid[], p_share uuid[]); Type: ACL; Schema: private; Owner: -
 --
 
@@ -31013,6 +31328,13 @@ REVOKE ALL ON FUNCTION private.erp_date_add(p_d date, p_n numeric) FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION private.erp_detail_add(p_detail text, p_add jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_due_state(p_date date, p_days integer, p_today date); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_due_state(p_date date, p_days integer, p_today date) FROM PUBLIC;
 
 
 --
@@ -33324,6 +33646,26 @@ GRANT ALL ON FUNCTION public.app_erp_save_table(p jsonb) TO service_role;
 
 
 --
+-- Name: FUNCTION app_erp_save_table_work(p_table uuid, p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_save_table_work(p_table uuid, p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_save_table_work(p_table uuid, p jsonb) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_save_table_work(p_table uuid, p jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_save_table_work(p_table uuid, p jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_seen(p_row uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_seen(p_row uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_seen(p_row uuid) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_seen(p_row uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_seen(p_row uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION app_erp_set_access(p_table uuid, p_rows jsonb); Type: ACL; Schema: public; Owner: -
 --
 
@@ -33381,6 +33723,16 @@ REVOKE ALL ON FUNCTION public.app_erp_use_today_rate(p_row uuid, p_field uuid, p
 GRANT ALL ON FUNCTION public.app_erp_use_today_rate(p_row uuid, p_field uuid, p_base_version integer) TO postgres;
 GRANT ALL ON FUNCTION public.app_erp_use_today_rate(p_row uuid, p_field uuid, p_base_version integer) TO authenticated;
 GRANT ALL ON FUNCTION public.app_erp_use_today_rate(p_row uuid, p_field uuid, p_base_version integer) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_work(p_offset integer, p_limit integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_work(p_offset integer, p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_work(p_offset integer, p_limit integer) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_work(p_offset integer, p_limit integer) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_work(p_offset integer, p_limit integer) TO service_role;
 
 
 --
@@ -35326,6 +35678,14 @@ GRANT ALL ON TABLE public.employee_leave_policies TO service_role;
 GRANT ALL ON TABLE public.employee_personal_info TO postgres;
 GRANT ALL ON TABLE public.employee_personal_info TO service_role;
 GRANT SELECT,UPDATE ON TABLE public.employee_personal_info TO authenticated;
+
+
+--
+-- Name: TABLE erp_assignments; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.erp_assignments TO postgres;
+GRANT ALL ON TABLE public.erp_assignments TO service_role;
 
 
 --
