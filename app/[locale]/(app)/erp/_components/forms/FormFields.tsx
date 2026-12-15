@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseCellInput } from '@/lib/erp/cellInput';
 import { defaultValues, isInputItem, itemHelp, itemLabel, visibleItems, type FormValues } from '@/lib/erp/forms';
+import { parseNames } from '@/lib/erp/names';
 import { formatPhone } from '@/lib/erp/phone';
 import { cityFieldsOf, placeName } from '@/lib/erp/places';
 import { linkRefLabel } from '@/lib/erp/links';
@@ -15,7 +16,7 @@ import {
   MAX_NEW_ROWS, addDraft, draftLabel, dropUnlinkedDrafts, mergePick, removeDraft, type NewRowDraft,
 } from '@/lib/erp/subforms';
 import {
-  isAutomatic, type CellValue, type ConflictItem, type CurrencyCell, type ErpField, type ErpForm, type ErpReason, type ErpRow, type LinkRef,
+  isAutomatic, type NameItem, type NameStatus, type CellValue, type ConflictItem, type CurrencyCell, type ErpField, type ErpForm, type ErpReason, type ErpRow, type LinkRef,
   type LinkValue, type Person,
 } from '@/lib/erp/types';
 import { newId } from '@/lib/erp/uuid';
@@ -35,6 +36,7 @@ import { MoneyEditor } from '../grid/editors/MoneyEditor';
 import { NumberEditor } from '../grid/editors/NumberEditor';
 import { PersonEditor } from '../grid/editors/PersonEditor';
 import { RatingEditor } from '../grid/editors/RatingEditor';
+import { NamesEditor } from '../grid/editors/NamesEditor';
 import { TextEditor } from '../grid/editors/TextEditor';
 import { SubformPanel } from './SubformPanel';
 
@@ -210,6 +212,16 @@ export function FieldInput({ field, value, row, values, id, label, invalid, desc
     return (
       <PlacePicker field={field} places={boot.places} province={cityProvince} value={typeof value === 'string' ? value : null}
         onChange={(v) => onChange(v, null)} label={label} locale={locale} invalid={invalid} describedBy={describedBy} />
+    );
+  }
+
+  if (field.type === 'names') {
+    // Blank boxes stay in the value so typing is never interrupted; the fill page drops them on submit (`parseNames`).
+    const items = Array.isArray(value) ? (value as NameItem[]) : [];
+    const status = row?.computed?.[field.id] as NameStatus | undefined;
+    return (
+      <NamesEditor value={items} status={status} label={label} locale={locale} invalid={invalid} describedBy={describedBy}
+        onChange={(v) => { const p = parseNames(v); onChange(v, p.ok ? null : p.reason); }} />
     );
   }
 

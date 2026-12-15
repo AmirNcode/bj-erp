@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -13,11 +13,11 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { FormSection } from '@/components/FormSection';
 import { LinkPending } from '@/components/LinkPending';
-import { saveForm } from '@/lib/actions/erp';
+import { erpAccess, saveForm, setFormAccess } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { defaultValues, moveItem } from '@/lib/erp/forms';
 import { erpLabel } from '@/lib/erp/format';
-import type { ErpField, ErpForm, ErpFormDef, FormItem, FormKind, Person } from '@/lib/erp/types';
+import type { AccessRow, ErpField, ErpForm, ErpFormDef, FormItem, FormKind, Person } from '@/lib/erp/types';
 import { newId } from '@/lib/erp/uuid';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { cn } from '@/lib/utils';
@@ -32,6 +32,8 @@ const SYSTEM_TYPES: ErpField['type'][] = ['lookup', 'rollup', 'formula', 'auto_n
 const menuItem =
   'flex min-h-10 cursor-pointer items-center rounded-md px-3 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground';
 const itemKey = (it: FormItem) => (it.t === 'field' ? it.field_id : it.id);
+
+const sameIds = (a: string[], b: string[]) => a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
 
 /** Fields a person cannot fill: filled by the system, or by an editor (assignment). */
 const cannotRequire = (f: ErpField) => SYSTEM_TYPES.includes(f.type) || f.config?.assign === true;
@@ -60,6 +62,17 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [people, setPeople] = useState<Record<string, Person>>({});
+  // Who can use the form (FR-105 §7). `accessBase` = what the database holds, to send only a real change.
+  const [accessBase, setAccessBase] = useState(initial.access ?? { restricted: false, roles: [] as string[] });
+  const [restricted, setRestricted] = useState(accessBase.restricted);
+  const [roleIds, setRoleIds] = useState<string[]>(accessBase.roles);
+  const [roleRows, setRoleRows] = useState<AccessRow[] | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void erpAccess(initial.table_id).then((r) => { if (live) setRoleRows(r.ok ? r.data : []); });
+    return () => { live = false; };
+  }, [initial.table_id]);
 
   const fields = initial.fields;
   const fieldOf = (id: string) => fields.find((f) => f.id === id);
@@ -80,6 +93,9 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
     () => ({ ...initial, ...def, kind, items, name_fa: nameFa.trim() || null, name_en: nameEn }),
     [initial, def, kind, items, nameFa, nameEn],
   );
+
+  // Roles with ERP and Form level, plus any already chosen (marked when they lost Form access).
+  const candidates = (roleRows ?? []).filter((r) => (r.erp && r.level === 'form') || roleIds.includes(r.role_id));
 
   const previewValues = useMemo(() => defaultValues(preview, true), [preview]);
 
@@ -118,6 +134,11 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
       id: def.id, name_fa: nameF, name_en: nameE, intro_fa: introFa.trim() || null,
       intro_en: introEn.trim() || null, kind, items: clean,
     });
+    if (r.ok && (restricted !== accessBase.restricted || !sameIds(roleIds, accessBase.roles))) {
+      const a = await setFormAccess(def.id, restricted, roleIds);
+      if (a.ok) setAccessBase({ restricted, roles: roleIds });
+      else setAlert(erpErrorText(t, a, preview.fields, locale));
+    }
     setPending(false);
     if (r.ok) {
       setDef(r.data);
@@ -180,6 +201,37 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
               <label htmlFor={`${uid}-ien`} className="text-sm font-medium">{t('forms.intro')} ({t('common.nameEn')})</label>
               <Textarea id={`${uid}-ien`} dir="ltr" value={introEn} maxLength={2000} onChange={(e) => setIntroEn(e.target.value)} className={FIELD_W.notes} />
             </div>
+          </CardContent>
+        </Card>
+      </FormSection>
+
+      <FormSection title={t('forms.whoTitle')}>
+        <Card>
+          <CardContent className="grid gap-3">
+            <fieldset className="grid gap-1.5" disabled={!!viewAs}>
+              <legend className="mb-1 text-sm font-medium">{t('forms.whoTitle')}</legend>
+              {([false, true] as const).map((v) => (
+                <label key={String(v)} className="flex min-h-9 items-center gap-2 text-sm">
+                  <input type="radio" name={`${uid}-who`} className="size-4 accent-primary" checked={restricted === v}
+                    onChange={() => setRestricted(v)} />
+                  {t(v ? 'forms.whoRoles' : 'forms.whoAll')}
+                </label>
+              ))}
+            </fieldset>
+            {restricted && (
+              <div className="grid gap-1.5 ps-6">
+                {candidates.length === 0 && roleRows !== null && <p className="text-sm text-muted-foreground">{t('forms.whoNoRoles')}</p>}
+                {candidates.map((r) => (
+                  <label key={r.role_id} className="flex min-h-9 items-center gap-2 text-sm">
+                    <input type="checkbox" className="size-4 accent-primary" disabled={!!viewAs} checked={roleIds.includes(r.role_id)}
+                      onChange={(e) => setRoleIds((cur) => (e.target.checked ? [...cur, r.role_id] : cur.filter((x) => x !== r.role_id)))} />
+                    {r.erp && r.level === 'form' ? r.name : t('forms.whoLost', { role: r.name })}
+                  </label>
+                ))}
+                {roleIds.length === 0 && <p role="status" className="text-sm text-destructive">{t('forms.whoNone')}</p>}
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">{t('forms.whoEditNote')}</p>
           </CardContent>
         </Card>
       </FormSection>
