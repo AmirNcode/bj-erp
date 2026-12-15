@@ -1,6 +1,6 @@
 # ERP: phone format, Province and City fields, default values (FR-104)
 
-Status: approved by the owner 2026-12-14; plan `docs/plans/2026-12-14-erp-places-phone-defaults.md`. Tier: Large (new field types, migrations).
+Status: built 2026-12-14 (approved by the owner the same day); plan `docs/plans/2026-12-14-erp-places-phone-defaults.md`. Tier: Large (new field types, migrations).
 Branch `feat/erp-places-phone-defaults`, worktree `../bj-places`. Builds on the sub-form fix
 (`fix/erp-subform-one-open`); both ship in one PR.
 

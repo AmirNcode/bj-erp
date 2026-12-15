@@ -9,7 +9,14 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
-### ERP forms: one sub-form at a time — 2026-12-14, branch `fix/erp-subform-one-open`
+### ERP: phone dashes, Province and City fields, default values (FR-104) — 2026-12-14, branch `feat/erp-places-phone-defaults`
+
+- Phone numbers get dashes when you leave the box: `0912-345-6789`, `021-8888-7777`, `+98-912-345-6789`, `123-456-7890`. Anything else stays as typed. Older numbers show dashed without being rewritten; search finds a number with or without dashes and with `0` or `+98`.
+- New field types **Province** and **City**: searchable single-choice lists, the same lists old Sales uses. A City field follows a Province field of its table; changing the province clears the city.
+- ERP Settings has a **Cities** tab: pick a province, then add, rename or hide its cities. Changes show in old Sales too.
+- Single choice, multiple choice and yes / no fields can have a **default value**, filled in on forms and on new grid rows. Existing rows don't change.
+
+### ERP forms: one sub-form at a time — 2026-12-14, branch `feat/erp-places-phone-defaults`
 
 - "+ New …" opens one sub-form and does nothing more until that one is finished with Done or removed. The new row's chip appears after Done. Done on an empty sub-form asks for at least one entry.
 - Add (pick from the list) keeps an open sub-form and what was typed in it.

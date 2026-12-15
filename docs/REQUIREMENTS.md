@@ -499,6 +499,13 @@ Validation/release status stays in `docs/TASKS.md`.
   refused. **Names (owner 2026-12-09):** an **English name is required** for fields, tables, forms and
   modules; the **Farsi name is optional**, and the English name is shown wherever Farsi is missing. Spec
   `docs/specs/2026-12-09-erp-field-types-design.md`.
+- **FR-104** ◐ **ERP tables engine — phone format, places, default values.** **Phone** values get dashes
+  by one rule (SQL `private.erp_phone_format` = TS `formatPhone`); search ignores dashes and treats
+  `+98` as `0`. Types **Province** and **City** use old Sales' shared lists; a City follows one Province
+  field of its table and is cleared when the province changes; a missing city is added only in ERP
+  Settings › **Cities** (also rename / hide). Single choice, multiple choice and yes / no fields take a
+  **default value** for new rows (forms and grid); existing rows are untouched and a cleared default
+  stays cleared. Spec `docs/specs/2026-12-14-erp-places-phone-defaults-design.md`.
 - **FR-100** ☐ **ERP › Sales record fields: table editing + Excel import / export.** Settings ›
   **Fields** lists every record field: 36 built-in (read-only) and the company's own. **Edit** turns
   the table into edit mode: Farsi / English name, type (fixed once any record, deleted included, holds
