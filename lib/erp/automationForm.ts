@@ -15,7 +15,7 @@ const isMany = (f: ErpField): boolean => (f.type === 'person' || f.type === 'lin
 
 /** Can this source field's value be copied into `target`? (§5.2: same type; any text type or auto-number into text / long text; links to the same table.) */
 function copies(target: ErpField, src: ErpField): boolean {
-  if (!src.active || NOT_COPYABLE.includes(src.type) || !isWritableTarget(target)) return false;
+  if (src.id === target.id || !src.active || NOT_COPYABLE.includes(src.type) || !isWritableTarget(target)) return false;
   if (target.type === 'text' || target.type === 'long_text') {
     if (!(TEXT_TYPES.includes(src.type) || src.type === 'auto_number')) return false;
   } else if (src.type !== target.type) return false;
@@ -28,7 +28,7 @@ function copies(target: ErpField, src: ErpField): boolean {
 
 /** Fields of the source table that can be copied into `target` (the "A field of this row" list). */
 export function compatibleSources(target: ErpField, sourceFields: ErpField[]): ErpField[] {
-  return sourceFields.filter((f) => f.id !== target.id && copies(target, f));
+  return sourceFields.filter((f) => copies(target, f));
 }
 
 export function emptyAutomation(tableId: string, kind: 'create' | 'fill'): AutomationInput {
@@ -116,7 +116,11 @@ export function validateAutomation(
     for (const fill of act.fills) {
       const key = `fill.${fill.field_id}`;
       const f = targetOf(fill.field_id);
-      if (!f || !isWritableTarget(f) || filled.has(fill.field_id) || fill.field_id === act.link_field_id
+      if (isCreate && fill.field_id === act.link_field_id) {
+        out.link = 'rule_link';
+        continue;
+      }
+      if (!f || !isWritableTarget(f) || filled.has(fill.field_id)
         || fill.from.length === 0 || (fill.from.length > 1 && !(f.type === 'person' && f.config?.multiple))
         || fill.from.some((s) => !sourceOk(f, s, source, isCreate))) {
         out[key] = 'rule_fill';

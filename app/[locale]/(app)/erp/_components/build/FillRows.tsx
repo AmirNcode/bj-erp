@@ -56,7 +56,8 @@ export function FillRows({ source, target, isCreate, linkFieldId, fills, onChang
   const [people, setPeople] = useState<Record<string, Person>>(knownPeople ?? {});
   const targetOf = (fid: string) => target.find((f) => f.id === fid);
   const taken = new Set(fills.map((f) => f.field_id));
-  const addable = target.filter((f) => isWritableTarget(f) && f.id !== linkFieldId && !taken.has(f.id));
+  const addable = target.filter((f) => isWritableTarget(f) && f.id !== linkFieldId && !taken.has(f.id)
+    && sourceKinds(f, source, isCreate).length > 0);
 
   const setFill = (i: number, next: AutoFill) => onChange(fills.map((f, j) => (j === i ? next : f)));
   const add = (fid: string) => {

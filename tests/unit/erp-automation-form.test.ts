@@ -81,7 +81,7 @@ describe('validateAutomation: target, link, names', () => {
     expect(fill(create({ link_field_id: 'nope' })).link).toBe('rule_link');
   });
   it('the link cannot be filled by the rule itself', () => {
-    expect(fill(withFill('tlink', [{ t: 'field', field_id: 'back' }]))['fill.tlink']).toBe('rule_fill');
+    expect(fill(withFill('tlink', [{ t: 'field', field_id: 'back' }])).link).toBe('rule_link');
   });
   it('names_field_id must be an active names field of the source', () => {
     expect(fill(create({ names_field_id: 'customer' })).names).toBe('rule_trigger');
@@ -165,6 +165,11 @@ describe('validateAutomation: fills', () => {
     const city = { field_id: 'tcity', from: [{ t: 'field', field_id: 'city' } as const] };
     expect(fill(create({ fills: [city] }))['fill.tcity']).toBe('rule_fill');
     expect(fill(create({ fills: [city, { field_id: 'tprov', from: [{ t: 'field', field_id: 'prov' }] }] }))).toEqual({});
+  });
+  it('rejects a field copied into itself', () => {
+    const a: AutomationInput = { ...emptyAutomation('S', 'fill'), name_en: 'f', trigger: { field_id: 'won', values: true },
+      action: { fills: [{ field_id: 'due', from: [{ t: 'field', field_id: 'due' }] }] } };
+    expect(validateAutomation(a, SOURCE, null)['fill.due']).toBe('rule_fill');
   });
   it('a fill rule writes into the source table', () => {
     const a: AutomationInput = { ...emptyAutomation('S', 'fill'), name_en: 'f', trigger: { field_id: 'won', values: true },

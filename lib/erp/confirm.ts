@@ -1,5 +1,5 @@
 // The automation confirmation (FR-105 §5.4): repeat a save with the plan's token, and the words of the dialog. No Next.js imports.
-import { erpLabel, formatNumber } from '@/lib/erp/format';
+import { erpLabel, fieldName, formatNumber } from '@/lib/erp/format';
 import type { AutoNote, ConfirmEntry, ConfirmPlan, ErpResult } from '@/lib/erp/types';
 
 type Tr = (key: string, values?: Record<string, string | number>) => string;
@@ -34,7 +34,7 @@ const sameName = (a: { name_fa: string | null; name_en: string }, b: { name_fa: 
 const triggerKey = (e: ConfirmEntry): string =>
   typeof e.trigger.value === 'boolean'
     ? `${e.trigger.field.name_en}|${e.trigger.value}`
-    : `${e.trigger.field.name_en}|${e.trigger.value.name_en}`;
+    : `${e.trigger.field.name_en}|${e.trigger.value.name_en ?? e.trigger.value.name_fa}`;
 
 const sourceKey = (e: ConfirmEntry): string => `${e.source.table.name_en}|${e.source.auto_no ?? ''}|${e.source.title}`;
 
@@ -79,7 +79,7 @@ export function confirmCopy(t: Tr, plan: ConfirmPlan, locale: Locale): ConfirmTe
     if (first.why === 'names') line = t('auto.confirmNames', { source });
     else {
       const v = first.trigger.value;
-      const value = typeof v === 'boolean' ? t(v ? 'common.yes' : 'common.no') : erpLabel(v, locale);
+      const value = typeof v === 'boolean' ? t(v ? 'common.yes' : 'common.no') : fieldName(v, locale);
       line = t('auto.confirmReached', { source, field: erpLabel(first.trigger.field, locale), value });
     }
     return { line, names, notes };

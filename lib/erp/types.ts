@@ -195,7 +195,7 @@ export type AutoNote = { k: 'no_option' | 'inactive_person'; field: Named; value
 /** One rule on one source row. `title` = the source row's own name (may be empty); `names` = the rows to create. */
 export type ConfirmEntry = { rule: Named; why: 'reached' | 'names';
   source: { table: Named; auto_no: number | null; title: string };
-  trigger: { field: Named; value: Named | boolean }; target: Named; names: string[]; notes: AutoNote[] };
+  trigger: { field: Named; value: Named | Pick<ListOption, 'name_fa' | 'name_en'> | boolean }; target: Named; names: string[]; notes: AutoNote[] };
 export type ConfirmPlan = { token: string; creates: ConfirmEntry[] };
 export type CreatedRow = NewRowResult & { title: string };
 /** Result of the three save functions; `created` lists rows made by automations. */

@@ -26,6 +26,11 @@ describe('confirmCopy', () => {
     expect(c.footer).toBe("You can't undo this from Inquiries.");
     expect(c.button).toBe('Create 2 entries');
   });
+  it('keeps a Farsi-only option visible in an English confirmation', () => {
+    const opt = { name_fa: 'مناقصه', name_en: null };
+    const e = entry({ trigger: { field: entry().trigger.field, value: opt } });
+    expect(confirmCopy(tr('en'), plan(e), 'en').groups[0].line).toContain('مناقصه');
+  });
   it('one entry: singular', () => {
     const c = confirmCopy(tr('en'), plan(entry({ names: ['A'] })), 'en');
     expect(c.title).toBe('Create 1 entry in Sales?');
