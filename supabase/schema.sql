@@ -2166,7 +2166,7 @@ $$;
 --
 
 CREATE FUNCTION private.erp_auto_uuid(p jsonb) RETURNS uuid
-    LANGUAGE plpgsql STABLE
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $_$
 begin
@@ -2220,6 +2220,10 @@ CREATE FUNCTION private.erp_automation_fields(p_id uuid) RETURNS uuid[]
     union all select (a.action ->> 'link_field_id')::uuid from public.erp_automations a where a.id = p_id
     union all select private.erp_auto_link_back((a.action ->> 'link_field_id')::uuid) from public.erp_automations a where a.id = p_id
     union all select (fl ->> 'field_id')::uuid
+      from public.erp_automations a, jsonb_array_elements(case when jsonb_typeof(a.action -> 'fills') = 'array' then a.action -> 'fills' else '[]'::jsonb end) fl
+     where a.id = p_id
+    -- the other end of a link a fill writes into (a copied link needs it to allow several rows with a name list)
+    union all select private.erp_auto_link_back((fl ->> 'field_id')::uuid)
       from public.erp_automations a, jsonb_array_elements(case when jsonb_typeof(a.action -> 'fills') = 'array' then a.action -> 'fills' else '[]'::jsonb end) fl
      where a.id = p_id
     union all select (s ->> 'field_id')::uuid
@@ -2432,7 +2436,7 @@ end; $$;
 --
 
 CREATE FUNCTION private.erp_automation_shape(p_kind text, p_trigger jsonb, p_action jsonb) RETURNS jsonb
-    LANGUAGE plpgsql STABLE
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
 declare v_vals jsonb; v_fills jsonb := '[]'::jsonb; v_act jsonb; fl jsonb; s jsonb; v_from jsonb; v_t text; v_n int := 0;
@@ -13867,8 +13871,6 @@ begin
     if v_tbl.retired_at is not null
        or exists (select 1 from public.erp_modules m where m.id = v_tbl.module_id and m.retired_at is not null) then
       perform private.erp_invalid('retired'); end if;
-    if (select count(*) from public.erp_automations where table_id = v_a.table_id and active) >= 20 then
-      perform private.erp_invalid('too_many_rules'); end if;
     if exists (select 1 from public.erp_automations o
                 where o.table_id = v_a.table_id and o.active and o.id <> p_id
                   and (private.erp_name_key(o.name_fa) = any (array_remove(array[private.erp_name_key(v_a.name_fa), private.erp_name_key(v_a.name_en)], ''))
@@ -14413,7 +14415,7 @@ begin
         ask = v_ask, position = v_pos, version = v_ver, updated_at = now(), updated_by = auth.uid()
        where id = v_id;
     else
-      if (select count(*) from public.erp_automations where table_id = v_tid and active) >= 20 then
+      if (select count(*) from public.erp_automations where table_id = v_tid) >= 20 then
         perform private.erp_invalid('too_many_rules'); end if;
       v_pos := (select coalesce(max(position), -1) + 1 from public.erp_automations where table_id = v_tid);
       v_ver := 1;

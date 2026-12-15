@@ -77,13 +77,12 @@ $$;
 create function pg_temp.try(p_label text,p_json text,p_reason text) returns void language sql as $$
   select pg_temp.expect(p_label,pg_temp.why(pg_temp.sv('admin',p_json)),p_reason);
 $$;
--- accepted (then switched off, so it watches nothing)
+-- accepted (then deleted, so it watches nothing and does not count against the limit)
 create function pg_temp.good(p_label text,p_json text) returns void language plpgsql as $$
 declare v jsonb := pg_temp.sv('admin',p_json);
 begin
   perform pg_temp.expect(p_label,pg_temp.why(v),'ok');
-  insert into sl_fx values('probe',(v->>'id')::uuid) on conflict (k) do update set id=excluded.id;
-  perform pg_temp.expect(p_label||' (off)',pg_temp.why(pg_temp.retire('admin','probe',false)),'ok');
+  delete from public.erp_automations where id=(v->>'id')::uuid;
 end; $$;
 -- the detail of a refused save
 create function pg_temp.det(p_json text) returns jsonb language sql as $$ select pg_temp.sv('admin',p_json)->'detail'; $$;
@@ -158,6 +157,7 @@ select pg_temp.mkx('prov','S','province','Province','{}');
 select pg_temp.mkx('city','S','city','City',jsonb_build_object('province_field_id',pg_temp.fx('prov')));
 select pg_temp.mkx('autono','S','auto_number','No','{}');
 select pg_temp.lnk('s_cust','S','C');
+select pg_temp.mkx('s_cust_m','S','link','Customers many',jsonb_build_object('target_table_id',pg_temp.fx('C'),'multiple',true));
 -- target table T
 select pg_temp.mkx('t_txt','T','text','T text','{}');
 select pg_temp.mkx('t_num','T','number','T number','{}');
@@ -179,6 +179,7 @@ select pg_temp.lnk('to_src','T','S');
 select pg_temp.lnk('to_src2','T','S');
 select pg_temp.lnk('t_cust','T','C');
 select pg_temp.lnk('t_cust2','T','C');
+select pg_temp.mkx('t_cust_m','T','link','Customers many',jsonb_build_object('target_table_id',pg_temp.fx('C'),'multiple',true));
 select pg_temp.lnk('to_q','T','Q');
 -- Q / Z
 select pg_temp.mkx('q_st','Q','single_select','Q status',pg_temp.opts('go:Go,stop:Stop'));
@@ -295,6 +296,9 @@ select pg_temp.good('single person into a multiple field',pg_temp.cr('x',pg_temp
 select pg_temp.good('copied link, same table',pg_temp.cr('x',pg_temp.tg('st','["bid"]'),'['||pg_temp.fl('t_cust',pg_temp.sf('s_cust'))||']'));
 select pg_temp.try('copied link into a field of another type',pg_temp.cr('x',pg_temp.tg('st','["bid"]'),'['||pg_temp.fl('t_txt',pg_temp.sf('s_cust'))||']'),'rule_fill');
 select pg_temp.try('copied link, other table',pg_temp.cr('x',pg_temp.tg('st','["bid"]'),'['||pg_temp.fl('to_q',pg_temp.sf('s_cust'))||']'),'rule_fill');
+select pg_temp.try('a link of several rows into a single link',pg_temp.cr('x',pg_temp.tg('st','["bid"]'),'['||pg_temp.fl('t_cust',pg_temp.sf('s_cust_m'))||']'),'rule_fill');
+select pg_temp.good('a link of several rows into a link of several',pg_temp.cr('x',pg_temp.tg('st','["bid"]'),'['||pg_temp.fl('t_cust_m',pg_temp.sf('s_cust_m'))||']'));
+select pg_temp.good('a single link into a link of several',pg_temp.cr('x',pg_temp.tg('st','["bid"]'),'['||pg_temp.fl('t_cust_m',pg_temp.sf('s_cust'))||']'));
 select pg_temp.good('copied link whose other end allows one row, no name list',pg_temp.cr('x',pg_temp.tg('st','["bid"]'),'['||pg_temp.fl('t_cust2',pg_temp.sf('s_cust'))||']'));
 select pg_temp.try('copied link whose other end allows one row, with a name list',pg_temp.cr('x',pg_temp.tg('st','["bid"]'),'['||pg_temp.fl('t_cust2',pg_temp.sf('s_cust'))||']',',"names_field_id":"{nm}"'),'rule_fill');
 select pg_temp.good('copied link whose other end allows several, with a name list',pg_temp.cr('x',pg_temp.tg('st','["bid"]'),'['||pg_temp.fl('t_cust',pg_temp.sf('s_cust'))||']',',"names_field_id":"{nm}"'));
@@ -376,6 +380,22 @@ select pg_temp.expect('in_use: retire the name list',pg_temp.why(pg_temp.rd('adm
 select pg_temp.expect('in_use: retire the link',pg_temp.why(pg_temp.rd('admin',format('select jsonb_build_object(''ok'',true) from (select public.app_erp_retire_field(%L,false)) x',pg_temp.fx('to_src')))),'in_use');
 select pg_temp.expect('in_use: retire the link from the other end',pg_temp.why(pg_temp.rd('admin',format('select jsonb_build_object(''ok'',true) from (select public.app_erp_retire_field(%L,false)) x',pg_temp.fx('to_src_back')))),'in_use');
 select pg_temp.expect('in_use: change the type of a source field',pg_temp.why(pg_temp.rd('admin',format('select public.app_erp_change_type(%L,''long_text'',null,false)',pg_temp.fx('lng')))),'in_use');
+select pg_temp.expect('in_use: retire a copied source field names the rule',(pg_temp.rd('admin',format('select jsonb_build_object(''ok'',true) from (select public.app_erp_retire_field(%L,false)) x',pg_temp.fx('lng')))->'detail'->'names')::text,'["Inquiries › Bid names"]');
+select pg_temp.expect('in_use: change type names the rule',(pg_temp.rd('admin',format('select public.app_erp_change_type(%L,''long_text'',null,false)',pg_temp.fx('lng')))->'detail'->'names')::text,'["Inquiries › Bid names"]');
+-- the other end of a copied link (on the third table) is guarded too
+select pg_temp.keep('Rn',pg_temp.cr('Copy customer',pg_temp.tg('st','["bid"]'),'['||pg_temp.fl('t_cust',pg_temp.sf('s_cust'))||']',',"names_field_id":"{nm}"'));
+select pg_temp.expect('in_use: the far end of a copied link goes single',pg_temp.why(pg_temp.savef('{"id":"{t_cust_back}","table_id":"{C}","config":{"multiple":false}}')),'in_use');
+select pg_temp.expect('in_use: names Rn',(pg_temp.savef('{"id":"{t_cust_back}","table_id":"{C}","config":{"multiple":false}}')->'detail'->'names')::text,'["Inquiries › Copy customer"]');
+select pg_temp.expect('Rn off',pg_temp.why(pg_temp.retire('admin','Rn',false)),'ok');
+select pg_temp.expect('rule off: the far end may go single',pg_temp.why(pg_temp.savef('{"id":"{t_cust_back}","table_id":"{C}","config":{"multiple":false}}')),'ok');
+select pg_temp.expect('rule off: the far end back to several',pg_temp.why(pg_temp.savef('{"id":"{t_cust_back}","table_id":"{C}","config":{"multiple":true}}')),'ok');
+-- a changed currency field under a copied amount
+select pg_temp.keep('Rm',pg_temp.cr('Money copy',pg_temp.tg('ck','true'),'['||pg_temp.fl('t_amt',pg_temp.sf('amt'))||','||pg_temp.fl('t_cur',pg_temp.sf('cur'))||']'));
+select pg_temp.expect('in_use: another currency field under a copied amount',pg_temp.why(pg_temp.savef('{"id":"{amt}","table_id":"{S}","config":{"currency_field_id":"{cur2}"}}')),'in_use');
+select pg_temp.expect('in_use: names Rm',(pg_temp.savef('{"id":"{amt}","table_id":"{S}","config":{"currency_field_id":"{cur2}"}}')->'detail'->'names')::text,'["Inquiries › Money copy"]');
+select pg_temp.expect('Rm off',pg_temp.why(pg_temp.retire('admin','Rm',false)),'ok');
+select pg_temp.expect('rule off: the currency field may change',pg_temp.why(pg_temp.savef('{"id":"{amt}","table_id":"{S}","config":{"currency_field_id":"{cur2}"}}')),'ok');
+select pg_temp.expect('currency field back',pg_temp.why(pg_temp.savef('{"id":"{amt}","table_id":"{S}","config":{"currency_field_id":"{cur}"}}')),'ok');
 -- tables and modules
 select pg_temp.expect('in_use: retire the target table',pg_temp.why(pg_temp.rd('admin',format('select jsonb_build_object(''ok'',true) from (select public.app_erp_retire_table(%L,true)) x',pg_temp.fx('T')))),'in_use');
 select pg_temp.expect('in_use: retiring the target table names the rules',(pg_temp.rd('admin',format('select jsonb_build_object(''ok'',true) from (select public.app_erp_retire_table(%L,true)) x',pg_temp.fx('T')))->'detail'->'names')::text,
@@ -387,6 +407,12 @@ select pg_temp.expect('in_use: retire a module whose table is the target of a li
 select pg_temp.expect('in_use: module names only the rule from the live module',(pg_temp.rd('admin',format('select jsonb_build_object(''ok'',true) from (select public.app_erp_retire_module(%L,true)) x',pg_temp.fx('M1')))->'detail'->'names')::text,'["Orders › Go creates"]');
 select pg_temp.expect('rules off',pg_temp.why(pg_temp.retire('admin','R1',false)),'ok');
 select pg_temp.expect('R2 off',pg_temp.why(pg_temp.retire('admin','R2',false)),'ok');
+select pg_temp.expect('rules off: a retired option may go',pg_temp.why(pg_temp.savef('{"id":"{st}","table_id":"{S}","config":'||pg_temp.opts('lost:Lost,new:New')::text||'}')),'ok');
+select pg_temp.expect('rules off: the option comes back',pg_temp.why(pg_temp.savef('{"id":"{st}","table_id":"{S}","config":'||pg_temp.opts('bid:Bid,lost:Lost,new:New')::text||'}')),'ok');
+select pg_temp.expect('rules off: several off on the link end',pg_temp.why(pg_temp.savef('{"id":"{to_src_back}","table_id":"{S}","config":{"multiple":false}}')),'ok');
+select pg_temp.expect('rules off: several back on',pg_temp.why(pg_temp.savef('{"id":"{to_src_back}","table_id":"{S}","config":{"multiple":true}}')),'ok');
+select pg_temp.expect('rules off: a source field may be retired',pg_temp.why(pg_temp.rd('admin',format('select jsonb_build_object(''ok'',true) from (select public.app_erp_retire_field(%L,false)) x',pg_temp.fx('lng')))),'ok');
+select pg_temp.expect('rules off: and restored',pg_temp.why(pg_temp.rd('admin',format('select jsonb_build_object(''ok'',true) from (select public.app_erp_retire_field(%L,true)) x',pg_temp.fx('lng')))),'ok');
 select pg_temp.expect('retire the target table: only Rq left',(pg_temp.rd('admin',format('select jsonb_build_object(''ok'',true) from (select public.app_erp_retire_table(%L,true)) x',pg_temp.fx('T')))->'detail'->'names')::text,'["Orders › Go creates"]');
 select pg_temp.expect('Rq off',pg_temp.why(pg_temp.retire('admin','Rq',false)),'ok');
 select pg_temp.expect('retire the target table once the rules are off',pg_temp.why(pg_temp.rd('admin',format('select jsonb_build_object(''ok'',true) from (select public.app_erp_retire_table(%L,true)) x',pg_temp.fx('T')))),'ok');
