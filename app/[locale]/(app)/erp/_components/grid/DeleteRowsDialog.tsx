@@ -24,7 +24,7 @@ export function DeleteRowsDialog({ open, onOpenChange, ids, rowName, onConfirm }
   const t = useTranslations('erp');
   const tl = useTranslations('erp.links');
   const locale = useLocale() === 'fa' ? 'fa' : 'en';
-  const { currencies } = useErpBoot();
+  const { currencies, places } = useErpBoot();
   const [pending, setPending] = useState(false);
   const [alert, setAlert] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -44,7 +44,7 @@ export function DeleteRowsDialog({ open, onOpenChange, ids, rowName, onConfirm }
   const links = !loading && loaded?.key === key ? loaded.links : null;
   const name = (en: string, fa: string | null) => (locale === 'en' ? en : fa || en);
   const sep = locale === 'fa' ? '، ' : ', ';
-  const warn = links ? deleteWarningLines(links, ids, { locale, people: {}, currencies, unknownCurrency: tl('unknownCurrency') }) : null;
+  const warn = links ? deleteWarningLines(links, ids, { locale, people: {}, currencies, places, unknownCurrency: tl('unknownCurrency') }) : null;
   const linked = !!warn && (warn.lines.length > 0 || warn.cut > 0);
 
   const message = (e: ErpError) =>

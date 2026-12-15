@@ -1054,6 +1054,13 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
   ≥ `max(auto_no)` + 1, deleted rows count) and sets `erp_tables.auto_seq`. It takes the table row `for update`
   before reading `max(auto_no)`; `private.erp_row_create` takes the same row `for no key update` before bumping
   `auto_seq`, so two rows never share a number. `app_erp_table` also returns `auto_seq` and `has_rows`.
+- **FR-104 (`20261214120000`–`…120002`):** types `province` (cell = `iran_provinces.code`) and `city` (cell =
+  `sales_cities.id`; config `{province_field_id}`, fixed once any row holds a city). `private.erp_city_check`
+  keeps a city inside its province; a province change in `erp_row_save` clears the cities that follow it and logs it.
+  `config.default` (option id / option ids / `true`) is applied by `private.erp_row_create` only when the key is
+  **absent** from the sent cells; a sent `null` means "left empty". Phones are stored through
+  `private.erp_phone_format` and compared through `private.erp_phone_key`; older values are not rewritten.
+  City writes from Sales and the ERP both go through `private.sales_city_save`.
 - **Names (`20261209100002`):** `name_en` is **NOT NULL** and `name_fa` **nullable** on `erp_fields`, `erp_tables`,
   `erp_forms`, `erp_modules` (the migration first fills `name_en := name_fa` where null). Saves refuse an empty
   `name_en` (`name_required`); an empty `name_fa` is stored as null; clash keys check both names when present.

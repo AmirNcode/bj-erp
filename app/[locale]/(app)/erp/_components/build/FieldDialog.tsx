@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { nativeSelectClass } from '@/lib/native-select';
 import { isAutomatic, type ErpField, type ErpReason, FieldConfig, FieldInput, FieldType, FormulaKind, FormulaNode, ListOption, RollupFn, RowFilter } from '@/lib/erp/types';
 import { ModalContent } from '../ErpModal';
+import { useErpBoot } from '../ErpBootContext';
 import type { TableCtx } from '../grid/types';
 import { OptionsEditor } from './OptionsEditor';
 import { LinkConfig } from './LinkConfig';
@@ -116,6 +118,57 @@ export function CurrencyFieldPicker({ id, tableId, fields, value, onChange, erro
   );
 }
 
+/** Province-field select for a city field, with a one-click "Add a Province field". */
+function ProvinceFieldPicker({ id, tableId, fields, value, onChange, error, onCreated }: {
+  id: string; tableId: string; fields: ErpField[]; value: string; onChange: (id: string) => void;
+  error?: string | null; onCreated?: (f: ErpField) => void;
+}) {
+  const t = useTranslations('erp');
+  const [pending, setPending] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const options = fields.filter((f) => f.active && f.type === 'province');
+  const shown = createError ?? error ?? null;
+
+  async function create() {
+    setPending(true);
+    setCreateError(null);
+    const r = await saveField({ table_id: tableId, type: 'province', name_fa: 'استان', name_en: 'Province' });
+    setPending(false);
+    if (!r.ok) return setCreateError(erpErrorText(t, r));
+    onCreated?.(r.data);
+    onChange(r.data.id);
+  }
+
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className={label}>{t('build.provinceField')}</label>
+      {options.length > 0 ? (
+        <select
+          id={id}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={shown ? true : undefined}
+          aria-describedby={`${id}-hint${shown ? ` ${id}-err` : ''}`}
+          className={`${nativeSelectClass} ${FIELD_W.name} max-md:h-11`}
+        >
+          <option value="">—</option>
+          {options.map((f) => <option key={f.id} value={f.id}>{f.name_fa ? `${f.name_fa} / ${f.name_en}` : f.name_en}</option>)}
+        </select>
+      ) : (
+        <div className="grid gap-2">
+          <p id={`${id}-hint`} className="text-sm text-muted-foreground">{t('build.needProvinceField')}</p>
+          <Button type="button" variant="outline" pending={pending} onClick={create} className="max-md:h-11 max-md:w-full md:w-fit">
+            <Plus aria-hidden="true" />
+            {t('build.createProvinceField')}
+          </Button>
+        </div>
+      )}
+      {options.length > 0 && <p id={`${id}-hint`} className="text-sm text-muted-foreground">{t('build.provinceFieldHint')}</p>}
+      {shown && <p id={`${id}-err`} className="text-sm text-destructive">{shown}</p>}
+    </div>
+  );
+}
+
 function NumberBox({ id, label: text, help, value, onChange, error }: {
   id: string; label: string; help: string; value: string; onChange: (v: string) => void; error: string | null;
 }) {
@@ -146,6 +199,8 @@ export function FieldDialog({ open, onOpenChange, ...rest }: Props) {
 
 function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'> & { onClose: () => void }) {
   const t = useTranslations('erp');
+  const router = useRouter();
+  const boot = useErpBoot();
   const id = useId();
   const edit = !!field;
   const [fa, setFa] = useState(field?.name_fa ?? '');
@@ -167,6 +222,13 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     field?.type === 'formula' && field.config.ast ? formulaText(field.config.ast, [...ctx.table.fields], ctx.locale) : '');
   const [formulaRes, setFormulaRes] = useState<{ ast: FormulaNode; kind: FormulaKind } | null>(null);
   const [formulaError, setFormulaError] = useState<string | null>(null);
+  const [provinceFieldId, setProvinceFieldId] = useState(field?.config.province_field_id ?? '');
+  const [defList, setDefList] = useState<string[]>(() => {
+    const d = field?.config.default;
+    return Array.isArray(d) ? d : typeof d === 'string' && d ? [d] : [];
+  });
+  const [defCheck, setDefCheck] = useState(field?.config.default === true);
+  const [defDropped, setDefDropped] = useState(false);
   const [ratingMax, setRatingMax] = useState(field?.config.max ?? 5);
   const [hasRows, setHasRows] = useState(false);
   const [startNumber, setStartNumber] = useState('1');
@@ -199,6 +261,26 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
   }, [type, edit, ctx.table.id]);
 
   const linkFields = ctx.table.fields.filter((f) => f.active && f.type === 'link');
+  // The bootstrap brings the lists only once a Province / City field exists.
+  const refreshPlaces = () => { if (!boot.places) router.refresh(); };
+  const provinceOptions = fields.filter((f) => f.active && f.type === 'province');
+  const effectiveProvince = provinceFieldId || (!edit && type === 'city' && provinceOptions.length === 1 ? provinceOptions[0].id : '');
+  const activeOptions = options.filter((o) => o.active && o.name_fa.trim());
+  const optName = (o: ListOption) => (ctx.locale === 'en' ? o.name_en || o.name_fa : o.name_fa);
+
+  function changeOptions(next: ListOption[]) {
+    setOptions(next);
+    const alive = new Set(next.filter((o) => o.active).map((o) => o.id));
+    if (defList.some((x) => !alive.has(x))) {
+      setDefList(defList.filter((x) => alive.has(x)));
+      setDefDropped(true);
+    }
+  }
+  const pickDefault = (id2: string) => {
+    setDefDropped(false);
+    if (type === 'single_select') return setDefList(id2 ? [id2] : []);
+    setDefList(defList.includes(id2) ? defList.filter((x) => x !== id2) : [...defList, id2]);
+  };
 
   const config = (): FieldConfig | undefined => {
     if (type === 'link') return edit ? { multiple } : { target_table_id: targetTable || undefined, multiple };
@@ -213,6 +295,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
       };
     }
     if (type === 'formula') return { ast: formulaRes?.ast, decimals, show_rial: formulaRes?.kind === 'money' ? showRial : false };
+    if (type === 'city') return { province_field_id: effectiveProvince || undefined };
     if (type === 'number') return { decimals };
     if (type === 'percent') return { decimals };
     if (type === 'rating') return { max: ratingMax };
@@ -225,13 +308,16 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
       return hasRows && Number.isInteger(n) && n > 0 ? { start_number: n } : undefined;
     }
     if (type === 'money') return { decimals, currency_field_id: currencyId || undefined, show_rial: showRial };
-    if (isList(type)) return { options };
+    if (type === 'single_select') return { options, default: defList[0] ?? '' };
+    if (type === 'multi_select') return { options, default: defList };
+    if (type === 'checkbox') return { default: defCheck };
     return undefined;
   };
 
   const optionText = (r: ErpReason) => {
     if (r === 'too_many_options') return t('errors.too_many_options');
     if (r === 'bad_option') return t(options.some((o) => !o.name_fa.trim()) ? 'build.optionEmpty' : 'build.optionDuplicate');
+    if (type === 'city') return t('errors.required');
     return t(type === 'money' ? 'build.needCurrencyField' : 'errors.bad_value');
   };
 
@@ -264,7 +350,10 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     const r = await saveField(input);
     if (r.ok) await ctx.reloadTable();
     setPending(false);
-    if (r.ok) return onClose();
+    if (r.ok) {
+      if (type === 'province' || type === 'city') refreshPlaces();
+      return onClose();
+    }
     const text = erpErrorText(t, r, fields, ctx.locale);
     const reason = r.reason;
     if (reason === 'link_single') return setMultipleError(text);
@@ -276,7 +365,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     }
     if (type === 'auto_number' && (reason === 'next_number_low' || reason === 'bad_value')) return setNumErr(text);
     if (type === 'rating' && (reason === 'rating_above_max' || reason === 'bad_value')) return setErrs({ config: text });
-    if (reason === 'in_use' || reason === 'link_target') return setErrs({ config: text });
+    if (reason === 'in_use' || reason === 'link_target' || reason === 'province_locked' || reason === 'bad_city') return setErrs({ config: text });
     if (reason === 'name_required') setErrs({ name_en: t('common.nameEnRequired') });
     else if (reason === 'name_taken' || reason === 'too_long') setErrs({ name_en: text });
     else if (reason === 'auto_exists' || reason === 'use_change_type') setErrs({ type: text });
@@ -373,10 +462,48 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
           </label>
         </>
       )}
+      {type === 'city' && (
+        <ProvinceFieldPicker id={`${id}-prov`} tableId={ctx.table.id} fields={fields} value={effectiveProvince} onChange={setProvinceFieldId}
+          error={errs.config} onCreated={(f) => { setExtra((x) => [...x, f]); refreshPlaces(); }} />
+      )}
       {isList(type) && (
         <div className="grid gap-1.5">
           <span className={label}>{t('build.options')}</span>
-          <OptionsEditor value={options} onChange={setOptions} savedIds={savedIds} error={errs.config} errorId={`${id}-config-err`} />
+          <OptionsEditor value={options} onChange={changeOptions} savedIds={savedIds} error={errs.config} errorId={`${id}-config-err`} />
+        </div>
+      )}
+      {isList(type) && (
+        <fieldset className="grid gap-1.5">
+          <legend className={label}>{t('build.defaultValue')}</legend>
+          {type === 'single_select' ? (
+            <select aria-label={t('build.defaultValue')} aria-describedby={`${id}-def-hint`} value={defList[0] ?? ''}
+              onChange={(e) => pickDefault(e.target.value)} className={`${nativeSelectClass} ${FIELD_W.name} max-md:h-11`}>
+              <option value="">{t('build.noDefault')}</option>
+              {activeOptions.map((o) => <option key={o.id} value={o.id}>{optName(o)}</option>)}
+            </select>
+          ) : (
+            <div className="grid gap-1" aria-describedby={`${id}-def-hint`}>
+              {activeOptions.length === 0 && <p className="text-sm text-muted-foreground">{t('build.noDefault')}</p>}
+              {activeOptions.map((o) => (
+                <label key={o.id} className="flex min-h-9 items-center gap-2 text-sm max-md:min-h-11">
+                  <input type="checkbox" className="size-4 accent-primary" checked={defList.includes(o.id)} onChange={() => pickDefault(o.id)} />
+                  {optName(o)}
+                </label>
+              ))}
+            </div>
+          )}
+          <p id={`${id}-def-hint`} className="max-w-prose text-sm text-muted-foreground">{t('build.defaultHint')}</p>
+          {defDropped && <p role="status" className="text-sm text-muted-foreground">{t('build.defaultDropped')}</p>}
+        </fieldset>
+      )}
+      {type === 'checkbox' && (
+        <div className="grid gap-1.5">
+          <label className="flex min-h-9 items-center gap-2 text-sm max-md:min-h-11">
+            <input type="checkbox" className="size-4 accent-primary" checked={defCheck} aria-describedby={`${id}-def-hint`}
+              onChange={(e) => setDefCheck(e.target.checked)} />
+            {t('build.tickedByDefault')}
+          </label>
+          <p id={`${id}-def-hint`} className="max-w-prose text-sm text-muted-foreground">{t('build.defaultHint')}</p>
         </div>
       )}
       {type === 'person' && (
@@ -393,7 +520,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
           <p id={`${id}-assign-hint`} className="max-w-prose text-sm text-muted-foreground">{t('build.personAssignHint')}</p>
         </div>
       )}
-      {type !== 'money' && type !== 'auto_number' && !isList(type) && type !== 'link' && type !== 'lookup' && type !== 'rollup' && type !== 'formula' && errs.config && err('config')}
+      {type !== 'money' && type !== 'city' && type !== 'auto_number' && !isList(type) && type !== 'link' && type !== 'lookup' && type !== 'rollup' && type !== 'formula' && errs.config && err('config')}
 
       {alert && <p role="alert" className="text-sm text-destructive">{alert}</p>}
       <DialogFooter>

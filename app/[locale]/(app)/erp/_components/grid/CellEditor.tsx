@@ -6,6 +6,7 @@ import { applyTodayRate } from '@/lib/actions/erp';
 import { parseCellInput, type CellParse } from '@/lib/erp/cellInput';
 import { cellErrorText, erpErrorText } from '@/lib/erp/fieldForm';
 import { displayCell, erpLabel } from '@/lib/erp/format';
+import { formatPhone } from '@/lib/erp/phone';
 import { isAutomatic, type CellValue, type CurrencyCell, type ErpField, type ErpRow } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 import type { TableCtx } from './types';
@@ -17,6 +18,7 @@ import { LongTextEditor } from './editors/LongTextEditor';
 import { MoneyEditor } from './editors/MoneyEditor';
 import { NumberEditor } from './editors/NumberEditor';
 import { PersonEditor } from './editors/PersonEditor';
+import { PlacePicker } from './pickers';
 import { RatingEditor } from './editors/RatingEditor';
 import { TextEditor } from './editors/TextEditor';
 
@@ -74,7 +76,10 @@ export function CellEditor({ row, field, ctx, variant, save, onRow, onDone }: {
       return false;
     }
     setError(null);
-    if (!same(parsed.value, cur)) save(parsed.value);
+    // A phone already stored in another spelling is not rewritten when it only gains its dashes.
+    const unchangedPhone = field.type === 'phone' && typeof cur === 'string' && parsed.value === formatPhone(cur);
+    if (!same(parsed.value, cur) && !unchangedPhone) save(parsed.value);
+    if (field.type === 'phone' && typeof parsed.value === 'string') setDraft(parsed.value);
     if (grid) finished.current = true;
     onDone(move);
     return true;
@@ -162,7 +167,7 @@ export function CellEditor({ row, field, ctx, variant, save, onRow, onDone }: {
     if (grid) return null;
     const text = displayCell(field, field.type === 'created_at' ? row.created_at : field.type === 'updated_at' ? row.updated_at
       : field.type === 'created_by' ? row.created_by ?? undefined : row.updated_by ?? undefined,
-      { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, cells: row.cells });
+      { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, places: ctx.places, cells: row.cells });
     return (
       <div className="grid gap-1.5">
         <span className="text-sm font-medium">{name}</span>
@@ -262,6 +267,26 @@ export function CellEditor({ row, field, ctx, variant, save, onRow, onDone }: {
           label={ariaName}
           locale={ctx.locale}
           onChange={(v) => { setDraft(v); if (!multiple) commit(v); }}
+        />
+      );
+      break;
+    }
+    case 'province':
+    case 'city': {
+      const pf = field.type === 'city' ? row.cells[field.config?.province_field_id ?? ''] : undefined;
+      const one = (draft as string[] | string);
+      const value = Array.isArray(one) ? one[0] ?? '' : one;
+      control = (
+        <PlacePicker
+          field={field}
+          places={ctx.places}
+          province={typeof pf === 'string' && pf ? pf : null}
+          value={value || null}
+          label={ariaName}
+          locale={ctx.locale}
+          invalid={invalid}
+          describedBy={describedBy}
+          onChange={(v) => { setDraft(v ?? ''); commit(v ?? ''); }}
         />
       );
       break;

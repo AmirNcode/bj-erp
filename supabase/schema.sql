@@ -2130,7 +2130,7 @@ CREATE TABLE public.erp_fields (
     CONSTRAINT erp_fields_config_check CHECK ((jsonb_typeof(config) = 'object'::text)),
     CONSTRAINT erp_fields_name_en_check CHECK (((name_en IS NULL) OR ((char_length(name_en) >= 1) AND (char_length(name_en) <= 80)))),
     CONSTRAINT erp_fields_name_fa_check CHECK (((char_length(name_fa) >= 1) AND (char_length(name_fa) <= 80))),
-    CONSTRAINT erp_fields_type_check CHECK ((type = ANY (ARRAY['text'::text, 'long_text'::text, 'number'::text, 'money'::text, 'currency'::text, 'date'::text, 'single_select'::text, 'multi_select'::text, 'checkbox'::text, 'person'::text, 'auto_number'::text, 'link'::text, 'lookup'::text, 'rollup'::text, 'formula'::text, 'email'::text, 'url'::text, 'phone'::text, 'percent'::text, 'duration'::text, 'rating'::text, 'created_at'::text, 'created_by'::text, 'updated_at'::text, 'updated_by'::text])))
+    CONSTRAINT erp_fields_type_check CHECK ((type = ANY (ARRAY['text'::text, 'long_text'::text, 'number'::text, 'money'::text, 'currency'::text, 'date'::text, 'single_select'::text, 'multi_select'::text, 'checkbox'::text, 'person'::text, 'auto_number'::text, 'link'::text, 'lookup'::text, 'rollup'::text, 'formula'::text, 'email'::text, 'url'::text, 'phone'::text, 'percent'::text, 'duration'::text, 'rating'::text, 'created_at'::text, 'created_by'::text, 'updated_at'::text, 'updated_by'::text, 'province'::text, 'city'::text])))
 );
 
 
@@ -2172,6 +2172,22 @@ begin
     v_s := private.erp_tidy(p_field.type, v_s);
     if v_s is null then perform private.erp_invalid('bad_' || p_field.type, p_field.id); end if;
     return to_jsonb(v_s);
+
+  elsif p_field.type = 'province' then
+    if v_t <> 'string' then perform private.erp_invalid('bad_value', p_field.id); end if;
+    if not exists (select 1 from public.iran_provinces pv where pv.code = p_value #>> '{}') then
+      perform private.erp_invalid('bad_option', p_field.id); end if;
+    return p_value;
+
+  elsif p_field.type = 'city' then
+    if v_t <> 'string' then perform private.erp_invalid('bad_value', p_field.id); end if;
+    begin v_c := (p_value #>> '{}')::uuid;
+    exception when invalid_text_representation then perform private.erp_invalid('bad_city', p_field.id); end;
+    -- a hidden city is accepted only when it is already the cell's value
+    if not exists (select 1 from public.sales_cities ct where ct.id = v_c and ct.company_id = v_co
+                    and (ct.active or to_jsonb(ct.id::text) = p_old)) then
+      perform private.erp_invalid('bad_city', p_field.id); end if;
+    return to_jsonb(v_c::text);
 
   elsif p_field.type = 'percent' then
     if v_t <> 'number' then perform private.erp_invalid('bad_percent', p_field.id); end if;
@@ -2309,6 +2325,29 @@ CREATE FUNCTION private.erp_changes_append_only() RETURNS trigger
 begin
   raise exception 'erp: log is append-only' using errcode = '42501';
 end; $$;
+
+
+--
+-- Name: erp_city_check(uuid, jsonb, uuid[]); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_city_check(p_table uuid, p_cells jsonb, p_only uuid[]) RETURNS void
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare f record; v_pk text; v_pc text; v_cc text;
+begin
+  for f in select x.id, x.config from public.erp_fields x
+            where x.table_id = p_table and x.type = 'city' and (p_only is null or x.id = any(p_only)) loop
+    v_cc := p_cells ->> f.id::text;
+    if v_cc is null then continue; end if;
+    v_pk := f.config ->> 'province_field_id';
+    v_pc := p_cells ->> v_pk;
+    if v_pc is null then perform private.erp_invalid('city_needs_province', f.id); end if;
+    if not exists (select 1 from public.sales_cities ct where ct.id::text = v_cc and ct.province_code = v_pc) then
+      perform private.erp_invalid('bad_city', f.id); end if;
+  end loop;
+end $$;
 
 
 --
@@ -2567,6 +2606,12 @@ begin
     elsif p_from = 'duration' then
       v_n := (p_cell #>> '{}')::numeric;
       v_out := floor(v_n / 60)::bigint::text || ':' || lpad((v_n - floor(v_n / 60) * 60)::bigint::text, 2, '0');
+    elsif p_from = 'province' then
+      select coalesce(pv.name_fa, pv.name_en) into v_out from public.iran_provinces pv where pv.code = p_cell #>> '{}';
+      if v_out is null then return 'null'::jsonb; end if;
+    elsif p_from = 'city' then
+      select coalesce(nullif(ct.name_fa, ''), ct.name_en) into v_out from public.sales_cities ct where ct.id::text = p_cell #>> '{}';
+      if v_out is null then return 'null'::jsonb; end if;
     elsif p_from = 'checkbox' then
       v_out := '✓';
     elsif p_from = 'person' then
@@ -2744,9 +2789,27 @@ declare
   v_opts jsonb[] := '{}'; v_old jsonb; e jsonb; v_id text; v_fa text; v_en text; v_color text; v_act jsonb;
   v_ids text[] := '{}'; v_fas text[] := '{}'; v_ens text[] := '{}'; v_n int := 0; v_i int := 0;
   v_lf public.erp_fields; v_tf public.erp_fields; v_cf public.erp_fields; v_tt uuid; v_fn text; v_cond jsonb; v_conds jsonb;
-  v_names text[]; v_ast jsonb; v_chk jsonb; v_tk text;
+  v_names text[]; v_ast jsonb; v_chk jsonb; v_tk text; v_pf public.erp_fields; v_def jsonb; v_dids text[];
 begin
-  if p_type = 'formula' then
+  if p_type = 'province' then
+    return '{}'::jsonb;
+  elsif p_type = 'city' then
+    -- follows one active Province field of the same table; it may change only while no row holds a city
+    v_show := coalesce(case when p_in is not null and p_in ? 'province_field_id' and jsonb_typeof(p_in->'province_field_id') <> 'null'
+                            then p_in->'province_field_id' end, p_old->'province_field_id');
+    if jsonb_typeof(v_show) is distinct from 'string'
+       or lower(v_show #>> '{}') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      perform private.erp_invalid('bad_value', p_self); end if;
+    select * into v_pf from public.erp_fields f
+     where f.id = (v_show #>> '{}')::uuid and f.table_id = p_table and f.type = 'province' and f.active;
+    if not found then perform private.erp_invalid('bad_value', p_self); end if;
+    if p_old is not null and p_old->>'province_field_id' is distinct from v_pf.id::text then
+      select count(*)::int into v_n from public.erp_rows x
+       where x.table_id = p_table and x.deleted_at is null and x.cells ? p_self::text;
+      if v_n > 0 then perform private.erp_invalid('province_locked', p_self, v_n); end if;
+    end if;
+    return jsonb_build_object('province_field_id', v_pf.id);
+  elsif p_type = 'formula' then
     -- the tree comes from the new config, else the old one; kind / currency / reads are derived, never taken from the client
     v_ast := case when p_in is not null and jsonb_typeof(p_in->'ast') is distinct from 'null' and p_in ? 'ast'
                   then p_in->'ast' else p_old->'ast' end;
@@ -2852,7 +2915,34 @@ begin
     end loop;
     if coalesce(array_length(v_opts, 1), 0) > 500 then
       perform private.erp_invalid('too_many_options', p_self, array_length(v_opts, 1)); end if;
-    return jsonb_build_object('options', to_jsonb(v_opts));
+    -- the default: from p_in when sent (key absent = none), else from p_old; null / '' / [] / false = none
+    v_def := case when p_in is not null then p_in->'default' else p_old->'default' end;
+    if v_def is null or v_def in ('null'::jsonb, '""'::jsonb, '[]'::jsonb, 'false'::jsonb) then
+      v_def := null;
+    else
+      if p_type = 'single_select' then
+        if jsonb_typeof(v_def) <> 'string' then perform private.erp_invalid('bad_value', p_self); end if;
+        v_dids := array[v_def #>> '{}'];
+      else
+        if jsonb_typeof(v_def) <> 'array'
+           or exists (select 1 from jsonb_array_elements(v_def) x where jsonb_typeof(x) <> 'string') then
+          perform private.erp_invalid('bad_value', p_self); end if;
+        select coalesce(array_agg(g.x order by g.mn), '{}') into v_dids
+          from (select t.x, min(t.o) as mn from jsonb_array_elements_text(v_def) with ordinality t(x, o) group by t.x) g;
+      end if;
+      if exists (select 1 from unnest(v_dids) as d(oid)
+                  where not exists (select 1 from unnest(v_opts) as o where o->>'id' = d.oid and (o->>'active')::boolean)) then
+        perform private.erp_invalid('bad_option', p_self); end if;
+      v_def := case when p_type = 'single_select' then to_jsonb(v_dids[1]) else to_jsonb(v_dids) end;
+    end if;
+    return jsonb_build_object('options', to_jsonb(v_opts))
+      || case when v_def is not null then jsonb_build_object('default', v_def) else '{}'::jsonb end;
+
+  elsif p_type = 'checkbox' then
+    v_def := case when p_in is not null then p_in->'default' else p_old->'default' end;
+    if v_def is null or v_def in ('null'::jsonb, '""'::jsonb, '[]'::jsonb, 'false'::jsonb) then return '{}'::jsonb; end if;
+    if v_def <> 'true'::jsonb then perform private.erp_invalid('bad_value', p_self); end if;
+    return jsonb_build_object('default', true);
 
   elsif p_type = 'link' then
     -- a pair is built by app_erp_save_field itself; an edit may only change "several rows"
@@ -2892,7 +2982,7 @@ begin
       select * into v_tf from public.erp_fields f
        where f.id = (v_src->>'target_field_id')::uuid and f.table_id = v_tt and f.active
          and f.type in ('text','long_text','number','money','currency','date','single_select','multi_select',
-                        'checkbox','person','auto_number','formula','email','url','phone','percent','duration','rating',
+                        'checkbox','person','auto_number','formula','email','url','phone','percent','duration','rating','province','city',
                         'created_at','created_by','updated_at','updated_by');
       if not found then perform private.erp_invalid('link_target', p_self); end if;
       -- a formula target counts as its result kind (number / money / date)
@@ -2927,7 +3017,7 @@ begin
         -- must be an active (a)-type field of the target table (link-ish fields are refused by erp_query_field)
         v_cf := private.erp_query_field(v_tt, e->'field');
         if v_cf.type not in ('text','long_text','number','money','currency','date','single_select','multi_select',
-                             'checkbox','person','auto_number','email','url','phone','percent','duration','rating',
+                             'checkbox','person','auto_number','email','url','phone','percent','duration','rating','province','city',
                              'created_at','created_by','updated_at','updated_by') then
           perform private.erp_invalid('bad_query', p_self); end if;
       end loop;
@@ -2985,7 +3075,8 @@ CREATE FUNCTION private.erp_field_users(p_ids uuid[]) RETURNS text[]
                   or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(f.config #> '{condition,conds}') = 'array'
                                                                      then f.config #> '{condition,conds}' else '[]'::jsonb end) c
                               where c->>'field' = any(ids.a))))
-            or (f.type = 'formula' and jsonb_typeof(f.config->'reads') = 'array' and f.config->'reads' ?| ids.a)))
+            or (f.type = 'formula' and jsonb_typeof(f.config->'reads') = 'array' and f.config->'reads' ?| ids.a)
+            or (f.type = 'city' and f.config->>'province_field_id' = any(ids.a))))
   select array_agg(h.nm order by h.nm collate "C", h.id) from hits h;
 $$;
 
@@ -4066,6 +4157,83 @@ $$;
 
 
 --
+-- Name: erp_phone_format(text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_phone_format(p_s text) RETURNS text
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO ''
+    AS $_$
+declare v text := translate(regexp_replace(coalesce(p_s, ''), '^\s+|\s+$', '', 'g'),
+                            '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789');
+        s text := regexp_replace(v, '[ ()-]', '', 'g'); d text;
+begin
+  if s ~ '^(\+98|0098)[1-9][0-9]{9}$' then
+    d := right(s, 10);
+    return '+98-' || case when left(d, 1) = '9' then substr(d, 1, 3) || '-' || substr(d, 4, 3) || '-' || substr(d, 7)
+                          else substr(d, 1, 2) || '-' || substr(d, 3, 4) || '-' || substr(d, 7) end;
+  elsif s ~ '^09[0-9]{9}$' then
+    return substr(s, 1, 4) || '-' || substr(s, 5, 3) || '-' || substr(s, 8);
+  elsif s ~ '^0[0-9]{10}$' then
+    return substr(s, 1, 3) || '-' || substr(s, 4, 4) || '-' || substr(s, 8);
+  elsif s ~ '^[1-9][0-9]{9}$' then
+    return substr(s, 1, 3) || '-' || substr(s, 4, 3) || '-' || substr(s, 7);
+  end if;
+  return v;
+end $_$;
+
+
+--
+-- Name: erp_phone_key(text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_phone_key(p_s text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select regexp_replace(
+    case when s ~ '^\+98' then '0' || substr(s, 4) when s ~ '^0098' then '0' || substr(s, 5) else s end,
+    '[^0-9]', '', 'g')
+  from (select regexp_replace(translate(coalesce(p_s, ''), '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'),
+                              '[ ()-]', '', 'g') as s) x;
+$$;
+
+
+--
+-- Name: erp_places(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_places(p_company uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select jsonb_build_object(
+    'provinces', coalesce((select jsonb_agg(jsonb_build_object('code', p.code, 'name_fa', p.name_fa, 'name_en', p.name_en)
+                                            order by p.position, p.code) from public.iran_provinces p), '[]'::jsonb),
+    'cities', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'province_code', c.province_code, 'name_fa', c.name_fa,
+                                                            'name_en', c.name_en, 'active', c.active)
+                                         order by c.name_fa collate "fa-IR-x-icu", c.id)
+                          from public.sales_cities c where c.company_id = p_company), '[]'::jsonb));
+$$;
+
+
+--
+-- Name: erp_places_seed(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_places_seed(p_company uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not exists (select 1 from public.sales_cities where company_id = p_company)
+     and not exists (select 1 from public.sales_contractor_categories where company_id = p_company) then
+    perform private.sales_seed_customer_lists(p_company);
+  end if;
+end $$;
+
+
+--
 -- Name: erp_prefs_clean(uuid, jsonb); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -4186,6 +4354,8 @@ begin
       when 'multi_select' then format('array_position(%s, %s ->> 0)', v_arr, v_c)
       when 'checkbox' then format('(case when %s is not null then 0 else 1 end)', v_c)
       when 'person' then format('(select p.full_name collate "fa-IR-x-icu" from public.profiles p where p.id::text = (case jsonb_typeof(r.cells -> %s) when ''array'' then r.cells -> %s ->> 0 else r.cells ->> %s end))', v_k, v_k, v_k)
+      when 'province' then format('(select pv.name_fa collate "fa-IR-x-icu" from public.iran_provinces pv where pv.code = r.cells ->> %s)', v_k)
+      when 'city' then format('(select ct.name_fa collate "fa-IR-x-icu" from public.sales_cities ct where ct.id::text = r.cells ->> %s)', v_k)
       when 'currency' then format('(select cu.position from public.erp_currencies cu where cu.company_id = %L and cu.id::text = (%s ->> ''c''))',
         v_f.company_id::text, v_c)
     end;
@@ -4210,11 +4380,24 @@ begin
   v_parts := v_parts || format('strpos(r.auto_no::text, %L) > 0', v_s);
   for f in select * from public.erp_fields x where x.table_id = p_table and x.active loop
     if f.type in ('text', 'long_text', 'email', 'url', 'phone') then
-      v_parts := v_parts || format('strpos(lower(r.cells ->> %L), %L) > 0', f.id::text, v_s);
-      if f.type = 'phone' then
-        v_parts := v_parts || format('strpos(lower(r.cells ->> %L), %L) > 0', f.id::text,
-          translate(v_s, '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'));
+      if f.type = 'phone'
+         and char_length(regexp_replace(translate(v_s, '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'), '[^0-9]', '', 'g')) >= 3
+         and translate(v_s, '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789') ~ '^[0-9 +()-]+$' then
+        -- digits only: compared as the phone key (FR-104)
+        v_parts := v_parts || format('strpos(private.erp_phone_key(r.cells ->> %L), %L) > 0', f.id::text, private.erp_phone_key(v_s));
+      else
+        v_parts := v_parts || format('strpos(lower(r.cells ->> %L), %L) > 0', f.id::text, v_s);
+        if f.type = 'phone' then
+          v_parts := v_parts || format('strpos(lower(r.cells ->> %L), %L) > 0', f.id::text,
+            translate(v_s, '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'));
+        end if;
       end if;
+    elsif f.type = 'province' then
+      v_parts := v_parts || format('exists (select 1 from public.iran_provinces pv where pv.code = r.cells ->> %L and (strpos(lower(pv.name_fa), %L) > 0 or strpos(lower(pv.name_en), %L) > 0))',
+        f.id::text, v_s, v_s);
+    elsif f.type = 'city' then
+      v_parts := v_parts || format('exists (select 1 from public.sales_cities ct where ct.id::text = r.cells ->> %L and (strpos(lower(ct.name_fa), %L) > 0 or strpos(lower(coalesce(ct.name_en, '''')), %L) > 0))',
+        f.id::text, v_s, v_s);
     elsif f.type in ('single_select', 'multi_select') then
       select array_agg(o->>'id') into v_ids
         from jsonb_array_elements(coalesce(f.config->'options', '[]'::jsonb)) o
@@ -4242,7 +4425,7 @@ CREATE FUNCTION private.erp_query_where(p_table uuid, p_filter jsonb) RETURNS te
 declare
   v_mode text := 'and'; v_conds jsonb; cd jsonb; v_f public.erp_fields; v_op text; v_val jsonb; v_c text; v_ops text[];
   v_kind text; v_frag text; v_parts text[] := '{}'; v_txt text; v_arr text; v_d date; v_s text; v_cmp text;
-  v_me uuid := auth.uid(); v_n int; v_lk uuid; v_kc text; v_oc text;
+  v_me uuid := auth.uid(); v_n int; v_lk uuid; v_kc text; v_oc text; v_k text;
 begin
   if p_filter is null then return 'true'; end if;
   if jsonb_typeof(p_filter) <> 'object' then perform private.erp_invalid('bad_query'); end if;
@@ -4294,6 +4477,8 @@ begin
                               then array['any_of','all_of','none_of','me','empty','not_empty']
                               else array['any_of','none_of','me','empty','not_empty'] end
       when 'currency' then array['any_of','empty']
+      when 'province' then array['any_of','none_of','empty','not_empty']
+      when 'city' then array['any_of','none_of','empty','not_empty']
       when 'email' then array['contains','not_contains','is','is_not','empty','not_empty']
       when 'url' then array['contains','not_contains','is','is_not','empty','not_empty']
       when 'phone' then array['contains','not_contains','is','is_not','empty','not_empty']
@@ -4348,12 +4533,26 @@ begin
       end;
     elsif v_kind = 'text' then
       v_txt := replace(replace(replace(v_s, chr(92), chr(92) || chr(92)), '%', chr(92) || '%'), '_', chr(92) || '_');
+      if v_f.type = 'phone'
+         and char_length(regexp_replace(translate(v_s, '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'), '[^0-9]', '', 'g')) >= 3
+         and translate(v_s, '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789') ~ '^[0-9 +()-]+$' then
+        -- digits only: compared as the phone key, so 0912... finds +98912... (FR-104)
+        v_k := private.erp_phone_key(v_s);
+        v_txt := replace(replace(replace(v_k, chr(92), chr(92) || chr(92)), '%', chr(92) || '%'), '_', chr(92) || '_');
+        v_frag := case v_op
+          when 'contains' then format('(private.erp_phone_key(%s #>> ''{}'') like %L escape %L)', v_c, '%' || v_txt || '%', chr(92))
+          when 'not_contains' then format('(%s is null or not (private.erp_phone_key(%s #>> ''{}'') like %L escape %L))', v_c, v_c, '%' || v_txt || '%', chr(92))
+          when 'is' then format('(private.erp_phone_key(%s #>> ''{}'') = %L)', v_c, v_k)
+          when 'is_not' then format('(%s is null or private.erp_phone_key(%s #>> ''{}'') <> %L)', v_c, v_c, v_k)
+        end;
+      else
       v_frag := case v_op
         when 'contains' then format('((%s #>> ''{}'') ilike %L escape %L)', v_c, '%' || v_txt || '%', chr(92))
         when 'not_contains' then format('(%s is null or not ((%s #>> ''{}'') ilike %L escape %L))', v_c, v_c, '%' || v_txt || '%', chr(92))
         when 'is' then format('((%s #>> ''{}'') = %L)', v_c, v_s)
         when 'is_not' then format('(%s is null or (%s #>> ''{}'') <> %L)', v_c, v_c, v_s)
       end;
+      end if;
     elsif v_kind = 'num' then
       v_cmp := case v_op when 'eq' then '=' when 'ne' then '<>' when 'lt' then '<' when 'lte' then '<='
                          when 'gt' then '>' else '>=' end;
@@ -4489,6 +4688,24 @@ begin
       v_new := private.erp_cell(v_f, v_val);
       if v_new is not null then v_cells := v_cells || jsonb_build_object(v_key, v_new); end if;
     end loop;
+    -- defaults (FR-104): each active field with a default whose key is absent from the sent cells; a sent null wins
+    for v_f in select x.* from public.erp_fields x
+                where x.table_id = p_table and x.active and x.config ? 'default'
+                  and x.type in ('single_select', 'multi_select', 'checkbox') order by x.position, x.id loop
+      if p_cells ? v_f.id::text then continue; end if;
+      v_new := case v_f.type
+        when 'checkbox' then 'true'::jsonb
+        when 'single_select' then
+          (select to_jsonb(o ->> 'id') from jsonb_array_elements(coalesce(v_f.config -> 'options', '[]'::jsonb)) o
+            where o ->> 'id' = v_f.config ->> 'default' and (o ->> 'active')::boolean)
+        else
+          (select jsonb_agg(d.v order by d.ord) from jsonb_array_elements(coalesce(v_f.config -> 'default', '[]'::jsonb)) with ordinality d(v, ord)
+            where exists (select 1 from jsonb_array_elements(coalesce(v_f.config -> 'options', '[]'::jsonb)) o
+                           where o ->> 'id' = d.v #>> '{}' and (o ->> 'active')::boolean))
+        end;
+      if v_new is not null then v_cells := v_cells || jsonb_build_object(v_f.id::text, v_new); end if;
+    end loop;
+    perform private.erp_city_check(p_table, v_cells, null);
     if exists (select 1 from public.erp_fields f where f.table_id = p_table and f.type = 'auto_number') then
       update public.erp_tables set auto_seq = auto_seq + 1 where id = p_table returning auto_seq into v_no;
     end if;
@@ -4600,7 +4817,7 @@ declare
   v_co uuid := private.erp_company(); v_res jsonb; v_table uuid; v_tbl public.erp_tables; v_row public.erp_rows;
   v_key text; v_val jsonb; v_f public.erp_fields; v_fid uuid; v_keys uuid[] := '{}'; v_new jsonb; v_old jsonb;
   v_cells jsonb; v_changed jsonb := '[]'; v_conf jsonb; v_out jsonb; e jsonb;
-  v_tabs uuid[] := '{}'; v_ids uuid[]; v_ftype text;
+  v_tabs uuid[] := '{}'; v_ids uuid[]; v_ftype text; v_cityf uuid[]; v_ck text; v_pk text;
 begin
   if v_co is null then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   select r.table_id into v_table from public.erp_rows r where r.id = p_row and r.company_id = v_co;
@@ -4667,9 +4884,28 @@ begin
       v_new := private.erp_cell(v_f, v_val, v_row.cells -> v_key);
       v_old := v_row.cells -> v_key;
       if v_new is not distinct from v_old then continue; end if;
+      -- a number saved again with dashes only is not a change (old values stay as they were typed)
+      if v_f.type = 'phone' and v_new is not null and jsonb_typeof(v_old) = 'string'
+         and v_new = to_jsonb(private.erp_phone_format(v_old #>> '{}')) then continue; end if;
       v_cells := case when v_new is null then v_cells - v_key else v_cells || jsonb_build_object(v_key, v_new) end;
       v_changed := v_changed || jsonb_build_array(jsonb_build_object('f', v_key, 'o', v_old, 'n', v_new));
     end loop;
+    -- places (FR-104): a changed province clears the cities that follow it (logged, never a conflict of its own);
+    -- then every sent city, and every city whose province changed, must still fit its province
+    v_cityf := '{}';
+    for v_f in select x.* from public.erp_fields x where x.table_id = v_table and x.type = 'city' order by x.position, x.id loop
+      v_ck := v_f.id::text; v_pk := v_f.config ->> 'province_field_id';
+      if (v_cells -> v_pk) is distinct from (v_row.cells -> v_pk) then
+        if not (p_cells ? v_ck) and v_cells ? v_ck then
+          v_changed := v_changed || jsonb_build_array(jsonb_build_object('f', v_ck, 'o', v_cells -> v_ck, 'n', null));
+          v_cells := v_cells - v_ck;
+        end if;
+        v_cityf := v_cityf || v_f.id;
+      elsif p_cells ? v_ck then
+        v_cityf := v_cityf || v_f.id;
+      end if;
+    end loop;
+    if coalesce(array_length(v_cityf, 1), 0) > 0 then perform private.erp_city_check(v_table, v_cells, v_cityf); end if;
     if jsonb_array_length(v_changed) = 0 then
       v_out := private.erp_row_out(v_row);
       perform private.erp_op_put(p_client_op, 'save_row', v_out);
@@ -4752,7 +4988,7 @@ begin
   elsif p_type = 'phone' then
     v := translate(v, '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789');
     if v !~ '^\+?[0-9 ()-]+$' or char_length(regexp_replace(v, '[^0-9]', '', 'g')) not between 4 and 20 then return null; end if;
-    return v;
+    return private.erp_phone_format(v);
   end if;
   return null;
 end; $_$;
@@ -6471,6 +6707,67 @@ CREATE FUNCTION private.sales_can(p_key text, p_level text DEFAULT 'edit'::text)
      and private.has_perm(auth.uid(), 'sales', 'read')
      and private.has_perm(auth.uid(), p_key, p_level), false);
 $$;
+
+
+--
+-- Name: sales_city_save(uuid, jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.sales_city_save(p_company uuid, p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_company uuid := p_company; v_id uuid; v_fa text; v_en text; v_key text; v_prov text;
+  v_other uuid; v_row public.sales_cities; v_before jsonb := '{}'; v_after jsonb; v_changes jsonb;
+begin
+  if p is null or jsonb_typeof(p) <> 'object' then raise exception 'sales: invalid input' using errcode = '22023'; end if;
+  v_id := private.sales_uuid(p->>'id');
+  if nullif(p->>'id', '') is not null and v_id is null then raise exception 'sales: invalid input' using errcode = '22023'; end if;
+  v_fa := private.sales_clean(p->>'name_fa'); v_en := private.sales_clean(p->>'name_en');
+  v_key := private.sales_name_key(v_fa);
+  if v_id is null then
+    v_prov := nullif(p->>'province_code', '');
+  else
+    select province_code into v_prov from public.sales_cities where id = v_id and company_id = v_company;
+    if not found then raise exception 'sales: not found' using errcode = 'P0002'; end if;
+  end if;
+  if v_fa is null or v_key = '' or v_prov is null
+     or not exists (select 1 from public.iran_provinces where code = v_prov) then
+    raise exception 'sales: invalid input' using errcode = '22023';
+  end if;
+  perform private.sales_customer_lock(v_company);
+  select id into v_other from public.sales_cities
+   where company_id = v_company and province_code = v_prov and name_key = v_key and id is distinct from v_id;
+  if v_other is not null then
+    raise exception 'sales: duplicate name' using errcode = '23505',
+      hint = (select jsonb_build_object('id', id, 'name', name_fa, 'name_en', name_en)::text
+                from public.sales_cities where id = v_other);
+  end if;
+  if v_id is not null then
+    select to_jsonb(x) - array['company_id', 'id', 'name_key', 'created_by', 'created_at'] into v_before
+      from public.sales_cities x where x.id = v_id;
+  end if;
+  begin
+    if v_id is null then
+      insert into public.sales_cities (company_id, province_code, name_fa, name_key, name_en, created_by)
+        values (v_company, v_prov, v_fa, v_key, v_en, auth.uid()) returning * into v_row;
+    else
+      update public.sales_cities set name_fa = v_fa, name_key = v_key, name_en = v_en,
+          active = coalesce((p->>'active')::boolean, active)
+       where id = v_id returning * into v_row;
+    end if;
+  exception when check_violation or not_null_violation or invalid_text_representation then
+    raise exception 'sales: invalid input' using errcode = '22023';
+  end;
+  v_after := to_jsonb(v_row) - array['company_id', 'id', 'name_key', 'created_by', 'created_at'];
+  v_changes := private.sales_diff(v_before, v_after);
+  if v_id is null or v_changes <> '[]'::jsonb then
+    perform private.sales_log(v_company, 'settings', v_row.id, v_row.name_fa, 'city',
+      jsonb_build_object('op', private.sales_list_op(v_id is null, v_before, v_after), 'name', v_row.name_fa,
+                         'name_en', v_row.name_en, 'province_code', v_row.province_code, 'changes', v_changes));
+  end if;
+  return to_jsonb(v_row) - array['company_id', 'name_key', 'created_by'];
+end $$;
 
 
 --
@@ -12466,7 +12763,9 @@ begin
     from public.erp_forms f
    where f.company_id = v_co and (v_build or (f.active and private.erp_can(f.table_id, 'form')));
   return jsonb_build_object('caps', jsonb_build_object('build', v_build), 'me', auth.uid(),
-    'modules', v_mods, 'tables', v_tabs, 'currencies', v_cur, 'forms', v_forms);
+    'modules', v_mods, 'tables', v_tabs, 'currencies', v_cur, 'forms', v_forms,
+    'places', case when exists (select 1 from public.erp_fields f where f.company_id = v_co and f.type in ('province', 'city'))
+                   then private.erp_places(v_co) else null end);
 end; $$;
 
 
@@ -12503,7 +12802,8 @@ begin
     v_names := private.erp_field_users(array[p_field]);
     if v_names is not null then perform private.erp_invalid('in_use', p_field, array_length(v_names, 1), v_names); end if;
     if p_type is null or p_type not in ('text','long_text','number','money','currency','date','single_select',
-        'multi_select','checkbox','person','auto_number','email','url','phone','percent','duration','rating') then
+        'multi_select','checkbox','person','auto_number','email','url','phone','percent','duration','rating',
+        'province','city') then
       perform private.erp_invalid('bad_value', p_field); end if;
     if p_config is not null and jsonb_typeof(p_config) not in ('object', 'null') then
       perform private.erp_invalid('bad_value', p_field); end if;
@@ -12528,7 +12828,14 @@ begin
 
     -- the new config
     if p_type in ('single_select', 'multi_select') and v_f.type in ('single_select', 'multi_select') then
-      v_cfg := v_f.config;
+      v_cfg := v_f.config - 'default';
+      -- the default follows: one id -> a one-item list; a list of exactly one id -> that id; several ids -> dropped
+      if p_type = 'multi_select' and jsonb_typeof(v_f.config->'default') = 'string' then
+        v_cfg := v_cfg || jsonb_build_object('default', jsonb_build_array(v_f.config->'default'));
+      elsif p_type = 'single_select' and jsonb_typeof(v_f.config->'default') = 'array'
+            and jsonb_array_length(v_f.config->'default') = 1 then
+        v_cfg := v_cfg || jsonb_build_object('default', v_f.config->'default'->0);
+      end if;
     elsif p_type = 'single_select' then
       for r in select x.cells ->> v_fid as v from public.erp_rows x
                 where x.table_id = v_tbl.id and x.deleted_at is null and jsonb_typeof(x.cells -> v_fid) = 'string'
@@ -12969,6 +13276,21 @@ end; $$;
 
 
 --
+-- Name: app_erp_places(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_places() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_co uuid := private.erp_company();
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  return private.erp_places(v_co);
+end $$;
+
+
+--
 -- Name: app_erp_retire_currency(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -13082,6 +13404,12 @@ begin
       if not exists (select 1 from public.erp_fields c where c.id = v_cur and c.table_id = v_table
                         and c.type = 'currency' and c.active) then
         perform private.erp_invalid('bad_value', p_id); end if;
+    end if;
+    if v_f.type = 'city' then
+      -- the Province field it follows must be active and still a Province field
+      if not exists (select 1 from public.erp_fields pf where pf.id = (v_f.config->>'province_field_id')::uuid
+                        and pf.table_id = v_table and pf.type = 'province' and pf.active) then
+        perform private.erp_invalid('retired', p_id); end if;
     end if;
     if v_f.type in ('lookup', 'rollup') then
       -- every field it reads must be active: its link (and that link's reverse), its target, its condition fields
@@ -13378,6 +13706,37 @@ end; $$;
 
 
 --
+-- Name: app_erp_save_city(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_save_city(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_co uuid := private.erp_company(); v_fa text; v_en text; v_r jsonb; v_state text; v_msg text;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  if jsonb_typeof(p) is distinct from 'object' then perform private.erp_invalid('bad_value'); end if;
+  v_fa := btrim(coalesce(p->>'name_fa', '')); v_en := btrim(coalesce(p->>'name_en', ''));
+  if v_fa = '' then perform private.erp_invalid('name_required'); end if;
+  if char_length(v_fa) > 80 or char_length(v_en) > 80 then perform private.erp_invalid('too_long'); end if;
+  perform private.erp_places_seed(v_co);
+  begin
+    v_r := private.sales_city_save(v_co, p);
+  exception
+    when unique_violation then perform private.erp_invalid('city_exists');
+    when others then
+      get stacked diagnostics v_state = returned_sqlstate, v_msg = message_text;
+      if v_msg = 'sales: not found' then raise exception 'erp: not found' using errcode = 'P0002';
+      elsif v_msg = 'sales: invalid input' then perform private.erp_invalid('bad_value');
+      else raise; end if;
+  end;
+  return jsonb_build_object('id', v_r->'id', 'province_code', v_r->'province_code', 'name_fa', v_r->'name_fa',
+    'name_en', v_r->'name_en', 'active', v_r->'active');
+end $$;
+
+
+--
 -- Name: app_erp_save_currency(jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -13518,7 +13877,7 @@ begin
         perform private.erp_invalid('automatic_column', v_id); end if;
       if v_type is null or v_type not in ('text','long_text','number','money','currency','date','single_select',
           'multi_select','checkbox','person','auto_number','link','lookup','rollup','formula',
-          'email','url','phone','percent','duration','rating') then
+          'email','url','phone','percent','duration','rating','province','city') then
         perform private.erp_invalid('bad_value'); end if;
     end if;
     v_fa := case when p ? 'name_fa' then nullif(btrim(coalesce(p->>'name_fa', '')), '') else v_old.name_fa end;
@@ -13586,6 +13945,8 @@ begin
       return v_new;
     end if;
 
+    -- the first Province / City field of a company whose city list was never seeded seeds it (as Sales does)
+    if not v_exists and v_type in ('province', 'city') then perform private.erp_places_seed(v_co); end if;
     v_cfg := private.erp_field_config(v_type, case when jsonb_typeof(p->'config') = 'object' then p->'config' end,
       case when v_exists then v_old.config end, v_table, v_id);
     -- ---- Next number (existing auto_number only) / Start number (on create); neither is stored in config
@@ -13709,7 +14070,7 @@ CREATE FUNCTION public.app_erp_save_form(p jsonb) RETURNS jsonb
 declare
   v_co uuid := private.erp_company(); v_op uuid; v_res jsonb; v_id uuid; v_old public.erp_forms; v_exists boolean;
   v_tid uuid; v_tbl public.erp_tables; v_fa text; v_en text; v_ifa text; v_ien text; v_kind text; v_items jsonb;
-  v_pos int; v_ver int; v_oldj jsonb; v_new jsonb; v_content boolean;
+  v_pos int; v_ver int; v_oldj jsonb; v_new jsonb; v_content boolean; v_cf public.erp_fields;
 begin
   if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   if jsonb_typeof(p) is distinct from 'object' then perform private.erp_invalid('bad_value'); end if;
@@ -13753,6 +14114,35 @@ begin
     end if;
     v_items := case when p ? 'items' then private.erp_form_items(v_tid, p->'items')
                     when v_exists then v_old.items else '[]'::jsonb end;
+    -- places (FR-104): a create form holding a City holds its Province; an update form holding a Province holds every City after it
+    if p ? 'items' or p ? 'kind' then
+      if v_kind = 'create' then
+        for v_cf in select f.* from public.erp_fields f
+                     where f.table_id = v_tid and f.type = 'city' and f.active
+                       and exists (select 1 from jsonb_array_elements(v_items) i where i ->> 't' = 'field' and i ->> 'field_id' = f.id::text)
+                       and not exists (select 1 from jsonb_array_elements(v_items) i
+                                        where i ->> 't' = 'field' and i ->> 'field_id' = f.config ->> 'province_field_id')
+                     order by f.position, f.id loop
+          perform private.erp_invalid('form_needs_province', v_cf.id, null, array[(
+            select coalesce(pf.name_fa, pf.name_en) from public.erp_fields pf where pf.id = (v_cf.config ->> 'province_field_id')::uuid)]);
+        end loop;
+      else
+        for v_cf in select pf.* from public.erp_fields pf
+                     where pf.table_id = v_tid and pf.type = 'province' and pf.active
+                       and exists (select 1 from jsonb_array_elements(v_items) i where i ->> 't' = 'field' and i ->> 'field_id' = pf.id::text)
+                       and exists (select 1 from public.erp_fields c
+                                    where c.table_id = v_tid and c.type = 'city' and c.active and c.config ->> 'province_field_id' = pf.id::text
+                                      and not exists (select 1 from jsonb_array_elements(v_items) i
+                                                       where i ->> 't' = 'field' and i ->> 'field_id' = c.id::text))
+                     order by pf.position, pf.id loop
+          perform private.erp_invalid('form_needs_city', v_cf.id, null, (
+            select array_agg(coalesce(c.name_fa, c.name_en) order by c.position, c.id) from public.erp_fields c
+             where c.table_id = v_tid and c.type = 'city' and c.active and c.config ->> 'province_field_id' = v_cf.id::text
+               and not exists (select 1 from jsonb_array_elements(v_items) i
+                                where i ->> 't' = 'field' and i ->> 'field_id' = c.id::text)));
+        end loop;
+      end if;
+    end if;
     if v_exists then
       v_pos := case when nullif(p->>'position', '') is not null then (p->>'position')::int else v_old.position end;
       v_content := (v_kind, v_fa, v_en, v_ifa, v_ien, v_items)
@@ -18184,8 +18574,7 @@ CREATE FUNCTION public.app_sales_save_city(p jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare v_company uuid := private.sales_company(); v_id uuid; v_fa text; v_en text; v_key text; v_prov text;
-  v_other uuid; v_row public.sales_cities; v_before jsonb := '{}'; v_after jsonb; v_changes jsonb;
+declare v_company uuid := private.sales_company(); v_id uuid;
 begin
   if p is null or jsonb_typeof(p) <> 'object' then raise exception 'sales: invalid input' using errcode = '22023'; end if;
   v_id := private.sales_uuid(p->>'id');
@@ -18196,50 +18585,7 @@ begin
   if v_id is not null and not private.sales_can('sales_settings') then
     raise exception 'sales: not allowed' using errcode = '42501';
   end if;
-  v_fa := private.sales_clean(p->>'name_fa'); v_en := private.sales_clean(p->>'name_en');
-  v_key := private.sales_name_key(v_fa);
-  if v_id is null then
-    v_prov := nullif(p->>'province_code', '');
-  else
-    select province_code into v_prov from public.sales_cities where id = v_id and company_id = v_company;
-    if not found then raise exception 'sales: not found' using errcode = 'P0002'; end if;
-  end if;
-  if v_fa is null or v_key = '' or v_prov is null
-     or not exists (select 1 from public.iran_provinces where code = v_prov) then
-    raise exception 'sales: invalid input' using errcode = '22023';
-  end if;
-  perform private.sales_customer_lock(v_company);
-  select id into v_other from public.sales_cities
-   where company_id = v_company and province_code = v_prov and name_key = v_key and id is distinct from v_id;
-  if v_other is not null then
-    raise exception 'sales: duplicate name' using errcode = '23505',
-      hint = (select jsonb_build_object('id', id, 'name', name_fa, 'name_en', name_en)::text
-                from public.sales_cities where id = v_other);
-  end if;
-  if v_id is not null then
-    select to_jsonb(x) - array['company_id', 'id', 'name_key', 'created_by', 'created_at'] into v_before
-      from public.sales_cities x where x.id = v_id;
-  end if;
-  begin
-    if v_id is null then
-      insert into public.sales_cities (company_id, province_code, name_fa, name_key, name_en, created_by)
-        values (v_company, v_prov, v_fa, v_key, v_en, auth.uid()) returning * into v_row;
-    else
-      update public.sales_cities set name_fa = v_fa, name_key = v_key, name_en = v_en,
-          active = coalesce((p->>'active')::boolean, active)
-       where id = v_id returning * into v_row;
-    end if;
-  exception when check_violation or not_null_violation or invalid_text_representation then
-    raise exception 'sales: invalid input' using errcode = '22023';
-  end;
-  v_after := to_jsonb(v_row) - array['company_id', 'id', 'name_key', 'created_by', 'created_at'];
-  v_changes := private.sales_diff(v_before, v_after);
-  if v_id is null or v_changes <> '[]'::jsonb then
-    perform private.sales_log(v_company, 'settings', v_row.id, v_row.name_fa, 'city',
-      jsonb_build_object('op', private.sales_list_op(v_id is null, v_before, v_after), 'name', v_row.name_fa,
-                         'name_en', v_row.name_en, 'province_code', v_row.province_code, 'changes', v_changes));
-  end if;
-  return to_jsonb(v_row) - array['company_id', 'name_key', 'created_by'];
+  return private.sales_city_save(v_company, p);
 end $$;
 
 
@@ -29013,6 +29359,13 @@ REVOKE ALL ON FUNCTION private.erp_changes_append_only() FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION erp_city_check(p_table uuid, p_cells jsonb, p_only uuid[]); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_city_check(p_table uuid, p_cells jsonb, p_only uuid[]) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION erp_company(); Type: ACL; Schema: private; Owner: -
 --
 
@@ -29284,6 +29637,34 @@ REVOKE ALL ON FUNCTION private.erp_people_computed(p_table uuid, p_comp jsonb) F
 --
 
 REVOKE ALL ON FUNCTION private.erp_people_of(p_table uuid, p_rows jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_phone_format(p_s text); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_phone_format(p_s text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_phone_key(p_s text); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_phone_key(p_s text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_places(p_company uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_places(p_company uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_places_seed(p_company uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_places_seed(p_company uuid) FROM PUBLIC;
 
 
 --
@@ -29906,6 +30287,13 @@ REVOKE ALL ON FUNCTION private.sales_audit_append_only() FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION private.sales_can(p_key text, p_level text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION sales_city_save(p_company uuid, p jsonb); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.sales_city_save(p_company uuid, p jsonb) FROM PUBLIC;
 
 
 --
@@ -31126,6 +31514,16 @@ GRANT ALL ON FUNCTION public.app_erp_people(p_search text, p_limit integer) TO s
 
 
 --
+-- Name: FUNCTION app_erp_places(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_places() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_places() TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_places() TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_places() TO service_role;
+
+
+--
 -- Name: FUNCTION app_erp_retire_currency(p_id uuid, p_active boolean); Type: ACL; Schema: public; Owner: -
 --
 
@@ -31213,6 +31611,16 @@ REVOKE ALL ON FUNCTION public.app_erp_rows(p_table uuid, p_query jsonb) FROM PUB
 GRANT ALL ON FUNCTION public.app_erp_rows(p_table uuid, p_query jsonb) TO postgres;
 GRANT ALL ON FUNCTION public.app_erp_rows(p_table uuid, p_query jsonb) TO authenticated;
 GRANT ALL ON FUNCTION public.app_erp_rows(p_table uuid, p_query jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_save_city(p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_save_city(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_save_city(p jsonb) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_save_city(p jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_save_city(p jsonb) TO service_role;
 
 
 --

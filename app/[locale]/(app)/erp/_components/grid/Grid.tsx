@@ -256,7 +256,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
           <tbody className="divide-y divide-border">
             {rows.map((row, ri) => {
               const name = (primary && displayCell(primary, row.cells[primary.id], {
-                locale, people: ctx.people, currencies: ctx.currencies, cells: row.cells,
+                locale, people: ctx.people, currencies: ctx.currencies, places: ctx.places, cells: row.cells,
               })) || tRow('untitled');
               return (
                 <tr key={row.id} role="row" aria-rowindex={ri + 2} aria-selected={sel ? sel.selected.has(row.id) : undefined}>

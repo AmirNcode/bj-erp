@@ -32,7 +32,7 @@ export function LinkList({ row, field, ctx, readOnly, saving, save, onOpenLinked
   const primary = target?.fields.find((f) => f.id === target.primary_field_id);
   const raw = row.computed?.[field.id];
   const value = raw && typeof raw === 'object' && !Array.isArray(raw) && 'rows' in raw ? (raw as LinkValue) : undefined;
-  const lctx = { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies };
+  const lctx = { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, places: ctx.places };
 
   const [local, setLocal] = useState<Local>({ base: value, extra: [], order: null });
   const [adding, setAdding] = useState(false);

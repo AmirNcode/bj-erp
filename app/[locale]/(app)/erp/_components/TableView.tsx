@@ -89,6 +89,7 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
     people: data.people,
     addPeople: data.addPeople,
     currencies: boot.currencies,
+    places: boot.places,
     locale,
     selected,
     setSelected,

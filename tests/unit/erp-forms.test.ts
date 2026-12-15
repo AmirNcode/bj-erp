@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  changedCells, isEmptyValue, isInputItem, itemHelp, itemLabel, missingRequired, moveItem, rebaseValues, rowValues, visibleItems,
+  changedCells, createCells, defaultValues, isEmptyValue, isInputItem, itemHelp, itemLabel, missingRequired, moveItem, rebaseValues, rowValues, visibleItems,
 } from '@/lib/erp/forms';
 import type { ErpField, ErpForm, ErpRow, FormItem } from '@/lib/erp/types';
 
@@ -133,5 +133,34 @@ describe('rebaseValues', () => {
   });
   it('a value the person cleared stays cleared', () => {
     expect(rebaseValues({ a: 'x' }, { a: null }, { a: 'y' })).toEqual({ a: null });
+  });
+});
+
+describe('defaultValues / createCells', () => {
+  const sel = fld('s', 'single_select', { config: { default: 'o1', options: [] } });
+  const multi = fld('m', 'multi_select', { config: { default: ['o1', 'o2'], options: [] } });
+  const chk = fld('c', 'checkbox', { config: { default: true } });
+  const plain = fld('t', 'text');
+  const person = fld('p', 'person', { config: { assign: true, default: 'x' } as never });
+  const f = form([plain, sel, multi, chk, person], [item('t'), item('s'), item('m'), item('c'), item('p')]);
+  it('collects defaults of input items; assignment fields only when allowed', () => {
+    expect(defaultValues(f, false)).toEqual({ s: 'o1', m: ['o1', 'o2'], c: true });
+    expect(defaultValues(f, true)).toMatchObject({ s: 'o1', p: 'x' });
+  });
+  it('skips retired fields', () => {
+    const g = form([plain, { ...sel, active: false }], [item('t'), item('s')]);
+    expect(defaultValues(g, false)).toEqual({});
+  });
+  it('untouched default is sent as its value', () => {
+    expect(createCells(f, { s: 'o1', m: ['o1', 'o2'], c: true }, false)).toEqual({ s: 'o1', m: ['o1', 'o2'], c: true });
+  });
+  it('a cleared default is an explicit null', () => {
+    expect(createCells(f, { s: null, m: [], c: false, t: 'hi' }, false)).toEqual({ t: 'hi', s: null, m: null, c: null });
+    expect(createCells(f, { t: 'hi' }, false)).toEqual({ t: 'hi', s: null, m: null, c: null });
+  });
+  it('no defaults = changedCells', () => {
+    const g = form([plain], [item('t')]);
+    expect(createCells(g, { t: 'a' }, false)).toEqual({ t: 'a' });
+    expect(createCells(g, {}, false)).toEqual({});
   });
 });

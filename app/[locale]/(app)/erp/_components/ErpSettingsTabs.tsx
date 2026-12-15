@@ -5,13 +5,14 @@ import { useLocale, useTranslations } from 'next-intl';
 import { LinkPending } from '@/components/LinkPending';
 import { tabClass, tabListClass } from '@/lib/ui/tabs';
 
-export type ErpSettingsTab = 'currencies' | 'modules';
+export type ErpSettingsTab = 'currencies' | 'cities' | 'modules';
 
 export function ErpSettingsTabs({ tab }: { tab: ErpSettingsTab }) {
   const t = useTranslations('erp.settings');
   const locale = useLocale();
   const items: { key: ErpSettingsTab; label: string }[] = [
     { key: 'currencies', label: t('tabCurrencies') },
+    { key: 'cities', label: t('tabCities') },
     { key: 'modules', label: t('tabModules') },
   ];
   return (

@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { erpLabel } from '@/lib/erp/format';
-import type { NewRowDraft } from '@/lib/erp/subforms';
+import { DRAFT_ERROR, type NewRowDraft } from '@/lib/erp/subforms';
 import type { CellValue, ErpForm, ErpReason, Person } from '@/lib/erp/types';
 import { FormFields } from './FormFields';
 
@@ -26,6 +26,7 @@ export function SubformPanel({ sub, draft, canAssign, people, onPeople, errors, 
         form={flat} values={draft.values} onChange={onChange} errors={errors}
         canAssign={canAssign} people={people} onPeople={onPeople}
       />
+      {errors[DRAFT_ERROR] && <p role="alert" className="text-sm text-destructive">{errors[DRAFT_ERROR]}</p>}
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button type="button" onClick={onDone} className="max-md:h-11">{t('forms.newDone')}</Button>
         <Button type="button" variant="outline" onClick={onRemove} className="max-md:h-11">{t('forms.newRemove')}</Button>

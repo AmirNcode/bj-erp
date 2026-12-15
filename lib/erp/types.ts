@@ -4,6 +4,7 @@
 export type FieldType = 'text' | 'long_text' | 'number' | 'money' | 'currency' | 'date'
   | 'single_select' | 'multi_select' | 'checkbox' | 'person' | 'auto_number' | 'link' | 'lookup' | 'rollup' | 'formula'
   | 'email' | 'url' | 'phone' | 'percent' | 'duration' | 'rating'
+  | 'province' | 'city'
   | 'created_at' | 'created_by' | 'updated_at' | 'updated_by';
 /** Columns the system fills from the row itself; one of each per table, never written. */
 export const AUTOMATIC_TYPES = ['created_at', 'created_by', 'updated_at', 'updated_by'] as const;
@@ -16,6 +17,10 @@ export type FieldConfig = { decimals?: number;
   max?: number; next_number?: number; start_number?: number; currency_field_id?: string; show_rial?: boolean; options?: ListOption[];
   // person: `multiple` = "Allow several people", `assign` = "Counts as assignment"
   assign?: boolean;
+  /** single_select: option id; multi_select: option ids; checkbox: true. Absent = no default. */
+  default?: string | string[] | boolean;
+  /** city: the Province field of the same table it follows. */
+  province_field_id?: string;
   // link
   target_table_id?: string; reverse_field_id?: string; multiple?: boolean; owner?: boolean;
   // lookup + rollup
@@ -82,7 +87,15 @@ export type ErpCurrency = { id: string; iso_code: string; name_fa: string; name_
   decimals: number; general_rate: string | null; rate_updated_at: string | null; rate_updated_by_name: string | null;
   active: boolean; position: number; used: boolean };
 export type ErpBootstrap = { caps: { build: boolean }; me: string; modules: ErpModule[]; tables: ErpTableSummary[];
-  currencies: ErpCurrency[]; forms: ErpFormSummary[] };
+  currencies: ErpCurrency[]; forms: ErpFormSummary[];
+  /** null until the company has a Province or City field. */
+  places: Places | null };
+export type Province = { code: string; name_fa: string; name_en: string };
+export type City = { id: string; province_code: string; name_fa: string; name_en: string | null; active: boolean };
+/** The lists shared with old Sales; hidden cities included (old cells keep their name). */
+export type Places = { provinces: Province[]; cities: City[] };
+/** New city: province_code + names. Existing: id + names, `active` to hide / show. */
+export type CityInput = { id?: string; province_code?: string; name_fa: string; name_en?: string | null; active?: boolean };
 export type FormKind = 'create' | 'update';
 export type FormItem =
   | { t: 'field'; field_id: string; label_fa?: string; label_en?: string; help_fa?: string; help_en?: string; required: boolean;
@@ -115,7 +128,8 @@ export type ErpReason = 'name_required' | 'name_taken' | 'too_long' | 'bad_value
   | 'person_single' | 'too_many_people' | 'required' | 'bad_item' | 'too_many_forms'
   | 'bad_formula' | 'too_many_new'
   | 'bad_email' | 'bad_url' | 'bad_phone' | 'bad_percent' | 'bad_duration' | 'bad_rating' | 'rating_above_max'
-  | 'next_number_low' | 'automatic_column';
+  | 'next_number_low' | 'automatic_column'
+  | 'bad_city' | 'city_needs_province' | 'form_needs_province' | 'form_needs_city' | 'province_locked' | 'city_exists';
 /** Why one row blocks a type change (build.failReason.*). */
 export type TypeFailReason = 'bad_email' | 'bad_url' | 'bad_phone' | 'bad_percent' | 'bad_rating' | 'not_number' | 'not_date'
   | 'too_long' | 'no_option' | 'several_options' | 'not_convertible';

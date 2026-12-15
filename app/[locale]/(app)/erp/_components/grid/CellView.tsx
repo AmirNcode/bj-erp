@@ -6,6 +6,8 @@ import { cellOf, displayCell, fieldName, formatRial, optionDotClass } from '@/li
 import { tidyText } from '@/lib/erp/cellInput';
 import { formatNumber } from '@/lib/i18n/format';
 import { formatNumber as formatCount } from '@/lib/erp/format';
+import { formatPhone, phoneHref } from '@/lib/erp/phone';
+import { useErpBoot } from '../ErpBootContext';
 import { asValueField } from '@/lib/erp/formula';
 import { formulaDisplay, isComputed, linkRefLabel, lookupDisplay, rollupDisplay } from '@/lib/erp/links';
 import type {
@@ -25,9 +27,11 @@ const Empty = () => <span className="text-muted-foreground">—</span>;
 /** Email / url / phone as a tappable link (always left-to-right); text that does not tidy to itself stays plain. */
 export function TextLink({ type, value }: { type: 'email' | 'url' | 'phone'; value: string }) {
   const link = 'block truncate text-primary underline-offset-4 hover:underline';
+  // Older numbers are stored as typed; show them dashed and keep them tappable.
+  if (type === 'phone') value = formatPhone(value);
   if (tidyText(type, value) !== value) return <span className="block truncate" dir="ltr" title={value}>{value}</span>;
   if (type === 'email') return <a href={`mailto:${encodeURIComponent(value).replace('%40', '@')}`} dir="ltr" title={value} onClick={(e) => e.stopPropagation()} className={link}>{value}</a>;
-  if (type === 'phone') return <a href={`tel:${value.replace(/\s/g, '')}`} dir="ltr" title={value} onClick={(e) => e.stopPropagation()} className={link}>{value}</a>;
+  if (type === 'phone') return <a href={phoneHref(value)} dir="ltr" title={value} onClick={(e) => e.stopPropagation()} className={link}>{value}</a>;
   let shown = value;
   try {
     const u = new URL(value);
@@ -93,9 +97,10 @@ function ComputedView({ row, field, locale, people, currencies, fields, linked, 
 }) {
   const t = useTranslations('erp.grid');
   const tl = useTranslations('erp.links');
+  const { places } = useErpBoot();
   const v = row.computed?.[field.id];
   const { target, primary, targetField } = resolveComputed(field, fields, linked);
-  const lctx = { locale, people, currencies, unknownCurrency: tl('unknownCurrency') };
+  const lctx = { locale, people, currencies, places, unknownCurrency: tl('unknownCurrency') };
 
   if (field.type === 'link') {
     const val = v && typeof v === 'object' && !Array.isArray(v) && 'rows' in v ? (v as LinkValue) : undefined;
@@ -181,12 +186,13 @@ export function CellView({ row, field, locale, people, currencies, fields, linke
 }) {
   const t = useTranslations('erp.grid');
   const tl = useTranslations('erp.links');
+  const { places } = useErpBoot();
   if (isComputed(field.type)) {
     return <ComputedView {...{ row, field, locale, people, currencies, fields, linked, onOpenLinked }} />;
   }
   const v = cellOf(field, row);
   if (v === undefined || v === null || v === false || (Array.isArray(v) && v.length === 0)) return <Empty />;
-  const ctx = { locale, people, currencies, cells: row.cells };
+  const ctx = { locale, people, currencies, places, cells: row.cells };
 
   switch (field.type) {
     case 'checkbox':

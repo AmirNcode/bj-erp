@@ -55,7 +55,7 @@ export function RowHistory({ ctx, rowId, version }: { ctx: TableCtx; rowId: stri
   if (!entries) return <ListSkeleton />;
   if (entries.length === 0) return <p className="max-w-prose text-sm text-muted-foreground">{t('row.noHistory')}</p>;
 
-  const lctx = { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, linked: ctx.table.linked };
+  const lctx = { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, places: ctx.places, linked: ctx.table.linked };
   const sep = ctx.locale === 'fa' ? '، ' : ', ';
   const names = (xs: { label: string; deleted: boolean }[]) =>
     xs.map((x) => (x.deleted ? `${x.label} ${t('links.deletedRow')}` : x.label)).join(sep);

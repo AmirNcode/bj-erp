@@ -3999,7 +3999,9 @@
       "created_at": "Created time",
       "created_by": "Created by",
       "updated_at": "Last modified time",
-      "updated_by": "Last modified by"
+      "updated_by": "Last modified by",
+      "province": "Province",
+      "city": "City"
     },
     "ops": {
       "contains": "contains",
@@ -4073,7 +4075,13 @@
       "bad_rating": "{field} takes a rating from 1 to {max}.",
       "rating_above_max": "{count} rows have a rating above {max}. Lower those first.",
       "next_number_low": "Next number must be above {max}, the highest number used so far.",
-      "automatic_column": "{field} is filled by the system; it cannot be added, retired or change type."
+      "automatic_column": "{field} is filled by the system; it cannot be added, retired or change type.",
+      "bad_city": "This city is not in the chosen province, or it is hidden. Pick another city.",
+      "city_needs_province": "Pick the province first.",
+      "form_needs_province": "Add {names} to this form too: {field} follows it.",
+      "form_needs_city": "Add {names} to this form too: changing {field} clears it.",
+      "province_locked": "{count} rows already have a city in this field. Clear them before choosing another province field.",
+      "city_exists": "This province already has a city with this name."
     },
     "home": {
       "newModule": "New module",
@@ -4143,7 +4151,20 @@
       "moveDown": "Move {name} down",
       "errIso": "Use three capital letters, like EUR.",
       "errDecimals": "Use a whole number from 0 to 4.",
-      "errRate": "Enter a number above zero, or leave it empty."
+      "errRate": "Enter a number above zero, or leave it empty.",
+      "tabCities": "Cities",
+      "province": "Province",
+      "addCity": "Add city",
+      "editCity": "Edit city",
+      "editCityFor": "Edit {name}",
+      "cityCount": "{n} cities",
+      "hideCity": "Hide",
+      "showCity": "Show",
+      "hideCityFor": "Hide {name}",
+      "showCityFor": "Show {name}",
+      "cityHidden": "Hidden",
+      "citiesNote": "Old Sales uses the same list: a city renamed or hidden here changes there too.",
+      "emptyCities": "No cities in this province yet."
     },
     "grid": {
       "sort": "Sort",
@@ -4199,7 +4220,8 @@
       "headerHint": "Double-click to edit",
       "headerHintMove": "Drag to move · double-click to edit",
       "ratingOf": "{n} of {max}",
-      "ratingClear": "Clear rating"
+      "ratingClear": "Clear rating",
+      "hiddenOption": "{name} (hidden)"
     },
     "edit": {
       "addRow": "Add row",
@@ -4367,7 +4389,16 @@
         "no_option": "\"{value}\" cannot become a list option (over 80 characters).",
         "several_options": "\"{value}\" holds more than one option.",
         "not_convertible": "\"{value}\" cannot convert."
-      }
+      },
+      "provinceField": "Province field",
+      "provinceFieldHint": "The city list follows this field.",
+      "needProvinceField": "Add a Province field first.",
+      "createProvinceField": "Add a Province field",
+      "defaultValue": "Default value",
+      "noDefault": "No default",
+      "defaultHint": "New rows and forms start with this. Existing rows do not change.",
+      "tickedByDefault": "Ticked by default",
+      "defaultDropped": "A retired option was removed from the default."
     },
     "rollup": {
       "count": "Count",
@@ -4465,7 +4496,7 @@
       "newRowsNone": "Not allowed (pick existing rows only)",
       "newRowsStale": "{name} (no longer usable)",
       "newRowsWith": "Allowed, with form «{name}»",
-      "finishNewFirst": "Finish or remove «{name}» before adding an existing row.",
+      "newEmpty": "Fill in at least one field, or press Remove.",
       "addNew": "+ {name}",
       "newChip": "New: {name}",
       "newUnnamed": "New row",
@@ -4477,7 +4508,9 @@
       "newDiscardBody": "«{name}» has entries that will be lost.",
       "newDiscard": "Discard",
       "checkNewRow": "Check the new row «{name}».",
-      "alsoAdded": "Also added: {names}"
+      "alsoAdded": "Also added: {names}",
+      "cityOf": "Cities of {name}",
+      "cityNoProvince": "This row has no province yet, so a city cannot be picked."
     },
     "formulas": {
       "label": "Formula",
@@ -4548,7 +4581,9 @@
       "created_at": "When the row was added",
       "created_by": "Who added the row",
       "updated_at": "When the row last changed",
-      "updated_by": "Who last changed the row"
+      "updated_by": "Who last changed the row",
+      "province": "A province of Iran",
+      "city": "A city of the chosen province"
     },
     "typeGroups": {
       "text": "Text",

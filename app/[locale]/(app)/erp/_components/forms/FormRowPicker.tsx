@@ -44,7 +44,7 @@ export function FormRowPicker({ form }: { form: ErpForm }) {
   }, [form.id, q, rows]);
 
   const label = (r: FormRowOption) => {
-    const text = primary && r.p != null ? displayCell(primary, r.p, { locale, people: {}, currencies: boot.currencies }) : '';
+    const text = primary && r.p != null ? displayCell(primary, r.p, { locale, people: {}, currencies: boot.currencies, places: boot.places }) : '';
     return text || (r.auto_no != null ? `#${r.auto_no}` : t('row.untitled'));
   };
 

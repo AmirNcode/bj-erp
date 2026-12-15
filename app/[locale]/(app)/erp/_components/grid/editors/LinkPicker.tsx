@@ -1,5 +1,6 @@
 'use client';
 
+import { useErpBoot } from '../../ErpBootContext';
 import { erpLabel } from '@/lib/erp/format';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -29,11 +30,12 @@ export function LinkPicker({ field, target, rowId, selected, multiple, locale, p
   onDone: (r: LinkPickResult) => void; onCancel: () => void;
 }) {
   const t = useTranslations('erp');
+  const { places } = useErpBoot();
   const uid = useId();
   const listId = `${uid}-list`;
   const optId = (i: number) => `${uid}-opt-${i}`;
   const primary = target?.fields.find((f) => f.id === target.primary_field_id);
-  const label = (ref: LinkRef) => linkRefLabel(ref, primary, { locale, people, currencies });
+  const label = (ref: LinkRef) => linkRefLabel(ref, primary, { locale, people, currencies, places });
   const tableName = target ? erpLabel(target, locale) : '';
 
   const [query, setQuery] = useState('');

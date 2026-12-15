@@ -8,7 +8,7 @@ const field = (id: string, over: Partial<ErpField> = {}): ErpField => ({
 const entry = (over: Partial<HistoryEntry>): HistoryEntry => ({
   seq: '1', at: '2026-12-01T10:00:00Z', actor_name: 'A', op: 'update', field_id: 'a', old: null, new: null, ...over,
 });
-const ctx = { locale: 'en' as const, people: {}, currencies: [] };
+const ctx = { locale: 'en' as const, people: {}, currencies: [], places: null };
 
 describe('historyLine', () => {
   it('shows a plain change with the field name', () => {
@@ -89,7 +89,7 @@ describe('historyLine link fields', () => {
 
 describe('historyLine person arrays', () => {
   const p = field('p', { type: 'person', config: { multiple: true } });
-  const pctx = { locale: 'en' as const, people: { a: { id: 'a', full_name: 'Ali', active: true } }, currencies: [] };
+  const pctx = { locale: 'en' as const, people: { a: { id: 'a', full_name: 'Ali', active: true } }, currencies: [], places: null };
   it('lists added and removed people', () => {
     const l = historyLine(entry({ field_id: 'p', old: ['a'] as never, new: ['b'] as never }), [p], pctx);
     expect(l.links).toEqual({ added: [{ label: '—', deleted: false }], removed: [{ label: 'Ali', deleted: false }], reordered: false });

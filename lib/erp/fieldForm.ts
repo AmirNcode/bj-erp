@@ -49,6 +49,18 @@ export function validateFieldForm(input: FieldInput, fields: ErpField[]): Errors
     ) out.config = 'bad_value';
   }
   if (input.type === 'formula' && !input.config?.ast) out.config = 'bad_formula';
+  if (input.type === 'city') {
+    const pid = input.config?.province_field_id;
+    if (!pid || !fields.some((f) => f.id === pid && f.active && f.type === 'province')) out.config = 'bad_value';
+  }
+  if (input.type === 'single_select' || input.type === 'multi_select' || input.type === 'checkbox') {
+    const def = input.config?.default;
+    const ids = Array.isArray(def) ? def : typeof def === 'string' && def !== '' ? [def] : [];
+    if (input.type !== 'checkbox' && ids.length) {
+      const known = new Set((input.config?.options ?? []).filter((o) => o.active).map((o) => o.id));
+      if (ids.some((x) => !known.has(x))) out.config = 'bad_option';
+    }
+  }
   if (input.type === 'single_select' || input.type === 'multi_select') {
     const options = input.config?.options ?? [];
     if (options.length > 500) out.config = 'too_many_options';
@@ -72,6 +84,8 @@ const TARGETS: Partial<Record<FieldType, FieldType[]>> = {
   email: ['text'],
   url: ['text'],
   phone: ['text'],
+  province: ['text'],
+  city: ['text'],
   percent: ['text', 'number'],
   duration: ['text'],
   rating: ['text'],

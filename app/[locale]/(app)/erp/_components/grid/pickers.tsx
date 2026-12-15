@@ -7,7 +7,9 @@ import { Check, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { erpPeople } from '@/lib/actions/erp';
 import { fieldName, formatNumber, optionDotClass } from '@/lib/erp/format';
-import type { ErpCurrency, ListOption, Person } from '@/lib/erp/types';
+import { erpNameKey } from '@/lib/erp/fieldForm';
+import { placeOptions } from '@/lib/erp/places';
+import type { ErpCurrency, ErpField, ListOption, Person, Places } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 
 type Locale = 'fa' | 'en';
@@ -178,25 +180,62 @@ const toggle = (value: string[], id: string, multiple: boolean): string[] =>
   value.includes(id) ? value.filter((v) => v !== id) : multiple ? [...value, id] : [id];
 
 /** Active options, plus the current value's retired ones shown greyed. */
-export function OptionPicker({ options, value, onChange, multiple, label, locale, invalid, describedBy }: {
+export function OptionPicker({ options, value, onChange, multiple, label, locale, invalid, describedBy, searchable, dots = true, retiredKey = 'retiredOption' }: {
   options: ListOption[]; value: string[]; onChange: (v: string[]) => void; multiple: boolean; label: string; locale: Locale;
   invalid?: boolean; describedBy?: string;
+  /** A search box that matches both names; the query is cleared on close. */
+  searchable?: boolean;
+  /** `false` leaves out the colour dot (Province / City options carry no colour). */
+  dots?: boolean;
+  retiredKey?: 'retiredOption' | 'hiddenOption';
 }) {
   const t = useTranslations('erp.grid');
+  const tc = useTranslations('erp.common');
+  const [query, setQuery] = useState('');
   const name = (o: ListOption) => fieldName(o, locale);
+  const q = searchable ? erpNameKey(query) : '';
+  const matches = (o: ListOption) => !q || erpNameKey(o.name_fa ?? '').includes(q) || erpNameKey(o.name_en ?? '').includes(q);
   const items: PickItem[] = options
     .filter((o) => o.active || value.includes(o.id))
+    .filter(matches)
     .map((o) => ({
       id: o.id,
-      label: o.active ? name(o) : t('retiredOption', { name: name(o) }),
+      label: o.active ? name(o) : t(retiredKey, { name: name(o) }),
       selected: value.includes(o.id),
       muted: !o.active,
-      dot: optionDotClass(o.color),
+      dot: dots ? optionDotClass(o.color) : undefined,
     }));
   const display = options.filter((o) => value.includes(o.id)).map(name).join(joiner(locale));
   return (
     <Picker label={label} display={display} items={items} multiple={multiple} invalid={invalid} describedBy={describedBy}
-      onPick={(id) => onChange(toggle(value, id, multiple))} />
+      onPick={(id) => onChange(toggle(value, id, multiple))}
+      search={searchable ? { value: query, onChange: setQuery, label: tc('search') } : undefined}
+      onOpenChange={searchable ? (o) => { if (!o) setQuery(''); } : undefined} />
+  );
+}
+
+/** Province / City picker (FR-104): searchable, no colour dot; a hidden current city stays, shown "(hidden)". */
+export function PlacePicker({ field, places, province, value, onChange, label, locale, invalid, describedBy }: {
+  field: ErpField; places: Places | null; province: string | null; value: string | null;
+  onChange: (v: string | null) => void; label: string; locale: Locale; invalid?: boolean; describedBy?: string;
+}) {
+  const te = useTranslations('erp.errors');
+  if (field.type === 'city' && !province) {
+    return (
+      <button type="button" aria-disabled="true"
+        aria-label={label} aria-describedby={describedBy}
+        onClick={(e) => e.preventDefault()}
+        className={cn(triggerClass, 'cursor-not-allowed text-muted-foreground')}>
+        <span className="truncate">{te('city_needs_province')}</span>
+        <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+      </button>
+    );
+  }
+  return (
+    <OptionPicker searchable dots={false} retiredKey="hiddenOption" multiple={false} label={label} locale={locale}
+      options={placeOptions(field, places, field.type === 'city' ? province : undefined)}
+      value={value ? [value] : []} onChange={(v) => onChange(v[0] ?? null)}
+      invalid={invalid} describedBy={describedBy} />
   );
 }
 

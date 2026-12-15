@@ -1,7 +1,9 @@
 // Pure display helpers for ERP cells (spec §9). No Next.js imports.
 import { formatNumber as intlNumber } from '@/lib/i18n/format';
 import { gregorianToPersianDateObject } from '@/lib/leave/dateConvert';
-import type { CellValue, Cells, ErpCurrency, ErpField, ErpRow, ListOption, OptionColor, Person } from '@/lib/erp/types';
+import { formatPhone } from '@/lib/erp/phone';
+import { placeName } from '@/lib/erp/places';
+import type { CellValue, Cells, ErpCurrency, ErpField, ErpRow, ListOption, OptionColor, Person, Places } from '@/lib/erp/types';
 
 type Locale = 'fa' | 'en';
 
@@ -102,7 +104,7 @@ const DOT: Record<OptionColor, string> = {
 };
 export const optionDotClass = (color: OptionColor): string => DOT[color] ?? DOT.gray;
 
-type Ctx = { locale: Locale; people: Record<string, Person>; currencies: ErpCurrency[]; cells?: Cells };
+type Ctx = { locale: Locale; people: Record<string, Person>; currencies: ErpCurrency[]; places: Places | null; cells?: Cells };
 
 const optionName = (o: ListOption, locale: Locale) => (locale === 'en' ? o.name_en || o.name_fa : o.name_fa);
 
@@ -155,8 +157,12 @@ export function displayCell(f: ErpField, v: CellValue | undefined, ctx: Ctx): st
       return typeof v === 'number' ? formatNumber(v, 0, locale) : '';
     case 'email':
     case 'url':
-    case 'phone':
       return typeof v === 'string' ? v : '';
+    case 'phone':
+      return typeof v === 'string' ? formatPhone(v) : '';
+    case 'province':
+    case 'city':
+      return typeof v === 'string' ? placeName(f.type, v, ctx.places, locale) : '';
     case 'percent':
       return typeof v === 'number' ? formatPercent(v, f.config?.decimals ?? 0, locale) : '';
     case 'duration':

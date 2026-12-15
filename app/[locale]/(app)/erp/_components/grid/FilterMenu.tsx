@@ -13,6 +13,8 @@ import { activeFilter, MAX_CONDS, type PrefsChange } from '@/lib/erp/prefs';
 import { filterable, normaliseDigits, opNeedsValue, opsForField } from '@/lib/erp/query';
 import type { ErpCurrency, ErpField, FilterCond, FilterOp, GridPrefs, Person } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
+import { placeOptions } from '@/lib/erp/places';
+import { useErpBoot } from '../ErpBootContext';
 import { LinkPicker } from './editors/LinkPicker';
 import { CurrencyPicker, MenuPopover, OptionPicker, PersonPicker } from './pickers';
 import { LinkedTablesContext } from './types';
@@ -105,6 +107,7 @@ function CondValue({ field, cond, onCond, locale, currencies, people, addPeople,
   field: ErpField; cond: FilterCond; onCond: (c: FilterCond) => void; label: string;
 } & Pick<PanelProps, 'locale' | 'currencies' | 'people' | 'addPeople'>) {
   const t = useTranslations('erp.grid');
+  const { places } = useErpBoot();
   const list = Array.isArray(cond.value) ? cond.value : [];
   switch (field.type) {
     case 'duration':
@@ -155,6 +158,12 @@ function CondValue({ field, cond, onCond, locale, currencies, people, addPeople,
       return (
         <OptionPicker multiple label={label} locale={locale} options={field.config?.options ?? []}
           value={list} onChange={(v) => onCond(withValue(cond, v))} />
+      );
+    case 'province':
+    case 'city':
+      return (
+        <OptionPicker multiple searchable dots={false} retiredKey="hiddenOption" label={label} locale={locale}
+          options={placeOptions(field, places)} value={list} onChange={(v) => onCond(withValue(cond, v))} />
       );
     case 'person':
     case 'created_by':

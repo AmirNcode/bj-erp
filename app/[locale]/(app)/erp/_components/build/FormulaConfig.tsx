@@ -12,6 +12,7 @@ import { formulaErrorText } from '@/lib/erp/formulaErrors';
 import { formulaDisplay } from '@/lib/erp/links';
 import type { ComputedValue, ErpField, FormulaKind, FormulaNode } from '@/lib/erp/types';
 import type { TableCtx } from '../grid/types';
+import { useErpBoot } from '../ErpBootContext';
 import { DecimalsSelect } from './FieldDialog';
 
 const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\}/g, '\\}').replace(/\{/g, '\\{');
@@ -39,6 +40,7 @@ type Props = {
 
 export function FormulaConfig({ id, ctx, field, text, onText, decimals, onDecimals, showRial, onShowRial, onResult, serverError }: Props) {
   const t = useTranslations('erp');
+  const { places } = useErpBoot();
   const fields = ctx.table.fields;
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const [caret, setCaret] = useState(text.length);
@@ -115,7 +117,7 @@ export function FormulaConfig({ id, ctx, field, text, onText, decimals, onDecima
       const cell = ok.currencyFieldId ? row.cells[ok.currencyFieldId] as { c?: string } | undefined : undefined;
       v = { v: raw, c: cell && typeof cell === 'object' && !Array.isArray(cell) ? cell.c ?? null : null } as ComputedValue;
     }
-    const d = formulaDisplay(previewField, v, { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies });
+    const d = formulaDisplay(previewField, v, { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, places });
     return { key: row.id, text: d.main || '—' };
   }) : [];
 

@@ -12,7 +12,7 @@ const field = (over: Partial<ErpField>): ErpField => ({
   id: 'f', table_id: 't', type: 'text', name_fa: 'نام', name_en: 'Name', config: {}, position: 0, active: true, ...over,
 });
 const people: Record<string, Person> = { p1: { id: 'p1', full_name: 'Ali Rezaei', active: true } };
-const ctx = (extra = {}) => ({ locale: 'en' as const, people, currencies: [usd], ...extra });
+const ctx = (extra = {}) => ({ locale: 'en' as const, people, currencies: [usd], places: null, ...extra });
 
 describe('fieldName', () => {
   it('falls back to Farsi', () => {
@@ -100,8 +100,8 @@ describe('displayCell person array', () => {
   const two: Record<string, Person> = { ...people, p2: { id: 'p2', full_name: 'Sara', active: true } };
   it('joins known names per locale', () => {
     const v = ['p1', 'nope', 'p2'];
-    expect(displayCell(field({ type: 'person' }), v, { locale: 'en', people: two, currencies: [] })).toBe('Ali Rezaei, Sara');
-    expect(displayCell(field({ type: 'person' }), v, { locale: 'fa', people: two, currencies: [] })).toBe('Ali Rezaei، Sara');
+    expect(displayCell(field({ type: 'person' }), v, { locale: 'en', people: two, currencies: [], places: null })).toBe('Ali Rezaei, Sara');
+    expect(displayCell(field({ type: 'person' }), v, { locale: 'fa', people: two, currencies: [], places: null })).toBe('Ali Rezaei، Sara');
   });
 });
 

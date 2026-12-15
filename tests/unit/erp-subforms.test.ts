@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_NEW_ROWS, addDraft, draftHasEntries, draftLabel, draftMissing, dropUnlinkedDrafts, errorTarget, mergePick,
-  newRowsPayload, removeDraft, type NewRowDraft,
+  newRowsPayload, removeDraft, withoutDrafts, type NewRowDraft,
 } from '@/lib/erp/subforms';
 import { erpErrorText, linkTakenText } from '@/lib/erp/fieldForm';
 import type { ErpField, ErpForm } from '@/lib/erp/types';
@@ -34,6 +34,14 @@ describe('addDraft / removeDraft', () => {
     const r = addDraft({ lk: ['n1'] }, [draft('n1')], single, 'sf', 'n2');
     expect(r.values.lk).toEqual(['n2']);
     expect(r.drafts.map((d) => d.id)).toEqual(['n2']);
+  });
+  it('a single link gets its picked row back when the new row is removed or ignored', () => {
+    const a = addDraft({ lk: ['x'] }, [], single, 'sf', 'n1');
+    expect(a.values.lk).toEqual(['n1']);
+    expect(removeDraft(a.values, a.drafts, 'n1').values.lk).toEqual(['x']);
+    expect(withoutDrafts(a.values, a.drafts).lk).toEqual(['x']);
+    const b = addDraft(a.values, a.drafts, single, 'sf', 'n2'); // a second new row keeps the same origin
+    expect(withoutDrafts(b.values, b.drafts).lk).toEqual(['x']);
   });
   it('the 21st add is a no-op', () => {
     let values: NewRowDraft['values'] = { lk: [] };
@@ -118,5 +126,39 @@ describe('linkTakenText', () => {
   it('erpErrorText prefers the named sentence', () => {
     expect(erpErrorText(t, { code: 'invalid', ...e }, [], 'fa')).toMatch(/^errors\.link_taken/);
     expect(erpErrorText(t, { code: 'invalid', reason: 'link_single' }, [], 'fa')).toMatch(/^errors\.link_single/);
+  });
+});
+
+describe('sub-form defaults', () => {
+  const withDefaults = (): ErpForm => ({
+    ...sub(),
+    fields: [f({ id: 'name' }), f({ id: 'kind', type: 'single_select', config: { default: 'k1', options: [] } })],
+    items: [{ t: 'field', field_id: 'name', required: false }, { t: 'field', field_id: 'kind', required: false }],
+  } as unknown as ErpForm);
+  it('addDraft starts the draft from the initial values', () => {
+    const r = addDraft({}, [], multi, 'sf', 'n1', { kind: 'k1' });
+    expect(r.drafts[0].values).toEqual({ kind: 'k1' });
+    expect(addDraft({}, [], multi, 'sf', 'n2').drafts[0].values).toEqual({});
+  });
+  it('a draft holding only its defaults has no entries', () => {
+    const s = withDefaults();
+    expect(draftHasEntries(draft('n', { kind: 'k1' }), s)).toBe(false);
+    expect(draftHasEntries(draft('n', { kind: 'k1', name: 'x' }), s)).toBe(true);
+    expect(draftHasEntries(draft('n', { kind: 'k2' }), s)).toBe(true);
+  });
+  it('a cleared default counts as an entry', () => {
+    expect(draftHasEntries(draft('n', { kind: null }), withDefaults())).toBe(true);
+    expect(draftHasEntries(draft('n', { kind: [] }), withDefaults())).toBe(true);
+  });
+  it('without a child form, only non-empty values count', () => {
+    expect(draftHasEntries(draft('n', { kind: 'k1' }))).toBe(true);
+    expect(draftHasEntries(draft('n', {}))).toBe(false);
+  });
+  it('payload sends an explicit null for a cleared default', () => {
+    const parent = { subforms: { sf: withDefaults() } } as unknown as ErpForm;
+    const rows = newRowsPayload(parent, { lk: ['n1'] }, [draft('n1', { name: 'a', kind: null })], false);
+    expect(rows[0].cells).toEqual({ name: 'a', kind: null });
+    const keep = newRowsPayload(parent, { lk: ['n1'] }, [draft('n1', { name: 'a', kind: 'k1' })], false);
+    expect(keep[0].cells).toEqual({ name: 'a', kind: 'k1' });
   });
 });
