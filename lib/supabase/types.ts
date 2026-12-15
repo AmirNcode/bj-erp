@@ -1973,6 +1973,8 @@ export type Database = {
       app_erp_set_primary: { Args: { p_table: string; p_field: string }; Returns: undefined }
       app_erp_set_access: { Args: { p_table: string; p_rows: Json }; Returns: undefined }
       app_erp_save_currency: { Args: { p: Json }; Returns: Json }
+      app_erp_places: { Args: Record<PropertyKey, never>; Returns: Json }
+      app_erp_save_city: { Args: { p: Json }; Returns: Json }
       app_erp_retire_currency: { Args: { p_id: string; p_active: boolean }; Returns: undefined }
       app_erp_create_row: { Args: { p_table: string; p_id?: string | null; p_cells?: Json; p_client_op?: string | null }; Returns: Json }
       app_erp_save_row: { Args: { p_row: string; p_base_version: number; p_schema_version: number; p_cells: Json; p_client_op?: string | null }; Returns: Json }

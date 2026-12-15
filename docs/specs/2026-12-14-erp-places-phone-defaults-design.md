@@ -1,8 +1,8 @@
 # ERP: phone format, Province and City fields, default values (FR-104)
 
-Status: draft 2026-12-14, waiting for the owner's approval. Tier: Large (new field types, migrations).
+Status: approved by the owner 2026-12-14; plan `docs/plans/2026-12-14-erp-places-phone-defaults.md`. Tier: Large (new field types, migrations).
 Branch `feat/erp-places-phone-defaults`, worktree `../bj-places`. Builds on the sub-form fix
-(`fix/erp-subform-one-open`), which ships first as its own PR.
+(`fix/erp-subform-one-open`); both ship in one PR.
 
 ## 1. Why
 
@@ -84,13 +84,13 @@ The two keep their old-Sales table names. When old Sales is removed at go-live t
   old city no longer fits the new province, and the row's history keeps it.
 - Retiring a Province field followed by an active City field is refused (`in_use`, naming it). Restoring a City field
   needs its Province field active.
-- A create form holding a City item must also hold its Province item (`city_needs_province` when saving the form).
+- A create form holding a City item must also hold its Province item (`form_needs_province` when saving the form).
   An update form may hold City alone: its list is filtered by the row's province, named in the help line.
-  An update form may not hold Province without the City fields that follow it (`province_needs_city`), so nobody clears a
+  An update form may not hold Province without the City fields that follow it (`form_needs_city`), so nobody clears a
   city they can't see. A form saved before the City field existed keeps working and the clear shows in History.
 - Changing the type of a Province field that a City follows is refused like retiring it.
 - Several Province / City pairs in one table are allowed. Changing which province a City follows is allowed only
-  while no row holds a city in it (`in_use` with the count).
+  while no row holds a city in it (`province_locked` with the count).
 
 ### 5.3 Elsewhere in the engine
 

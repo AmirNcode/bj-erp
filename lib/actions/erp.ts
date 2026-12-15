@@ -10,7 +10,7 @@ import { requireCaller } from '@/lib/auth/context';
 import { parseErpError } from '@/lib/erp/errors';
 import type { Json } from '@/lib/supabase/types';
 import type {
-  Access, AccessRow, CellValue, CurrencyInput, ErpBootstrap, ErpCurrency, ErpField, ErpForm, ErpFormDef, ErpModule, ErpResult,
+  Access, AccessRow, CellValue, City, CityInput, CurrencyInput, Places, ErpBootstrap, ErpCurrency, ErpField, ErpForm, ErpFormDef, ErpModule, ErpResult,
   ErpRow, ErpTable, ErpTableSummary, FieldConfig, FieldInput, FieldType, FormInput, FormRowOption, GridPrefs, HistoryEntry, LinkDelta, LinkOption, ModuleInput, NewRowInput, SubmitResult,
   MyRow, Person, RowDetail, RowLinks, RowQuery, RowsPage, TableInput, TypeChangePreview,
 } from '@/lib/erp/types';
@@ -145,6 +145,19 @@ export async function retireCurrency(id: string, active: boolean): Promise<ErpRe
   const c = await requireCaller();
   if (!c.ok) return denied;
   return done(await c.supabase.rpc('app_erp_retire_currency', { p_id: id, p_active: active }));
+}
+
+/** Provinces and cities for Settings › Cities (builders). */
+export async function erpPlaces(): Promise<ErpResult<Places>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_places'));
+}
+
+export async function saveCity(p: CityInput): Promise<ErpResult<City>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_save_city', { p: json(p) }));
 }
 
 export async function createRow(
