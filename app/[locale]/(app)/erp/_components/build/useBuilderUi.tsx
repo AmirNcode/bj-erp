@@ -17,8 +17,10 @@ import { AccessDialog } from './AccessDialog';
 import { ChangeTypeDialog } from './ChangeTypeDialog';
 import { ColumnMenu, type ColumnAction } from './ColumnMenu';
 import { FieldDialog } from './FieldDialog';
+import { AutomationsList } from './AutomationsList';
 import { FormsList } from './FormsList';
 import { RetiredFields } from './RetiredFields';
+import { TableWorkDialog } from './TableWorkDialog';
 import { TableMenu, type TableAction } from './TableMenu';
 
 type Dlg =
@@ -26,7 +28,7 @@ type Dlg =
   | { kind: 'edit-field'; f: ErpField }
   | { kind: 'change-type'; f: ErpField }
   | { kind: 'retire-field'; f: ErpField }
-  | { kind: 'rename-table' | 'access' | 'forms' | 'retired-fields' | 'retire-table' };
+  | { kind: 'rename-table' | 'access' | 'forms' | 'automations' | 'work' | 'retired-fields' | 'retire-table' };
 
 export type BuilderUi = {
   tableMenu: React.ReactNode;
@@ -64,7 +66,7 @@ export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): 
 
   const onTable = (a: TableAction) => {
     if (a === 'restore') void retireTable(table.id, false).then(async (r) => { await afterWrite(r); router.refresh(); });
-    else setDlg({ kind: a === 'rename' ? 'rename-table' : a === 'access' ? 'access' : a === 'forms' ? 'forms' : a === 'retired-fields' ? 'retired-fields' : 'retire-table' });
+    else setDlg({ kind: a === 'rename' ? 'rename-table' : a === 'retire' ? 'retire-table' : a });
   };
 
   const tableMenu = (
@@ -97,6 +99,8 @@ export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): 
       )}
       {dlg?.kind === 'access' && <AccessDialog open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
       {dlg?.kind === 'forms' && <FormsList open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
+      {dlg?.kind === 'automations' && <AutomationsList open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
+      {dlg?.kind === 'work' && <TableWorkDialog open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
       <RetiredFields open={dlg?.kind === 'retired-fields'} onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />
       <NameDialog
         key={`rename-${table.schema_version}`}

@@ -365,7 +365,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     }
     if (type === 'auto_number' && (reason === 'next_number_low' || reason === 'bad_value')) return setNumErr(text);
     if (type === 'rating' && (reason === 'rating_above_max' || reason === 'bad_value')) return setErrs({ config: text });
-    if (reason === 'in_use' || reason === 'link_target' || reason === 'province_locked' || reason === 'bad_city') return setErrs({ config: text });
+    if (reason === 'in_use' || reason === 'rule_default' || reason === 'link_target' || reason === 'province_locked' || reason === 'bad_city') return setErrs({ config: text });
     if (reason === 'name_required') setErrs({ name_en: t('common.nameEnRequired') });
     else if (reason === 'name_taken' || reason === 'too_long') setErrs({ name_en: text });
     else if (reason === 'auto_exists' || reason === 'use_change_type') setErrs({ type: text });
