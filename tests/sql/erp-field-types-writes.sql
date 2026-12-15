@@ -333,8 +333,8 @@ select pg_temp.expect('url_kept',pg_temp.put('f_web','"HTTP://A.io"'),'"HTTP://A
 select pg_temp.expect('url_refused',pg_temp.puts('f_web',array['"javascript:alert(1)"','"JAVASCRIPT:alert(1)"','" data:text/html,x"',
   '"ftp://x.io"','"mailto:a@b.io"','"http://"','"https://a b.io"']),
   'bad_url/f_web|bad_url/f_web|bad_url/f_web|bad_url/f_web|bad_url/f_web|bad_url/f_web|bad_url/f_web');
-select pg_temp.expect('phone_persian_digits',pg_temp.put('f_phone','"۰۹۱۲ ۳۴۵ ۶۷۸۹"'),'"0912 345 6789"');
-select pg_temp.expect('phone_ok',pg_temp.put('f_phone','"+98 (21) 1234-5678"'),'"+98 (21) 1234-5678"');
+select pg_temp.expect('phone_persian_digits',pg_temp.put('f_phone','"۰۹۱۲ ۳۴۵ ۶۷۸۹"'),'"0912-345-6789"');
+select pg_temp.expect('phone_ok',pg_temp.put('f_phone','"+98 (21) 1234-5678"'),'"+98-21-1234-5678"');
 select pg_temp.expect('phone_refused',pg_temp.puts('f_phone',array['"123"','"12a45"','"++98 1234"']),
   'bad_phone/f_phone|bad_phone/f_phone|bad_phone/f_phone');
 select pg_temp.expect('percent_negative_ok',pg_temp.put('f_disc','-0.05'),'-0.05');
