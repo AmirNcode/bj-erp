@@ -3,17 +3,23 @@ import { NextIntlClientProvider } from 'next-intl';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '@/messages/en.json';
+import { ErpBootstrapProvider } from '@/app/[locale]/(app)/erp/_components/ErpBootContext';
 import { NamesEditor } from '@/app/[locale]/(app)/erp/_components/grid/editors/NamesEditor';
-import type { NameItem, NameStatus } from '@/lib/erp/types';
+import type { ErpBootstrap, NameItem, NameStatus } from '@/lib/erp/types';
 
 const n = (id: string, text: string): NameItem => ({ id, text });
 afterEach(cleanup);
 
-function Host({ initial, status, spy }: { initial: NameItem[]; status?: NameStatus; spy?: (v: NameItem[]) => void }) {
+const boot = (tables: string[]) => ({ caps: { build: false }, me: 'u', modules: [], currencies: [], forms: [], places: null,
+  tables: tables.map((id) => ({ id })) }) as unknown as ErpBootstrap;
+
+function Host({ initial, status, spy, tables = ['tab'] }: { tables?: string[]; initial: NameItem[]; status?: NameStatus; spy?: (v: NameItem[]) => void }) {
   const [v, setV] = useState(initial);
   return (
     <NextIntlClientProvider locale="en" messages={en}>
+      <ErpBootstrapProvider value={boot(tables)}>
       <NamesEditor value={v} status={status} onChange={(x) => { setV(x); spy?.(x); }} label="Sales names" locale="en" />
+      </ErpBootstrapProvider>
     </NextIntlClientProvider>
   );
 }
@@ -62,6 +68,18 @@ describe('NamesEditor', () => {
     expect(screen.queryByRole('button', { name: 'Remove Pumps' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Remove Valves' })).toBeTruthy();
     expect(screen.getByText(en.erp.names.createdHint)).toBeTruthy();
+  });
+  it('a created name in a table the person cannot open stays locked, without a link', () => {
+    const status: NameStatus = { '1': [{ row: 'r9', table_id: 'tab', deleted: false }] };
+    render(<Host initial={[n('1', 'Pumps')]} status={status} tables={[]} />);
+    expect(boxes()[0].readOnly).toBe(true);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove Pumps' })).toBeNull();
+  });
+  it('Enter in an empty box adds nothing', () => {
+    render(<Host initial={[n('1', ' ')]} />);
+    fireEvent.keyDown(boxes()[0], { key: 'Enter' });
+    expect(boxes()).toHaveLength(1);
   });
   it('a name whose row was deleted is marked, not editable, removable', () => {
     const status: NameStatus = { '1': [{ row: 'r9', table_id: 'tab', deleted: true }] };

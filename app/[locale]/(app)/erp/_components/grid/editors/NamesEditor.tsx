@@ -7,12 +7,14 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { newId } from '@/lib/erp/uuid';
+import { formatNumber } from '@/lib/erp/format';
 import { MAX_NAMES, nameLock } from '@/lib/erp/names';
 import type { NameItem, NameStatus } from '@/lib/erp/types';
+import { useErpBoot } from '../../ErpBootContext';
 
 /**
  * Name list editor (FR-105 §4): one box per name, Enter adds the next, Add stops at 20.
- * A name that created a row is read-only with a lock and a link to the row; a name whose row was deleted is marked,
+ * A name that created a row is read-only with a lock and, when the person can open its table, a link to the row; a name whose row was deleted is marked,
  * not editable, and can be removed. `status` = the row's `computed` value of this field.
  */
 export function NamesEditor({ value, status, onChange, label, locale, invalid, describedBy, autoFocus }: {
@@ -20,6 +22,7 @@ export function NamesEditor({ value, status, onChange, label, locale, invalid, d
   invalid?: boolean; describedBy?: string; autoFocus?: boolean;
 }) {
   const t = useTranslations('erp');
+  const boot = useErpBoot();
   const hintId = useId();
   const refs = useRef(new Map<string, HTMLInputElement>());
   const focusNext = useRef<string | null>(null);
@@ -44,8 +47,8 @@ export function NamesEditor({ value, status, onChange, label, locale, invalid, d
       {value.map((n, i) => {
         const lock = nameLock(status, n.id);
         const locked = lock !== 'open';
-        const created = status?.[n.id]?.find((e) => !e.deleted);
-        const name = n.text.trim() || t('names.nameN', { n: i + 1 });
+        const created = status?.[n.id]?.find((e) => !e.deleted && boot.tables.some((x) => x.id === e.table_id));
+        const name = n.text.trim() || t('names.nameN', { n: formatNumber(i + 1, 0, locale === 'fa' ? 'fa' : 'en') });
         return (
           <div key={n.id} className="flex items-center gap-1.5">
             <div className="relative min-w-0 flex-1">
@@ -57,9 +60,9 @@ export function NamesEditor({ value, status, onChange, label, locale, invalid, d
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
                   e.preventDefault();
-                  add();
+                  if (n.text.trim()) add();
                 }}
-                aria-label={t('names.nameN', { n: i + 1 })}
+                aria-label={t('names.nameN', { n: formatNumber(i + 1, 0, locale === 'fa' ? 'fa' : 'en') })}
                 aria-invalid={invalid || undefined}
                 aria-describedby={locked ? `${hintId}-${lock}` : undefined}
                 placeholder={i === 0 ? t('names.example') : undefined}

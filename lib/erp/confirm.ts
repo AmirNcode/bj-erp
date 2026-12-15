@@ -70,7 +70,7 @@ export function confirmCopy(t: Tr, plan: ConfirmPlan, locale: Locale): ConfirmTe
     const tableName = erpLabel(src.table, locale);
     const source = src.auto_no !== null
       ? t('auto.sourceNo', { table: tableName, no: recordNo(src.auto_no) })
-      : t('auto.sourceName', { table: tableName, name: src.title });
+      : t('auto.sourceName', { table: tableName, name: src.title || t('row.untitled') });
     const mixed = entries.some((e) => !sameName(e.target, first.target));
     const names = entries.flatMap((e) =>
       e.names.map((n) => (mixed ? t('auto.confirmIn', { name: n, table: erpLabel(e.target, locale) }) : n)));

@@ -4084,7 +4084,7 @@
       "province_locked": "{count} rows already have a city in this field. Clear them before choosing another province field.",
       "city_exists": "This province already has a city with this name.",
       "too_many_names": "At most 20 names. Remove some and try again.",
-      "name_twice": "“{names}” is in the list twice. Change or remove one.",
+      "name_twice": "Two names in the list are the same. Change or remove one.",
       "name_used": "“{names}” already created an entry, so it can't be changed or removed here.",
       "automation": "“{rule}” could not run: {cause}",
       "row_needs_name": "Give this row a name first.",
