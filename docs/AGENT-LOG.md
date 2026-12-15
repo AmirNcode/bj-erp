@@ -5,6 +5,14 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-14 — ERP sub-form: one open at a time; spec for places / phone / defaults (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · **Branch:** `fix/erp-subform-one-open` in `../bj-subform` (from `main` `f9ecf1a`). Small tier (no migration, no permission change). Owner request via /start. No server or DB touched; nothing committed.
+**Cause** — `16fe6cb` blocked a second sub-form only while a *required* field was empty; a child form with no required fields passed Done when empty, so every "+ New …" click added a blank row (and Submit would have saved them).
+**Changed** — `FormFields.tsx`: "+ New …" is `aria-disabled` and does nothing while any sub-form is open; chip only after Done (`NewRowDraft.done`); Add keeps the open sub-form (reverses owner rule c of 2026-12-09; `forms.finishNewFirst` removed). `FormFill.tsx`: main form and sub-form checked together on Submit; blank sub-forms dropped from the payload (`withoutDrafts`); "blank" = no values and no entry that fails to parse; Done on a blank one shows `forms.newEmpty`. A single link still asks before a pick replaces a typed new row.
+**Checks** — new `tests/unit/erp-subform-fill.test.tsx` (10 tests; 7 failed before the fix), full Vitest 2,176 passed / 5 skipped, tsc and eslint clean. Not built, e2e `erp-subforms.spec.ts` updated but not run, not viewed in a browser.
+**Also** — spec `docs/specs/2026-12-14-erp-places-phone-defaults-design.md` (FR-104) in `../bj-places`, branch `feat/erp-places-phone-defaults`, uncommitted; waiting for the owner. Plan and code not started.
+
 ## 2026-12-14 — PR #55 merged and deployed (Claude, lead)
 
 **Agent:** Claude Opus 5.5 · `main`. Owner tested on :3501 and said merge. `npm run test:deploy` passed locally first. Merge `8c37c78`, Deploy Liara run 49428837157 ✓ (build + deploy), `https://bjeng.app/api/health` ok. No migrations. `:3501` still runs `feat/qol-dept-manager-signature` @ `1c4f3ed` (same code as main); worktree `../bj-qol` and the branch are kept (no cleanup asked).

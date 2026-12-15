@@ -10,7 +10,7 @@ import { parseCellInput } from '@/lib/erp/cellInput';
 import { isInputItem, itemHelp, itemLabel, visibleItems, type FormValues } from '@/lib/erp/forms';
 import { linkRefLabel } from '@/lib/erp/links';
 import {
-  MAX_NEW_ROWS, addDraft, draftHasEntries, draftLabel, dropUnlinkedDrafts, mergePick, removeDraft, type NewRowDraft,
+  MAX_NEW_ROWS, addDraft, draftLabel, dropUnlinkedDrafts, mergePick, removeDraft, type NewRowDraft,
 } from '@/lib/erp/subforms';
 import {
   isAutomatic, type CellValue, type ConflictItem, type CurrencyCell, type ErpField, type ErpForm, type ErpReason, type ErpRow, type LinkRef,
@@ -50,6 +50,8 @@ export type FormFieldsProps = {
   onDraftChange?: (draftId: string, fieldId: string, value: CellValue | null, parseError: ErpReason | null) => void;
   /** Runs Done on a draft; false when it stays open (incomplete). */
   onDraftDone?: (draftId: string) => boolean;
+  /** Nothing typed or picked in the draft (an entry that does not parse counts as typed). */
+  isBlankDraft?: (d: NewRowDraft) => boolean;
   draftErrors?: Record<string, Record<string, string>>; // draft id -> field id -> message
   openDraft?: string | null;
   onOpenDraft?: (id: string | null) => void;
@@ -274,7 +276,6 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
   const boot = useErpBoot();
   const [adding, setAdding] = useState(false);
   const [discard, setDiscard] = useState<{ name: string; run: () => void } | null>(null);
-  const [addBlocked, setAddBlocked] = useState(false);
   const target = field.config.target_table_id ? form.linked[field.config.target_table_id] : undefined;
   const primary = target?.fields.find((f) => f.id === target.primary_field_id);
   const lctx = { locale, people, currencies: boot.currencies };
@@ -300,13 +301,17 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
     if (live) onDrafts(dropUnlinkedDrafts(drafts, field.id, next), { ...values, [field.id]: next });
     else onPick(next);
   };
+  const isBlank = (d: NewRowDraft) => props.isBlankDraft?.(d) ?? false;
   // A draft with entries is never dropped without asking.
   const guarded = (lost: NewRowDraft[], run: () => void) => {
-    const worth = lost.find(draftHasEntries);
+    const worth = lost.find((d) => !isBlank(d));
     if (worth) setDiscard({ name: draftName(worth), run }); else run();
   };
-  // One sub-form open at a time: the open one must pass Done before another opens.
-  const closeOpen = (): boolean => !openDraft || props.onDraftDone?.(openDraft) !== false;
+  // One sub-form open at a time: another chip opens once the open one passes Done.
+  const openOther = (id: string) => {
+    if (openDraft === id || (openDraft && props.onDraftDone?.(openDraft) === false)) return;
+    onOpenDraft?.(id);
+  };
   const dropDraft = (d: NewRowDraft) => {
     if (openDraft === d.id) onOpenDraft?.(null);
     const r = removeDraft(values, drafts ?? [], d.id);
@@ -319,14 +324,16 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
     return s ? erpLabel(s, locale) : '';
   })();
   const open = openDraft ? mine.find((d) => d.id === openDraft) : undefined;
+  // A new row gets its chip with Done; until then only its open sub-form shows.
+  const chips = value.filter((rid) => !(open && open.id === rid && !open.done));
 
   return (
     <div className="grid gap-1.5">
-      {value.length === 0 ? (
+      {chips.length === 0 ? (
         <p className="text-sm text-muted-foreground">—</p>
       ) : (
         <ul className="flex flex-wrap gap-1.5">
-          {value.map((rid) => {
+          {chips.map((rid) => {
             const d = draftOf(rid);
             const text = d ? t('forms.newChip', { name: draftName(d) }) : nameOf(rid);
             return (
@@ -335,7 +342,7 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
                   <button
                     type="button"
                     aria-label={t('forms.newEdit', { name: draftName(d) })}
-                    onClick={() => { if (openDraft !== d.id && closeOpen()) onOpenDraft?.(d.id); }}
+                    onClick={() => openOther(d.id)}
                     className="max-w-[16rem] truncate text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 max-md:min-h-11"
                   >
                     {text}
@@ -359,15 +366,7 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
       {!adding ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button id={id} type="button" variant="outline" size="sm" aria-label={`${label}: ${t('links.add')}`}
-            onClick={() => {
-              // Adding an existing row cancels an empty open "New …" draft; a draft with entries must be finished or removed first.
-              if (open) {
-                if (draftHasEntries(open)) { setAddBlocked(true); return; }
-                dropDraft(open);
-              }
-              setAddBlocked(false);
-              setAdding(true);
-            }} className="justify-self-start max-md:h-11">
+            onClick={() => setAdding(true)} className="justify-self-start max-md:h-11">
             {t('links.add')}
           </Button>
           {preview && newForm && addName && (
@@ -375,15 +374,14 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
               {t('forms.addNew', { name: addName })}
             </Button>
           )}
-          {addBlocked && open && draftHasEntries(open) && (
-            <p role="alert" className="basis-full text-sm text-destructive">{t('forms.finishNewFirst', { name: draftName(open) })}</p>
-          )}
           {live && (drafts.length >= MAX_NEW_ROWS ? (
             <p className="text-sm text-muted-foreground">{t('forms.newCap')}</p>
           ) : (
-            <Button type="button" variant="outline" size="sm" className="max-md:h-11"
+            // aria-disabled, not disabled: the pressed button keeps the keyboard focus while its sub-form is open.
+            <Button type="button" variant="outline" size="sm" aria-disabled={!!openDraft}
+              className="aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-background max-md:h-11"
               onClick={() => {
-                if (!closeOpen()) return;
+                if (openDraft) return;
                 const nid = newId();
                 const r = addDraft(values, drafts, field, newForm!, nid);
                 if (r.drafts === drafts) return;

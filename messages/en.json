@@ -4465,7 +4465,7 @@
       "newRowsNone": "Not allowed (pick existing rows only)",
       "newRowsStale": "{name} (no longer usable)",
       "newRowsWith": "Allowed, with form «{name}»",
-      "finishNewFirst": "Finish or remove «{name}» before adding an existing row.",
+      "newEmpty": "Fill in at least one field, or press Remove.",
       "addNew": "+ {name}",
       "newChip": "New: {name}",
       "newUnnamed": "New row",

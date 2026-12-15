@@ -9,6 +9,12 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP forms: one sub-form at a time — 2026-12-14, branch `fix/erp-subform-one-open`
+
+- "+ New …" opens one sub-form and does nothing more until that one is finished with Done or removed. The new row's chip appears after Done. Done on an empty sub-form asks for at least one entry.
+- Add (pick from the list) keeps an open sub-form and what was typed in it.
+- Submit also sends an open sub-form when its required fields are filled; otherwise the missing fields show "Required" together with the main form's. A sub-form left empty is ignored and does not count for a required field.
+
 ### Department fills in the manager; white signature backgrounds — 2026-12-14, branch `feat/qol-dept-manager-signature`
 
 - Add / Edit employee: picking a department fills in that department's manager. The manager can still be changed by hand afterwards. A department with no manager (or whose manager is the employee themself) leaves the current pick.

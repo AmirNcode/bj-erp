@@ -16,7 +16,8 @@ import {
   changedCells, itemLabel, missingRequired, rebaseValues, rowValues, visibleItems, type FormValues,
 } from '@/lib/erp/forms';
 import {
-  draftLabel, draftMissing, dropUnlinkedDrafts, errorTarget, newRowsPayload, type NewRowDraft,
+  DRAFT_ERROR, draftHasEntries, draftLabel, draftMissing, dropUnlinkedDrafts, errorTarget, newRowsPayload, withoutDrafts,
+  type NewRowDraft,
 } from '@/lib/erp/subforms';
 import type {
   CellValue, ConflictItem, ErpError, ErpField, ErpForm, ErpReason, ErpRow, LinkValue, NewRowResult, Person, RowDetail,
@@ -116,8 +117,8 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     } else {
       draftParseErrs.current.delete(k);
       setDraftErrors((e) => {
-        if (!e[did] || !(fid in e[did])) return e;
-        const n = { ...e[did] }; delete n[fid];
+        if (!e[did] || !(fid in e[did] || DRAFT_ERROR in e[did])) return e;
+        const n = { ...e[did] }; delete n[fid]; delete n[DRAFT_ERROR];
         return { ...e, [did]: n };
       });
     }
@@ -133,6 +134,10 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     setOpenDraft((o) => (o && alive.has(o) ? o : null));
     setDraftErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => alive.has(k))));
   };
+
+  /** Nothing typed or picked in it yet; an entry that does not parse counts as typed. */
+  const isBlankDraft = (d: NewRowDraft): boolean =>
+    !draftHasEntries(d) && ![...draftParseErrs.current].some((k) => k.startsWith(`${d.id}:`));
 
   /** Messages for one draft: missing required fields and unparsable entries. */
   const checkDraft = (d: NewRowDraft): Record<string, string> => {
@@ -150,11 +155,13 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     const d = drafts.find((x) => x.id === did);
     if (!d) return true;
     const e = checkDraft(d);
+    if (Object.keys(e).length === 0 && isBlankDraft(d)) e[DRAFT_ERROR] = t('forms.newEmpty');
     if (Object.keys(e).length > 0) {
       setDraftErrors((cur) => ({ ...cur, [did]: e }));
       focusFirstError();
       return false;
     }
+    setDrafts((cur) => cur.map((x) => (x.id === did ? { ...x, done: true } : x)));
     setOpenDraft(null);
     return true;
   };
@@ -205,26 +212,27 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     } else setAlertText(erpErrorText(t, r, form.fields, locale));
   };
 
-  const submit = async (d: RowDetail | null = detail, vals: FormValues = values, base: FormValues = before) => {
+  const submit = async (d: RowDetail | null = detail, entered: FormValues = values, base: FormValues = before) => {
     if (viewAs || pending) return;
     setAlertText(null);
     setNote(false);
-    if (parseErrs.current.size > 0) { focusFirstError(); return; }
+    // A sub-form opened and left empty is ignored: it is not sent and does not fill a required link.
+    const vals = withoutDrafts(entered, drafts.filter(isBlankDraft));
+    // The main form and its sub-form are checked together, so every message shows at once.
     const missing = missingRequired(form, vals);
-    if (missing.length > 0) {
-      setErrors(Object.fromEntries(missing.map((m) => [m, t('errors.required')])));
+    const bad = drafts
+      .filter((x) => Array.isArray(vals[x.fieldId]) && (vals[x.fieldId] as string[]).includes(x.id) && !!form.subforms?.[x.formId])
+      .map((x) => ({ id: x.id, e: checkDraft(x) }))
+      .find((x) => Object.keys(x.e).length > 0);
+    if (missing.length > 0 || parseErrs.current.size > 0 || bad) {
+      setErrors((cur) => ({
+        ...Object.fromEntries(Object.entries(cur).filter(([k]) => parseErrs.current.has(k))),
+        ...Object.fromEntries(missing.filter((m) => !parseErrs.current.has(m)).map((m) => [m, t('errors.required')])),
+      }));
+      setDraftErrors(bad ? { [bad.id]: bad.e } : {});
+      if (bad) setOpenDraft(bad.id);
       focusFirstError();
       return;
-    }
-    for (const d of drafts) {
-      if (!(Array.isArray(vals[d.fieldId]) && (vals[d.fieldId] as string[]).includes(d.id)) || !form.subforms?.[d.formId]) continue;
-      const e = checkDraft(d);
-      if (Object.keys(e).length > 0) {
-        setOpenDraft(d.id);
-        setDraftErrors({ [d.id]: e });
-        focusFirstError();
-        return;
-      }
     }
     const cells = changedCells(form, isUpdate ? base : {}, vals, canAssign);
     if (isUpdate && Object.keys(cells).length === 0) { setNote(true); return; }
@@ -443,6 +451,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
           onDrafts={onDrafts}
           onDraftChange={onDraftChange}
           onDraftDone={onDraftDone}
+          isBlankDraft={isBlankDraft}
           draftErrors={draftErrors}
           openDraft={openDraft}
           onOpenDraft={setOpenDraft}

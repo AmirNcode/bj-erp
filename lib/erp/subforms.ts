@@ -3,7 +3,12 @@ import { changedCells, isEmptyValue, missingRequired, type FormValues } from '@/
 import type { ErpError, ErpField, ErpForm, NewRowInput } from '@/lib/erp/types';
 
 /** A new row typed into a link field's inline sub-form; `id` is a client id that also sits in the parent link value. */
-export type NewRowDraft = { id: string; fieldId: string; formId: string; values: FormValues };
+export type NewRowDraft = { id: string; fieldId: string; formId: string; values: FormValues;
+  /** Finished with Done once; until then the open sub-form shows no chip. */
+  done?: boolean };
+
+/** Key of a message about the whole sub-form in its `field id -> message` errors. */
+export const DRAFT_ERROR = '_form';
 
 export const MAX_NEW_ROWS = 20;
 
@@ -40,6 +45,13 @@ export function mergePick(value: string[], draftIds: string[], picked: string[],
 
 export function dropUnlinkedDrafts(drafts: NewRowDraft[], fieldId: string, value: string[]): NewRowDraft[] {
   return drafts.filter((d) => d.fieldId !== fieldId || value.includes(d.id));
+}
+
+/** The link values without the given drafts (empty sub-forms are never sent). */
+export function withoutDrafts(values: FormValues, dropped: NewRowDraft[]): FormValues {
+  const out = { ...values };
+  for (const d of dropped) out[d.fieldId] = ids(out[d.fieldId]).filter((x) => x !== d.id);
+  return out;
 }
 
 export function draftHasEntries(d: NewRowDraft): boolean {
