@@ -5,6 +5,20 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-15 — Spec: ERP automations, assigned work, form access (FR-105) (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `main` checkout, docs only, uncommitted. No server or DB touched.
+**Trigger** — owner had the CEO meeting (answers in the claude.ai Doc "Sales workflow — questions for the CEO meeting") and asked for questions before planning automations.
+**Result** — `docs/specs/2026-12-15-erp-automations-design.md`: rules run with the save after a confirmation, new Name list field, "Assigned to me" list + Home tile with due soon / overdue, per-form roles. `spec-builder-check` run; its 7 points are settled as A14–A20. **Owner approved the spec** the same day and added: every sale shows its inquiry's record number (D14, A21); limiting who can be assigned comes later (D15, in TASKS).
+**Plan** — `docs/plans/2026-12-15-erp-automations.md`, checked against the code by `plan-reviewer` (read only, no SQL run). **Waits for the owner's approval; no code, worktree or migration yet.** Spec, plan, TASKS and CHANGELOG edits are uncommitted on `main`; the lead commits spec and plan to `feat/erp-automations` first.
+**Facts for the next agent** — the live ERP now holds the owner's real tables and forms. Files stay on the Liara VM (about 6 GB free; each file is stored twice, volume + mirror), after a VM cleanup. Agreed order after this: cleanup + Attachment, then Items + offer revisions (from 0, on the Technical offer Table), then hiding linked prices / costs before real prices go in.
+
+## 2026-12-15 — PR #56 (FR-104) merged and deployed (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `main`. Owner asked for the merge via /start (the building session hit its usage limit first). Merge `667dc7f`, Deploy Liara run 49582675000 ✓ (build + deploy; VM pull delivered in 97 s, 1 attempt). Migrations `20261214120000`, `…120001`, `…120002` applied on the live DB; `https://bjeng.app/api/health` 200.
+**Not checked** — the new ERP screens signed in on Liara; e2e after the review fixes `7b8485c`.
+**State left behind** — `:3501` still runs `45b23b0` (without the review fixes). Worktrees `../bj-places`, `../bj-subform` and their branches kept (no cleanup asked). CHANGELOG headings marked deployed. Next ERP step (automations vs the known gaps) waits on whether the CEO meeting happened.
+
 ## 2026-12-14 — PR #56 reviewed (Claude, pr-reviewer)
 
 **Agent:** Claude Opus 5.5 · **Branch:** `feat/erp-places-phone-defaults` in `../bj-places`.

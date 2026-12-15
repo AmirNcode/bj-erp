@@ -27,6 +27,14 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 - ☐ Run 48823002756 (PR #49) was cancelled at the 25-minute job limit while `scp` was still sending the 134 MB release (21.7 MB arrived ≈ 14 KB/s; the previous run took ~8 min in total). Measured the same day: transfers **into** the VM from abroad ≈ 10 KB/s (5 MB scp from Canada), while downloads the VM starts are fast (Cloudflare 5.4 MB/s, GitHub 1.35 MB/s). The server itself is healthy (disk 66 %, RAM ok, app `f8acab8` up, health 200). Options: re-run when the link recovers, or change the deploy so the VM **pulls** the release (e.g. a short-lived GitHub artifact URL) instead of the runner pushing it. Leftover partial file: `/var/lib/bj-deploy/incoming/3cef1ca….tar` (21.7 MB, owner may delete).
 - ◐ Built on `fix/liara-pull-deploy` (plan `docs/plans/2026-12-11-liara-pull-deploy.md`, owner-approved): VM pulls with resume, push as fallback. Proof only on the next push to `main`: the deploy log must say `pull: delivered …`. Watch the first run.
 
+## FR-105 ERP automations, assigned work, form access
+
+- ◐ Spec approved 2026-12-15 (`docs/specs/2026-12-15-erp-automations-design.md`); plan `docs/plans/2026-12-15-erp-automations.md` waits for the owner's approval, then build in `../bj-automations`.
+- ☐ **Agreed order after it (owner, after the CEO meeting):** (1) scan and clean the Liara VM disk (~6 GB free; each file is stored twice, volume + mirror), then the **Attachment** field with files on the VM; (2) **Items field** + technical offer
+  revisions (from 0, several per sale); (3) **hiding linked prices and costs** (costs: Sales Engineer Manager and CEO only), before any real price is entered.
+- ☐ Later (owner 2026-12-15): **limit who can be assigned** in an ERP person field (today the picker offers everyone).
+- ☐ Later (owner 2026-12-15): redesign the ERP page as a personal page.
+
 ## FR-102 ERP tables engine (branch `feat/tables-engine`)
 
 - ◐ **Checkpoint release (owner 2026-12-09):** PR to `main` opened and reviewed; **merge + Liara deploy waits for the owner** (a weekend, nobody using the app), done by a separate session that first takes a fresh SSH backup from Liara and verifies it. ERP on Liara starts empty, visible to the admin and the CEO role only. The 25 migrations were dry-run on the 2026-12-09 live dump (14 s, HR data unchanged).
