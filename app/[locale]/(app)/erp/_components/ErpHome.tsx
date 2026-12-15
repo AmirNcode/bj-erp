@@ -11,9 +11,10 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { LinkPending } from '@/components/LinkPending';
 import { retireModule, saveModule, saveTable } from '@/lib/actions/erp';
 import { erpLabel, formatNumber } from '@/lib/erp/format';
-import type { ErpModule, ErpResult } from '@/lib/erp/types';
+import type { ErpModule, ErpResult, WorkList } from '@/lib/erp/types';
 import { PageHeader } from '../../_components/PageHeader';
 import { useViewAs } from '../../_components/ViewAsContext';
+import { AssignedWork } from './AssignedWork';
 import { useErpBoot } from './ErpBootContext';
 import { ModalContent } from './ErpModal';
 import { NameDialog, type NameValue } from './NameDialog';
@@ -28,7 +29,7 @@ const tag = 'rounded-sm bg-secondary px-1.5 py-0.5 text-xs';
 const menuItem =
   'flex min-h-10 cursor-pointer items-center rounded-md px-3 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground';
 
-export function ErpHome({ hasSales }: { hasSales: boolean }) {
+export function ErpHome({ hasSales, work = null }: { hasSales: boolean; work?: WorkList | null }) {
   const t = useTranslations('erp');
   const rawLocale = useLocale();
   const locale = rawLocale === 'fa' ? 'fa' : 'en';
@@ -184,6 +185,8 @@ export function ErpHome({ hasSales }: { hasSales: boolean }) {
           </Link>
         </p>
       )}
+
+      {work && <AssignedWork initial={work} />}
 
       {modules.length === 0 && (
         <div className="max-w-prose py-6">

@@ -41,6 +41,7 @@ import { ProfileReminderCard } from './ProfileReminderCard';
 import { GreySignatureCard } from './GreySignatureCard';
 import { ClearanceAwaitingCard } from './ClearanceAwaitingCard';
 import { TravelBookingCard } from './TravelBookingCard';
+import { ErpWorkCard } from './ErpWorkCard';
 import { SalesDeadlinesCard } from './SalesDeadlinesCard';
 import { ReplacementSignoffCard } from './ReplacementSignoffCard';
 import { createClient } from '@/lib/supabase/server';
@@ -425,6 +426,10 @@ export default async function HomePage({ params }: Props) {
       {/* FR-94: own Sales deadlines that are overdue or close (holders of the hidden module only). */}
       <Suspense fallback={null}>
         <SalesDeadlinesCard locale={locale} userId={user.id} />
+      </Suspense>
+      {/* FR-105: ERP assigned-work summary (holders of ERP access only). */}
+      <Suspense fallback={null}>
+        <ErpWorkCard locale={locale} userId={user.id} />
       </Suspense>
       {/* FR-88: sign as replacement, or answer a replacement's decline. */}
       <Suspense fallback={null}>
