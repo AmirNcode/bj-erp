@@ -192,7 +192,7 @@ test('ERP sub-forms: new linked contact on a form, taken contact refused', async
     await uPage.getByRole('button', { name: new RegExp(`Contact people: ${esc(lookup(en, 'erp.links.add'))}|Contact people: ${esc(lookup(fa, 'erp.links.add'))}`) }).click();
     await uPage.getByRole('combobox', { name: M('links.search', { table: contTable }) }).last().click();
     await uPage.getByRole('option', { name: cFree }).click();
-    await uPage.getByRole('button', { name: exact('links.done') }).click();
+    await uPage.getByRole('button', { name: exact('links.done') }).last().click();
     await uPage.getByRole('button', { name: exact('forms.submit') }).click();
     const saved = uPage.getByRole('status');
     await expect(saved.getByRole('heading', { name: exact('forms.saved') })).toBeVisible({ timeout: 20_000 });
@@ -219,7 +219,7 @@ test('ERP sub-forms: new linked contact on a form, taken contact refused', async
     await uPage.getByRole('button', { name: new RegExp(`Contact people: ${esc(lookup(en, 'erp.links.add'))}|Contact people: ${esc(lookup(fa, 'erp.links.add'))}`) }).click();
     await uPage.getByRole('combobox', { name: M('links.search', { table: contTable }) }).last().click();
     await uPage.getByRole('option', { name: cTaken }).click();
-    await uPage.getByRole('button', { name: exact('links.done') }).click();
+    await uPage.getByRole('button', { name: exact('links.done') }).last().click();
     await uPage.getByRole('button', { name: exact('forms.submit') }).click();
     await expect(uPage.getByText(M('errors.link_taken', { row: cTaken, holder: custA, field: 'Current company' }))).toBeVisible({ timeout: 20_000 });
     expect(await total(CO)).toBe(after1);

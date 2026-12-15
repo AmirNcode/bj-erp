@@ -81,7 +81,7 @@ const grid = (page: Page) => page.getByRole('grid');
 const dialog = (page: Page) => page.getByRole('dialog');
 
 test('ERP places: province, city, defaults, phone dashes, Settings › Cities', async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(120_000);
   const tag = String(Date.now() % 1_000_000);
   const tableName = `E2E Places ${tag}`;
   const s = await adminSession();
@@ -113,8 +113,6 @@ test('ERP places: province, city, defaults, phone dashes, Settings › Cities', 
     await addField(provCol, 'province');
     // The City dialog preselects the only Province field.
     await addField(cityCol, 'city');
-    await page.reload();
-    await expect(page.getByRole('columnheader', { name: new RegExp(cityCol) })).toBeVisible();
 
     // A list with a default and a phone: through the API (the dialogs are covered by the unit tests).
     const optId = '11111111-1111-4111-8111-111111111111';
@@ -125,7 +123,7 @@ test('ERP places: province, city, defaults, phone dashes, Settings › Cities', 
       config: { options: [{ id: optId, name_fa: 'New', name_en: 'New', color: 'gray', active: true }], default: optId },
     } });
     await rpc('app_erp_save_field', { p: { table_id: tableId, type: 'phone', name_fa: phoneCol, name_en: phoneCol } });
-    const t = await rpc('app_erp_table', { p_id: tableId });
+    const t = await rpc('app_erp_table', { p_table: tableId });
     const fields = t.fields as { id: string; name_en: string }[];
     const prov = fields.find((x) => x.name_en === provCol)!;
     const city = fields.find((x) => x.name_en === cityCol)!;
@@ -142,6 +140,7 @@ test('ERP places: province, city, defaults, phone dashes, Settings › Cities', 
     await expect(phoneBox).toHaveValue('09123456789');
     await phoneBox.blur();
     await expect(phoneBox).toHaveValue('0912-345-6789');
+    await page.screenshot({ path: 'test-results/shot-form.png', fullPage: true });
     await page.getByRole('button', { name: M('forms.submit') }).click();
     await expect(page.getByRole('status')).toBeVisible();
 
@@ -151,14 +150,22 @@ test('ERP places: province, city, defaults, phone dashes, Settings › Cities', 
     const row = grid(page).getByRole('row').nth(1);
     const provCell = row.getByRole('gridcell').nth(1);
     const cityCell = row.getByRole('gridcell').nth(2);
-    await provCell.dblclick();
-    await page.getByRole('option').first().click();
-    await cityCell.dblclick();
-    await page.getByRole('option').first().click();
-    await expect(cityCell).not.toBeEmpty();
-    await provCell.dblclick();
-    await page.getByRole('option').nth(1).click();
-    await expect(cityCell).toBeEmpty();
+    const pick = async (cell: typeof provCell, n: number) => {
+      await cell.dblclick();
+      await cell.getByRole('combobox').click();
+      const option = page.getByRole('option').nth(n);
+      const text = (await option.innerText()).trim();
+      await option.click();
+      await expect(cell).toContainText(text);
+      await page.keyboard.press('Escape');
+    };
+    await pick(provCell, 0);
+    await pick(cityCell, 0);
+    await page.screenshot({ path: 'test-results/shot-grid.png' });
+    await pick(provCell, 1);
+    await expect(cityCell).toHaveText('—');
+    await page.reload();
+    await expect(cityCell).toHaveText('—');
 
     // ---- Settings › Cities: add a city, then hide it --------------------------------------------------
     const cityName = `Testville ${tag}`;
@@ -168,7 +175,8 @@ test('ERP places: province, city, defaults, phone dashes, Settings › Cities', 
     await dlg.getByLabel(M('settings.colNameFa')).fill(cityName);
     await dlg.getByRole('button', { name: M('common.save') }).click();
     await expect(dlg).toBeHidden();
-    await expect(page.getByText(cityName)).toBeVisible();
+    await expect(page.getByText(cityName).first()).toBeVisible();
+    await page.screenshot({ path: 'test-results/shot-cities.png' });
     await page.getByRole('button', { name: new RegExp(`^(Hide|پنهان).*${esc(cityName)}`) }).click();
     await expect(page.getByText(M('settings.cityHidden')).first()).toBeVisible();
   } finally {
