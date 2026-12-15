@@ -4220,7 +4220,8 @@
       "headerHint": "Double-click to edit",
       "headerHintMove": "Drag to move · double-click to edit",
       "ratingOf": "{n} of {max}",
-      "ratingClear": "Clear rating"
+      "ratingClear": "Clear rating",
+      "hiddenOption": "{name} (hidden)"
     },
     "edit": {
       "addRow": "Add row",

@@ -3933,7 +3933,8 @@
       "headerHint": "برای ویرایش دو بار کلیک کنید",
       "headerHintMove": "برای جابه‌جایی بکشید · برای ویرایش دو بار کلیک کنید",
       "ratingOf": "{n} از {max}",
-      "ratingClear": "پاک کردن امتیاز"
+      "ratingClear": "پاک کردن امتیاز",
+      "hiddenOption": "{name} (پنهان)"
     },
     "edit": {
       "addRow": "افزودن ردیف",
