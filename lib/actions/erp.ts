@@ -10,9 +10,9 @@ import { requireCaller } from '@/lib/auth/context';
 import { parseErpError } from '@/lib/erp/errors';
 import type { Json } from '@/lib/supabase/types';
 import type {
-  Access, AccessRow, CellValue, City, CityInput, CurrencyInput, Places, ErpBootstrap, ErpCurrency, ErpField, ErpForm, ErpFormDef, ErpModule, ErpResult,
+  Access, AccessRow, Automation, AutomationInput, CellValue, City, CityInput, CurrencyInput, Places, ErpBootstrap, ErpCurrency, ErpField, ErpForm, ErpFormDef, ErpModule, ErpResult,
   ErpRow, ErpTable, ErpTableSummary, FieldConfig, FieldInput, FieldType, FormInput, FormRowOption, GridPrefs, HistoryEntry, LinkDelta, LinkOption, ModuleInput, NewRowInput, SubmitResult,
-  MyRow, Person, RowDetail, RowLinks, RowQuery, RowsPage, TableInput, TypeChangePreview,
+  MyRow, Person, RowDetail, RowLinks, RowQuery, RowsPage, SavedRow, TableInput, TableWork, TypeChangePreview, WorkList,
 } from '@/lib/erp/types';
 
 type Rpc = { data: unknown; error: { message?: string; code?: string; details?: string | null } | null };
@@ -160,23 +160,29 @@ export async function saveCity(p: CityInput): Promise<ErpResult<City>> {
   return done(await c.supabase.rpc('app_erp_save_city', { p: json(p) }));
 }
 
+/** `clientOp` stays the same through the retries of one save; `confirm` = the token of a confirmed plan (FR-105). */
+type SaveOptions = { clientOp?: string; confirm?: string | null };
+
 export async function createRow(
-  table: string, cells: Record<string, CellValue | LinkDelta>, id?: string): Promise<ErpResult<ErpRow>> {
+  table: string, cells: Record<string, CellValue | LinkDelta>, id?: string, o?: SaveOptions
+): Promise<ErpResult<SavedRow>> {
   const c = await requireCaller();
   if (!c.ok) return denied;
   return done(await c.supabase.rpc('app_erp_create_row', {
-    p_table: table, p_id: id ?? null, p_cells: json(cells), p_client_op: op(),
+    p_table: table, p_id: id ?? null, p_cells: json(cells), p_client_op: o?.clientOp ?? op(), p_confirm: o?.confirm ?? null,
   }));
 }
 
 /** A `null` cell value clears it. A link key takes a full id list (owner side) or a `LinkDelta` (reverse side). */
 export async function saveRow(
-  id: string, baseVersion: number, schemaVersion: number, cells: Record<string, CellValue | LinkDelta | null>
-): Promise<ErpResult<ErpRow>> {
+  id: string, baseVersion: number, schemaVersion: number, cells: Record<string, CellValue | LinkDelta | null>,
+  o?: SaveOptions
+): Promise<ErpResult<SavedRow>> {
   const c = await requireCaller();
   if (!c.ok) return denied;
   return done(await c.supabase.rpc('app_erp_save_row', {
-    p_row: id, p_base_version: baseVersion, p_schema_version: schemaVersion, p_cells: json(cells), p_client_op: op(),
+    p_row: id, p_base_version: baseVersion, p_schema_version: schemaVersion, p_cells: json(cells),
+    p_client_op: o?.clientOp ?? op(), p_confirm: o?.confirm ?? null,
   }));
 }
 
@@ -246,13 +252,14 @@ export async function loadForm(formId: string): Promise<ErpResult<ErpForm>> {
 export async function submitForm(a: {
   formId: string; formVersion: number; schemaVersion: number; cells: Record<string, CellValue | LinkDelta | null>;
   rowId?: string | null; baseVersion?: number | null; clientOp: string; newRows?: NewRowInput[];
+  confirm?: string | null;
 }): Promise<ErpResult<SubmitResult>> {
   const c = await requireCaller();
   if (!c.ok) return denied;
   return done(await c.supabase.rpc('app_erp_submit_form', {
     p_form: a.formId, p_form_version: a.formVersion, p_schema_version: a.schemaVersion, p_cells: json(a.cells),
     p_row: a.rowId ?? null, p_base_version: a.baseVersion ?? null, p_client_op: a.clientOp,
-    p_new: a.newRows && a.newRows.length ? json(a.newRows) : null,
+    p_new: a.newRows && a.newRows.length ? json(a.newRows) : null, p_confirm: a.confirm ?? null,
   }));
 }
 
@@ -274,4 +281,50 @@ export async function myRows(
   return done(await c.supabase.rpc('app_erp_my_rows', {
     p_table: tableId, p_search: search, p_offset: offset, p_limit: 50,
   }));
+}
+
+/** The rules of one table, by position (builders). */
+export async function listAutomations(tableId: string): Promise<ErpResult<Automation[]>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_automations', { p_table: tableId }));
+}
+
+export async function saveAutomation(p: AutomationInput): Promise<ErpResult<Automation>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_save_automation', { p: json({ client_op: op(), ...p }) }));
+}
+
+export async function retireAutomation(id: string, active: boolean): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_retire_automation', { p_id: id, p_active: active }));
+}
+
+/** Who can use a form: everyone with Form access, or only `roles`. Does not change the form's version. */
+export async function setFormAccess(formId: string, restricted: boolean, roles: string[]): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_set_form_access', { p_form: formId, p_restricted: restricted, p_roles: roles }));
+}
+
+export async function saveTableWork(tableId: string, work: TableWork): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_save_table_work', { p_table: tableId, p: json(work) }));
+}
+
+/** Rows assigned to the caller that are not finished, most urgent first. */
+export async function erpWork(offset: number, limit: number): Promise<ErpResult<WorkList>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_work', { p_offset: offset, p_limit: limit }));
+}
+
+/** Marks the caller's own assignment as seen. Never call it under View as: the write is refused. */
+export async function erpSeen(rowId: string): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_seen', { p_row: rowId }));
 }

@@ -101,6 +101,7 @@ erpWork(offset: number, limit: number): Promise<ErpResult<WorkList>>    erpSeen(
 
 `lib/supabase/types.ts`: the matching RPCs. Copy (fa + en): `erp.types.names`, `erp.typeDesc.names`, the new reasons in `erp.errors`, `erp.names.*` (editor and lock), `erp.auto.*` (rule list, rule form, confirmation from §5.4,
 created message, "by automation {name}"), `erp.work.*` (list, tile, settings, states), `erp.forms.who*`. `errors.automation` = `"{rule}" could not run: {cause}`. Every Farsi line is a draft the owner corrects on the test stack.
+Counts in copy take two arguments: `n` = the number already formatted with `formatNumber`, `count` = the number itself (plural choice in English; pass both). `errors.name_twice` / `name_used` / `rule_chain` take `names`, `rule_fill` / `rule_money` / `rule_default` take `field`.
 `errors.row_needs_name` = "Give this row a name first." `erp.work.settings` = "Assigned work" / «کارهای محول‌شده».
 
 `app/[locale]/(app)/erp/_components/forms/FormFields.tsx`: only add `export` to `function FieldInput` (Tasks 7 and 8 run side by side and Task 8 imports it; Task 7 owns the file afterwards).

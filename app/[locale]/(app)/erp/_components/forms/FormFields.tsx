@@ -180,7 +180,7 @@ export function FormFields(props: FormFieldsProps) {
 const asIds = (v: CellValue | null | undefined): string[] => (Array.isArray(v) ? (v as string[]) : []);
 
 /** One non-link input with its own draft; a changed outside value (keep theirs, reload) replaces the draft. */
-function FieldInput({ field, value, row, values, id, label, invalid, describedBy, locale, people, onPeople, onChange, cityProvince }: {
+export function FieldInput({ field, value, row, values, id, label, invalid, describedBy, locale, people, onPeople, onChange, cityProvince }: {
   cityProvince: string | null;
   field: ErpField; value: CellValue | null; row: ErpRow | null; values: FormValues; id: string; label: string;
   invalid: boolean; describedBy?: string; locale: Locale;
