@@ -1,5 +1,5 @@
 -- ERP automations (FR-105) Task 2: the Name list field type (`names`) and its lock (A6).
--- Run ONLY in a disposable database clone (every migration up to 20261215120001 applied), as supabase_admin.
+-- Run ONLY in a disposable database clone (every migration up to 20261215120002 applied), as supabase_admin.
 -- Starts and rolls back its own transaction; fails on the first incorrect assertion.
 \set ON_ERROR_STOP on
 begin;
@@ -216,13 +216,17 @@ select pg_temp.expect('form: names accepted',pg_temp.why(pg_temp.rd('admin',form
 select pg_temp.mk('src','admin','T1',format('{"{f_name}":"Bid inquiry","{f_nm}":%s}',pg_temp.gen(3)));
 select pg_temp.mk('sale1','admin','T2','{"{f_sname}":"Sale for n1"}');
 select pg_temp.mk('sale2','admin','T2','{"{f_sname}":"Sale for n2"}');
+-- runs point at a rule since Task 3a (foreign key): a hand-made one
+insert into sl_fx values('rule',gen_random_uuid());
+insert into public.erp_automations(id,company_id,table_id,kind,name_en,trigger,action)
+  values(pg_temp.fx('rule'),pg_temp.fx('company'),pg_temp.fx('T1'),'create','Hand rule','{}','{}');
 -- n1 created sale1, n2 created sale2; n3 created nothing; a unnamed run (name_id null) must not show
 insert into public.erp_automation_runs(company_id,automation_id,source_row,names_field_id,name_id,target_table_id,created_row,actor)
-  values(pg_temp.fx('company'),gen_random_uuid(),pg_temp.fx('src'),pg_temp.fx('f_nm'),'00000000-0000-4000-8000-000000000001',pg_temp.fx('T2'),pg_temp.fx('sale1'),pg_temp.fx('admin')),
-        (pg_temp.fx('company'),gen_random_uuid(),pg_temp.fx('src'),pg_temp.fx('f_nm'),'00000000-0000-4000-8000-000000000002',pg_temp.fx('T2'),pg_temp.fx('sale2'),pg_temp.fx('admin'));
+  values(pg_temp.fx('company'),pg_temp.fx('rule'),pg_temp.fx('src'),pg_temp.fx('f_nm'),'00000000-0000-4000-8000-000000000001',pg_temp.fx('T2'),pg_temp.fx('sale1'),pg_temp.fx('admin')),
+        (pg_temp.fx('company'),pg_temp.fx('rule'),pg_temp.fx('src'),pg_temp.fx('f_nm'),'00000000-0000-4000-8000-000000000002',pg_temp.fx('T2'),pg_temp.fx('sale2'),pg_temp.fx('admin'));
 select pg_temp.mk('sale3','admin','T2','{"{f_sname}":"Unnamed"}');
 insert into public.erp_automation_runs(company_id,automation_id,source_row,names_field_id,name_id,target_table_id,created_row,actor)
-  values(pg_temp.fx('company'),gen_random_uuid(),pg_temp.fx('src'),pg_temp.fx('f_nm2'),null,pg_temp.fx('T2'),pg_temp.fx('sale3'),pg_temp.fx('admin'));
+  values(pg_temp.fx('company'),pg_temp.fx('rule'),pg_temp.fx('src'),pg_temp.fx('f_nm2'),null,pg_temp.fx('T2'),pg_temp.fx('sale3'),pg_temp.fx('admin'));
 -- computed shape
 select pg_temp.expect('computed: exact NameStatus',((pg_temp.rd('admin',format('select public.app_erp_row(%L)',pg_temp.fx('src')))->'row'->'computed')->(pg_temp.fx('f_nm')::text))::text,
   jsonb_build_object(
