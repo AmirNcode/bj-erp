@@ -24,4 +24,8 @@ describe('tidyText phone', () => {
     expect(tidyText('phone', '12a45')).toBeNull();
     expect(tidyText('phone', '123')).toBeNull();
   });
+
+  it('keeps text that is not a phone number', () => {
+    expect(formatPhone('call 09123456789')).toBe('call 09123456789');
+  });
 });

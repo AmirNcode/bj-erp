@@ -3,9 +3,10 @@
 const toAscii = (s: string): string =>
   s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
 
-/** A number that passed the phone check, with dashes; anything outside the rules comes back as typed. */
+/** A phone number with dashes; anything outside the rules (other characters included) comes back as typed. */
 export function formatPhone(s: string): string {
   const t = toAscii(s).trim();
+  if (!/^\+?[0-9 ()-]+$/.test(t)) return s; // not a phone number: never drop what was typed
   const digits = t.replace(/\D/g, '');
   const plus = t.startsWith('+');
   let national: string | null = null;
