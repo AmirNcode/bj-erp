@@ -3,7 +3,9 @@
 /**
  * Profile › Saved signature (FR-52). Draw it or upload a photo; either way it is
  * cropped to the ink, fitted to a 3:1 box and compressed (lib/signature/process)
- * before it is saved, and the person sees that result before saving.
+ * before it is saved, and the person sees that result before saving. The
+ * background is made white; a signature saved grey before that (2026-12-14)
+ * shows a warning and a one-tap fix that runs it through the same steps.
  */
 
 import { useRef, useState, useTransition } from 'react';
@@ -11,6 +13,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { deleteMySignature, saveMySignature, type SavedSignature } from '@/lib/actions/signature';
 import { loadImageFile, processSignature, type ProcessResult } from '@/lib/signature/process';
+import { useGreySignature } from '@/lib/signature/useGreySignature';
 import { clearSavedSignatureCache } from '@/lib/signature/useSavedSignature';
 import { SignatureCanvas } from '../request/_components/RequestSignature';
 import { Button } from '@/components/ui/button';
@@ -37,6 +40,18 @@ export function SavedSignatureCard({ initial }: { initial: SavedSignature | null
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const grey = useGreySignature(initial?.signatureData);
+
+  const whitenSaved = async () => {
+    if (!initial) return;
+    setError('');
+    try {
+      const image = await loadDataUrl(initial.signatureData);
+      showProcessed(processSignature(image, image.naturalWidth, image.naturalHeight), initial.source);
+    } catch {
+      setError(t('errorUnsupported'));
+    }
+  };
 
   const problem = (res: Exclude<ProcessResult, { ok: true }>) =>
     res.reason === 'empty' ? t('errorEmpty') : res.reason === 'tooLarge' ? t('errorTooLarge') : t('errorUnsupported');
@@ -112,6 +127,18 @@ export function SavedSignatureCard({ initial }: { initial: SavedSignature | null
             <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground" data-testid="saved-signature-none">
               {t('none')}
             </p>
+          )}
+          {initial && grey && (
+            <div
+              role="status"
+              className="space-y-2 rounded-lg border border-warning/30 bg-warning-foreground p-3 text-sm text-warning"
+              data-testid="saved-signature-grey"
+            >
+              <p>{t('greyWarning')}</p>
+              <Button type="button" size="sm" onClick={whitenSaved} data-testid="saved-signature-whiten">
+                {t('whiten')}
+              </Button>
+            </div>
           )}
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" onClick={() => setMode({ kind: 'draw', drawing: '' })} data-testid="saved-signature-draw">

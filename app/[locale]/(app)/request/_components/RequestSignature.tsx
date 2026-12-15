@@ -8,6 +8,8 @@ import { formatPersianConsentTimestamp } from '@/lib/i18n/format';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useSavedSignature } from '@/lib/signature/useSavedSignature';
+import { useGreySignature } from '@/lib/signature/useGreySignature';
+import { GreySignatureNotice } from '@/components/GreySignatureNotice';
 
 export type { SignatureLabels } from '@/lib/leave/signature';
 
@@ -221,6 +223,7 @@ export function RequestSignatureFields({
   };
 
   const usingSaved = !!saved && value === saved;
+  const savedIsGrey = useGreySignature(saved);
   const instructionsId = `${idPrefix}-signature-instructions`;
   const authorizationId = `${idPrefix}-signature-authorization`;
 
@@ -237,6 +240,7 @@ export function RequestSignatureFields({
         describedBy={instructionsId}
         testId={`${idPrefix}-signature-canvas`}
       />
+      {usingSaved && savedIsGrey && <GreySignatureNotice />}
       <div className="flex flex-wrap justify-end gap-2">
         {saved && !usingSaved && (
           <Button

@@ -57,7 +57,7 @@ async function NewEmployeeData({ locale }: { locale: string }) {
   const [{ data: departments }, { data: managers }, { data: leaveTypes }, { data: ws }] =
     await Promise.all([
     // No `code`: the login code is the personnel number alone (20260730130002).
-    supabase.from('departments').select('id, name_fa, name_en').order('name_fa'),
+    supabase.from('departments').select('id, name_fa, name_en, manager_id').order('name_fa'),
     supabase.from('profiles').select('id, full_name, employee_code').eq('active', true).order('full_name'),
     canManageLeave
       ? supabase

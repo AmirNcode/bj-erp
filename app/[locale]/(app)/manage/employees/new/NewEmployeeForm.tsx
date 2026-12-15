@@ -20,6 +20,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { nativeSelectClass } from '@/lib/native-select';
+import { managerForDepartment } from '@/lib/employees/departmentManager';
 import { PersianDateField } from '@/components/PersianDateField';
 import {
   AccrualPolicyFields,
@@ -30,7 +31,7 @@ import {
 } from '../_components/EmployeeFormParts';
 import type { RoleRow } from '@/lib/actions/roles-helpers';
 
-type Department = { id: string; name_fa: string; name_en: string };
+type Department = { id: string; name_fa: string; name_en: string; manager_id: string | null };
 type Manager = { id: string; full_name: string; employee_code: string };
 type InitialLeaveType = {
   id: string;
@@ -364,7 +365,10 @@ export function NewEmployeeForm({
               required
               className={nativeSelectClass}
               value={deptId}
-              onChange={(e) => setDeptId(e.target.value)}
+              onChange={(e) => {
+                setDeptId(e.target.value);
+                setManagerId((cur) => managerForDepartment(departments, e.target.value, managerOptions, cur));
+              }}
             >
               <option value="">{labels.selectDept}</option>
               {departments.map((d) => (

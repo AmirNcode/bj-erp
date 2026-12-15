@@ -9,6 +9,12 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### Department fills in the manager; white signature backgrounds — 2026-12-14, branch `feat/qol-dept-manager-signature`
+
+- Add / Edit employee: picking a department fills in that department's manager. The manager can still be changed by hand afterwards. A department with no manager (or whose manager is the employee themself) leaves the current pick.
+- Saved signatures: a photo's grey or uneven paper is turned white and the ink darkened (drawn signatures are unchanged). Someone whose saved signature is still grey sees a warning on Profile with a one-tap "Make background white" that shows the result before saving.
+- Grey saved signatures are also flagged on Home (a card that comes back 3 days after it is dismissed, until fixed) and next to every signature box it fills in (requests, approvals, clearance), each linking to Profile.
+
 ### HR leave corrections (FR-103) — 2026-12-14, branch `feat/hr-leave-corrections`
 
 - HR can extend an approved leave even when the balance runs out: the part the balance can't cover is recorded as unpaid leave on the same request (people allowed a negative annual balance go negative instead). The Edit dialog shows what will be paid and unpaid before saving; balance figures only for people who may read balances.

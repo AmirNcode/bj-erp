@@ -45,6 +45,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { nativeSelectClass } from '@/lib/native-select';
+import { managerForDepartment } from '@/lib/employees/departmentManager';
 import { PersianDateField } from '@/components/PersianDateField';
 import {
   AccrualPolicyFields,
@@ -60,7 +61,7 @@ import {
   type PickerDate,
 } from '@/lib/leave/dateConvert';
 
-type Department = { id: string; name_fa: string; name_en: string };
+type Department = { id: string; name_fa: string; name_en: string; manager_id: string | null };
 type Manager = { id: string; full_name: string; employee_code: string };
 type Profile = {
   id: string;
@@ -545,6 +546,9 @@ export function EditEmployeeForm({
                         id="department_id"
                         name="department_id"
                         defaultValue={employee.department_id ?? ''}
+                        onChange={(e) =>
+                          setManagerId((cur) => managerForDepartment(departments, e.target.value, managerOptions, cur))
+                        }
                         disabled={!caps.org}
                         className={nativeSelectClass}
                       >

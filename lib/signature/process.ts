@@ -6,8 +6,11 @@
  *  - is a fixed 3:1 shape, centred on white;
  *  - is greyscale with 16 levels, which PNG compresses well;
  *  - fits the 350 000-character limit shared with request signatures
- *    (target 300 000, shrinking until it fits).
- * No background removal: a photo keeps its paper tone (Amir, 2026-10-07).
+ *    (target 300 000, shrinking until it fits);
+ *  - has a white background: grey or uneven paper in a photo is lifted to
+ *    white and the ink darkened (`whitenBackground`). This reverses the
+ *    2026-10-07 "keep the paper tone" rule (owner, 2026-12-14: grey photos
+ *    made signatures hard to read).
  *
  * The pixel maths are pure functions on plain arrays and are unit-tested; only
  * `processSignature` touches the DOM.
@@ -196,6 +199,121 @@ export function quantize(gray: Uint8ClampedArray, levels = 16): Uint8ClampedArra
   return out;
 }
 
+/**
+ * Lifts the paper of a photo or scan to white, evenly, and darkens the ink.
+ *
+ * Paper brightness is estimated per cell of a coarse grid (the 90th percentile,
+ * as in `inkBoundingBox`), so shadowed or mottled paper is handled patch by
+ * patch. Each cell takes the darkest estimate of its 3×3 neighbourhood: a grey
+ * photo next to a white margin (a saved signature run through again) still
+ * counts as grey paper at the seam. The white point of a pixel is a bilinear
+ * blend of the cell estimates, set at 88% of the paper level: paper and its
+ * texture go to 255 while ink (below the `inkBoundingBox` threshold, ≤ 75% of
+ * paper) stays dark. The black point is the darkest 1% of the image, so faint
+ * pen ink is stretched to black. An image on white paper with black ink (a
+ * drawn signature) comes back unchanged.
+ */
+export function whitenBackground(gray: ArrayLike<number>, width: number, height: number): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(width * height);
+  if (!width || !height) return out;
+
+  // 1. Paper level per cell.
+  const cell = Math.max(8, Math.round(Math.max(width, height) / 10));
+  const gw = Math.ceil(width / cell);
+  const gh = Math.ceil(height / cell);
+  const paper = new Float64Array(gw * gh);
+  const hist = new Uint32Array(256);
+  for (let cy = 0; cy < gh; cy++) {
+    for (let cx = 0; cx < gw; cx++) {
+      hist.fill(0);
+      const x1 = Math.min(width, (cx + 1) * cell);
+      const y1 = Math.min(height, (cy + 1) * cell);
+      let n = 0;
+      for (let y = cy * cell; y < y1; y++) {
+        for (let x = cx * cell; x < x1; x++) {
+          hist[gray[y * width + x]]++;
+          n++;
+        }
+      }
+      const target = Math.max(1, Math.ceil(n * 0.9));
+      let seen = 0;
+      let v = 0;
+      for (; v < 255; v++) {
+        seen += hist[v];
+        if (seen >= target) break;
+      }
+      paper[cy * gw + cx] = v;
+    }
+  }
+  // A cell can only be ink-filled when a stroke covers 90% of it; such a dark
+  // estimate would erase that ink (and, through step 2, the strokes in the
+  // cells around it), so it borrows the typical paper level. "Dark" is below
+  // 96, or below 70% of the median tinted cell (white cells are the margin of
+  // a saved signature run again, or a drawn one): a shadow across the paper
+  // is lighter than that, so it is still whitened.
+  const tinted = Array.from(paper).filter((v) => v < 250).sort((a, b) => a - b);
+  const median = tinted.length ? tinted[Math.floor(tinted.length / 2)] : 255;
+  const inkCell = (v: number) => v < 96 || v < median * 0.7;
+  const valid = Array.from(paper).filter((v) => !inkCell(v)).sort((a, b) => a - b);
+  const typical = valid.length ? valid[Math.floor(valid.length / 2)] : 255;
+  for (let i = 0; i < paper.length; i++) if (inkCell(paper[i])) paper[i] = typical;
+
+  // 2. Darkest estimate around each cell.
+  const level = new Float64Array(gw * gh);
+  for (let cy = 0; cy < gh; cy++) {
+    for (let cx = 0; cx < gw; cx++) {
+      let m = 255;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx >= 0 && ny >= 0 && nx < gw && ny < gh) m = Math.min(m, paper[ny * gw + nx]);
+        }
+      }
+      level[cy * gw + cx] = m;
+    }
+  }
+
+  // 3. Black point: the darkest 1%, never above half the paper level.
+  const black = Math.min(percentile(gray, 0.01), typical * 0.5);
+
+  // 4. Stretch [black, white point] to [0, 255], white point blended between cell centres.
+  for (let y = 0; y < height; y++) {
+    const fy = Math.min(gh - 1, Math.max(0, (y + 0.5) / cell - 0.5));
+    const y0 = Math.floor(fy);
+    const y1 = Math.min(gh - 1, y0 + 1);
+    const ty = fy - y0;
+    for (let x = 0; x < width; x++) {
+      const fx = Math.min(gw - 1, Math.max(0, (x + 0.5) / cell - 0.5));
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(gw - 1, x0 + 1);
+      const tx = fx - x0;
+      const top = level[y0 * gw + x0] * (1 - tx) + level[y0 * gw + x1] * tx;
+      const bottom = level[y1 * gw + x0] * (1 - tx) + level[y1 * gw + x1] * tx;
+      const white = Math.max(black + 1, (top * (1 - ty) + bottom * ty) * 0.88);
+      out[y * width + x] = ((gray[y * width + x] - black) * 255) / (white - black);
+    }
+  }
+  return out;
+}
+
+/**
+ * True when a saved signature still has a grey background (saved before
+ * 2026-12-14). The photo sits centred in the 3:1 box, with white margins
+ * either side when the signature is narrow, so only the middle of the box is
+ * read: its 90th percentile is the paper unless ink covers nearly all of it.
+ */
+export function hasGreyBackground(gray: ArrayLike<number>, width: number, height: number): boolean {
+  if (!width || !height || gray.length < width * height) return false;
+  const x0 = Math.floor(width * 0.4);
+  const x1 = Math.max(x0 + 1, Math.ceil(width * 0.6));
+  const y0 = Math.floor(height * 0.4);
+  const y1 = Math.max(y0 + 1, Math.ceil(height * 0.6));
+  const middle: number[] = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) middle.push(gray[y * width + x]);
+  return percentile(middle, 0.9) < 235;
+}
+
 export type ProcessResult =
   | { ok: true; dataUrl: string }
   | { ok: false; reason: 'empty' | 'tooLarge' | 'unsupported' };
@@ -231,6 +349,15 @@ export function processSignature(source: CanvasImageSource, width: number, heigh
   if (!ink) return { ok: false, reason: 'empty' };
   const crop = padBox(ink, 0.04, w, h);
 
+  // 2b. White background: estimated on the whole work copy, before any padding.
+  const white = whitenBackground(gray, w, h);
+  const workImage = work.context.getImageData(0, 0, w, h);
+  for (let i = 0; i < white.length; i++) {
+    workImage.data[i * 4] = workImage.data[i * 4 + 1] = workImage.data[i * 4 + 2] = white[i];
+    workImage.data[i * 4 + 3] = 255;
+  }
+  work.context.putImageData(workImage, 0, 0);
+
   // 3–4. Fit into the 3:1 box, grey + quantise, shrink until the PNG fits.
   for (let outW = OUTPUT_WIDTH; outW >= MIN_OUTPUT_WIDTH; outW = Math.round(outW * 0.8)) {
     const outH = Math.round(outW / 3);
@@ -253,6 +380,19 @@ export function processSignature(source: CanvasImageSource, width: number, heigh
     if (dataUrl.length <= TARGET_MAX_LENGTH && isValidSignatureData(dataUrl)) return { ok: true, dataUrl };
   }
   return { ok: false, reason: 'tooLarge' };
+}
+
+/** Whether a decoded saved signature still has a grey background (see `hasGreyBackground`). */
+export function imageHasGreyBackground(image: HTMLImageElement): boolean | null {
+  const w = image.naturalWidth;
+  const h = image.naturalHeight;
+  if (!w || !h) return null;
+  const { context } = canvas2d(w, h);
+  if (!context) return null;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, w, h);
+  context.drawImage(image, 0, 0);
+  return hasGreyBackground(toGray(context.getImageData(0, 0, w, h).data, w * h), w, h);
 }
 
 /** Decodes an uploaded image file (any format the browser can show). */
