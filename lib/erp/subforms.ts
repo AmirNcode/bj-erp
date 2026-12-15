@@ -1,5 +1,5 @@
 // Pure helpers for sub-forms inside a link field (FR-102 g2). No Next.js imports.
-import { changedCells, isEmptyValue, missingRequired, type FormValues } from '@/lib/erp/forms';
+import { createCells, defaultValues, isEmptyValue, missingRequired, type FormValues } from '@/lib/erp/forms';
 import type { ErpError, ErpField, ErpForm, NewRowInput } from '@/lib/erp/types';
 
 /** A new row typed into a link field's inline sub-form; `id` is a client id that also sits in the parent link value. */
@@ -15,10 +15,10 @@ export const MAX_NEW_ROWS = 20;
 const ids = (v: FormValues[string] | undefined): string[] => (Array.isArray(v) ? (v as string[]) : []);
 
 export function addDraft(
-  values: FormValues, drafts: NewRowDraft[], field: ErpField, formId: string, newId: string,
+  values: FormValues, drafts: NewRowDraft[], field: ErpField, formId: string, newId: string, initial: FormValues = {},
 ): { values: FormValues; drafts: NewRowDraft[] } {
   if (drafts.length >= MAX_NEW_ROWS) return { values, drafts };
-  const draft: NewRowDraft = { id: newId, fieldId: field.id, formId, values: {} };
+  const draft: NewRowDraft = { id: newId, fieldId: field.id, formId, values: { ...initial } };
   if (field.config?.multiple !== true) {
     return {
       values: { ...values, [field.id]: [newId] },
@@ -54,8 +54,13 @@ export function withoutDrafts(values: FormValues, dropped: NewRowDraft[]): FormV
   return out;
 }
 
-export function draftHasEntries(d: NewRowDraft): boolean {
-  return Object.values(d.values).some((v) => !isEmptyValue(v));
+/** Entries = values the person added or cleared; values equal to the child form's defaults do not count. */
+export function draftHasEntries(d: NewRowDraft, sub?: ErpForm): boolean {
+  const defaults = sub ? defaultValues(sub, sub.table.access === 'edit') : {};
+  return Object.entries(d.values).some(([k, v]) => {
+    if (k in defaults) return JSON.stringify(v ?? null) !== JSON.stringify(defaults[k]);
+    return !isEmptyValue(v);
+  });
 }
 
 export function draftMissing(sub: ErpForm, d: NewRowDraft): string[] {
@@ -73,7 +78,7 @@ export function newRowsPayload(
     if (!sub) continue;
     out.push({
       id: d.id, form: d.formId, form_version: sub.version, field: d.fieldId,
-      cells: changedCells(sub, {}, d.values, build || sub.table.access === 'edit'),
+      cells: createCells(sub, d.values, build || sub.table.access === 'edit'),
     });
   }
   return out;

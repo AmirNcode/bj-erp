@@ -1,4 +1,5 @@
 // Client mirror of SQL `erp_cell`: instant feedback before a save. Pure; the server stays the judge.
+import { formatPhone } from '@/lib/erp/phone';
 import { normaliseDigits } from '@/lib/erp/query';
 import type { CellValue, CurrencyCell, ErpField, ErpReason } from '@/lib/erp/types';
 
@@ -28,7 +29,7 @@ export function tidyText(type: 'email' | 'url' | 'phone', raw: string): string |
     if (!s) return '';
     if (!/^\+?[0-9 ()-]+$/.test(s)) return null;
     const digits = s.replace(/\D/g, '').length;
-    return digits >= 4 && digits <= 20 ? s : null;
+    return digits >= 4 && digits <= 20 ? formatPhone(s) : null;
   }
   const s = raw.trim();
   if (!s) return '';
@@ -138,6 +139,8 @@ export function parseCellInput(f: ErpField, raw: CellRaw): CellParse {
       if (typeof one !== 'string') return bad;
       return one.trim() ? { value: one.trim() } : { value: null };
     }
+    case 'province':
+    case 'city':
     case 'single_select': {
       if (raw === null) return { value: null };
       const one = Array.isArray(raw) ? (raw.length <= 1 ? raw[0] ?? '' : null) : raw;

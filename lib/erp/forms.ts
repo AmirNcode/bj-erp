@@ -92,6 +92,34 @@ export function changedCells(
   return out;
 }
 
+/** Starting values of a new row: the `default` of every active input item that has one. */
+export function defaultValues(form: ErpForm, canAssign: boolean): FormValues {
+  const out: FormValues = {};
+  for (const it of visibleItems(form)) {
+    if (it.t !== 'field') continue;
+    const f = form.fields.find((x) => x.id === it.field_id);
+    if (!f || !isInputItem(f, canAssign)) continue;
+    const d = f.config?.default;
+    if (d === undefined || d === null || isEmptyValue(d as CellValue)) continue;
+    out[f.id] = Array.isArray(d) ? [...d] : d;
+  }
+  return out;
+}
+
+/**
+ * Cells of a new row: what the person filled in, plus an explicit `null` for every defaulted item left empty
+ * (so a cleared default is not filled in again by the database).
+ */
+export function createCells(
+  form: ErpForm, values: FormValues, canAssign: boolean,
+): Record<string, CellValue | LinkDelta | null> {
+  const out = changedCells(form, {}, values, canAssign);
+  for (const id of Object.keys(defaultValues(form, canAssign))) {
+    if (isEmptyValue(values[id]) && !(id in out)) out[id] = null;
+  }
+  return out;
+}
+
 export function itemLabel(item: FieldItem, field: ErpField, locale: 'fa' | 'en'): string {
   if (locale === 'fa') return item.label_fa || field.name_fa || field.name_en;
   return item.label_en || field.name_en;

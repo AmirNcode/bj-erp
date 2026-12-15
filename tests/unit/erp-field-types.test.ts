@@ -33,8 +33,8 @@ describe('parse', () => {
     }
   });
   it('parse_phone_persian', () => {
-    expect(val('phone', '۰۹۱۲ ۳۴۵ ۶۷۸۹')).toEqual({ value: '0912 345 6789' });
-    expect(val('phone', '+98 (21) 1234-5678')).toEqual({ value: '+98 (21) 1234-5678' });
+    expect(val('phone', '۰۹۱۲ ۳۴۵ ۶۷۸۹')).toEqual({ value: '0912-345-6789' });
+    expect(val('phone', '+98 (21) 1234-5678')).toEqual({ value: '+98-21-1234-5678' });
     for (const bad of ['123', '12a45', '++98 1234']) expect(val('phone', bad)).toEqual({ error: 'bad_phone' });
   });
   it('parse_percent_persian', () => {
@@ -78,14 +78,14 @@ describe('format', () => {
   });
   it('display_created_by_unknown', () => {
     const uuid = '11111111-1111-1111-1111-111111111111';
-    const ctx = { locale: 'en' as const, people: { [uuid]: { id: uuid, full_name: 'Ali', active: true } }, currencies: [] };
+    const ctx = { locale: 'en' as const, people: { [uuid]: { id: uuid, full_name: 'Ali', active: true } }, currencies: [], places: null };
     expect(displayCell(f('created_by'), '22222222-2222-2222-2222-222222222222', ctx)).toBe('');
     expect(displayCell(f('created_by'), uuid, ctx)).toBe('Ali');
     expect(displayCell(f('created_by'), 'Ali', ctx)).toBe('Ali');
     expect(displayCell(f('rating', { max: 5 }), 4, ctx)).toBe('★★★★☆');
   });
   it('rollup_display_percent', () => {
-    const ctx = { locale: 'en' as const, people: {}, currencies: [] };
+    const ctx = { locale: 'en' as const, people: {}, currencies: [], places: null };
     expect(rollupDisplay(f('rollup', { fn: 'avg', decimals: 1 }), 0.125, f('percent'), ctx)).toEqual({ main: '12.5%' });
     expect(rollupDisplay(f('rollup', { fn: 'sum' }), 90, f('duration'), ctx)).toEqual({ main: '1:30' });
     expect(rollupDisplay(f('rollup', { fn: 'count_filled' }), 3, f('percent'), ctx)).toEqual({ main: '3' });

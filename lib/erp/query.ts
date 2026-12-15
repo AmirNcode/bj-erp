@@ -2,6 +2,7 @@
 import type { ErpField, FieldType, FilterOp, GridPrefs, RowQuery } from '@/lib/erp/types';
 
 const TEXT: FilterOp[] = ['contains', 'not_contains', 'is', 'is_not', 'empty', 'not_empty'];
+const PLACE: FilterOp[] = ['any_of', 'none_of', 'empty', 'not_empty'];
 const NUM: FilterOp[] = ['eq', 'ne', 'lt', 'lte', 'gt', 'gte', 'empty', 'not_empty'];
 
 /** Same table as `private.erp_filter_ops` in SQL: the UI offers only these per type. */
@@ -24,6 +25,8 @@ export const OPS_BY_TYPE: Record<FieldType, FilterOp[]> = {
   email: TEXT,
   url: TEXT,
   phone: TEXT,
+  province: PLACE,
+  city: PLACE,
   percent: NUM,
   duration: NUM,
   rating: NUM,

@@ -1,7 +1,7 @@
 // Pure data for the field-type picker (icons, groups, search). No Next.js imports.
 import {
   AlignLeft, ArrowUpRight, Banknote, CalendarClock, CalendarDays, CircleChevronDown, Coins, Globe, Hash, History, Link2,
-  ListChecks, ListOrdered, Mail, Percent, Phone, Sigma, SquareCheck, SquareFunction, Star, Timer, Type, User, UserPen,
+  ListChecks, ListOrdered, Mail, Map as MapIcon, MapPin, Percent, Phone, Sigma, SquareCheck, SquareFunction, Star, Timer, Type, User, UserPen,
   UserPlus, type LucideIcon,
 } from 'lucide-react';
 import { erpNameKey } from '@/lib/erp/fieldForm';
@@ -16,7 +16,7 @@ export type TypeGroup = {
 export const TYPE_GROUPS: TypeGroup[] = [
   { key: 'text', types: ['text', 'long_text', 'email', 'url', 'phone'] },
   { key: 'numbers', types: ['number', 'money', 'currency', 'percent', 'duration', 'rating', 'auto_number'] },
-  { key: 'choices', types: ['single_select', 'multi_select', 'checkbox'] },
+  { key: 'choices', types: ['single_select', 'multi_select', 'checkbox', 'province', 'city'] },
   { key: 'peopleDates', types: ['person', 'date'] },
   { key: 'connections', types: ['link', 'lookup', 'rollup', 'formula'] },
   { key: 'automatic', types: ['created_at', 'created_by', 'updated_at', 'updated_by'] },
@@ -27,6 +27,7 @@ export const TYPE_ICONS: Record<FieldType, LucideIcon> = {
   single_select: CircleChevronDown, multi_select: ListChecks, checkbox: SquareCheck, person: User, auto_number: ListOrdered,
   link: Link2, lookup: ArrowUpRight, rollup: Sigma, formula: SquareFunction,
   email: Mail, url: Globe, phone: Phone, percent: Percent, duration: Timer, rating: Star,
+  province: MapIcon, city: MapPin,
   created_at: CalendarClock, created_by: UserPlus, updated_at: History, updated_by: UserPen,
 };
 
@@ -53,6 +54,8 @@ export const TYPE_KEYWORDS: Record<FieldType, string> = {
   percent: 'Percent درصد',
   duration: 'Duration مدت',
   rating: 'Rating امتیاز',
+  province: 'Province استان',
+  city: 'City شهر',
   created_at: 'Created time زمان ایجاد',
   created_by: 'Created by ایجادکننده',
   updated_at: 'Last modified time زمان آخرین تغییر',

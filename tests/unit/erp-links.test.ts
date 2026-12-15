@@ -14,7 +14,7 @@ const eur: ErpCurrency = {
   rate_updated_at: null, rate_updated_by_name: null, active: true, position: 1,
 } as ErpCurrency;
 const usd = { ...eur, id: 'usd', iso_code: 'USD', symbol: '$' } as ErpCurrency;
-const ctx = { locale: 'en' as const, people: { p1: { id: 'p1', full_name: 'Ali', active: true } }, currencies: [eur, usd] };
+const ctx = { locale: 'en' as const, people: { p1: { id: 'p1', full_name: 'Ali', active: true } }, currencies: [eur, usd], places: null };
 
 describe('linkRefLabel', () => {
   it('text primary', () => expect(linkRefLabel({ id: 'r', p: 'Acme' }, f('n', 'text'), ctx)).toBe('Acme'));

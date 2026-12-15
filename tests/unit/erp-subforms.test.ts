@@ -120,3 +120,37 @@ describe('linkTakenText', () => {
     expect(erpErrorText(t, { code: 'invalid', reason: 'link_single' }, [], 'fa')).toMatch(/^errors\.link_single/);
   });
 });
+
+describe('sub-form defaults', () => {
+  const withDefaults = (): ErpForm => ({
+    ...sub(),
+    fields: [f({ id: 'name' }), f({ id: 'kind', type: 'single_select', config: { default: 'k1', options: [] } })],
+    items: [{ t: 'field', field_id: 'name', required: false }, { t: 'field', field_id: 'kind', required: false }],
+  } as unknown as ErpForm);
+  it('addDraft starts the draft from the initial values', () => {
+    const r = addDraft({}, [], multi, 'sf', 'n1', { kind: 'k1' });
+    expect(r.drafts[0].values).toEqual({ kind: 'k1' });
+    expect(addDraft({}, [], multi, 'sf', 'n2').drafts[0].values).toEqual({});
+  });
+  it('a draft holding only its defaults has no entries', () => {
+    const s = withDefaults();
+    expect(draftHasEntries(draft('n', { kind: 'k1' }), s)).toBe(false);
+    expect(draftHasEntries(draft('n', { kind: 'k1', name: 'x' }), s)).toBe(true);
+    expect(draftHasEntries(draft('n', { kind: 'k2' }), s)).toBe(true);
+  });
+  it('a cleared default counts as an entry', () => {
+    expect(draftHasEntries(draft('n', { kind: null }), withDefaults())).toBe(true);
+    expect(draftHasEntries(draft('n', { kind: [] }), withDefaults())).toBe(true);
+  });
+  it('without a child form, only non-empty values count', () => {
+    expect(draftHasEntries(draft('n', { kind: 'k1' }))).toBe(true);
+    expect(draftHasEntries(draft('n', {}))).toBe(false);
+  });
+  it('payload sends an explicit null for a cleared default', () => {
+    const parent = { subforms: { sf: withDefaults() } } as unknown as ErpForm;
+    const rows = newRowsPayload(parent, { lk: ['n1'] }, [draft('n1', { name: 'a', kind: null })], false);
+    expect(rows[0].cells).toEqual({ name: 'a', kind: null });
+    const keep = newRowsPayload(parent, { lk: ['n1'] }, [draft('n1', { name: 'a', kind: 'k1' })], false);
+    expect(keep[0].cells).toEqual({ name: 'a', kind: 'k1' });
+  });
+});

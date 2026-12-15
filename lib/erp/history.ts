@@ -1,7 +1,7 @@
 // Pure: one History entry as display parts (spec A7, A9). No Next.js imports.
 import { displayCell, erpLabel } from '@/lib/erp/format';
 import { linkRefLabel } from '@/lib/erp/links';
-import type { ErpCurrency, ErpField, HistoryEntry, LinkDelta, LinkedTable, Person } from '@/lib/erp/types';
+import type { ErpCurrency, ErpField, HistoryEntry, LinkDelta, LinkedTable, Person, Places } from '@/lib/erp/types';
 
 export type HistoryLine = { kind: 'create' | 'delete' | 'update'; field: string; from: string; to: string; retired: boolean;
   links?: LinkChange };
@@ -16,7 +16,7 @@ export function historyLine(
   e: HistoryEntry,
   fields: ErpField[],
   ctx: {
-    locale: 'fa' | 'en'; people: Record<string, Person>; currencies: ErpCurrency[]; linked?: Record<string, LinkedTable>;
+    locale: 'fa' | 'en'; people: Record<string, Person>; currencies: ErpCurrency[]; places: Places | null; linked?: Record<string, LinkedTable>;
   },
 ): HistoryLine {
   if (e.op === 'create' || e.op === 'delete') {

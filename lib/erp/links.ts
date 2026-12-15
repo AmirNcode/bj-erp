@@ -3,11 +3,11 @@ import { asValueField } from '@/lib/erp/formula';
 import { displayCell, formatDuration, formatErpTime, formatJalali, formatMoney, formatNumber, formatPercent, formatRial } from '@/lib/erp/format';
 import type {
   ComputedValue, ErpCurrency, ErpField, FieldType, FormulaMoney, LinkDelta, LinkRef, LinkValue, LookupItem, MoneyRollup,
-  Person, RollupFn, RowLinkGroup, RowLinks,
+  Person, Places, RollupFn, RowLinkGroup, RowLinks,
 } from '@/lib/erp/types';
 
 export type LinkCtx = {
-  locale: 'fa' | 'en'; people: Record<string, Person>; currencies: ErpCurrency[]; unknownCurrency?: string;
+  locale: 'fa' | 'en'; people: Record<string, Person>; currencies: ErpCurrency[]; places: Places | null; unknownCurrency?: string;
 };
 
 export const isComputed = (t: FieldType): boolean => t === 'link' || t === 'lookup' || t === 'rollup' || t === 'formula';
@@ -81,7 +81,7 @@ export function rollupDisplay(
 
 const LOOKUP_TYPES: FieldType[] = [
   'text', 'long_text', 'number', 'money', 'currency', 'date', 'single_select', 'multi_select', 'checkbox', 'person',
-  'auto_number', 'email', 'url', 'phone', 'percent', 'duration', 'rating', 'created_at', 'created_by', 'updated_at', 'updated_by',
+  'auto_number', 'email', 'url', 'phone', 'percent', 'duration', 'rating', 'province', 'city', 'created_at', 'created_by', 'updated_at', 'updated_by',
 ];
 const ROLLUP_TYPES: Record<RollupFn, FieldType[]> = {
   count: [],
