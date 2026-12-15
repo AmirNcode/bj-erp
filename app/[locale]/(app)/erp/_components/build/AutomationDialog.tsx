@@ -111,7 +111,7 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
     if (r.reason === 'rule_trigger') return setServerErr({ key: 'trigger', text: msg });
     if (r.reason === 'rule_link' || r.reason === 'rule_link_single') return setServerErr({ key: 'link', text: msg });
     if (r.reason === 'rule_chain') {
-      const names = (r.names ?? []).map((n) => n).join(locale === 'fa' ? '، ' : ', ');
+      const names = (r.names ?? []).join(locale === 'fa' ? '، ' : ', ');
       return setAlert(t('errors.rule_chain', { names }));
     }
     if (r.reason === 'name_taken' || r.reason === 'too_long' || r.reason === 'name_required') return setServerErr({ key: 'name_en', text: msg });
@@ -256,7 +256,7 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
           <p className="max-w-prose text-sm text-muted-foreground">{t('auto.fillsHint')}</p>
           {!isCreate && <p className="max-w-prose text-sm text-muted-foreground">{t('auto.fillsRepeat')}</p>}
           <FillRows source={source} target={loaded} isCreate={isCreate} linkFieldId={linkId} fills={fills}
-            onChange={(next: AutoFill[]) => setAction({ fills: next })} errors={fillErrors} locale={locale} />
+            onChange={(next: AutoFill[]) => setAction({ fills: next })} errors={fillErrors} locale={locale} knownPeople={rule?.people} />
         </div>
       )}
 

@@ -27,8 +27,10 @@ vi.mock('@/app/[locale]/(app)/erp/_components/ErpBootContext', () => ({
 }));
 // The real editor needs the whole boot; here it is one box that reports what is typed.
 vi.mock('@/app/[locale]/(app)/erp/_components/forms/FormFields', () => ({
-  FieldInput: ({ label, onChange }: { label: string; onChange: (v: string, r: null) => void }) => (
-    <input aria-label={`fixed ${label}`} onChange={(e) => onChange(e.target.value, null)} />
+  FieldInput: ({ label, value, people, onChange }: {
+    label: string; value: unknown; people: Record<string, { full_name: string }>; onChange: (v: string, r: null) => void;
+  }) => (
+    <input aria-label={`fixed ${label}`} data-person={people[String(value)]?.full_name} onChange={(e) => onChange(e.target.value, null)} />
   ),
 }));
 afterEach(() => { cleanup(); Object.values(mocks).forEach((m) => m.mockReset()); });
@@ -141,6 +143,15 @@ describe('AutomationDialog', () => {
     await waitFor(() => expect((screen.getByLabelText('Link back to this table through') as HTMLSelectElement).value).toBe('sale_inq'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/Decision/)).toBeTruthy();
+  });
+
+  it('editing a saved rule names the person of a fixed value', async () => {
+    mountDialog({
+      id: 'r1', table_id: 'inq', kind: 'create', name_fa: null, name_en: 'Bid creates the sales', ask: true, active: true, version: 1, position: 1,
+      trigger: { field_id: 'status', values: ['bid'] }, warnings: [], people: { u1: { id: 'u1', full_name: 'Test Person', active: true } },
+      action: { target_table_id: 'sales', link_field_id: 'sale_inq', names_field_id: null, fills: [{ field_id: 'charge', from: [{ t: 'fixed', value: 'u1' }] }] },
+    });
+    expect((await screen.findByLabelText('fixed In charge')).getAttribute('data-person')).toBe('Test Person');
   });
 
   it('blocks a save with no trigger value and sends nothing', async () => {

@@ -185,7 +185,9 @@ export type AutoFill = { field_id: string; from: AutoSource[] };
 export type AutoAction = { target_table_id?: string; link_field_id?: string; names_field_id?: string | null; fills: AutoFill[] };
 export type Automation = { id: string; table_id: string; kind: 'create' | 'fill'; name_fa: string | null; name_en: string;
   trigger: AutoTrigger; action: AutoAction; ask: boolean; active: boolean; version: number; position: number;
-  warnings: { k: 'inactive_person'; names: string[] }[] };
+  warnings: { k: 'inactive_person'; names: string[] }[];
+  /** The people of fixed values, inactive ones included, so the editor can name them. */
+  people?: Record<string, Person> };
 export type AutomationInput = Partial<Pick<Automation, 'id' | 'name_fa' | 'ask' | 'position'>>
   & Pick<Automation, 'table_id' | 'kind' | 'name_en' | 'trigger' | 'action'> & { client_op?: string };
 /** A value left out of a created row. */

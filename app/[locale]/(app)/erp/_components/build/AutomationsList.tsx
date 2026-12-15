@@ -86,7 +86,7 @@ export function AutomationsList({ open, onOpenChange, ctx }: Props) {
               <table className="data-table w-full text-sm">
                 <thead>
                   <tr>
-                    <th scope="col" className="text-start">{t('common.nameFa')}</th>
+                    <th scope="col" className="text-start">{t('work.colName')}</th>
                     <th scope="col" className="text-start">{t('auto.when')}</th>
                     <th scope="col" className="text-start">{t('auto.do')}</th>
                     <th scope="col" className="text-start"><span className="sr-only">{t('auto.on')} / {t('auto.off')}</span></th>

@@ -25,6 +25,8 @@ type Props = {
   /** Error text by target field id (instant checks and server answers). */
   errors: Record<string, string>;
   locale: 'fa' | 'en';
+  /** Names of the people already in fixed values. */
+  knownPeople?: Record<string, Person>;
 };
 
 const label = 'text-sm font-medium';
@@ -48,10 +50,10 @@ const freshSource = (f: ErpField, kind: Kind, source: ErpField[]): AutoSource =>
 };
 
 /** One line per target field: where its value comes from (§5.2). */
-export function FillRows({ source, target, isCreate, linkFieldId, fills, onChange, errors, locale }: Props) {
+export function FillRows({ source, target, isCreate, linkFieldId, fills, onChange, errors, locale, knownPeople }: Props) {
   const t = useTranslations('erp');
   const id = useId();
-  const [people, setPeople] = useState<Record<string, Person>>({});
+  const [people, setPeople] = useState<Record<string, Person>>(knownPeople ?? {});
   const targetOf = (fid: string) => target.find((f) => f.id === fid);
   const taken = new Set(fills.map((f) => f.field_id));
   const addable = target.filter((f) => isWritableTarget(f) && f.id !== linkFieldId && !taken.has(f.id));
