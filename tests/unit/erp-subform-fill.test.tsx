@@ -26,15 +26,17 @@ const f = (o: Partial<ErpField> & { id: string }): ErpField => ({
   table_id: 't', type: 'text', name_fa: o.id, name_en: o.id, config: {}, position: 1, active: true, ...o,
 });
 
-function makeForm(o: { childRequired?: boolean; peopleRequired?: boolean; multiple?: boolean } = {}): ErpForm {
+function makeForm(o: { childRequired?: boolean; peopleRequired?: boolean; multiple?: boolean; childDefault?: boolean } = {}): ErpForm {
   const base = { intro_fa: null, intro_en: null, kind: 'create', position: 1, active: true, linked: {} };
   const child = {
     ...base, id: 'child', table_id: 'contacts', name_fa: 'New Contact', name_en: 'New Contact', version: 1,
     items: [
       { t: 'field', field_id: 'Full Name', required: !!o.childRequired },
       { t: 'field', field_id: 'Phone Number', required: false },
+      ...(o.childDefault ? [{ t: 'field', field_id: 'Active', required: false }] : []),
     ],
-    fields: [f({ id: 'Full Name' }), f({ id: 'Phone Number', type: 'phone' })],
+    fields: [f({ id: 'Full Name' }), f({ id: 'Phone Number', type: 'phone' }),
+      ...(o.childDefault ? [f({ id: 'Active', type: 'checkbox', config: { default: true } })] : [])],
     table: { id: 'contacts', name_fa: 'Contacts', name_en: 'Contacts', schema_version: 1, access: 'form', primary_field_id: 'Full Name' },
   };
   return {
@@ -52,7 +54,7 @@ function makeForm(o: { childRequired?: boolean; peopleRequired?: boolean; multip
   } as unknown as ErpForm;
 }
 
-const boot = { caps: { build: false }, me: 'u', modules: [], tables: [], currencies: [], forms: [] } as unknown as ErpBootstrap;
+const boot = { caps: { build: false }, me: 'u', modules: [], tables: [], currencies: [], forms: [], places: null } as unknown as ErpBootstrap;
 const show = (form: ErpForm) => render(
   <NextIntlClientProvider locale="en" messages={en}>
     <ErpBootstrapProvider value={boot}><FormFill form={form} rowId={null} /></ErpBootstrapProvider>
@@ -187,5 +189,25 @@ describe('Submit with a sub-form open', () => {
     submit();
     expect(mocks.submit).not.toHaveBeenCalled();
     expect(inPanel().getByRole('alert')).toBeTruthy();
+  });
+});
+
+describe('a sub-form that holds only its defaults', () => {
+  it('starts with the default, is ignored on Submit', async () => {
+    show(makeForm({ childDefault: true }));
+    fill(screen, 'Company Name', 'ACME');
+    fireEvent.click(addNew());
+    expect((inPanel().getByRole('checkbox', { name: 'Active' }) as HTMLInputElement).checked).toBe(true);
+    submit();
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(1));
+    expect(sent().newRows).toEqual([]);
+  });
+
+  it('Done refuses it as empty', () => {
+    show(makeForm({ childDefault: true }));
+    fireEvent.click(addNew());
+    done();
+    expect(panels()).toHaveLength(1);
+    expect(inPanel().getByRole('alert').textContent).toBe(en.erp.forms.newEmpty);
   });
 });

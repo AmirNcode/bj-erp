@@ -13,7 +13,7 @@ import { cellOf, displayCell, erpLabel } from '@/lib/erp/format';
 import { cellErrorText } from '@/lib/erp/fieldForm';
 import { linkRefLabel } from '@/lib/erp/links';
 import {
-  changedCells, itemLabel, missingRequired, rebaseValues, rowValues, visibleItems, type FormValues,
+  changedCells, createCells, defaultValues, itemLabel, missingRequired, rebaseValues, rowValues, visibleItems, type FormValues,
 } from '@/lib/erp/forms';
 import {
   DRAFT_ERROR, draftHasEntries, draftLabel, draftMissing, dropUnlinkedDrafts, errorTarget, newRowsPayload, withoutDrafts,
@@ -44,7 +44,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
   const [detail, setDetail] = useState<RowDetail | null>(null);
   const [rowState, setRowState] = useState<'loading' | 'ready' | 'missing' | 'failed'>(isUpdate && rowId ? 'loading' : 'ready');
   const [before, setBefore] = useState<FormValues>({});
-  const [values, setValues] = useState<FormValues>({});
+  const [values, setValues] = useState<FormValues>(() => (isUpdate ? {} : defaultValues(initial, boot.caps.build || initial.table.access === 'edit')));
   const [people, setPeople] = useState<Record<string, Person>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [conflicts, setConflicts] = useState<Record<string, ConflictItem>>({});
@@ -137,7 +137,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
 
   /** Nothing typed or picked in it yet; an entry that does not parse counts as typed. */
   const isBlankDraft = (d: NewRowDraft): boolean =>
-    !draftHasEntries(d) && ![...draftParseErrs.current].some((k) => k.startsWith(`${d.id}:`));
+    !draftHasEntries(d, form.subforms?.[d.formId]) && ![...draftParseErrs.current].some((k) => k.startsWith(`${d.id}:`));
 
   /** Messages for one draft: missing required fields and unparsable entries. */
   const checkDraft = (d: NewRowDraft): Record<string, string> => {
@@ -234,7 +234,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
       focusFirstError();
       return;
     }
-    const cells = changedCells(form, isUpdate ? base : {}, vals, canAssign);
+    const cells = isUpdate ? changedCells(form, base, vals, canAssign) : createCells(form, vals, canAssign);
     if (isUpdate && Object.keys(cells).length === 0) { setNote(true); return; }
     if (isUpdate && !d) return;
     setPending(true);
@@ -312,7 +312,9 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     // A draft survives while its child form still ships; its entries are cut to the child form's visible fields.
     const keptDrafts = drafts.filter((d) => !lostIds.has(d.id)).map((d) => {
       const show = new Set(visibleItems(sf[d.formId]).flatMap((it) => (it.t === 'field' ? [it.field_id] : [])));
-      return { ...d, values: Object.fromEntries(Object.entries(d.values).filter(([k]) => show.has(k))) };
+      // The kept entries go over the new child form's defaults; a kept null stays cleared.
+      const childDefaults = defaultValues(sf[d.formId], boot.caps.build || sf[d.formId].table.access === 'edit');
+      return { ...d, values: { ...childDefaults, ...Object.fromEntries(Object.entries(d.values).filter(([k]) => show.has(k))) } };
     });
     draftParseErrs.current.clear();
     setDrafts(keptDrafts);
@@ -325,11 +327,11 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     if (isUpdate) {
       const d = await reloadRow();
       if (d) applyRow(d, f, keep);
-    } else setValues(keep);
+    } else setValues({ ...defaultValues(f, boot.caps.build || f.table.access === 'edit'), ...keep });
   };
 
   const fillAgain = () => {
-    setValues({});
+    setValues(defaultValues(form, canAssign));
     setDrafts([]);
     setOpenDraft(null);
     setDraftErrors({});
@@ -352,7 +354,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
   if (saved) {
     const row = saved.row;
     const primary = form.fields.find((f) => f.id === form.table.primary_field_id);
-    const ctx = { locale, people: { ...people, ...saved.people }, currencies: boot.currencies, cells: row.cells } as const;
+    const ctx = { locale, people: { ...people, ...saved.people }, currencies: boot.currencies, places: boot.places, cells: row.cells } as const;
     const show = (f: ErpField) => {
       if (f.type === 'link') {
         const v = row.computed?.[f.id] as LinkValue | undefined;

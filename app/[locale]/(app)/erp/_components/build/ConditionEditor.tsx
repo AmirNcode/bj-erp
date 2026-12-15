@@ -11,9 +11,11 @@ import { parseCellInput } from '@/lib/erp/cellInput';
 import { erpLabel } from '@/lib/erp/format';
 import { normaliseDigits, opNeedsValue, opsForField } from '@/lib/erp/query';
 import { isComputed } from '@/lib/erp/links';
-import type { ErpCurrency, ErpField, FilterCond, FilterOp, Person, RowFilter } from '@/lib/erp/types';
+import type { ErpCurrency, ErpField, FilterCond, FilterOp, Person, Places, RowFilter } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 import { CurrencyPicker, OptionPicker, PersonPicker } from '../grid/pickers';
+import { useErpBoot } from '../ErpBootContext';
+import { placeOptions } from '@/lib/erp/places';
 
 const MAX = 10;
 const inputClass =
@@ -22,10 +24,10 @@ const opsOf = (f: ErpField): FilterOp[] => opsForField(f).filter((o) => o !== 'm
 const withValue = (c: FilterCond, value: FilterCond['value']): FilterCond =>
   value === undefined ? { field: c.field, op: c.op } : { ...c, value };
 
-type Common = { locale: 'fa' | 'en'; currencies: ErpCurrency[]; people: Record<string, Person>;
+type Common = { places: Places | null; locale: 'fa' | 'en'; currencies: ErpCurrency[]; people: Record<string, Person>;
   addPeople: (p: Record<string, Person>) => void };
 
-function Value({ field, cond, onCond, label, locale, currencies, people, addPeople }:
+function Value({ field, cond, onCond, label, locale, currencies, people, addPeople, places }:
   { field: ErpField; cond: FilterCond; onCond: (c: FilterCond) => void; label: string } & Common) {
   const list = Array.isArray(cond.value) ? cond.value : [];
   switch (field.type) {
@@ -60,6 +62,9 @@ function Value({ field, cond, onCond, label, locale, currencies, people, addPeop
     case 'single_select': case 'multi_select':
       return <OptionPicker multiple label={label} locale={locale} options={field.config?.options ?? []} value={list}
         onChange={(v) => onCond(withValue(cond, v))} />;
+    case 'province': case 'city':
+      return <OptionPicker multiple searchable label={label} locale={locale} options={placeOptions(field, places)} value={list}
+        onChange={(v) => onCond(withValue(cond, v))} />;
     case 'person': case 'created_by': case 'updated_by':
       return <PersonPicker multiple label={label} people={people} onPeople={addPeople} value={list}
         onChange={(v) => onCond(withValue(cond, v))} />;
@@ -82,6 +87,7 @@ export function ConditionEditor({ fields, value, onChange, people, currencies, l
   const t = useTranslations('erp.grid');
   const tOps = useTranslations('erp.ops');
   const tb = useTranslations('erp.build');
+  const { places } = useErpBoot();
   const [known, setKnown] = useState(people);
   const addPeople = (p: Record<string, Person>) => setKnown((k) => ({ ...k, ...p }));
   const usable = fields.filter((f) => f.active && !isComputed(f.type));
@@ -124,7 +130,7 @@ export function ConditionEditor({ fields, value, onChange, people, currencies, l
                 <div className="min-w-0 md:flex-1">
                   {opNeedsValue(c.op) && (
                     <Value field={field} cond={c} label={t('condValue')} onCond={set} locale={locale}
-                      currencies={currencies} people={known} addPeople={addPeople} />
+                      currencies={currencies} places={places} people={known} addPeople={addPeople} />
                   )}
                 </div>
               </>

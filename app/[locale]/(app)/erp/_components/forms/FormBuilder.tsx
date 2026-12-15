@@ -15,7 +15,7 @@ import { FormSection } from '@/components/FormSection';
 import { LinkPending } from '@/components/LinkPending';
 import { saveForm } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
-import { moveItem } from '@/lib/erp/forms';
+import { defaultValues, moveItem } from '@/lib/erp/forms';
 import { erpLabel } from '@/lib/erp/format';
 import type { ErpField, ErpForm, ErpFormDef, FormItem, FormKind, Person } from '@/lib/erp/types';
 import { newId } from '@/lib/erp/uuid';
@@ -81,6 +81,8 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
     [initial, def, kind, items, nameFa, nameEn],
   );
 
+  const previewValues = useMemo(() => defaultValues(preview, true), [preview]);
+
   async function save() {
     setAlert(null);
     setNameError(null);
@@ -131,7 +133,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
     }
     if (r.reason === 'name_taken') setNameError(t('forms.nameTaken'));
     else if (r.reason === 'bad_item' && r.field_id) setItemErrors({ [r.field_id]: t('errors.bad_item') });
-    else setAlert(erpErrorText(t, r));
+    else setAlert(erpErrorText(t, r, preview.fields, locale));
   }
 
   return (
@@ -333,7 +335,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
               {(locale === 'en' ? introEn || introFa : introFa) && (
                 <p className="mb-4 max-w-prose whitespace-pre-wrap text-sm text-muted-foreground">{locale === 'en' ? introEn || introFa : introFa}</p>
               )}
-              <FormFields form={preview} values={{}} onChange={() => {}} errors={{}} canAssign people={people}
+              <FormFields form={preview} values={previewValues} onChange={() => {}} errors={{}} canAssign people={people}
                 onPeople={(p) => setPeople((x) => ({ ...x, ...p }))} preview />
             </div>
           </div>

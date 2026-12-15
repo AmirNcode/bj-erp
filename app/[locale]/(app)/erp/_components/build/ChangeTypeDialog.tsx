@@ -11,6 +11,7 @@ import { nativeSelectClass } from '@/lib/native-select';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import type { ErpField, FieldConfig, FieldType, TypeChangePreview } from '@/lib/erp/types';
 import { ModalContent } from '../ErpModal';
+import { useErpBoot } from '../ErpBootContext';
 import type { TableCtx } from '../grid/types';
 import { CurrencyFieldPicker, DecimalsSelect, PercentDecimalsSelect, RatingMaxSelect } from './FieldDialog';
 
@@ -28,6 +29,7 @@ export function ChangeTypeDialog({ open, onOpenChange, ...rest }: Props) {
 
 function Form({ ctx, field, onClose, onOpenRow }: Omit<Props, 'open' | 'onOpenChange'> & { onClose: () => void }) {
   const t = useTranslations('erp');
+  const { places } = useErpBoot();
   const id = useId();
   const name = erpLabel(field, ctx.locale);
   const targets = typeTargets(field, field.id === ctx.table.primary_field_id);
@@ -78,11 +80,11 @@ function Form({ ctx, field, onClose, onOpenRow }: Omit<Props, 'open' | 'onOpenCh
   const primary = fields.find((f) => f.id === ctx.table.primary_field_id);
   const rowLabel = (rowId: string) => {
     const row = ctx.rows.find((r) => r.id === rowId);
-    const v = primary && row ? displayCell(primary, row.cells[primary.id], { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, cells: row.cells }) : '';
+    const v = primary && row ? displayCell(primary, row.cells[primary.id], { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, places, cells: row.cells }) : '';
     return v || rowId.slice(0, 8);
   };
   const cellText = (v: unknown) => {
-    const s = displayCell(field, v as never, { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies });
+    const s = displayCell(field, v as never, { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, places });
     return s || (typeof v === 'object' ? JSON.stringify(v) : String(v));
   };
   const openRow = (rowId: string) => {

@@ -7,7 +7,9 @@ import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseCellInput } from '@/lib/erp/cellInput';
-import { isInputItem, itemHelp, itemLabel, visibleItems, type FormValues } from '@/lib/erp/forms';
+import { defaultValues, isInputItem, itemHelp, itemLabel, visibleItems, type FormValues } from '@/lib/erp/forms';
+import { formatPhone } from '@/lib/erp/phone';
+import { cityFieldsOf, placeName } from '@/lib/erp/places';
 import { linkRefLabel } from '@/lib/erp/links';
 import {
   MAX_NEW_ROWS, addDraft, draftLabel, dropUnlinkedDrafts, mergePick, removeDraft, type NewRowDraft,
@@ -23,6 +25,7 @@ import { ModalContent } from '../ErpModal';
 import { initDraft, toRaw, type Draft } from '../grid/cellDraft';
 import { CellView } from '../grid/CellView';
 import { ConflictNote } from '../grid/ConflictNote';
+import { PlacePicker } from '../grid/pickers';
 import { CurrencyEditor, type CurrencyDraft } from '../grid/editors/CurrencyEditor';
 import { DateEditor } from '../grid/editors/DateEditor';
 import { LinkPicker } from '../grid/editors/LinkPicker';
@@ -93,6 +96,26 @@ export function FormFields(props: FormFieldsProps) {
         const readOnlyItem = !isInputItem(field, canAssign);
         const describedBy = [help ? `${id}-help` : '', error ? `${id}-err` : ''].filter(Boolean).join(' ') || undefined;
         const star = it.required && !readOnlyItem;
+        // City: the province of this form's Province item, else of the loaded row (update forms).
+        const provinceId = field.type === 'city' ? field.config?.province_field_id : undefined;
+        const provinceOnForm = !!provinceId && items.some((x) => x.t === 'field' && x.field_id === provinceId);
+        const cityProvince = provinceId
+          ? (provinceOnForm ? values[provinceId] : row?.cells[provinceId])
+          : undefined;
+        const cityCode = typeof cityProvince === 'string' ? cityProvince : null;
+        const cityHelp = provinceId && !provinceOnForm
+          ? (cityCode ? t('forms.cityOf', { name: placeName('province', cityCode, boot.places, locale) }) : t('forms.cityNoProvince'))
+          : null;
+        const describedByAll = [describedBy, cityHelp ? `${id}-cityhelp` : ''].filter(Boolean).join(' ') || undefined;
+        const change = (v: CellValue | null, reason: ErpReason | null) => {
+          props.onChange(field.id, v, reason);
+          // A new province clears the cities that follow it in this form.
+          if (field.type === 'province' && (values[field.id] ?? null) !== (v ?? null)) {
+            for (const c of cityFieldsOf(form.fields, field.id)) {
+              if (items.some((x) => x.t === 'field' && x.field_id === c.id)) props.onChange(c.id, null, null);
+            }
+          }
+        };
 
         if (readOnlyItem) {
           return (
@@ -132,12 +155,13 @@ export function FormFields(props: FormFieldsProps) {
               ) : (
                 <FieldInput
                   field={field} value={values[field.id] ?? null} row={row ?? null} values={values} id={id}
-                  label={label} invalid={!!error} describedBy={describedBy}
-                  locale={locale} people={people} onPeople={props.onPeople}
-                  onChange={(v, reason) => props.onChange(field.id, v, reason)}
+                  label={label} invalid={!!error} describedBy={describedByAll}
+                  locale={locale} people={people} onPeople={props.onPeople} cityProvince={cityCode}
+                  onChange={change}
                 />
               )}
             </fieldset>
+            {cityHelp && <p id={`${id}-cityhelp`} className="text-xs text-muted-foreground">{cityHelp}</p>}
             {help && <p id={`${id}-help`} className="text-xs text-muted-foreground">{help}</p>}
             {error && <p id={`${id}-err`} role="alert" className="text-sm text-destructive">{error}</p>}
             {conflict && props.onKeepTheirs && props.onUseMine && (
@@ -156,7 +180,8 @@ export function FormFields(props: FormFieldsProps) {
 const asIds = (v: CellValue | null | undefined): string[] => (Array.isArray(v) ? (v as string[]) : []);
 
 /** One non-link input with its own draft; a changed outside value (keep theirs, reload) replaces the draft. */
-function FieldInput({ field, value, row, values, id, label, invalid, describedBy, locale, people, onPeople, onChange }: {
+function FieldInput({ field, value, row, values, id, label, invalid, describedBy, locale, people, onPeople, onChange, cityProvince }: {
+  cityProvince: string | null;
   field: ErpField; value: CellValue | null; row: ErpRow | null; values: FormValues; id: string; label: string;
   invalid: boolean; describedBy?: string; locale: Locale;
   people: Record<string, Person>; onPeople: (p: Record<string, Person>) => void;
@@ -180,6 +205,13 @@ function FieldInput({ field, value, row, values, id, label, invalid, describedBy
     setSeen(JSON.stringify(parsed.value ?? null));
     onChange(parsed.value, null);
   };
+
+  if (field.type === 'province' || field.type === 'city') {
+    return (
+      <PlacePicker field={field} places={boot.places} province={cityProvince} value={typeof value === 'string' ? value : null}
+        onChange={(v) => onChange(v, null)} label={label} locale={locale} invalid={invalid} describedBy={describedBy} />
+    );
+  }
 
   if (field.type === 'checkbox') {
     return (
@@ -214,10 +246,16 @@ function FieldInput({ field, value, row, values, id, label, invalid, describedBy
         ? boot.currencies.find((c) => c.id === (link as CurrencyCell).c) : undefined;
       return <MoneyEditor {...common} value={draft as string} onChange={edit} currencyLabel={entry ? entry.symbol || entry.iso_code : ''} />;
     }
+    case 'phone':
+      // Dashes appear on leaving the box, never while typing.
+      return (
+        <div onBlur={() => { const f2 = formatPhone(draft as string); if (f2 !== draft) edit(f2); }}>
+          <TextEditor {...common} value={draft as string} onChange={edit} ltr inputMode="tel" />
+        </div>
+      );
     case 'email':
     case 'url':
-    case 'phone':
-      return <TextEditor {...common} value={draft as string} onChange={edit} ltr inputMode={field.type === 'phone' ? 'tel' : field.type === 'email' ? 'email' : 'url'} />;
+      return <TextEditor {...common} value={draft as string} onChange={edit} ltr inputMode={field.type === 'email' ? 'email' : 'url'} />;
     case 'percent':
       return <TextEditor {...common} value={draft as string} onChange={edit} ltr inputMode="decimal" suffix={locale === 'fa' ? '٪' : '%'} />;
     case 'duration':
@@ -278,7 +316,7 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
   const [discard, setDiscard] = useState<{ name: string; run: () => void } | null>(null);
   const target = field.config.target_table_id ? form.linked[field.config.target_table_id] : undefined;
   const primary = target?.fields.find((f) => f.id === target.primary_field_id);
-  const lctx = { locale, people, currencies: boot.currencies };
+  const lctx = { locale, people, currencies: boot.currencies, places: boot.places };
   const raw = row?.computed?.[field.id];
   const held: LinkRef[] = raw && typeof raw === 'object' && !Array.isArray(raw) && 'rows' in raw ? (raw as LinkValue).rows : [];
   const multiple = field.config.multiple === true;
@@ -383,7 +421,7 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
               onClick={() => {
                 if (openDraft) return;
                 const nid = newId();
-                const r = addDraft(values, drafts, field, newForm!, nid);
+                const r = addDraft(values, drafts, field, newForm!, nid, defaultValues(sub!, boot.caps.build || sub!.table.access === 'edit'));
                 if (r.drafts === drafts) return;
                 // A single link swaps its picked rows / earlier draft for the new one.
                 const replaced = drafts.filter((x) => x.fieldId === field.id && !r.drafts.includes(x));
