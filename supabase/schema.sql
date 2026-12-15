@@ -2110,6 +2110,27 @@ $$;
 
 
 --
+-- Name: erp_can_form(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_can_form(p_form uuid) RETURNS boolean
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_f public.erp_forms;
+begin
+  select * into v_f from public.erp_forms f where f.id = p_form;
+  if not found then return false; end if;
+  if private.erp_can_build() or private.erp_can(v_f.table_id, 'edit') then return true; end if;
+  if not private.erp_can(v_f.table_id, 'form') then return false; end if;
+  return not v_f.restricted
+    or exists (select 1 from public.erp_form_access a
+                 join public.user_roles ur on ur.role_id = a.role_id
+                where a.form_id = p_form and ur.user_id = auth.uid());
+end; $$;
+
+
+--
 -- Name: erp_fields; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3102,6 +3123,7 @@ CREATE TABLE public.erp_forms (
     created_by uuid,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by uuid,
+    restricted boolean DEFAULT false NOT NULL,
     CONSTRAINT erp_forms_intro_en_check CHECK (((intro_en IS NULL) OR (char_length(intro_en) <= 2000))),
     CONSTRAINT erp_forms_intro_fa_check CHECK (((intro_fa IS NULL) OR (char_length(intro_fa) <= 2000))),
     CONSTRAINT erp_forms_items_check CHECK ((jsonb_typeof(items) = 'array'::text)),
@@ -3226,7 +3248,10 @@ CREATE FUNCTION private.erp_form_json(p_id uuid) RETURNS jsonb
   select jsonb_build_object('id', f.id, 'table_id', f.table_id, 'kind', f.kind, 'name_fa', f.name_fa,
     'name_en', f.name_en, 'intro_fa', f.intro_fa, 'intro_en', f.intro_en, 'items', f.items, 'version', f.version,
     'position', f.position, 'active', f.active, 'created_at', f.created_at, 'created_by', f.created_by,
-    'updated_at', f.updated_at, 'updated_by', f.updated_by)
+    'updated_at', f.updated_at, 'updated_by', f.updated_by,
+    'access', jsonb_build_object('restricted', f.restricted,
+      'roles', coalesce((select jsonb_agg(a.role_id order by a.role_id) from public.erp_form_access a
+                          where a.form_id = f.id), '[]'::jsonb)))
     from public.erp_forms f where f.id = p_id;
 $$;
 
@@ -3269,7 +3294,7 @@ begin
   select * into v_f from public.erp_forms f where f.id = p_form and f.company_id = v_co;
   if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
   v_admin := private.erp_can_build();
-  if not v_admin and not (v_f.active and private.erp_can(v_f.table_id, 'form')) then
+  if not v_admin and not (v_f.active and private.erp_can_form(v_f.id)) then
     raise exception 'erp: forbidden' using errcode = '42501'; end if;
   select * into v_t from public.erp_tables t where t.id = v_f.table_id;
   select coalesce(array_agg((e ->> 'field_id')::uuid), '{}') into v_ids
@@ -3285,7 +3310,8 @@ begin
     select (l.config ->> 'target_table_id')::uuid
       from public.erp_fields x join public.erp_fields l on l.id::text = x.config ->> 'link_field_id'
      where x.id = any(v_ids) and x.type in ('lookup', 'rollup')) s where tt is not null;
-  return private.erp_form_json(p_form) || jsonb_build_object(
+  return (case when v_admin then private.erp_form_json(p_form) else private.erp_form_json(p_form) - 'access' end)
+    || jsonb_build_object(
     'table', jsonb_build_object('id', v_t.id, 'name_fa', v_t.name_fa, 'name_en', v_t.name_en,
       'schema_version', v_t.schema_version,
       'access', case when private.erp_can(v_t.id, 'edit') then 'edit' when private.erp_can(v_t.id, 'form') then 'form' else 'view' end,
@@ -12761,7 +12787,7 @@ begin
            'name_en', f.name_en, 'position', f.position, 'active', f.active)
          order by f.table_id, f.position, f.created_at, f.id), '[]'::jsonb) into v_forms
     from public.erp_forms f
-   where f.company_id = v_co and (v_build or (f.active and private.erp_can(f.table_id, 'form')));
+   where f.company_id = v_co and (v_build or (f.active and private.erp_can_form(f.id)));
   return jsonb_build_object('caps', jsonb_build_object('build', v_build), 'me', auth.uid(),
     'modules', v_mods, 'tables', v_tabs, 'currencies', v_cur, 'forms', v_forms,
     'places', case when exists (select 1 from public.erp_fields f where f.company_id = v_co and f.type in ('province', 'city'))
@@ -13053,7 +13079,7 @@ begin
                                          and fl.id in (select (i2 ->> 'field_id')::uuid
                                                          from jsonb_array_elements(v_f.items) i2
                                                         where i2 ->> 't' = 'field' and i2 ->> 'new_form' = r.cid::text))
-                  and private.erp_can(cf.table_id, 'form')) then
+                  and private.erp_can_form(cf.id)) then
       v_child := private.erp_form_read(r.cid);
       v_child := v_child || jsonb_build_object('items', coalesce((
         select jsonb_agg(i - 'new_form' order by o)
@@ -13081,7 +13107,7 @@ begin
   if v_co is null or not private.erp_reader() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   select * into v_f from public.erp_forms f where f.id = p_form and f.company_id = v_co;
   if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
-  if not private.erp_can_build() and not (v_f.active and private.erp_can(v_f.table_id, 'form')) then
+  if not private.erp_can_build() and not (v_f.active and private.erp_can_form(v_f.id)) then
     raise exception 'erp: forbidden' using errcode = '42501'; end if;
   if v_f.kind <> 'update' or char_length(coalesce(p_search, '')) > 200 or p_offset is null or p_offset < 0
      or p_limit is null or p_limit not between 1 and 50 then
@@ -13121,9 +13147,11 @@ begin
   if not v_admin and not private.erp_can(p_table, 'form') then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   if not exists (select 1 from public.erp_tables t where t.id = p_table and t.company_id = v_co) then
     raise exception 'erp: not found' using errcode = 'P0002'; end if;
-  return coalesce((select jsonb_agg(private.erp_form_json(f.id) order by f.position, f.created_at, f.id)
+  return coalesce((select jsonb_agg(case when v_admin then private.erp_form_json(f.id) else private.erp_form_json(f.id) - 'access' end
+                                     order by f.position, f.created_at, f.id)
                      from public.erp_forms f
-                    where f.table_id = p_table and f.company_id = v_co and (v_admin or f.active)), '[]'::jsonb);
+                    where f.table_id = p_table and f.company_id = v_co and (v_admin or (f.active and private.erp_can_form(f.id)))),
+                  '[]'::jsonb);
 end; $$;
 
 
@@ -14392,6 +14420,37 @@ end; $$;
 
 
 --
+-- Name: app_erp_set_form_access(uuid, boolean, uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_set_form_access(p_form uuid, p_restricted boolean, p_roles uuid[]) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_co uuid := private.erp_company(); v_f public.erp_forms; v_old jsonb; v_new jsonb;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  select * into v_f from public.erp_forms where id = p_form for update;
+  if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+  if v_f.company_id <> v_co then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  if p_restricted is null or p_roles is null
+     or cardinality(p_roles) <> (select count(distinct x) from unnest(p_roles) as x)
+     or exists (select 1 from unnest(p_roles) as v(rid)
+                 where not exists (select 1 from public.roles r where r.id = v.rid and r.company_id = v_co)) then
+    perform private.erp_invalid('bad_value'); end if;
+  v_old := (private.erp_form_json(p_form)) -> 'access';
+  update public.erp_forms set restricted = p_restricted where id = p_form;
+  delete from public.erp_form_access where form_id = p_form and not (role_id = any(p_roles));
+  insert into public.erp_form_access(form_id, role_id) select p_form, x from unnest(p_roles) as x
+    on conflict do nothing;
+  v_new := (private.erp_form_json(p_form)) -> 'access';
+  if v_new is distinct from v_old then
+    perform private.erp_log('access', p_form, v_f.table_id, null, null, 'update', null, v_old, v_new, null);
+  end if;
+end; $$;
+
+
+--
 -- Name: app_erp_set_primary(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -14437,7 +14496,7 @@ begin
   if v_co is null then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   select * into v_f from public.erp_forms f where f.id = p_form and f.company_id = v_co for share;
   if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
-  if not private.erp_can(v_f.table_id, 'form') then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  if not private.erp_can_form(p_form) then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   v_out := private.erp_op_get(p_client_op);
   if v_out is not null then return v_out; end if;
   select * into v_t from public.erp_tables t where t.id = v_f.table_id;
@@ -14490,7 +14549,7 @@ begin
       if v_ct.retired_at is not null
          or exists (select 1 from public.erp_modules m where m.id = v_ct.module_id and m.retired_at is not null) then
         perform private.erp_invalid('bad_value', v_nfield[v_i]); end if;
-      if not private.erp_can(v_cf.table_id, 'form') then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+      if not private.erp_can_form(v_cf.id) then raise exception 'erp: forbidden' using errcode = '42501'; end if;
       if (v_e ->> 'form_version')::numeric is distinct from v_cf.version::numeric then
         raise exception 'erp: conflict' using errcode = 'PT409',
           detail = jsonb_build_object('reason', 'form', 'conflicts', '[]'::jsonb, 'form_id', v_cf.id)::text; end if;
@@ -23130,6 +23189,16 @@ CREATE TABLE public.erp_currencies (
 
 
 --
+-- Name: erp_form_access; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.erp_form_access (
+    form_id uuid NOT NULL,
+    role_id uuid NOT NULL
+);
+
+
+--
 -- Name: erp_grid_prefs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -24747,6 +24816,14 @@ ALTER TABLE ONLY public.erp_currencies
 
 ALTER TABLE ONLY public.erp_fields
     ADD CONSTRAINT erp_fields_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: erp_form_access erp_form_access_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_form_access
+    ADD CONSTRAINT erp_form_access_pkey PRIMARY KEY (form_id, role_id);
 
 
 --
@@ -26843,6 +26920,22 @@ ALTER TABLE ONLY public.erp_fields
 
 
 --
+-- Name: erp_form_access erp_form_access_form_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_form_access
+    ADD CONSTRAINT erp_form_access_form_id_fkey FOREIGN KEY (form_id) REFERENCES public.erp_forms(id) ON DELETE CASCADE;
+
+
+--
+-- Name: erp_form_access erp_form_access_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_form_access
+    ADD CONSTRAINT erp_form_access_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE;
+
+
+--
 -- Name: erp_forms erp_forms_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -28317,6 +28410,12 @@ ALTER TABLE public.erp_currencies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.erp_fields ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: erp_form_access; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.erp_form_access ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: erp_forms; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -29327,6 +29426,13 @@ REVOKE ALL ON FUNCTION private.erp_can(p_table uuid, p_level text) FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION private.erp_can_build() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_can_form(p_form uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_can_form(p_form uuid) FROM PUBLIC;
 
 
 --
@@ -31704,6 +31810,16 @@ GRANT ALL ON FUNCTION public.app_erp_set_access(p_table uuid, p_rows jsonb) TO s
 
 
 --
+-- Name: FUNCTION app_erp_set_form_access(p_form uuid, p_restricted boolean, p_roles uuid[]); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_set_form_access(p_form uuid, p_restricted boolean, p_roles uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_set_form_access(p_form uuid, p_restricted boolean, p_roles uuid[]) TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_set_form_access(p_form uuid, p_restricted boolean, p_roles uuid[]) TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_set_form_access(p_form uuid, p_restricted boolean, p_roles uuid[]) TO service_role;
+
+
+--
 -- Name: FUNCTION app_erp_set_primary(p_table uuid, p_field uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -33710,6 +33826,14 @@ GRANT ALL ON SEQUENCE public.erp_changes_seq_seq TO service_role;
 
 GRANT ALL ON TABLE public.erp_currencies TO postgres;
 GRANT ALL ON TABLE public.erp_currencies TO service_role;
+
+
+--
+-- Name: TABLE erp_form_access; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.erp_form_access TO postgres;
+GRANT ALL ON TABLE public.erp_form_access TO service_role;
 
 
 --
