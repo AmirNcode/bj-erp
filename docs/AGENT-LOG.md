@@ -5,6 +5,12 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-14 — PR #56 reviewed (Claude, pr-reviewer)
+
+**Agent:** Claude Opus 5.5 · **Branch:** `feat/erp-places-phone-defaults` in `../bj-places`.
+**Changed** — a new row on a *single* link remembers the picked row it replaced (`NewRowDraft.replaced`), which returns when the new row is removed or left empty; before, Submit silently cleared the saved link. A province save whose request is lost no longer blocks later city saves of that row. No SQL changes.
+**Checks** — Vitest, tsc, lint, build, audit gate; `tests/sql/erp-*.sql`, `sales.sql`, `sales-history.sql`, `sales-customer-registry.sql` pass on clone `x_pr56` (dropped). e2e not re-run; `:3501` not redeployed, so it still runs `45b23b0`.
+
 ## 2026-12-14 — FR-104 built: phone dashes, Province / City, defaults (Claude, lead + 3 task-implementers)
 
 **Agent:** Claude Opus 5.5 (lead), Sonnet implementers · **Branch:** `feat/erp-places-phone-defaults` in `../bj-places`, stacked on the sub-form fix (`f5a8a13`). Large tier; owner approved the spec and authorised build, wrap-up, merge and deploy in one message.

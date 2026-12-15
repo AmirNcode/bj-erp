@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_NEW_ROWS, addDraft, draftHasEntries, draftLabel, draftMissing, dropUnlinkedDrafts, errorTarget, mergePick,
-  newRowsPayload, removeDraft, type NewRowDraft,
+  newRowsPayload, removeDraft, withoutDrafts, type NewRowDraft,
 } from '@/lib/erp/subforms';
 import { erpErrorText, linkTakenText } from '@/lib/erp/fieldForm';
 import type { ErpField, ErpForm } from '@/lib/erp/types';
@@ -34,6 +34,14 @@ describe('addDraft / removeDraft', () => {
     const r = addDraft({ lk: ['n1'] }, [draft('n1')], single, 'sf', 'n2');
     expect(r.values.lk).toEqual(['n2']);
     expect(r.drafts.map((d) => d.id)).toEqual(['n2']);
+  });
+  it('a single link gets its picked row back when the new row is removed or ignored', () => {
+    const a = addDraft({ lk: ['x'] }, [], single, 'sf', 'n1');
+    expect(a.values.lk).toEqual(['n1']);
+    expect(removeDraft(a.values, a.drafts, 'n1').values.lk).toEqual(['x']);
+    expect(withoutDrafts(a.values, a.drafts).lk).toEqual(['x']);
+    const b = addDraft(a.values, a.drafts, single, 'sf', 'n2'); // a second new row keeps the same origin
+    expect(withoutDrafts(b.values, b.drafts).lk).toEqual(['x']);
   });
   it('the 21st add is a no-op', () => {
     let values: NewRowDraft['values'] = { lk: [] };

@@ -139,6 +139,17 @@ describe('Add existing while a sub-form is open', () => {
 });
 
 describe('Submit with a sub-form open', () => {
+  it('an empty sub-form on a single link leaves the picked row in place', async () => {
+    show(makeForm({ multiple: false, peopleRequired: true }));
+    fill(screen, 'Company Name', 'ACME');
+    fireEvent.click(screen.getByRole('button', { name: 'Key People: Add' }));
+    fireEvent.click(screen.getByRole('button', { name: 'pick existing' }));
+    fireEvent.click(addNew());
+    submit();
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalled());
+    expect(sent().cells['Key People']).toEqual(['ex']);
+    expect(sent().newRows).toEqual([]);
+  });
   it('sends a half-filled sub-form whose required fields are filled', async () => {
     show(makeForm({ childRequired: true, peopleRequired: true }));
     fill(screen, 'Company Name', 'ACME');

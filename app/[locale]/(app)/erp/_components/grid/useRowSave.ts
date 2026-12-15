@@ -152,11 +152,13 @@ export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged, peop
     const type = opts.current.fields?.find((f) => f.id === fieldId)?.type;
     if (type === 'province') {
       const p = saveNow(row, fieldId, value, o);
-      const server = p.then((x) => x.server);
+      const server = p.then((x) => x.server, () => undefined); // a lost request must not block the row's cities
       provinceSaves.current.set(row.id, server);
-      const out = await p;
-      if (provinceSaves.current.get(row.id) === server) provinceSaves.current.delete(row.id);
-      return out.outcome;
+      try {
+        return (await p).outcome;
+      } finally {
+        if (provinceSaves.current.get(row.id) === server) provinceSaves.current.delete(row.id);
+      }
     }
     const prior = type === 'city' ? provinceSaves.current.get(row.id) : undefined;
     if (!prior) return (await saveNow(row, fieldId, value, o)).outcome;
