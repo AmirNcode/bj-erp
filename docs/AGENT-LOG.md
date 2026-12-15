@@ -5,6 +5,10 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-14 — PR #55 merged and deployed (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `main`. Owner tested on :3501 and said merge. `npm run test:deploy` passed locally first. Merge `8c37c78`, Deploy Liara run 49428837157 ✓ (build + deploy), `https://bjeng.app/api/health` ok. No migrations. `:3501` still runs `feat/qol-dept-manager-signature` @ `1c4f3ed` (same code as main); worktree `../bj-qol` and the branch are kept (no cleanup asked).
+
 ## 2026-12-14 — PR #55 review (Claude, pr-reviewer)
 
 **Agent:** Claude Opus 5.5 · **Branch:** `feat/qol-dept-manager-signature` in `../bj-qol`. No server or DB touched.
