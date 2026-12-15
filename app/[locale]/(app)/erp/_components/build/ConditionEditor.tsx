@@ -63,7 +63,7 @@ function Value({ field, cond, onCond, label, locale, currencies, people, addPeop
       return <OptionPicker multiple label={label} locale={locale} options={field.config?.options ?? []} value={list}
         onChange={(v) => onCond(withValue(cond, v))} />;
     case 'province': case 'city':
-      return <OptionPicker multiple searchable label={label} locale={locale} options={placeOptions(field, places)} value={list}
+      return <OptionPicker multiple searchable dots={false} retiredKey="hiddenOption" label={label} locale={locale} options={placeOptions(field, places)} value={list}
         onChange={(v) => onCond(withValue(cond, v))} />;
     case 'person': case 'created_by': case 'updated_by':
       return <PersonPicker multiple label={label} people={people} onPeople={addPeople} value={list}
