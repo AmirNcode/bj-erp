@@ -5,6 +5,7 @@ import { cellOf, displayCell } from '@/lib/erp/format';
 import { formulaDisplay, isComputed, linkRefLabel, lookupDisplay, rollupDisplay, type LinkCtx } from '@/lib/erp/links';
 import type { ErpCurrency, ErpField, ErpRow, LinkValue, LinkedTable, LookupItem, Person } from '@/lib/erp/types';
 import { erpLabel } from '@/lib/erp/format';
+import { useErpBoot } from '../ErpBootContext';
 import { resolveComputed } from './CellView';
 
 /** Plain text of a link / lookup / rollup value (phone list line). */
@@ -29,12 +30,13 @@ export function PhoneList({ rows, fields, primaryId, locale, people, currencies,
 }) {
   const t = useTranslations('erp.row');
   const tl = useTranslations('erp.links');
+  const { places } = useErpBoot();
   const primary = fields.find((f) => f.id === primaryId);
   const others = fields.filter((f) => f.id !== primaryId);
   return (
     <ul className="divide-y divide-border border-y border-border">
       {rows.map((row) => {
-        const ctx = { locale, people, currencies, cells: row.cells };
+        const ctx = { locale, people, currencies, places, cells: row.cells };
         const title = (primary && displayCell(primary, cellOf(primary, row), ctx)) || t('untitled');
         const lines: string[] = [];
         for (const f of others) {

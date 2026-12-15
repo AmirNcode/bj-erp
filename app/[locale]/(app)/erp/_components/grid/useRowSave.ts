@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { erpRow, saveRow } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
+import { cityFieldsOf } from '@/lib/erp/places';
 import { mergeAfterSave } from '@/lib/erp/rowMerge';
 import type { CellValue, ConflictItem, ErpField, ErpReason, ErpRow, LinkDelta, Person } from '@/lib/erp/types';
 
@@ -73,15 +74,20 @@ export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged, peop
    * `link: true` = a link cell: its value (id list or delta) never lives in `cells`, so nothing is written
    * or reverted locally; the server row (with `computed`) replaces the row on success.
    */
-  const save = useCallback(async (
+  const saveNow = useCallback(async (
     row: ErpRow, fieldId: string, value: SaveValue, o?: { link?: boolean },
-  ): Promise<SaveOutcome> => {
+  ): Promise<{ outcome: SaveOutcome; server?: ErpRow }> => {
     const link = o?.link === true;
+    // A province also clears the cities that follow it (the server does the same); a failed save puts them back.
+    const follows = !link && opts.current.fields?.find((f) => f.id === fieldId)?.type === 'province'
+      ? cityFieldsOf(opts.current.fields ?? [], fieldId).map((f) => f.id) : [];
+    const originals = follows.map((id) => [id, row.cells[id]] as const);
     const key = cellKey(row.id, fieldId);
     const original = row.cells[fieldId];
     const base = latest.current.get(row.id);
     const current = base && base.version >= row.version ? base : row;
-    const optimistic = link ? current : withCell(current, fieldId, value as CellValue | null);
+    let optimistic = link ? current : withCell(current, fieldId, value as CellValue | null);
+    for (const id of follows) optimistic = withCell(optimistic, id, null);
     mark(key, true);
     setErrors((e) => without(e, key));
     setTexts((x) => without(x, key));
@@ -89,7 +95,12 @@ export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged, peop
     if (!link) emit(optimistic);
 
     // Undo only this cell: another cell of the row may be mid-save.
-    const revert = () => { if (!link) emit(withCell(latest.current.get(row.id) ?? current, fieldId, original)); };
+    const revert = () => {
+      if (link) return;
+      let back = withCell(latest.current.get(row.id) ?? current, fieldId, original);
+      for (const [id, v] of originals) back = withCell(back, id, v);
+      emit(back);
+    };
 
     let r = await saveRow(row.id, row.version, opts.current.schemaVersion, { [fieldId]: value });
     // A deadlock on the server (someone saving the same rows): one silent retry on the current version.
@@ -104,24 +115,24 @@ export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged, peop
         // The editor is not in the people map yet: Last modified by would show a dash.
         void erpRow(row.id).then((d) => { if (d.ok) opts.current.addPeople?.(d.data.people); });
       }
-      return 'ok';
+      return { outcome: 'ok', server: r.data };
     }
     if (r.code === 'conflict' && r.reason === 'schema') {
       revert();
       toast.error(t('errors.conflict_schema'));
       opts.current.onSchemaChanged();
-      return 'error';
+      return { outcome: 'error' };
     }
     revert();
     if (r.code === 'conflict' && r.reason === 'busy') {
       setErrors((e) => ({ ...e, [key]: 'busy' }));
-      return 'error';
+      return { outcome: 'error' };
     }
     if (r.code === 'conflict') {
       const item = r.conflicts?.find((c) => c.field_id === fieldId) ?? r.conflicts?.[0];
       if (item) setConflicts((c) => ({ ...c, [key]: { ...item, field_id: fieldId } }));
       else setErrors((e) => ({ ...e, [key]: 'unknown' }));
-      return 'conflict';
+      return { outcome: 'conflict' };
     }
     const reason = r.code === 'invalid' && r.reason && r.reason !== 'cell' && r.reason !== 'schema' && r.reason !== 'busy' && r.reason !== 'form' ? r.reason : 'unknown';
     setErrors((e) => ({ ...e, [key]: reason }));
@@ -129,8 +140,32 @@ export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged, peop
       const text = erpErrorText(t, r, opts.current.fields, locale);
       setTexts((x) => ({ ...x, [key]: text }));
     }
-    return 'error';
+    return { outcome: 'error' };
   }, [emit, mark, pendingFields, t, locale]);
+
+  /** Province saves in flight, by row id: a city saved meanwhile waits for it and uses the row it returned. */
+  const provinceSaves = useRef<Map<string, Promise<ErpRow | undefined>>>(new Map());
+
+  const save = useCallback(async (
+    row: ErpRow, fieldId: string, value: SaveValue, o?: { link?: boolean },
+  ): Promise<SaveOutcome> => {
+    const type = opts.current.fields?.find((f) => f.id === fieldId)?.type;
+    if (type === 'province') {
+      const p = saveNow(row, fieldId, value, o);
+      const server = p.then((x) => x.server);
+      provinceSaves.current.set(row.id, server);
+      const out = await p;
+      if (provinceSaves.current.get(row.id) === server) provinceSaves.current.delete(row.id);
+      return out.outcome;
+    }
+    const prior = type === 'city' ? provinceSaves.current.get(row.id) : undefined;
+    if (!prior) return (await saveNow(row, fieldId, value, o)).outcome;
+    const key = cellKey(row.id, fieldId);
+    mark(key, true);
+    emit(withCell(latest.current.get(row.id) ?? row, fieldId, value as CellValue | null));
+    const server = await prior;
+    return (await saveNow(server ?? row, fieldId, value, o)).outcome;
+  }, [saveNow, mark, emit]);
 
   const keepTheirs = useCallback((row: ErpRow, fieldId: string) => {
     const key = cellKey(row.id, fieldId);

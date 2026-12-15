@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import type { ErpCurrency, ErpField, ErpRow, ErpTable, LinkedTable, Person } from '@/lib/erp/types';
+import type { ErpCurrency, ErpField, ErpRow, ErpTable, LinkedTable, Person, Places } from '@/lib/erp/types';
 
 /** The table's `linked` defs for toolbar panels (GridToolbar does not pass them down). */
 export const LinkedTablesContext = createContext<Record<string, LinkedTable>>({});
@@ -15,6 +15,7 @@ export type TableCtx = {
   people: Record<string, Person>;
   addPeople: (p: Record<string, Person>) => void;
   currencies: ErpCurrency[];
+  places: Places | null;
   locale: 'fa' | 'en';
   selected: CellPos | null;
   setSelected: (p: CellPos | null) => void;

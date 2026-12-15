@@ -21,7 +21,7 @@ export function rowTitle(ctx: TableCtx, row: ErpRow): string {
   const f = ctx.table.fields.find((x) => x.id === ctx.table.primary_field_id);
   if (!f) return '';
   if (f.type === 'auto_number') return row.auto_no === null ? '' : String(row.auto_no);
-  return displayCell(f, cellOf(f, row), { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, cells: row.cells });
+  return displayCell(f, cellOf(f, row), { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, places: ctx.places, cells: row.cells });
 }
 
 /** Every active field as a labelled form row; saves per field like the grid. */
@@ -58,7 +58,7 @@ export function RowFields({ ctx, row, onRow, onDeleted, onOpenLinked }: {
   };
 
   const fields = table.fields.filter((f) => f.active).sort((a, b) => a.position - b.position);
-  const dctx = { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, cells: row.cells };
+  const dctx = { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, places: ctx.places, cells: row.cells };
 
   return (
     <div className="grid gap-5">

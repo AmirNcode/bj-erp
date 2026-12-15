@@ -223,7 +223,7 @@ export function PlacePicker({ field, places, province, value, onChange, label, l
   if (field.type === 'city' && !province) {
     return (
       <button type="button" aria-disabled="true"
-        aria-label={label} aria-invalid={invalid || undefined} aria-describedby={describedBy}
+        aria-label={label} aria-describedby={describedBy}
         onClick={(e) => e.preventDefault()}
         className={cn(triggerClass, 'cursor-not-allowed text-muted-foreground')}>
         <span className="truncate">{te('city_needs_province')}</span>
