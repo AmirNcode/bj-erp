@@ -6,7 +6,8 @@ import { formulaDisplay, isComputed, linkRefLabel, lookupDisplay, rollupDisplay,
 import type { ErpCurrency, ErpField, ErpRow, LinkValue, LinkedTable, LookupItem, Person } from '@/lib/erp/types';
 import { erpLabel } from '@/lib/erp/format';
 import { useErpBoot } from '../ErpBootContext';
-import { resolveComputed } from './CellView';
+import { namesLine, resolveComputed } from './CellView';
+import type { NameItem, NameStatus } from '@/lib/erp/types';
 
 /** Plain text of a link / lookup / rollup value (phone list line). */
 function computedText(row: ErpRow, f: ErpField, fields: ErpField[], linked: Record<string, LinkedTable> | undefined, ctx: LinkCtx): string {
@@ -29,6 +30,7 @@ export function PhoneList({ rows, fields, primaryId, locale, people, currencies,
   onOpenRow?: (id: string) => void;
 }) {
   const t = useTranslations('erp.row');
+  const tn = useTranslations('erp.names');
   const tl = useTranslations('erp.links');
   const { places } = useErpBoot();
   const primary = fields.find((f) => f.id === primaryId);
@@ -42,7 +44,9 @@ export function PhoneList({ rows, fields, primaryId, locale, people, currencies,
         for (const f of others) {
           if (lines.length === 2) break;
           const v = cellOf(f, row);
-          const text = isComputed(f.type) ? computedText(row, f, fields, linked, { ...ctx, unknownCurrency: tl('unknownCurrency') }) : displayCell(f, v, ctx);
+          const text = f.type === 'names' && Array.isArray(v)
+            ? namesLine(v as NameItem[], row.computed?.[f.id] as NameStatus | undefined, tn('deleted'), locale)
+            : isComputed(f.type) ? computedText(row, f, fields, linked, { ...ctx, unknownCurrency: tl('unknownCurrency') }) : displayCell(f, v, ctx);
           if (text) lines.push(`${erpLabel(f, locale)}: ${text}`);
         }
         const body = (

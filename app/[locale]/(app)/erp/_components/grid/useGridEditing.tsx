@@ -6,9 +6,12 @@ import { Loader2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { createRow, deleteRows, erpRow } from '@/lib/actions/erp';
+import { runWithConfirm } from '@/lib/erp/confirm';
 import { erpErrorText } from '@/lib/erp/fieldForm';
+import { nameLock } from '@/lib/erp/names';
 import { formatNumber } from '@/lib/erp/format';
-import { isAutomatic, type ErpField, type ErpRow, type LinkValue } from '@/lib/erp/types';
+import { isAutomatic, type ErpField, type ErpRow, type LinkValue, type NameStatus } from '@/lib/erp/types';
+import { useAutomationConfirm, useCreatedToast } from '../AutomationConfirm';
 import { CellEditor } from './CellEditor';
 import { ConflictNote } from './ConflictNote';
 import { DeleteRowsDialog } from './DeleteRowsDialog';
@@ -39,13 +42,15 @@ export function useGridEditing(ctx: TableCtx): Editing {
   const [adding, setAdding] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const mine = useRef<Record<string, SaveValue>>({});
+  const ask = useAutomationConfirm();
+  const createdToast = useCreatedToast();
 
   const onRow = useCallback(
     (row: ErpRow) => setRows((rows) => rows.map((r) => (r.id === row.id ? row : r))),
     [setRows],
   );
   const rs = useRowSave({ schemaVersion: table.schema_version, fields: table.fields, onRow, onSchemaChanged: () => void ctx.reloadTable(),
-    people: ctx.people, addPeople: ctx.addPeople });
+    people: ctx.people, addPeople: ctx.addPeople, tableId: table.id, refetch: ctx.refetch });
 
   const doSave = useCallback(async (row: ErpRow, fieldId: string, value: SaveValue, o?: { link?: boolean }) => {
     const outcome = await rs.save(row, fieldId, value, o);
@@ -91,6 +96,13 @@ export function useGridEditing(ctx: TableCtx): Editing {
     }
     if ((e.key === 'Delete' || e.key === 'Backspace') && (field.type === 'link' || field.type === 'lookup' || field.type === 'rollup' || field.type === 'formula')) {
       e.preventDefault(); // computed values and link lists are not cleared by a key
+      return true;
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && field.type === 'names') {
+      e.preventDefault(); // a name that already made a row (or whose row was deleted) stays: clear the open ones in the editor
+      const status = row.computed?.[field.id] as NameStatus | undefined;
+      const items = Array.isArray(row.cells[field.id]) ? (row.cells[field.id] as { id: string }[]) : [];
+      if (items.length > 0 && !items.some((n) => nameLock(status, n.id) !== 'open')) void doSave(row, field.id, null);
       return true;
     }
     if ((e.key === 'Delete' || e.key === 'Backspace') && field.type !== 'auto_number' && !isAutomatic(field.type)) {
@@ -160,16 +172,23 @@ export function useGridEditing(ctx: TableCtx): Editing {
 
   const addRow = async () => {
     setAdding(true);
-    const r = await createRow(table.id, {}, newId());
+    // The row id and the operation id stay the same for every attempt (the confirmed repeat too).
+    const rowId = newId();
+    const clientOp = newId();
+    const r = await runWithConfirm((confirm) => createRow(table.id, {}, rowId, { clientOp, confirm }), ask);
     setAdding(false);
     if (!r.ok) {
-      toast.error(erpErrorText(t, r, table.fields, ctx.locale));
+      if (r.code === 'cancelled') return;
+      toast.error(r.code === 'confirm' ? t('edit.saveFailed') : erpErrorText(t, r, table.fields, ctx.locale));
       return;
     }
-    setRows((rows) => [r.data, ...rows]);
+    const { created, ...fresh } = r.data;
+    setRows((rows) => [fresh, ...rows]);
+    createdToast(created);
+    if (created?.some((c) => c.table_id === table.id)) ctx.refetch();
     // The creator is not in the people map yet: Created by / Last modified by would show a dash.
-    void erpRow(r.data.id).then((d) => { if (d.ok) ctx.addPeople(d.data.people); });
-    const pos = { rowId: r.data.id, fieldId: table.primary_field_id };
+    void erpRow(fresh.id).then((d) => { if (d.ok) ctx.addPeople(d.data.people); });
+    const pos = { rowId: fresh.id, fieldId: table.primary_field_id };
     ctx.setSelected(pos);
     setEditing(pos);
   };

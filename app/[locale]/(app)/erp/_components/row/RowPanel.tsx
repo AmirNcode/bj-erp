@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FormSkeleton } from '@/components/Skeletons';
 import { LinkPending } from '@/components/LinkPending';
-import { erpRow } from '@/lib/actions/erp';
+import { erpRow, erpSeen } from '@/lib/actions/erp';
 import { popPanel, pushPanel, topPanel, type PanelEntry } from '@/lib/erp/panelStack';
 import type { ErpRow, RowDetail } from '@/lib/erp/types';
 import { tabClass, tabListClass } from '@/lib/ui/tabs';
@@ -81,6 +81,15 @@ export function RowPanel({ ctx, rowId, onClose }: { ctx: TableCtx; rowId: string
   const row = detail ? detail.row : null;
   const failed = current !== null && 'failed' in current;
 
+  // Opening a row counts as seeing it (assigned work): once per row, never under View as; the answer is ignored.
+  const seenRows = useRef<Set<string>>(new Set());
+  const rowId0 = row?.id;
+  useEffect(() => {
+    if (!rowId0 || viewAs !== null || seenRows.current.has(rowId0)) return;
+    seenRows.current.add(rowId0);
+    void Promise.resolve(erpSeen(rowId0)).catch(() => {});
+  }, [rowId0, viewAs]);
+
   const onSaved = useCallback(() => setDirty(true), []);
   const reload = useCallback(async () => { setNonce((n) => n + 1); }, []);
   const ectx = useMemo(
@@ -118,7 +127,7 @@ export function RowPanel({ ctx, rowId, onClose }: { ctx: TableCtx; rowId: string
   const BackIcon = rawLocale === 'fa' ? ArrowRight : ArrowLeft;
   const rowTable = detail ? boot.tables.find((x) => x.id === detail.table.id) : undefined;
   // Form holders may update only rows they created or are assigned to (SQL erp_row_mine); edit holders any row.
-  const mine = !!row && !!detail && (row.created_by === boot.me || detail.table.fields.some((f) => {
+  const mine = !!row && !!detail && ((row.created_by === boot.me && !row.by_rule) || detail.table.fields.some((f) => {
     if (f.type !== 'person' || !f.active || !f.config?.assign) return false;
     const v = row.cells[f.id];
     return v === boot.me || (Array.isArray(v) && (v as string[]).includes(boot.me));

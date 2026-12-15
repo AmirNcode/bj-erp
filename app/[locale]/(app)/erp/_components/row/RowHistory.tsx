@@ -78,6 +78,12 @@ export function RowHistory({ ctx, rowId, version }: { ctx: TableCtx; rowId: stri
                   {!e.form.active && ` ${t('row.retiredForm')}`}
                 </p>
               )}
+              {e.automation && (
+                <p className="text-xs text-muted-foreground">
+                  {t('auto.by', { name: erpLabel(e.automation, ctx.locale) })}
+                  {!e.automation.active && ` ${t('auto.ruleOff')}`}
+                </p>
+              )}
               {line.links && (
                 <p className="whitespace-normal break-words">
                   {[

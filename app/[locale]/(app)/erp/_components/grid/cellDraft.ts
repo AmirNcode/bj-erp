@@ -1,10 +1,11 @@
 import type { CellRaw } from '@/lib/erp/cellInput';
 import { formatPhone } from '@/lib/erp/phone';
 import { normaliseDigits } from '@/lib/erp/query';
-import type { CellValue, CurrencyCell, ErpField } from '@/lib/erp/types';
+import type { CellValue, CurrencyCell, ErpField, NameItem } from '@/lib/erp/types';
+import { newId } from '@/lib/erp/uuid';
 import type { CurrencyDraft } from './editors/CurrencyEditor';
 
-export type Draft = string | string[] | boolean | CurrencyDraft;
+export type Draft = string | string[] | boolean | CurrencyDraft | NameItem[];
 
 /** Editor draft for a stored cell value. A person cell may hold a string or an array, whatever the config says. */
 export function initDraft(field: ErpField, v: CellValue | undefined): Draft {
@@ -17,6 +18,11 @@ export function initDraft(field: ErpField, v: CellValue | undefined): Draft {
       return typeof v === 'string' ? [v] : Array.isArray(v) ? (v as string[]) : [];
     case 'multi_select':
       return Array.isArray(v) ? v : [];
+    case 'names': {
+      const items = Array.isArray(v) ? (v as unknown[]).flatMap((n) => (n && typeof n === 'object' && 'id' in n && 'text' in n ? [n as NameItem] : [])) : [];
+      // The editor shows no box for an empty list: start with one blank (blanks are dropped on save).
+      return items.length > 0 ? items : [{ id: newId(), text: '' }];
+    }
     case 'checkbox':
       return v === true;
     case 'currency': {
