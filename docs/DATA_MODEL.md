@@ -1067,6 +1067,26 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
   SQL sentences use `coalesce(name_fa, name_en)`; TS shows `erpLabel(x, locale)` (en → `name_en`; fa →
   `name_fa || name_en`).
 
+## FR-105 ERP automations and assigned work (migrations 20261215120000–20261215120004)
+
+- `erp_forms.restricted` defaults to false. `erp_form_access(form_id, role_id)` stores the allowed
+  roles. Updating that list leaves the form version unchanged.
+- `names` stores up to 20 distinct `{id, text}` entries. Computed status comes from
+  `erp_automation_runs`. Deleting every generated row allows removal of its name. Unlinking has no
+  effect on the run history.
+- `erp_automations` stores a versioned trigger, action, confirmation flag and position. The three
+  public save functions take an optional final `p_confirm text` argument. `erp_auto_begin` locks
+  affected tables in UUID order and captures the prior cells. `erp_automate` decides which rules
+  fire, fills cells, checks the plan token, then creates rows. A refusal rolls back every write.
+  The caller's `erp_ops` entry holds the final response including created rows.
+- `erp_rows.automation_id` identifies generated rows. `erp_changes.automation_id` identifies rule
+  writes, which have no form stamp. Runs with a list are unique per source, list field, name id
+  (including null for the fallback) and destination table. Other runs are unique per source and rule.
+- `erp_assignments(row_id, user_id)` records assignment time, actor and first view. The row trigger
+  applies changes to membership. Builder rebuilds and migration backfill mark additions as seen.
+  `erp_tables.work` holds finished options and up to three date reminders (0–60 days). The work
+  query chooses the earliest applicable date using the calendar day in Tehran.
+
 ## FR-94 ERP › Sales module (2026-11-16, not deployed)
 
 Module-owned tables; all have RLS on and **no client policy or grant** (function-only, like

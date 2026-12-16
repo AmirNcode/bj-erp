@@ -506,6 +506,14 @@ Validation/release status stays in `docs/TASKS.md`.
   Settings › **Cities** (also rename / hide). Single choice, multiple choice and yes / no fields take a
   **default value** for new rows (forms and grid); existing rows are untouched and a cleared default
   stays cleared. Spec `docs/specs/2026-12-14-erp-places-phone-defaults-design.md`.
+- **FR-105** ◐ **ERP automations, assigned work and form access.** Builders choose a single choice or
+  yes/no trigger to fill fields or create linked rows during a save. Creation asks by default. One
+  confirmation covers all sub-forms. Cancel discards the whole save. A Name list creates one row per
+  name, with the source title or record number as fallback for an empty list. A rule can copy the
+  inquiry number through to a sale and its first offer at revision 0. Created names lock. Adding a
+  name later creates only the extra row. The ERP list and Home tile show assigned, unfinished work
+  with new, due soon and overdue indicators. Builders can limit individual forms by role.
+  See `docs/specs/2026-12-15-erp-automations-design.md`.
 - **FR-100** ☐ **ERP › Sales record fields: table editing + Excel import / export.** Settings ›
   **Fields** lists every record field: 36 built-in (read-only) and the company's own. **Edit** turns
   the table into edit mode: Farsi / English name, type (fixed once any record, deleted included, holds

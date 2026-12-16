@@ -5,6 +5,17 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-15 — FR-105 state after ChatGPT's session; review and checkpoint commit (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `feat/erp-automations` in `../bj-automations`. **Local commits only: no push, PR or merge until the owner says so.**
+**Who built what** — Claude's agents built tasks 0–3a and 5–9. ChatGPT (Codex) built 3b (`841c1fa`), 4 (`bf5dec0`) and the fix `bcd84aa`, then stopped halfway through browser testing without a log entry. Its uncommitted work (docs, shared e2e helper `tests/e2e/_erp.ts`, seven `erp-*.spec.ts` moved onto it, new `erp-automations.spec.ts`) is committed with this entry as it was left.
+**Review** — migrations `20261215120003`, the main parts of `…120004`, the three save functions, grants and the `bcd84aa` app diff read against the spec: no bug found. The new browser spec was not reviewed line by line.
+**Checks** — on a clone of the 2026-12-15 live data: 24 `erp-*.sql` files (2,593 assertions) and the race script pass. `tsc`, lint, 2,348 unit tests and the audit gate pass.
+**:3501** — runs this branch (app `bcd84aa`, all five FR-105 migrations) on the live dump `daily-20261215T221211Z`: 5 ERP tables, 48 rows, 3 forms. ERP checksums equal before / after the migrations. Live has no assignment fields in use, so the assignment backfill has never met a real one. SMS and cron off.
+**Left to do (plan Task 10)** — run `erp-automations.spec.ts` and the seven older ERP specs; look at the dialog, rule form, Assigned to me and Home tile in fa / en, phone and desktop; owner test on :3501; then PR with review when the owner asks.
+**Owner decisions open** — Farsi wording; whether Bid → No bid should refresh the decision date and person (the plan's question 1; built that way).
+**Elsewhere the same day** — live backup, :3501 refresh and the home server backup: see this day's entry on `feat/offsite-backup`.
+
 ## 2026-12-15 — Spec: ERP automations, assigned work, form access (FR-105) (Claude, lead)
 
 **Agent:** Claude Opus 5.5 · `main` checkout, docs only, uncommitted. No server or DB touched.

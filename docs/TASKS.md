@@ -29,7 +29,9 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 
 ## FR-105 ERP automations, assigned work, form access
 
-- ◐ Spec approved 2026-12-15 (`docs/specs/2026-12-15-erp-automations-design.md`); plan `docs/plans/2026-12-15-erp-automations.md` waits for the owner's approval, then build in `../bj-automations`.
+- ◐ Built on `feat/erp-automations` in `../bj-automations` (local commits only, no PR until the owner asks). SQL, unit, type and lint checks pass.
+- ☐ Plan Task 10, still to do: run `tests/e2e/erp-automations.spec.ts` (never finished) and the seven other `erp-*.spec.ts` on :3501 (env vars in the plan), then check the screens in fa / en, phone and desktop.
+- ☐ **Owner:** test on :3501, confirm the Farsi wording, and decide whether Bid → No bid refreshes the decision date and person (built that way; the plan's question 1).
 - ☐ **Agreed order after it (owner, after the CEO meeting):** (1) scan and clean the Liara VM disk (~6 GB free; each file is stored twice, volume + mirror), then the **Attachment** field with files on the VM; (2) **Items field** + technical offer
   revisions (from 0, several per sale); (3) **hiding linked prices and costs** (costs: Sales Engineer Manager and CEO only), before any real price is entered.
 - ☐ Later (owner 2026-12-15): **limit who can be assigned** in an ERP person field (today the picker offers everyone).

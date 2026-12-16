@@ -945,6 +945,20 @@ Finance's `finance_forms` is read-only, shown as Yes/No and dependent on `financ
   writes keep needing `edit`. Building forms = admin. Row-level read limits come later (reads stay
   open per the interim rule above).
 
+### FR-105 automation and form rules
+
+- Only builders configure rules, form role lists, finished options and reminders. No new permission
+  key. The rule, run, form access and assignment tables have RLS enabled and no client grants.
+- `private.erp_can_form` checks table access and the form restriction on reads and submissions,
+  including child forms. Admin and Edit holders can use every form. Form holders need a listed role
+  when restricted. Removing the final listed role leaves the form restricted.
+- A permitted save can trigger a rule even when the caller lacks access to the destination. The
+  caller is recorded as creator, but a generated row never qualifies as their own through creation.
+  Form updates require assignment or Edit. Conflict details omit hidden row names.
+- The work list shows only the caller's assignments on live, visible tables. Test accounts cannot
+  read it. Opening a row or update form marks only that caller's assignment seen. View as stays
+  read-only.
+
 ## ERP › Sales (FR-94, 2026-11-16, not deployed)
 
 Seven catalog items in a new section **ERP · Sales**; **no preset role holds any** (the admin

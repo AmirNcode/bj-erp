@@ -9,6 +9,15 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP automations, assigned work and form access (FR-105)
+
+- A status choice or yes/no change can fill fields and create linked rows. Review the proposed
+  entries together before saving. Cancelling keeps your form draft and discards the save.
+- Use a **Name list** to create several sales from an inquiry, then add more names later without
+  duplicating existing sales. Rules can copy the inquiry number and assign people.
+- **Assigned to me** and the Home tile show new work and deadlines. Finished rows leave the list.
+- Builders can restrict each form to selected roles. Existing forms keep their current audience.
+
 ### ERP: phone dashes, Province and City fields, default values (FR-104) — deployed 2026-12-15 (PR #56)
 
 - Phone numbers get dashes when you leave the box: `0912-345-6789`, `021-8888-7777`, `+98-912-345-6789`, `123-456-7890`. Anything else stays as typed. Older numbers show dashed without being rewritten; search finds a number with or without dashes and with `0` or `+98`.
