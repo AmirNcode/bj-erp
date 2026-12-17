@@ -18,7 +18,7 @@ type Opts = {
   schemaVersion: number; fields?: ErpField[]; onRow: (row: ErpRow) => void; onSchemaChanged: () => void;
   /** The people map and its adder: a saved row whose editor is not in the map gets that person added (Last modified by). */
   people?: Record<string, Person>; addPeople?: (p: Record<string, Person>) => void;
-  /** This table and its refetch: a row an automation created in this table makes the grid reload. */
+  /** This table and its refetch: a row an automation created or changed in this table makes the grid reload. */
   tableId?: string; refetch?: () => void;
 };
 /** `cancelled` = the person said no to the automation's confirmation: the old value is back, no error is shown. */
@@ -122,11 +122,12 @@ export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged, peop
     const r = await runWithConfirm(send, (plan) => opts.current.ask(plan));
     mark(key, false);
     if (r.ok) {
-      const { created, ...saved } = r.data;
+      const { created, updated, ...saved } = r.data;
       emit(mergeAfterSave(latest.current.get(row.id) ?? optimistic, saved, pendingFields(row.id, fieldId)));
-      if (created && created.length > 0) {
-        opts.current.createdToast(created);
-        if (opts.current.tableId && created.some((c: CreatedRow) => c.table_id === opts.current.tableId)) opts.current.refetch?.();
+      const touched = [...(created ?? []), ...(updated ?? [])];
+      if (touched.length > 0) {
+        opts.current.createdToast({ created, updated });
+        if (opts.current.tableId && touched.some((c: CreatedRow) => c.table_id === opts.current.tableId)) opts.current.refetch?.();
       }
       const by = r.data.updated_by;
       if (by && opts.current.addPeople && !opts.current.people?.[by]) {

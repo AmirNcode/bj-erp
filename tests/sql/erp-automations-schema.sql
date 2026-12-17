@@ -331,13 +331,13 @@ select pg_temp.good('A17: self, fixed false is harmless',pg_temp.fr('x',pg_temp.
 select pg_temp.try('A17: self, a copy into its own trigger field',pg_temp.fr('x',pg_temp.tg('ck','true'),'['||pg_temp.fl('ck',pg_temp.sf('ck2'))||']'),'rule_chain');
 -- the watcher side: writer saved first, then the rule that watches the field it writes
 select pg_temp.keep('W1',pg_temp.fr('Writer one',pg_temp.tg('ck','true'),'['||pg_temp.fl('st2',pg_temp.sx('"a"'))||']'));
-select pg_temp.try('A17: watcher of a field an active rule writes (its value)',pg_temp.fr('x',pg_temp.tg('st2','["a"]'),'[]'),'rule_chain');
-select pg_temp.expect('A17: names = Writer one',pg_temp.names_of(pg_temp.det(pg_temp.fr('x',pg_temp.tg('st2','["a"]'),'[]'))),'["Inquiries › Writer one"]');
-select pg_temp.good('A17: watcher of another value',pg_temp.fr('x',pg_temp.tg('st2','["b"]'),'[]'));
+select pg_temp.try('A17: watcher of a field an active rule writes (its value)',pg_temp.fr('x',pg_temp.tg('st2','["a"]'),'['||pg_temp.fl('txt',pg_temp.sx('"x"'))||']'),'rule_chain');
+select pg_temp.expect('A17: names = Writer one',pg_temp.names_of(pg_temp.det(pg_temp.fr('x',pg_temp.tg('st2','["a"]'),'['||pg_temp.fl('txt',pg_temp.sx('"x"'))||']'))),'["Inquiries › Writer one"]');
+select pg_temp.good('A17: watcher of another value',pg_temp.fr('x',pg_temp.tg('st2','["b"]'),'['||pg_temp.fl('txt',pg_temp.sx('"x"'))||']'));
 select pg_temp.keep('W2',pg_temp.fr('Copier',pg_temp.tg('ck2','true'),'['||pg_temp.fl('st3',pg_temp.sf('st2'))||']'));
-select pg_temp.try('A17: watcher of a field an active rule copies into',pg_temp.fr('x',pg_temp.tg('st3','["p"]'),'[]'),'rule_chain');
+select pg_temp.try('A17: watcher of a field an active rule copies into',pg_temp.fr('x',pg_temp.tg('st3','["p"]'),'['||pg_temp.fl('txt',pg_temp.sx('"x"'))||']'),'rule_chain');
 select pg_temp.expect('W2 off',pg_temp.why(pg_temp.retire('admin','W2',false)),'ok');
-select pg_temp.good('A17: a rule that is off watches nothing',pg_temp.fr('x',pg_temp.tg('st3','["p"]'),'[]'));
+select pg_temp.good('A17: a rule that is off watches nothing',pg_temp.fr('x',pg_temp.tg('st3','["p"]'),'['||pg_temp.fl('txt',pg_temp.sx('"x"'))||']'));
 -- inactive rules are saved without A17 / A18; turning on checks
 select pg_temp.expect('inactive rule edited to a chain: saved',pg_temp.why(pg_temp.sv('admin','{"id":"{W2}","table_id":"{S}","action":{"fills":['||pg_temp.fl('st','{"t":"fixed","value":"bid"}')||']}}')),'ok');
 select pg_temp.expect('turning it on runs the check',pg_temp.why(pg_temp.retire('admin','W2',true)),'rule_chain');
@@ -351,7 +351,7 @@ select pg_temp.good('A18: checkbox default true, trigger false',pg_temp.cr('x',p
 select pg_temp.try('A18: list default is a trigger value',pg_temp.cr('x',pg_temp.tg('st4','["p","q"]'),'[]'),'rule_default');
 select pg_temp.expect('A18: field_id',pg_temp.det(pg_temp.cr('x',pg_temp.tg('st4','["p"]'),'[]'))->>'field_id',pg_temp.fx('st4')::text);
 select pg_temp.good('A18: list default is not a trigger value',pg_temp.cr('x',pg_temp.tg('st4','["q"]'),'[]'));
-select pg_temp.good('A18: a fill rule may trigger on the default',pg_temp.fr('x',pg_temp.tg('st4','["p"]'),'[]'));
+select pg_temp.good('A18: a fill rule may trigger on the default',pg_temp.fr('x',pg_temp.tg('st4','["p"]'),'['||pg_temp.fl('txt',pg_temp.sx('"x"'))||']'));
 -- the field side: a default set after the rule
 select pg_temp.keep('Rck',pg_temp.cr('Check creates',pg_temp.tg('ck2','true'),'[]'));
 select pg_temp.expect('A18 field side: default true refused',pg_temp.why(pg_temp.savef('{"id":"{ck2}","table_id":"{S}","config":{"default":true}}')),'rule_default');

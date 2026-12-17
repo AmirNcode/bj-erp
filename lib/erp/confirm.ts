@@ -49,20 +49,25 @@ export function confirmCopy(t: Tr, plan: ConfirmPlan, locale: Locale): ConfirmTe
   const total = plan.creates.reduce((n, e) => n + e.names.length, 0);
   const target = plan.creates[0]?.target;
   const oneTarget = !!target && plan.creates.every((e) => sameName(e.target, target));
-  const title = oneTarget
+  const updates = plan.creates.filter((e) => e.op === 'update').length;
+  const onlyUpdates = updates > 0 && updates === plan.creates.length;
+  const mixedOps = updates > 0 && !onlyUpdates;
+  const title = mixedOps ? t('auto.confirmTitleBoth') : onlyUpdates ? (oneTarget
+    ? t('auto.updateTitle', { count: total, n: num(total), table: erpLabel(target, locale) })
+    : t('auto.updateTitleMany', { count: total, n: num(total) })) : oneTarget
     ? t('auto.confirmTitle', { count: total, n: num(total), table: erpLabel(target, locale) })
     : t('auto.confirmTitleMany', { count: total, n: num(total) });
 
   const groups = new Map<string, { entries: ConfirmEntry[] }>();
   for (const e of plan.creates) {
-    const key = e.why === 'names' ? `${sourceKey(e)}|names` : `${sourceKey(e)}|reached|${triggerKey(e)}`;
+    const key = e.why === 'names' ? `${sourceKey(e)}|names` : `${sourceKey(e)}|${e.op ?? 'create'}|${triggerKey(e)}`;
     const g = groups.get(key);
     if (g) g.entries.push(e);
     else groups.set(key, { entries: [e] });
   }
 
-  const noteText = (n: AutoNote): string =>
-    t(n.k === 'no_option' ? 'auto.noteNoOption' : 'auto.noteInactive', { field: erpLabel(n.field, locale), value: n.value });
+  const noteText = (n: AutoNote, op: ConfirmEntry['op']): string =>
+    n.k === 'finished' ? t('auto.noteFinished', { value: n.value || t('row.untitled') }) : t(n.k === 'no_option' ? (op === 'update' ? 'auto.noteNoOptionUpdate' : 'auto.noteNoOption') : 'auto.noteInactive', { field: erpLabel(n.field, locale), value: n.value });
 
   const out: ConfirmGroup[] = [...groups.values()].map(({ entries }) => {
     const first = entries[0];
@@ -74,13 +79,13 @@ export function confirmCopy(t: Tr, plan: ConfirmPlan, locale: Locale): ConfirmTe
     const mixed = entries.some((e) => !sameName(e.target, first.target));
     const names = entries.flatMap((e) =>
       e.names.map((n) => (mixed ? t('auto.confirmIn', { name: n, table: erpLabel(e.target, locale) }) : n)));
-    const notes = [...new Set(entries.flatMap((e) => e.notes.map(noteText)))];
+    const notes = [...new Set(entries.flatMap((e) => e.notes.map((n) => noteText(n, e.op))))];
     let line: string;
     if (first.why === 'names') line = t('auto.confirmNames', { source });
     else {
       const v = first.trigger.value;
       const value = typeof v === 'boolean' ? t(v ? 'common.yes' : 'common.no') : fieldName(v, locale);
-      line = t('auto.confirmReached', { source, field: erpLabel(first.trigger.field, locale), value });
+      line = t(first.op === 'update' ? 'auto.updateReached' : 'auto.confirmReached', { source, field: erpLabel(first.trigger.field, locale), value });
     }
     return { line, names, notes };
   });
@@ -91,6 +96,6 @@ export function confirmCopy(t: Tr, plan: ConfirmPlan, locale: Locale): ConfirmTe
     title,
     groups: out,
     footer: oneSource ? t('auto.noUndo', { table: erpLabel(sources[0], locale) }) : t('auto.noUndoMany'),
-    button: t('auto.confirmButton', { count: total, n: num(total) }),
+    button: mixedOps ? t('auto.confirmButtonBoth') : t(onlyUpdates ? 'auto.updateButton' : 'auto.confirmButton', { count: total, n: num(total) }),
   };
 }

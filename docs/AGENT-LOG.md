@@ -5,6 +5,25 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-16 — FR-105 round 2: keep up to date, change linked rows, person list, Inquiry No., review fixes (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `feat/erp-automations` in `../bj-automations`. **Committed locally 2026-12-17 (owner asked); no push or PR.** Owner approved the list ("Yes, go ahead").
+**Design** — spec §13 (D16–D21, A22–A37), checked by `spec-builder-check`; its points changed A22 (follow only while still linked), A23 (a value that can't be carried over leaves the old one), A25 (deleting a linked row is not a hand change) and A37 (updates always ask).
+**Built** — `20261216120000` (person list per table, `work.number`, rules turned off on restore) and `20261216120001` (`keep`, kind `update`, `rule_keep` / `rule_empty`, save results gain `updated`). App: Keep switch (`setFillLine` moves money + currency and province + city together), third action in the rule form, confirmation wording and queue, Inquiry No. column, person picker by table.
+**Review findings** — (a), (b), (c) of the entry below are fixed. (d), the browser spec leaving data behind, is not.
+**Checks** — on a clone of :3501's DB: all 25 `erp-*.sql` files and the race script pass (new: `erp-rules-keep-update.sql`, 89). `tsc`, lint, 2,366 unit tests pass. Browser specs not run; screens not looked at (owner tests).
+**:3501** — deployed 2026-12-16 23:57 (`local-stack.sh deploy fr105-round2`, pre-dump `pre-fr105-round2-20261216-185533.dump`): both migrations applied and now frozen, health 200, SMS off, cron 0. It was built from the then uncommitted code, committed since. The owner's rule "Bid to Sales" is still on and valid; its Keep switches are off until the owner sets them.
+**semver (owner OK)** — `npm update semver`: 7.8.5 → 7.8.6 (via `next` → `sharp`) and dev copies 6.3.1 → 6.3.2; only `package-lock.json` changed. `audit-gate`, `tsc` and unit tests pass. :3501 rebuilt 2026-12-17 01:06 (`deploy semver-786`, no migrations): health 200, SMS off, cron 0, 7.8.6 in the container.
+
+## 2026-12-16 — FR-105 owner test round 1: row numbers, Fields menu; review findings recorded (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `feat/erp-automations` in `../bj-automations`. **Uncommitted; :3501 not rebuilt yet; no migration, push or PR.**
+**Owner decision** — Bid → No bid refreshes the decision date and person (as built; plan question 1 closed).
+**Built** — (1) The grid's "No." column always shows the row number; it was hidden on purpose when a table had an auto-number field. (2) "Hide fields" is now **Fields** (`grid/FieldsMenu.tsx`, replaces `HideMenu.tsx`): show / hide at once per person; builders also drag or use ↑ / ↓ on the grip and press **Apply**, which saves the shared column order through `moveFields` (`orderMoves` = fewest `app_erp_move_field` calls, one reload; not atomic, an error can leave part of the moves saved). On phones the list is inside the "Filter and sort" sheet, no longer a popover. (3) Seen in the owner's screenshot: adding a row left "1 row" / "1–1 of 1" behind; `useGridData.setRows` now updates the total too.
+**Waited for the owner's OK (new migration; given and built, see above)** — person fields offer only people with any access to that table (admin included): `app_erp_people` gets `p_table uuid default null`. Picker only, not `private.erp_cell`, because rules copy people into tables they may not have access to. Filters keep everyone. Changes spec D15 / A20.
+**Review of 2026-12-16 (read only, earlier session), nothing fixed, owner said "not now"** — (a) retire a rule's source table, then its target, restore only the source: the rule is still active and every save that triggers it fails (`app_erp_retire_table` / `_module`; found by reading; needs a new migration); (b) two quick grid edits that both need confirmation: the second dialog replaces the first and the first edit is undone silently (`AutomationConfirm.tsx` `ask`); (c) a fill rule with no fields can be saved and does nothing; (d) `erp-automations.spec.ts` only retires its module, so its tables and rows stay in the DB, and it signs in as the real admin.
+**Checks** — `tsc`, lint and 2,356 unit tests pass. Dragging not tried in a browser (owner tests). `audit-gate` **fails** on a new `semver` advisory (GHSA-rfgr-cjwv-66j6): CI would refuse the next deploy of any branch.
+
 ## 2026-12-15 — FR-105 state after ChatGPT's session; review and checkpoint commit (Claude, lead)
 
 **Agent:** Claude Opus 5.5 · `feat/erp-automations` in `../bj-automations`. **Local commits only: no push, PR or merge until the owner says so.**

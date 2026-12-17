@@ -141,6 +141,7 @@ export type ErpReason = 'name_required' | 'name_taken' | 'too_long' | 'bad_value
   | 'bad_city' | 'city_needs_province' | 'form_needs_province' | 'form_needs_city' | 'province_locked' | 'city_exists'
   | 'too_many_names' | 'name_twice' | 'name_used' | 'automation' | 'row_needs_name'
   | 'rule_trigger' | 'rule_link' | 'rule_link_single' | 'rule_fill' | 'rule_money' | 'rule_chain' | 'rule_default'
+  | 'rule_keep' | 'rule_empty'
   | 'too_many_rules' | 'bad_work';
 /** Why one row blocks a type change (build.failReason.*). */
 export type TypeFailReason = 'bad_email' | 'bad_url' | 'bad_phone' | 'bad_percent' | 'bad_rating' | 'not_number' | 'not_date'
@@ -180,28 +181,32 @@ export type Named = { name_fa: string | null; name_en: string };
 export type AutoTrigger = { field_id: string; values: string[] | boolean };
 export type AutoSource = { t: 'field'; field_id: string } | { t: 'fixed'; value: CellValue } | { t: 'actor' }
   | { t: 'today' } | { t: 'name' };
-export type AutoFill = { field_id: string; from: AutoSource[] };
-/** Create rules have target_table_id + link_field_id (a link on the target back to the source); fill rules only fills. */
+/** `keep` (create rules): the created row follows later changes of the source field, until someone changes it there by hand. */
+export type AutoFill = { field_id: string; from: AutoSource[]; keep?: boolean };
+export type AutoKind = 'create' | 'fill' | 'update';
+/** Create and update rules have target_table_id + link_field_id (a link on the target back to the source); fill rules only fills. */
 export type AutoAction = { target_table_id?: string; link_field_id?: string; names_field_id?: string | null; fills: AutoFill[] };
-export type Automation = { id: string; table_id: string; kind: 'create' | 'fill'; name_fa: string | null; name_en: string;
+export type Automation = { id: string; table_id: string; kind: AutoKind; name_fa: string | null; name_en: string;
   trigger: AutoTrigger; action: AutoAction; ask: boolean; active: boolean; version: number; position: number;
   warnings: { k: 'inactive_person'; names: string[] }[];
   /** The people of fixed values, inactive ones included, so the editor can name them. */
   people?: Record<string, Person> };
 export type AutomationInput = Partial<Pick<Automation, 'id' | 'name_fa' | 'ask' | 'position'>>
   & Pick<Automation, 'table_id' | 'kind' | 'name_en' | 'trigger' | 'action'> & { client_op?: string };
-/** A value left out of a created row. */
-export type AutoNote = { k: 'no_option' | 'inactive_person'; field: Named; value: string };
-/** One rule on one source row. `title` = the source row's own name (may be empty); `names` = the rows to create. */
-export type ConfirmEntry = { rule: Named; why: 'reached' | 'names';
+/** A value left out of a row, or (`finished`) a linked row an update leaves alone. */
+export type AutoNote = { k: 'no_option' | 'inactive_person'; field: Named; value: string } | { k: 'finished'; value: string };
+/** One rule on one source row. `title` = the source row's own name (may be empty); `names` = the rows to create, or to change (`op: 'update'`). */
+export type ConfirmEntry = { op?: 'create' | 'update'; rule: Named; why: 'reached' | 'names';
   source: { table: Named; auto_no: number | null; title: string };
   trigger: { field: Named; value: Named | Pick<ListOption, 'name_fa' | 'name_en'> | boolean }; target: Named; names: string[]; notes: AutoNote[] };
 export type ConfirmPlan = { token: string; creates: ConfirmEntry[] };
 export type CreatedRow = NewRowResult & { title: string };
-/** Result of the three save functions; `created` lists rows made by automations. */
-export type SavedRow = ErpRow & { created?: CreatedRow[] };
+/** Result of the three save functions; `created` / `updated` list rows made / changed by automations. */
+export type SavedRow = ErpRow & { created?: CreatedRow[]; updated?: CreatedRow[] };
 export type TableWork = { finished: { field_id: string; options: string[] } | null;
-  reminders: { field_id: string; days: number }[] };
-export type WorkRow = { id: string; table_id: string; title: string; new: boolean;
+  reminders: { field_id: string; days: number }[];
+  /** The field shown as the number in "Assigned to me"; none = the row number. */
+  number?: string | null };
+export type WorkRow = { id: string; table_id: string; no: string | null; title: string; new: boolean;
   due: { field_id: string; date: string; state: 'overdue' | 'due_soon' } | null };
 export type WorkList = { rows: WorkRow[]; totals: { new: number; due_soon: number; overdue: number; all: number } };

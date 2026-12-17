@@ -58,10 +58,11 @@ export async function erpRowHistory(id: string, beforeSeq?: string): Promise<Erp
   return done(await c.supabase.rpc('app_erp_row_history', { p_row: id, p_before_seq: beforeSeq ?? null }));
 }
 
-export async function erpPeople(search: string): Promise<ErpResult<Person[]>> {
+/** With `table`: only people who can open that table (person cells). Without: everyone (filters, conditions). */
+export async function erpPeople(search: string, table?: string): Promise<ErpResult<Person[]>> {
   const c = await requireCaller();
   if (!c.ok) return denied;
-  return done(await c.supabase.rpc('app_erp_people', { p_search: search }));
+  return done(await c.supabase.rpc('app_erp_people', { p_search: search, ...(table ? { p_table: table } : {}) }));
 }
 
 export async function erpAccess(table: string): Promise<ErpResult<AccessRow[]>> {
@@ -104,6 +105,17 @@ export async function moveField(id: string, to: number): Promise<ErpResult<null>
   const c = await requireCaller();
   if (!c.ok) return denied;
   return done(await c.supabase.rpc('app_erp_move_field', { p_field: id, p_to: to }));
+}
+
+/** The Fields menu's Apply: moves from `orderMoves`, in order; stops at the first error. */
+export async function moveFields(moves: { id: string; to: number }[]): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  for (const m of moves) {
+    const r = done<null>(await c.supabase.rpc('app_erp_move_field', { p_field: m.id, p_to: m.to }));
+    if (!r.ok) return r;
+  }
+  return { ok: true, data: null };
 }
 
 /** `active: false` retires the field, `true` restores it. */

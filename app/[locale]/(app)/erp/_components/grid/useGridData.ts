@@ -46,7 +46,12 @@ export function useGridData(tableId: string, prefs: GridPrefs, search: string, p
 
   const addPeople = useCallback((p: Record<string, Person>) => setPeople((cur) => ({ ...cur, ...p })), []);
   const setRows = useCallback(
-    (fn: (rows: ErpRow[]) => ErpRow[]) => setLoaded((d) => (d ? { ...d, rows: fn(d.rows) } : d)),
+    // A row added or removed here also changes the total, or the count and pager stay behind.
+    (fn: (rows: ErpRow[]) => ErpRow[]) => setLoaded((d) => {
+      if (!d) return d;
+      const rows = fn(d.rows);
+      return { ...d, rows, total: d.total + rows.length - d.rows.length };
+    }),
     [],
   );
   const refetch = useCallback(() => setNonce((n) => n + 1), []);

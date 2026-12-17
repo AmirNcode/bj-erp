@@ -4096,7 +4096,9 @@
       "rule_chain": "This would set off or be set off by another rule: {names}. Automations can't start each other.",
       "rule_default": "The default value of {field} can't be a value that creates rows. Change the default or the rule.",
       "too_many_rules": "A table can have at most 20 automations.",
-      "bad_work": "These settings are not valid. Check the fields, values and days."
+      "bad_work": "These settings are not valid. Check the fields, values and days.",
+      "rule_keep": "{field} can't be kept up to date this way. Only copied values can, and an amount and its currency (or a city and its province) go together.",
+      "rule_empty": "Add at least one field for this automation to fill in."
     },
     "home": {
       "newModule": "New module",
@@ -4184,7 +4186,13 @@
     "grid": {
       "sort": "Sort",
       "filter": "Filter",
-      "hide": "Hide fields",
+      "hide": "Fields",
+      "fieldsHidden": "Fields ({n} hidden)",
+      "moveField": "Move {name}",
+      "moveFieldHint": "Drag, or use the up and down arrow keys",
+      "fieldMoved": "{name} is now {n} of {total}",
+      "orderNote": "Apply changes the order for everyone. Hiding a field only changes your view.",
+      "applyOrder": "Apply",
       "withCount": "{label} ({n})",
       "searchLabel": "Search rows",
       "searchExample": "e.g. Tehran",
@@ -4694,7 +4702,23 @@
       "noUndo": "You can't undo this from {table}.",
       "noUndoMany": "You can't undo this here.",
       "confirmButton": "Create {count, plural, one {{n} entry} other {{n} entries}}",
-      "created": "Created in {table}:"
+      "created": "Created in {table}:",
+      "doesUpdate": "Changes the linked rows in {table}",
+      "kindUpdate": "Change the linked rows in another table",
+      "updateTable": "Change in",
+      "updateHint": "Only rows linked to this one are changed, and never finished ones. Nothing is deleted. The person is always asked first.",
+      "keep": "Keep up to date",
+      "keepFor": "Keep {field} up to date",
+      "keepHint": "When this changes here later, the created row changes too. If someone changes it there by hand, it stays as they left it.",
+      "updateTitle": "Change {count, plural, one {{n} entry} other {{n} entries}} in {table}?",
+      "updateTitleMany": "Change {count, plural, one {{n} entry} other {{n} entries}}?",
+      "confirmTitleBoth": "Create and change entries?",
+      "updateReached": "{source}: setting {field} to “{value}” will change:",
+      "updateButton": "Change {count, plural, one {{n} entry} other {{n} entries}}",
+      "confirmButtonBoth": "Create and change",
+      "noteFinished": "“{value}” is already finished, so it stays as it is.",
+      "updated": "Changed in {table}:",
+      "noteNoOptionUpdate": "{field}: “{value}” is not in that list, so it will be emptied."
     },
     "work": {
       "title": "Assigned to me",
@@ -4725,7 +4749,11 @@
       "reminderDays": "Days before",
       "remindersHint": "Shows “Due soon” from this many days before the date, then “Overdue”.",
       "remindersMax": "Up to 3 reminders.",
-      "noDateField": "Add a date field to this table first."
+      "noDateField": "Add a date field to this table first.",
+      "colNo": "Inquiry No.",
+      "numberField": "Inquiry No. shows",
+      "numberAuto": "The row number",
+      "numberHint": "The number shown first in “Assigned to me”."
     }
   }
 }

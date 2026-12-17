@@ -33,7 +33,7 @@ import { FormFields } from './FormFields';
 import { FormRowPicker } from './FormRowPicker';
 
 type Saved = {
-  row: ErpRow; people: Record<string, Person>; changed: string[] | null; newRows: NewRowResult[]; created: CreatedRow[];
+  row: ErpRow; people: Record<string, Person>; changed: string[] | null; newRows: NewRowResult[]; created: CreatedRow[]; updated: CreatedRow[];
 };
 
 /** Name list values leave the form trimmed, blank boxes dropped; no box with text = no value. */
@@ -290,7 +290,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     if (r.ok) {
       setSaved({
         row: r.data, people: isUpdate ? people : {}, changed: isUpdate ? Object.keys(cells) : null,
-        newRows: r.data.new_rows ?? [], created: r.data.created ?? [],
+        newRows: r.data.new_rows ?? [], created: r.data.created ?? [], updated: r.data.updated ?? [],
       });
       attempt.current = { rowId: newId(), op: newId() };
       return;
@@ -429,15 +429,15 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
             })}
           </p>
         )}
-        {saved.created.length > 0 && (
-          <div className="grid gap-1 text-sm">
-            {[...new Set(saved.created.map((c) => c.table_id))].map((tid) => {
+        {([['auto.updated', saved.updated], ['auto.created', saved.created]] as const).map(([key, list]) => list.length > 0 && (
+          <div key={key} className="grid gap-1 text-sm">
+            {[...new Set(list.map((c) => c.table_id))].map((tid) => {
               const tbl = boot.tables.find((x) => x.id === tid);
               return (
                 <div key={tid}>
-                  {tbl && <p>{t('auto.created', { table: erpLabel(tbl, locale) })}</p>}
+                  {tbl && <p>{t(key, { table: erpLabel(tbl, locale) })}</p>}
                   <ul className="ms-4 list-disc">
-                    {saved.created.filter((c) => c.table_id === tid).map((c) => {
+                    {list.filter((c) => c.table_id === tid).map((c) => {
                       const label = c.title.trim() || (c.auto_no !== null ? `#${c.auto_no}` : '—');
                       return (
                         <li key={c.id}>
@@ -452,7 +452,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
               );
             })}
           </div>
-        )}
+        ))}
         <div className="flex flex-col gap-2 sm:flex-row">
           {saved.changed === null ? (
             <Button type="button" onClick={fillAgain} className={btn}>{t('forms.fillAgain')}</Button>

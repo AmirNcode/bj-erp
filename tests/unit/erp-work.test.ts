@@ -41,6 +41,11 @@ describe('validateWork', () => {
     expect(validateWork(w({ finished: { field_id: 'st', options: ['a'] } }), fields)).toBeNull();
     expect(validateWork(w({ reminders: [{ field_id: 'd1', days: 0 }, { field_id: 'd2', days: 3 }, { field_id: 'd3', days: 60 }] }), fields)).toBeNull();
   });
+  it('number: an active text, number or row number field', () => {
+    expect(validateWork(w({ number: 'txt' }), fields)).toBeNull();
+    expect(validateWork(w({ number: null }), fields)).toBeNull();
+    for (const number of ['d1', 'st', 'nope']) expect(validateWork(w({ number }), fields)).toBe('bad_work');
+  });
   it('finished: active single list, active options, not empty', () => {
     for (const finished of [
       { field_id: 'multi', options: ['a'] }, { field_id: 'txt', options: ['a'] }, { field_id: 'st', options: [] },

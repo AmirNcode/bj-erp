@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { compatibleSources, isWritableTarget } from '@/lib/erp/automationForm';
+import { canKeep, compatibleSources, isWritableTarget, setFillLine } from '@/lib/erp/automationForm';
 import { erpLabel } from '@/lib/erp/format';
 import type { AutoFill, AutoSource, CellValue, ErpField, Person } from '@/lib/erp/types';
 import { nativeSelectClass } from '@/lib/native-select';
@@ -18,7 +18,7 @@ type Props = {
   /** The table the rule writes into (this table for a fill rule). */
   target: ErpField[];
   isCreate: boolean;
-  /** The link field of a create rule: written by the server, never offered. */
+  /** The link field of a create or update rule: written by the server, never offered. */
   linkFieldId?: string;
   fills: AutoFill[];
   onChange: (fills: AutoFill[]) => void;
@@ -59,7 +59,7 @@ export function FillRows({ source, target, isCreate, linkFieldId, fills, onChang
   const addable = target.filter((f) => isWritableTarget(f) && f.id !== linkFieldId && !taken.has(f.id)
     && sourceKinds(f, source, isCreate).length > 0);
 
-  const setFill = (i: number, next: AutoFill) => onChange(fills.map((f, j) => (j === i ? next : f)));
+  const setFill = (i: number, next: AutoFill) => onChange(setFillLine(fills, i, next, target));
   const add = (fid: string) => {
     const f = targetOf(fid);
     if (!f) return;
@@ -140,6 +140,16 @@ export function FillRows({ source, target, isCreate, linkFieldId, fills, onChang
                 <Plus aria-hidden="true" />
                 {t('auto.addSource')}
               </Button>
+            )}
+            {isCreate && canKeep(fill) && (
+              <div className="grid gap-0.5">
+                <label className="flex min-h-9 w-fit items-center gap-2 text-sm max-md:min-h-11">
+                  <input type="checkbox" className="size-4 accent-primary" checked={!!fill.keep} aria-describedby={`${lineId}-keep`}
+                    aria-label={t('auto.keepFor', { field: fieldName })} onChange={(e) => setFill(i, { ...fill, keep: e.target.checked })} />
+                  {t('auto.keep')}
+                </label>
+                {fill.keep && <p id={`${lineId}-keep`} className="max-w-prose text-sm text-muted-foreground">{t('auto.keepHint')}</p>}
+              </div>
             )}
             {err && <p id={`${lineId}-err`} role="alert" className="text-sm text-destructive">{err}</p>}
           </fieldset>

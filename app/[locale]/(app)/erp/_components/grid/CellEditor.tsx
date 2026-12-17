@@ -317,6 +317,7 @@ export function CellEditor({ row, field, ctx, variant, save, onRow, onDone }: {
       const multiple = !!field.config?.multiple;
       control = (
         <PersonEditor
+          table={field.table_id}
           value={draft as string[]}
           multiple={multiple}
           label={ariaName}

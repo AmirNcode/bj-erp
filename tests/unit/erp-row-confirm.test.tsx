@@ -139,7 +139,7 @@ describe('useRowSave with automations', () => {
     const refetch = vi.fn();
     const { seen, hook } = setup({ tableId: 't', refetch });
     await act(async () => { await hook.result.current.save(row(1, {}), 'status', ['bid']); });
-    expect(mocks.toastCreated).toHaveBeenCalledWith(created);
+    expect(mocks.toastCreated).toHaveBeenCalledWith({ created, updated: undefined });
     expect(refetch).toHaveBeenCalledTimes(1);
     expect('created' in seen.at(-1)!).toBe(false);
   });

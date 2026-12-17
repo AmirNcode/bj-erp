@@ -182,10 +182,10 @@ export function useGridEditing(ctx: TableCtx): Editing {
       toast.error(r.code === 'confirm' ? t('edit.saveFailed') : erpErrorText(t, r, table.fields, ctx.locale));
       return;
     }
-    const { created, ...fresh } = r.data;
+    const { created, updated, ...fresh } = r.data;
     setRows((rows) => [fresh, ...rows]);
-    createdToast(created);
-    if (created?.some((c) => c.table_id === table.id)) ctx.refetch();
+    createdToast({ created, updated });
+    if ([...(created ?? []), ...(updated ?? [])].some((c) => c.table_id === table.id)) ctx.refetch();
     // The creator is not in the people map yet: Created by / Last modified by would show a dash.
     void erpRow(fresh.id).then((d) => { if (d.ok) ctx.addPeople(d.data.people); });
     const pos = { rowId: fresh.id, fieldId: table.primary_field_id };

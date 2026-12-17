@@ -6,15 +6,17 @@ import { PersonPicker } from '../pickers';
 import type { Person } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 
-export function PersonEditor({ value, onChange, label, people, onPeople, multiple = false, invalid, describedBy }: {
+export function PersonEditor({ value, onChange, label, people, onPeople, multiple = false, invalid, describedBy, table }: {
   invalid?: boolean; describedBy?: string;
+  /** The field's table: only people who can open it are offered. */
+  table: string;
   value: string[]; onChange: (v: string[]) => void; label: string; people: Record<string, Person>;
   onPeople: (p: Record<string, Person>) => void; multiple?: boolean;
 }) {
   const t = useTranslations('erp');
   return (
     <div className="grid gap-1.5">
-      <PersonPicker value={value} onChange={onChange} multiple={multiple} label={label} people={people} onPeople={onPeople} invalid={invalid} describedBy={describedBy} />
+      <PersonPicker value={value} onChange={onChange} multiple={multiple} label={label} people={people} onPeople={onPeople} invalid={invalid} describedBy={describedBy} table={table} />
       {multiple && value.length > 0 && (
         <ul className="flex flex-wrap gap-1">
           {value.map((id) => {

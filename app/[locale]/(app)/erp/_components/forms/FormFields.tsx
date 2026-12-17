@@ -287,7 +287,7 @@ export function FieldInput({ field, value, row, values, id, label, invalid, desc
       );
     case 'person':
       return (
-        <PersonEditor value={draft as string[]} multiple={!!field.config?.multiple} label={label} people={people}
+        <PersonEditor table={field.table_id} value={draft as string[]} multiple={!!field.config?.multiple} label={label} people={people}
           onPeople={onPeople} invalid={invalid} describedBy={describedBy} onChange={edit} />
       );
     case 'currency': {

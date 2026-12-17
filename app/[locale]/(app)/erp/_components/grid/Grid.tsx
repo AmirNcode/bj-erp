@@ -32,11 +32,10 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
   const { table, rows, locale, selected, setSelected } = ctx;
   const rtl = locale === 'fa';
   const primary = table.fields.find((f) => f.id === table.primary_field_id);
-  const autoField = table.fields.find((f) => f.type === 'auto_number' && f.active);
   const offset = (page - 1) * pageSize;
   const sel = ext.rowSelection;
-  // Padding + checkbox + fixed number slot (none with an auto-number field: its column shows it) + open button.
-  const rnWidth = Math.max(64, 24 + (sel ? 28 : 0) + (autoField ? 0 : 48) + (ext.onOpenRow ? 32 : 0));
+  // Padding + checkbox + fixed number slot + open button.
+  const rnWidth = Math.max(64, 24 + (sel ? 28 : 0) + 48 + (ext.onOpenRow ? 32 : 0));
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const focusNext = useRef(false);
@@ -280,12 +279,10 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                           }}
                         />
                       )}
-                      {!autoField && (
-                        <span className="w-10 shrink-0 text-muted-foreground">
-                          {new Intl.NumberFormat(locale === 'fa' ? 'fa-IR' : 'en-US', { useGrouping: false })
-                            .format(offset + ri + 1)}
-                        </span>
-                      )}
+                      <span className="w-10 shrink-0 text-muted-foreground">
+                        {new Intl.NumberFormat(locale === 'fa' ? 'fa-IR' : 'en-US', { useGrouping: false })
+                          .format(offset + ri + 1)}
+                      </span>
                       {ext.onOpenRow && (
                         <Button
                           type="button"

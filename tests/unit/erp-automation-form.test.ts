@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compatibleSources, emptyAutomation, validateAutomation } from '@/lib/erp/automationForm';
+import { canKeep, compatibleSources, emptyAutomation, setFillLine, validateAutomation } from '@/lib/erp/automationForm';
 import type { AutomationInput, ErpField, FieldType, ListOption } from '@/lib/erp/types';
 
 const opt = (id: string, active = true): ListOption => ({ id, name_fa: id, name_en: id, color: 'gray', active });
@@ -33,7 +33,7 @@ const create = (over: Partial<AutomationInput['action']> = {}, top: Partial<Auto
   ...emptyAutomation('S', 'create'), name_en: 'Bid creates', trigger: { field_id: 'status', values: ['bid'] },
   action: { target_table_id: 'T', link_field_id: 'tlink', names_field_id: null, fills: [], ...over }, ...top,
 });
-const fill = (a: AutomationInput) => validateAutomation(a, SOURCE, a.kind === 'create' ? TARGET : null);
+const fill = (a: AutomationInput) => validateAutomation(a, SOURCE, a.kind !== 'fill' ? TARGET : null);
 const withFill = (field_id: string, from: AutomationInput['action']['fills'][number]['from']) => create({ fills: [{ field_id, from }] });
 
 describe('emptyAutomation', () => {
@@ -42,6 +42,40 @@ describe('emptyAutomation', () => {
     expect(a).toMatchObject({ table_id: 'S', kind: 'create', ask: true, name_en: '' });
     expect(a.action.fills).toEqual([]);
     expect(emptyAutomation('S', 'fill').kind).toBe('fill');
+  });
+});
+
+describe('keep up to date', () => {
+  const copy = (id: string, src: string, keep = false) => ({ field_id: id, from: [{ t: 'field' as const, field_id: src }], ...(keep ? { keep } : {}) });
+  it('only copies can be kept', () => {
+    expect(canKeep(copy('tdue', 'due'))).toBe(true);
+    expect(canKeep({ field_id: 'title', from: [{ t: 'name' }] })).toBe(true);
+    expect(canKeep({ field_id: 'tdue', from: [{ t: 'today' }] })).toBe(false);
+    expect(canKeep({ field_id: 'tteam', from: [{ t: 'field', field_id: 'team' }, { t: 'actor' }] })).toBe(false);
+    expect(canKeep({ field_id: 'title', from: [{ t: 'fixed', value: 'x' }] })).toBe(false);
+  });
+  it('an amount and its currency switch together; changing the source to a fixed value drops it', () => {
+    const fills = [copy('tamt', 'amt'), copy('tcur', 'cur'), copy('tdue', 'due')];
+    const on = setFillLine(fills, 0, { ...fills[0], keep: true }, TARGET);
+    expect(on.map((x) => !!x.keep)).toEqual([true, true, false]);
+    expect(fill(create({ fills: on }))).toEqual({});
+    expect(setFillLine(on, 1, { ...on[1], keep: false }, TARGET).map((x) => !!x.keep)).toEqual([false, false, false]);
+    expect(setFillLine([copy('title', 'customer', true)], 0, { field_id: 'title', from: [{ t: 'fixed', value: 'x' }], keep: true }, TARGET)[0].keep).toBeUndefined();
+  });
+  it('a split pair is refused', () => {
+    expect(fill(create({ fills: [copy('tamt', 'amt', true), copy('tcur', 'cur')] }))['fill.tamt']).toBe('rule_keep');
+  });
+});
+
+describe('update rules', () => {
+  const update = (fills: AutomationInput['action']['fills']): AutomationInput => ({
+    ...create(), kind: 'update', action: { target_table_id: 'T', link_field_id: 'tlink', fills } });
+  it('need a field to fill; the created name and keep do not apply', () => {
+    expect(fill(update([{ field_id: 'tstatus', from: [{ t: 'fixed', value: 'a' }] }]))).toEqual({});
+    expect(fill(update([])).fills).toBe('rule_empty');
+    expect(fill(update([{ field_id: 'title', from: [{ t: 'name' }] }]))['fill.title']).toBe('rule_fill');
+    expect(fill(update([{ field_id: 'tdue', keep: true, from: [{ t: 'field', field_id: 'due' }] }]))['fill.tdue']).toBe('rule_keep');
+    expect(fill({ ...emptyAutomation('S', 'fill'), name_en: 'x', trigger: { field_id: 'status', values: ['bid'] } }).fills).toBe('rule_empty');
   });
 });
 

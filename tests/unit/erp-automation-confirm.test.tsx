@@ -78,13 +78,16 @@ describe('AutomationConfirm dialog', () => {
     open(plan('t', ['A'], [{ k: 'no_option', field: { name_fa: null, name_en: 'Priority' }, value: 'Urgent' }]));
     expect(await screen.findByText('Priority: “Urgent” is not in that list, so it stays empty.')).toBeTruthy();
   });
-  it('a second plan replaces the first; the first answers no', async () => {
+  it('a second plan waits for the first, so neither save is lost', async () => {
     mount();
     const first = open(plan('one', ['A']));
     await screen.findByText('Create 1 entry in Sales?');
     const second = open(plan('two', ['B', 'C', 'D']));
-    expect(await first).toBe(false);
+    expect(screen.queryByText('Create 3 entries in Sales?')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Create 1 entry' }));
+    expect(await first).toBe(true);
     expect(await screen.findByText('Create 3 entries in Sales?')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create 3 entries' }));
     expect(await second).toBe(true);
   });
@@ -103,16 +106,18 @@ describe('useCreatedToast', () => {
   ];
   it('links only rows of tables the person can open; nothing for an empty list', () => {
     render(<NextIntlClientProvider locale="en" messages={en}><Toaster /></NextIntlClientProvider>);
-    held.show(undefined);
-    held.show([]);
+    held.show({});
+    held.show({ created: [] });
     expect(mocks.toast.success).not.toHaveBeenCalled();
-    held.show(created);
+    held.show({ created: created, updated: [{ id: 'u1', table_id: 'sales', p: 'x', auto_no: 6, title: 'Old sale' }] });
     expect(mocks.toast.success).toHaveBeenCalledTimes(1);
     cleanup();
     render(<NextIntlClientProvider locale="en" messages={en}>{mocks.toast.success.mock.calls[0][0]}</NextIntlClientProvider>);
     expect(screen.getByText('Created in Sales:')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Pars – pumps' }).getAttribute('href')).toBe('/en/erp/t/sales?row=r1');
     expect(screen.getByText('Secret')).toBeTruthy();
-    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByText('Changed in Sales:')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Old sale' })).toBeTruthy();
+    expect(screen.getAllByRole('link')).toHaveLength(2);
   });
 });

@@ -1067,7 +1067,7 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
   SQL sentences use `coalesce(name_fa, name_en)`; TS shows `erpLabel(x, locale)` (en → `name_en`; fa →
   `name_fa || name_en`).
 
-## FR-105 ERP automations and assigned work (migrations 20261215120000–20261215120004)
+## FR-105 ERP automations and assigned work (migrations 20261215120000–20261215120004, 20261216120000–20261216120001)
 
 - `erp_forms.restricted` defaults to false. `erp_form_access(form_id, role_id)` stores the allowed
   roles. Updating that list leaves the form version unchanged.
@@ -1085,7 +1085,15 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
 - `erp_assignments(row_id, user_id)` records assignment time, actor and first view. The row trigger
   applies changes to membership. Builder rebuilds and migration backfill mark additions as seen.
   `erp_tables.work` holds finished options and up to three date reminders (0–60 days). The work
-  query chooses the earliest applicable date using the calendar day in Tehran.
+  query chooses the earliest applicable date using the calendar day in Tehran. `work.number` is the
+  field shown as the number in the work list (none = `auto_no`).
+- **Keep up to date:** a create rule's fill may hold `keep: true`. On a save that changes such a source
+  field, `erp_automate` rewrites it on the live rows the rule created that are still linked. A field
+  group (money + currency, city + province) stops once `erp_changes` has a line for it without
+  `automation_id` (`private.erp_auto_hand`).
+- **Kind `update`** writes its fills to the rows linked through `link_field_id`, except finished ones.
+  Order in one save: fill, keep, update, create. Save results carry `created` and `updated`.
+- Restoring a table or module turns off its active rules whose target can't be used (`erp_auto_restored`).
 
 ## FR-94 ERP › Sales module (2026-11-16, not deployed)
 

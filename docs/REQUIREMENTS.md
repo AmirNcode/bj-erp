@@ -512,7 +512,10 @@ Validation/release status stays in `docs/TASKS.md`.
   name, with the source title or record number as fallback for an empty list. A rule can copy the
   inquiry number through to a sale and its first offer at revision 0. Created names lock. Adding a
   name later creates only the extra row. The ERP list and Home tile show assigned, unfinished work
-  with new, due soon and overdue indicators. Builders can limit individual forms by role.
+  with new, due soon and overdue indicators, and the inquiry number first. Builders can limit
+  individual forms by role. A copied field can be **kept up to date** until someone changes the copy
+  by hand. A third action **changes the linked rows** in another table (always asks, skips finished
+  rows). Person fields offer only people who can open that table.
   See `docs/specs/2026-12-15-erp-automations-design.md`.
 - **FR-100** ☐ **ERP › Sales record fields: table editing + Excel import / export.** Settings ›
   **Fields** lists every record field: 36 built-in (read-only) and the company's own. **Edit** turns

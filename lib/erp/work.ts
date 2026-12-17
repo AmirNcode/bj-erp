@@ -1,11 +1,13 @@
 // Assigned work (FR-105 §6): the Home tile text and the client check of a table's settings. Mirrors SQL `app_erp_save_table_work`.
 import { formatNumber } from '@/lib/erp/format';
-import type { ErpField, ErpReason, TableWork, WorkList } from '@/lib/erp/types';
+import type { ErpField, ErpReason, FieldType, TableWork, WorkList } from '@/lib/erp/types';
 
 type Tr = (key: string, values?: Record<string, string | number>) => string;
 
 export const MAX_REMINDERS = 3;
 export const MAX_REMINDER_DAYS = 60;
+/** Types that can be the number shown in "Assigned to me". */
+export const NUMBER_TYPES: FieldType[] = ['text', 'number', 'auto_number'];
 
 /** "3 new items · 1 due soon · 1 overdue"; a zero part is left out; nothing to show = "No new items". */
 export function workSummary(t: Tr, totals: WorkList['totals'], locale: 'fa' | 'en'): string {
@@ -25,6 +27,10 @@ export function validateWork(w: TableWork, fields: ErpField[]): ErpReason | null
     const live = new Set((f.config?.options ?? []).filter((o) => o.active).map((o) => o.id));
     const ids = w.finished.options;
     if (ids.length === 0 || new Set(ids).size !== ids.length || ids.some((id) => !live.has(id))) return 'bad_work';
+  }
+  if (w.number) {
+    const f = fields.find((x) => x.id === w.number);
+    if (!f || !f.active || !NUMBER_TYPES.includes(f.type)) return 'bad_work';
   }
   if (w.reminders.length > MAX_REMINDERS) return 'bad_work';
   const seen = new Set<string>();

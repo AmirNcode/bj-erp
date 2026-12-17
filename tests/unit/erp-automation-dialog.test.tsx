@@ -71,6 +71,43 @@ const pick = (name: string | RegExp, value: string, root: HTMLElement | Document
 const line = (field: string) => screen.getByRole('group', { name: `${field}: fill with` });
 
 describe('AutomationDialog', () => {
+  it('builds "No bid → Cancelled": update rule, no name list, no ask switch', async () => {
+    mocks.saveAutomation.mockResolvedValue({ ok: true, data: {} });
+    mountDialog();
+    fireEvent.change(screen.getByLabelText(/English/), { target: { value: 'Leaving Bid' } });
+    pick('Field', 'status');
+    fireEvent.click(screen.getByLabelText('No bid'));
+    fireEvent.click(screen.getByLabelText('Change the linked rows in another table'));
+    pick('Change in', 'sales');
+    await screen.findByLabelText('Add field');
+    expect(screen.queryByLabelText('Ask before creating')).toBeNull();
+    expect(screen.queryByLabelText('One row for each name in')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Add at least one field for this automation to fill in.')).toBeTruthy();
+    pick('Add field', 'due');
+    expect(screen.queryByLabelText('Keep Due up to date')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocks.saveAutomation).toHaveBeenCalledTimes(1));
+    expect(mocks.saveAutomation.mock.calls[0][0]).toMatchObject({ kind: 'update', ask: true,
+      action: { target_table_id: 'sales', link_field_id: 'sale_inq', fills: [{ field_id: 'due', from: [{ t: 'field', field_id: 'deadline' }] }] } });
+  });
+  it('Keep up to date is sent for a copied field and offered only there', async () => {
+    mocks.saveAutomation.mockResolvedValue({ ok: true, data: {} });
+    mountDialog();
+    fireEvent.change(screen.getByLabelText(/English/), { target: { value: 'Keep' } });
+    pick('Field', 'status');
+    fireEvent.click(screen.getByLabelText('Bid'));
+    pick('Create in', 'sales');
+    await screen.findByLabelText('Add field');
+    pick('Add field', 'due');
+    fireEvent.click(screen.getByLabelText('Keep Due up to date'));
+    pick('Add field', 'amount');
+    expect(screen.queryByLabelText('Keep Amount up to date')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Amount' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocks.saveAutomation).toHaveBeenCalledTimes(1));
+    expect(mocks.saveAutomation.mock.calls[0][0].action.fills).toEqual([{ field_id: 'due', from: [{ t: 'field', field_id: 'deadline' }], keep: true }]);
+  });
   it('builds "Bid → Sales" and sends exactly the expected input', async () => {
     mocks.saveAutomation.mockResolvedValue({ ok: true, data: {} });
     mountDialog();

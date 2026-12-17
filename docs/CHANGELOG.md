@@ -17,6 +17,13 @@ was deployed; semantic versioning starts at the first tag.
   duplicating existing sales. Rules can copy the inquiry number and assign people.
 - **Assigned to me** and the Home tile show new work and deadlines. Finished rows leave the list.
 - Builders can restrict each form to selected roles. Existing forms keep their current audience.
+- **Hide fields** is now **Fields**: builders can also drag fields into a new order and press Apply, for everyone.
+- **Keep up to date** on a copied field: the created row follows later changes of the inquiry until someone changes that field there by hand.
+- New automation action **Change the linked rows in another table**, for example set the sales' Stage to Cancelled when an inquiry leaves Bid. It always asks first, leaves finished rows alone and deletes nothing.
+- "Assigned to me" starts with **Inquiry No.**; builders choose the field in "Assigned work…".
+- Person fields offer only people who can open that table. Filters still offer everyone.
+- Fixed: restoring a table could block saves when a rule's target table was still retired; two quick edits that both ask no longer lose the first; an automation with nothing to fill in can't be saved.
+- The grid's "No." column always shows the row number, also in tables with an auto-number field. Adding a row updates the row count.
 
 ### ERP: phone dashes, Province and City fields, default values (FR-104) — deployed 2026-12-15 (PR #56)
 

@@ -57,6 +57,7 @@ export function AutomationsList({ open, onOpenChange, ctx }: Props) {
     if (r.kind === 'fill') return t('auto.doesFill', { fields: r.action.fills.map((x) => fieldName(x.field_id)).join(locale === 'fa' ? '، ' : ', ') });
     const target = boot.tables.find((x) => x.id === r.action.target_table_id);
     const table = target ? erpLabel(target, locale) : '';
+    if (r.kind === 'update') return t('auto.doesUpdate', { table });
     return r.action.names_field_id
       ? t('auto.doesCreateNames', { table, field: fieldName(r.action.names_field_id) })
       : t('auto.doesCreate', { table });

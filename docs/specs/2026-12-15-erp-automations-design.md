@@ -33,7 +33,7 @@ leaves existing tables, forms and rows working unchanged.
 | D3 | Confirmation | Before rows are created, the person sees what will be created and must confirm. Nothing is saved until they do. |
 | D4 | Several sales | A new field type holds a list of typed names. Bid creates one sale per name. |
 | D5 | No names | One sale is created, named after the inquiry. |
-| D6 | After Bid | A new name creates another sale. Existing sales are renamed or deleted only in the Sales Table. Leaving Bid deletes nothing; returning to Bid creates no duplicates. |
+| D6 | After Bid | A new name creates another sale. Existing sales are renamed or deleted only in the Sales Table. Leaving Bid deletes nothing; returning to Bid creates no duplicates. *Extended 2026-12-16, §13: copied values can follow the inquiry, and a rule can update the linked sales.* |
 | D7 | People on a sale | The sales admin is copied from the inquiry. The Sales Engineer Manager is in charge of every sale and assigns direct reports. |
 | D8 | Who registers inquiries | A role the owner creates (BDM). No special setting for it. |
 | D9 | Form access | Each form can be limited to chosen roles, so sales admins can't use "New Inquiry". |
@@ -41,7 +41,7 @@ leaves existing tables, forms and rows working unchanged.
 | D11 | Reminders | In that list and tile only: "due soon" from 3 days before, then "overdue", until the row reaches a finished status. No bell, no SMS. |
 | D12 | Technical offers | The first revision is number 0, created automatically. |
 | D14 | Inquiry number | Every sale shows its inquiry's record number, because that is how the company refers to projects. |
-| D15 | Who can be assigned | Limiting whom a person field offers comes later. For now the picker offers everyone. |
+| D15 | Who can be assigned | Limiting whom a person field offers comes later. For now the picker offers everyone. *Changed 2026-12-16, §13 D18.* |
 | D13 | Scope | Two actions (create linked rows, fill in fields) plus reminders. |
 
 ## 3. Agent calls (owner confirms by approving this spec)
@@ -68,7 +68,7 @@ leaves existing tables, forms and rows working unchanged.
 | A18 | Defaults | A field's default value can't be a trigger value of an active create rule, checked when saving either one. So an empty new grid row never creates a sale. |
 | A19 | Unnamed sale's name | The inquiry's own name, else its auto-number (`#123`). With neither, the save is refused: "Give this row a name first." |
 | A21 | How D14 works | The rule copies the inquiry's auto-number into a text field on the sale ("Inquiry no."). A copy is safe because record numbers never change, and unlike a lookup it can be searched, sorted and filtered. The Technical offer rule copies it on from the sale. The confirmation also names the inquiry by number. |
-| A20 | Direct reports | "Assigns direct reports" describes how the manager works. The person picker still offers everyone (D15). |
+| A20 | Direct reports | "Assigns direct reports" describes how the manager works. The person picker offers everyone with access to the table (D18). |
 
 ### 3.1 Approaches considered
 
@@ -301,7 +301,7 @@ No code or seed creates this on the live server; the owner does it in the app.
 - **Goals:** the flow in §1 works with rules made in the app; no accidental or duplicate sales;
   people see what waits for them.
 - **Non-goals:** bell, SMS or email; time-based or "row changed" triggers; conditions beyond the
-  trigger value; updating rows in other tables; deleting rows; chains (A2); later offer revisions
+  trigger value; updating rows in other tables (*added 2026-12-16, §13*); deleting rows; chains (A2); later offer revisions
   and the Items field (next design); attachments; hiding linked prices and costs (must land before
   real prices are entered); redesign of the ERP page.
 - **Anti-goals:** a sale created without confirmation; a status saved without its sales, or the
@@ -322,7 +322,7 @@ No code or seed creates this on the live server; the owner does it in the app.
 ## 11. Rollout
 
 Migrations add first and drop nothing that holds data. The only dropped objects are the old
-signatures of three functions, re-created in the same migration. Dry run on a restore of the newest
+signatures of three functions, re-created in the same migration (§13 also replaces `app_erp_people`). Dry run on a restore of the newest
 live backup, comparing the owner's tables, forms and rows before and after. Docs to update:
 REQUIREMENTS (FR-105), DATA_MODEL, PERMISSIONS, CHANGELOG, TASKS, AGENT-LOG, CLAUDE.md gotchas.
 
@@ -331,3 +331,61 @@ REQUIREMENTS (FR-105), DATA_MODEL, PERMISSIONS, CHANGELOG, TASKS, AGENT-LOG, CLA
 Exact function splits, how the previous row state reaches `erp_automate`, the rule form's layout
 within Blueprint, and test file names. Anything that changes what a person sees, or who may do what,
 goes back to the owner.
+
+## 13. Addition after the owner's first test (2026-12-16)
+
+The owner tested on :3501, reported that renaming an inquiry, changing its sales admin or deadline, and
+leaving Bid do not reach the sales, and approved the following ("Yes, go ahead").
+
+### 13.1 Owner decisions
+
+| # | Topic | Decision |
+|---|---|---|
+| D16 | Keep up to date | Each copied field of a "create rows" rule has a **Keep up to date** switch. The created row follows its source until someone changes that field there by hand; after that their value stays. A row named after its source is renamed too; rows made from a name list are not. |
+| D17 | Update linked rows | A third action. Example: Status is No bid or Open → set the linked sales' Stage to Cancelled. Asks first. Deletes nothing. Returning to Bid does not set the Stage back. |
+| D18 | Person list | A person field offers only people with any access to that table. |
+| D19 | Inquiry No. | First column of "Assigned to me". The builder picks the field per table in "Assigned work…"; without a choice the table's auto-number is used. |
+| D20 | Own rows only | Forms access keeps showing every row of a table. Limiting it is separate, later work. |
+| D21 | Review findings | (a) saves blocked after restoring a table, (b) the lost second confirmation, (c) the empty "fill in" rule are fixed now. |
+
+### 13.2 Agent calls
+
+| # | Topic | Call |
+|---|---|---|
+| A22 | Which rows follow | Live rows **this rule** created (`erp_automation_runs.automation_id`) that are **still linked** to the source through the rule's link. Not rows of a replaced rule, not rows linked by hand, not a row moved to another inquiry. |
+| A23 | When they follow | On any save of the source row that changes a kept source field, **whatever the trigger field's value is now**, finished rows included, and after "fill" rules, so a value just filled follows too. Never asks. A value that can't be carried over (no such option, inactive person) leaves the old value; a source without a name leaves the old name. Emptying the source empties the copy. |
+| A24 | No catching up | Turning the switch on changes nothing by itself. A row made earlier by the same rule starts following at the next change of that source field. |
+| A25 | "By hand" | The cell has a history line with no automation on it. The builder's switch between one and several people rewrites cells with the same people; those lines don't count. Nor do cells rewritten by a field type change, or a link emptied because the linked row was deleted. Editing the link from the other table does count. There is no way back to following. |
+| A26 | Pairs | Amounts and their currency field, and a city and its province, follow or stop together: one hand change stops the whole group on that row, also when the amount or city itself was never copied. A rule can't keep one of a copied pair and not the other (`rule_keep`). |
+| A27 | What can be kept | A fill with at least one `field` or `name` source and no `actor` / `today`. Only in create rules. Off for new fills. The automatic name of a row without a Name fill never follows: add the Name fill and switch it on. |
+| A28 | Links | A copied link follows when it is changed on the source row itself, not from the other table's side. |
+| A29 | Which rows are updated | Live rows linked now through the rule's link field, hand-linked ones included. Rows that are finished by their own table's "Assigned work" setting are left alone and named in the confirmation; rows that would not change are left out. Nothing left to change → no question. |
+| A37 | Asking | An update rule always asks: no "Ask before" switch, and the database forces it on. |
+| A30 | Repeats | Like "fill": also when the value moves between two chosen values (Open → No bid). |
+| A31 | Names in the question | The confirmation names the rows to be updated, for everyone. They are already shown in the source row's link field. |
+| A32 | Order in one save | fill, keep up to date, update linked rows, create. A row created by this save is not updated by it. One question and one token cover updates and creations. |
+| A33 | Still no chains | A2 holds: a technical offer copied from a sale does not follow the inquiry. A17 covers kept fields and updates. |
+| A34 | Restoring (D21a) | When a table or module is restored, its active rules whose target is not usable are turned off and logged. Refusing the restore could lock two tables that point at each other. No message: the rule shows as Off in the Automations list. |
+| A35 | Person list | Offered: the admin, and active people with ERP access and a role that has any level on the table. Only the picker: a value already stored, copied by a rule or sent otherwise stays valid. Filters and conditions offer everyone. A rule's fixed person is picked from the target table's list. |
+| A36 | Number field (D19) | Text, number or auto-number. Protected like the other fields of "Assigned work". Shown as typed, no thousands separator. |
+
+### 13.3 Storage and functions
+
+- `fill` gains optional `keep: true` (create rules only). Kind `update`: `action {target_table_id, link_field_id, fills}`,
+  no name list, at least one fill, sources `field | fixed | actor | today`. An empty `fill` / `update` rule is refused (`rule_empty`).
+- `erp_auto_rules` also wakes a create rule when a sent field, or a field written by a "fill" rule woken by this save, is
+  read by a kept fill; for a kept `name`, the source table's primary field.
+- The plan entry gains `op: 'create' | 'update'`, and the note `{k: 'finished', value: <row name>}`. The three save
+  functions also return `updated: [{id, table_id, title, auto_no, p}]` (update rules only).
+- `app_erp_people(p_search, p_limit, p_table default null)` replaces the old signature. With a table, the caller needs
+  view access to it.
+- `erp_tables.work` gains optional `number: <field id> | null`; `app_erp_work` rows gain `no` (text or null).
+
+### 13.4 Screens
+
+- Rule form: "Change the linked rows in another table" between the two existing actions; "Keep up to date" under each fill
+  that allows it, with one hint line.
+- Confirmation: "Change 2 entries in Sales?" / "Inquiry #101: setting Status to “No bid” will change:"; with both kinds,
+  "Create and change entries?" and one block per kind. After the save, "Changed in Sales:" with links. Farsi wording is a
+  draft for the owner to check. Confirmations wait in a queue; a second one never replaces the first.
+- "Assigned to me": **Inquiry No.** / «شماره استعلام» before Name. Empty when the row has none.

@@ -6,7 +6,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { moveField, retireField, retireTable, saveTable, setPrimary } from '@/lib/actions/erp';
+import { moveField, moveFields, retireField, retireTable, saveTable, setPrimary } from '@/lib/actions/erp';
+import { orderMoves } from '@/lib/erp/columnMove';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { erpLabel } from '@/lib/erp/format';
 import type { ErpError, ErpField, ErpResult } from '@/lib/erp/types';
@@ -36,6 +37,7 @@ export type BuilderUi = {
   headerMenu?: (f: ErpField) => React.ReactNode;
   editColumn?: (f: ErpField) => void;
   moveColumn?: (fieldId: string, to: number) => Promise<void>;
+  orderColumns?: (ids: string[]) => Promise<string | null>;
   dialogs: React.ReactNode;
 };
 
@@ -84,6 +86,11 @@ export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): 
   const headerMenu = (f: ErpField) => <ColumnMenu ctx={ctx} field={f} onAction={(a) => onColumn(f, a)} />;
   const editColumn = (f: ErpField) => setDlg({ kind: 'edit-field', f });
   const moveColumn = async (fieldId: string, to: number) => { await afterWrite(await moveField(fieldId, to)); };
+  const orderColumns = async (ids: string[]) => {
+    const r = await moveFields(orderMoves(table.fields, ids));
+    await ctx.reloadTable(); // also after an error: some of the moves may be saved
+    return r.ok ? null : erpErrorText(t, r);
+  };
 
   const dialogs = (
     <>
@@ -146,7 +153,7 @@ export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): 
     </>
   );
 
-  return { tableMenu, addFieldButton, headerMenu, editColumn, moveColumn, dialogs };
+  return { tableMenu, addFieldButton, headerMenu, editColumn, moveColumn, orderColumns, dialogs };
 }
 
 type T = ReturnType<typeof useTranslations>;

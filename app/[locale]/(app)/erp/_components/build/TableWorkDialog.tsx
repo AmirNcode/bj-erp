@@ -10,7 +10,7 @@ import { saveTableWork } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { erpLabel, formatNumber } from '@/lib/erp/format';
 import type { TableWork } from '@/lib/erp/types';
-import { MAX_REMINDERS, validateWork } from '@/lib/erp/work';
+import { MAX_REMINDERS, NUMBER_TYPES, validateWork } from '@/lib/erp/work';
 import { nativeSelectClass } from '@/lib/native-select';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { ModalContent } from '../ErpModal';
@@ -43,10 +43,12 @@ function WorkForm({ ctx, onClose }: { ctx: TableCtx; onClose: () => void }) {
   const [options, setOptions] = useState<string[]>(saved?.finished?.options ?? []);
   const [reminders, setReminders] = useState<{ field_id: string; days: string }[]>(
     (saved?.reminders ?? []).map((r) => ({ field_id: r.field_id, days: String(r.days) })));
+  const [number, setNumber] = useState(saved?.number ?? '');
   const [pending, setPending] = useState(false);
   const [alert, setAlert] = useState<string | null>(null);
 
   const lists = fields.filter((f) => f.active && f.type === 'single_select');
+  const numbers = fields.filter((f) => f.active && NUMBER_TYPES.includes(f.type));
   const dates = fields.filter((f) => f.active && f.type === 'date');
   const finished = lists.find((f) => f.id === finishedField);
   const optName = (o: { name_fa: string; name_en: string | null }) => (locale === 'en' ? o.name_en || o.name_fa : o.name_fa);
@@ -54,6 +56,7 @@ function WorkForm({ ctx, onClose }: { ctx: TableCtx; onClose: () => void }) {
 
   const build = (): TableWork => ({
     finished: finishedField ? { field_id: finishedField, options } : null,
+    number: number || null,
     reminders: reminders.map((r) => ({ field_id: r.field_id, days: /^\d+$/.test(digits(r.days.trim())) ? Number(digits(r.days.trim())) : -1 })),
   });
 
@@ -77,6 +80,15 @@ function WorkForm({ ctx, onClose }: { ctx: TableCtx; onClose: () => void }) {
         <DialogTitle>{t('work.settingsTitle', { name: erpLabel(ctx.table, locale) })}</DialogTitle>
         <DialogDescription>{t('work.settingsNote')}</DialogDescription>
       </DialogHeader>
+
+      <div className="grid gap-1.5">
+        <label htmlFor={`${id}-no`} className={label}>{t('work.numberField')}</label>
+        <select id={`${id}-no`} value={number} aria-describedby={`${id}-no-hint`} className={select} onChange={(e) => setNumber(e.target.value)}>
+          <option value="">{t('work.numberAuto')}</option>
+          {numbers.map((f) => <option key={f.id} value={f.id}>{erpLabel(f, locale)}</option>)}
+        </select>
+        <p id={`${id}-no-hint`} className="max-w-prose text-sm text-muted-foreground">{t('work.numberHint')}</p>
+      </div>
 
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-fin`} className={label}>{t('work.finishedField')}</label>

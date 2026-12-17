@@ -10,7 +10,7 @@ import { activeFilter, type PrefsChange } from '@/lib/erp/prefs';
 import type { ErpCurrency, ErpField, GridPrefs, Person } from '@/lib/erp/types';
 import { ModalContent } from '../ErpModal';
 import { FilterMenu, FilterPanel } from './FilterMenu';
-import { HideMenu, hiddenCount } from './HideMenu';
+import { FieldsMenu, FieldsPanel, hiddenCount } from './FieldsMenu';
 import { SortMenu, SortPanel } from './SortMenu';
 import type { GridExtensions } from './types';
 
@@ -68,6 +68,7 @@ export function GridToolbar(p: Props) {
   const [sheet, setSheet] = useState(false);
   const { fields, prefs, onChange, locale } = p;
   const filterProps = { fields, prefs, locale, currencies: p.currencies, people: p.people, addPeople: p.addPeople, onChange };
+  const fieldsProps = { fields, primaryId: p.primaryId, prefs, locale, onChange, onOrder: p.ext.orderColumns };
   const sortCount = prefs.sort.length;
   const filterCount = activeFilter(prefs).conds.length;
   // Farsi writes the count with Persian digits (its message is a plain {n}); English pluralises on the number.
@@ -79,7 +80,7 @@ export function GridToolbar(p: Props) {
       <div className="hidden flex-wrap items-center gap-2 md:flex">
         <SortMenu fields={fields} prefs={prefs} locale={locale} onChange={onChange} />
         <FilterMenu {...filterProps} />
-        <HideMenu fields={fields} primaryId={p.primaryId} prefs={prefs} locale={locale} onChange={onChange} />
+        <FieldsMenu {...fieldsProps} />
         <SearchBox key={p.searchEpoch} initial={p.search} onSearch={p.onSearch} />
         <p className="text-sm tabular-nums text-muted-foreground" aria-live="polite">{rowCount}</p>
         {p.ext.toolbarEnd && <div className="ms-auto flex items-center gap-2">{p.ext.toolbarEnd}</div>}
@@ -114,9 +115,10 @@ export function GridToolbar(p: Props) {
               <h2 className="text-sm font-semibold">{t('filter')}</h2>
               <FilterPanel {...filterProps} />
             </section>
-            <div>
-              <HideMenu fields={fields} primaryId={p.primaryId} prefs={prefs} locale={locale} onChange={onChange} />
-            </div>
+            <section className="flex flex-col gap-2">
+              <h2 className="text-sm font-semibold">{t('hide')}</h2>
+              <FieldsPanel {...fieldsProps} />
+            </section>
           </ModalContent>
         </Dialog>
       </div>

@@ -1,7 +1,7 @@
 // Pure rules of the automation form (FR-105 §5.1, §5.2): what can fill what, and the checks that give instant feedback.
 // Mirrors SQL `private.erp_automation_check` except A17 / A18 (rules watching each other, defaults), which only the server can judge.
 import { parseCellInput, type CellRaw } from '@/lib/erp/cellInput';
-import type { AutoFill, AutoSource, AutomationInput, CellValue, ErpField, ErpReason, FieldType } from '@/lib/erp/types';
+import type { AutoFill, AutoKind, AutoSource, AutomationInput, CellValue, ErpField, ErpReason, FieldType } from '@/lib/erp/types';
 
 const TEXT_TYPES: FieldType[] = ['text', 'long_text', 'email', 'url', 'phone'];
 /** Fields a rule never writes. */
@@ -31,13 +31,33 @@ export function compatibleSources(target: ErpField, sourceFields: ErpField[]): E
   return sourceFields.filter((f) => copies(target, f));
 }
 
-export function emptyAutomation(tableId: string, kind: 'create' | 'fill'): AutomationInput {
+export function emptyAutomation(tableId: string, kind: AutoKind): AutomationInput {
   return {
     table_id: tableId, kind, name_en: '', name_fa: null,
     trigger: { field_id: '', values: [] },
     action: kind === 'create' ? { names_field_id: null, fills: [] } : { fills: [] },
     ask: true,
   };
+}
+
+/** An amount goes with its currency field, a city with its province: such fields are kept up to date together. */
+const keepGroup = (f: ErpField): string =>
+  (f.type === 'money' ? f.config?.currency_field_id : f.type === 'city' ? f.config?.province_field_id : undefined) ?? f.id;
+
+/** Can this line be kept up to date? Only a copy (a field, or the name) can follow its source. */
+export const canKeep = (fill: AutoFill): boolean =>
+  fill.from.some((s) => s.t === 'field' || s.t === 'name') && !fill.from.some((s) => s.t === 'actor' || s.t === 'today');
+
+/** Replaces one line; its Keep up to date also moves the currency / province / amount lines that go with it, and drops when it can't apply. */
+export function setFillLine(fills: AutoFill[], i: number, next: AutoFill, target: ErpField[]): AutoFill[] {
+  const group = (x: AutoFill) => { const f = target.find((t) => t.id === x.field_id); return f ? keepGroup(f) : x.field_id; };
+  const keep = !!next.keep && canKeep(next);
+  return fills.map((x, j) => {
+    const line = j === i ? next : x;
+    if (j !== i && group(x) !== group(next)) return x;
+    const plain: AutoFill = { field_id: line.field_id, from: line.from };
+    return keep && canKeep(line) ? { ...plain, keep: true } : plain;
+  });
 }
 
 const empty = (v: CellValue | null | undefined): boolean =>
@@ -70,8 +90,8 @@ function sourceOk(target: ErpField, s: AutoSource, sourceFields: ErpField[], isC
 }
 
 /**
- * Instant checks. Keys: `name_en`, `trigger`, `target`, `link`, `names`, `fill.<target field id>`.
- * `target` = the target table's fields (create rules; `null` until a table is picked). A fill rule writes into `source`.
+ * Instant checks. Keys: `name_en`, `trigger`, `target`, `link`, `names`, `fills`, `fill.<target field id>`.
+ * `target` = the target table's fields (create and update rules; `null` until a table is picked). A fill rule writes into `source`.
  */
 export function validateAutomation(
   a: AutomationInput, source: ErpField[], target: ErpField[] | null,
@@ -92,9 +112,10 @@ export function validateAutomation(
   }
 
   const isCreate = a.kind === 'create';
+  const toTarget = a.kind !== 'fill';
   const act = a.action;
   let writeTo: ErpField[] | null = source;
-  if (isCreate) {
+  if (toTarget) {
     writeTo = target;
     if (!act.target_table_id || !target) out.target = 'rule_link';
     else {
@@ -102,21 +123,22 @@ export function validateAutomation(
       const back = link ? source.find((f) => f.id === link.config?.reverse_field_id) : undefined;
       if (!link || !link.active || link.type !== 'link' || link.config?.target_table_id !== a.table_id || !back || !back.active) {
         out.link = 'rule_link';
-      } else if (act.names_field_id && !back.config?.multiple) out.link = 'rule_link_single';
+      } else if (isCreate && act.names_field_id && !back.config?.multiple) out.link = 'rule_link_single';
     }
-    if (act.names_field_id) {
+    if (isCreate && act.names_field_id) {
       const nf = source.find((f) => f.id === act.names_field_id);
       if (!nf || !nf.active || nf.type !== 'names') out.names = 'rule_trigger';
     }
   }
 
+  if (!isCreate && act.fills.length === 0) out.fills = 'rule_empty';
   if (writeTo) {
     const targetOf = (id: string) => writeTo.find((f) => f.id === id);
     const filled = new Map<string, AutoFill>();
     for (const fill of act.fills) {
       const key = `fill.${fill.field_id}`;
       const f = targetOf(fill.field_id);
-      if (isCreate && fill.field_id === act.link_field_id) {
+      if (toTarget && fill.field_id === act.link_field_id) {
         out.link = 'rule_link';
         continue;
       }
@@ -142,6 +164,13 @@ export function validateAutomation(
       }
       if (f.type === 'city' && f.config?.province_field_id && !filled.has(f.config.province_field_id)) {
         out[`fill.${fill.field_id}`] = 'rule_fill';
+      }
+      if (fill.keep && !out[`fill.${fill.field_id}`]) {
+        const split = act.fills.some((x) => {
+          const g = targetOf(x.field_id);
+          return !!g && keepGroup(g) === keepGroup(f) && !x.keep;
+        });
+        if (!isCreate || !canKeep(fill) || split) out[`fill.${fill.field_id}`] = 'rule_keep';
       }
     }
   }

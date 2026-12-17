@@ -33,7 +33,7 @@ vi.mock('next-intl/server', async () => {
 });
 afterEach(() => { cleanup(); mocks.erpWork.mockReset(); mocks.perms = {}; });
 
-const row = (id: string, o: Partial<WorkRow> = {}): WorkRow => ({ id, table_id: 't1', title: `Row ${id}`, new: false, due: null, ...o });
+const row = (id: string, o: Partial<WorkRow> = {}): WorkRow => ({ id, table_id: 't1', no: null, title: `Row ${id}`, new: false, due: null, ...o });
 const list = (rows: WorkRow[], totals = { new: 0, due_soon: 0, overdue: 0, all: rows.length }): WorkList => ({ rows, totals });
 const mount = (w: WorkList) => render(
   <NextIntlClientProvider locale="en" messages={en}>
@@ -42,6 +42,14 @@ const mount = (w: WorkList) => render(
 );
 
 describe('AssignedWork', () => {
+  it('shows the number first, as it is written', () => {
+    mount(list([row('a', { no: '12345', title: 'Alpha' }), row('b')]));
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Inquiry No.', 'Name', 'Table', 'Due']);
+    const body = within(table).getAllByRole('row').slice(1);
+    expect(within(body[0]).getAllByRole('cell')[0].textContent).toBe('12345');
+    expect(within(body[1]).getAllByRole('cell')[0].textContent).toBe('');
+  });
   it('keeps the served order, links each name to its row and says the state in words', () => {
     mount(list([
       row('a', { due: { field_id: 'f', date: '2026-12-20', state: 'overdue' }, title: 'Alpha' }),

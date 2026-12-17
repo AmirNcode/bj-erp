@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { confirmCopy, runWithConfirm } from '@/lib/erp/confirm';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { parseErpError } from '@/lib/erp/errors';
-import type { ConfirmEntry, ConfirmPlan, ErpResult } from '@/lib/erp/types';
+import type { ConfirmEntry, ConfirmPlan, ErpField, ErpResult } from '@/lib/erp/types';
 import en from '@/messages/en.json';
 import fa from '@/messages/fa.json';
 
@@ -70,6 +70,18 @@ describe('confirmCopy', () => {
     const c = confirmCopy(tr('en'), plan(entry({ notes: [note] }), entry({ notes: [note, { k: 'inactive_person', field: { name_fa: null, name_en: 'Owner' }, value: 'Ali' }] })), 'en');
     expect(c.groups[0].notes).toEqual([
       'Priority: “Urgent” is not in that list, so it stays empty.', 'Owner: Ali is no longer active, so they are left out.']);
+  });
+  it('updates have their own words; a finished row is named as left alone', () => {
+    const up = entry({ op: 'update', names: ['Sale 1'], notes: [{ k: 'finished', value: 'Sale 2' }] });
+    const c = confirmCopy(tr('en'), plan(up), 'en');
+    expect(c.title).toMatch(/^Change 1 entry in /);
+    expect(c.button).toBe('Change 1 entry');
+    expect(c.groups[0].line).toContain('will change:');
+    expect(c.groups[0].notes).toEqual(['“Sale 2” is already finished, so it stays as it is.']);
+    const both = confirmCopy(tr('en'), plan(up, entry()), 'en');
+    expect([both.title, both.button]).toEqual(['Create and change entries?', 'Create and change']);
+    expect(both.groups.map((g) => g.line.includes('will change:'))).toEqual([true, false]);
+    expect(confirmCopy(tr('fa'), plan(up), 'fa').title).toContain('تغییر کند؟');
   });
   it('several source tables: the footer does not name one', () => {
     const other = entry({ source: { table: { name_fa: null, name_en: 'Offers' }, auto_no: 1, title: '' } });
@@ -162,9 +174,13 @@ describe('erpErrorText: automation and #work', () => {
     expect(text).toContain('Plain');
     expect(text).not.toContain('#work');
   });
+  it('rule_keep names the field', () => {
+    const city: ErpField = { id: 'c1', table_id: 't', type: 'city', name_fa: null, name_en: 'Town', config: {}, position: 0, active: true };
+    expect(erpErrorText(t, { code: 'invalid', reason: 'rule_keep', field_id: 'c1' }, [city], 'en')).toContain('Town');
+  });
   it('new reasons have text in both languages', () => {
     for (const r of ['too_many_names', 'name_twice', 'name_used', 'automation', 'row_needs_name', 'rule_trigger', 'rule_link', 'rule_link_single',
-      'rule_fill', 'rule_money', 'rule_chain', 'rule_default', 'too_many_rules', 'bad_work']) {
+      'rule_fill', 'rule_money', 'rule_chain', 'rule_default', 'rule_keep', 'rule_empty', 'too_many_rules', 'bad_work']) {
       expect((en.erp.errors as Record<string, string>)[r]).toBeTruthy();
       expect((fa.erp.errors as Record<string, string>)[r]).toBeTruthy();
     }

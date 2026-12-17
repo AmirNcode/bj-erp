@@ -955,6 +955,10 @@ Finance's `finance_forms` is read-only, shown as Yes/No and dependent on `financ
 - A permitted save can trigger a rule even when the caller lacks access to the destination. The
   caller is recorded as creator, but a generated row never qualifies as their own through creation.
   Form updates require assignment or Edit. Conflict details omit hidden row names.
+- Kept copies and the "change linked rows" action also write without the caller having access to the
+  destination. The confirmation names the rows to everyone who triggers it.
+- `app_erp_people(…, p_table)` needs view access to the table and lists the admin and active people who
+  can open it (`private.erp_person_sees`). It limits the picker only; a stored person stays valid.
 - The work list shows only the caller's assignments on live, visible tables. Test accounts cannot
   read it. Opening a row or update form marks only that caller's assignment seen. View as stays
   read-only.

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { confirmCopy } from '@/lib/erp/confirm';
 import { erpLabel } from '@/lib/erp/format';
-import type { ConfirmPlan, CreatedRow } from '@/lib/erp/types';
+import type { ConfirmPlan, CreatedRow, SavedRow } from '@/lib/erp/types';
 import { useErpBoot } from './ErpBootContext';
 import { ModalContent } from './ErpModal';
 
@@ -17,32 +17,33 @@ type Ask = (plan: ConfirmPlan) => Promise<boolean>;
 const AskContext = createContext<Ask | null>(null);
 
 /**
- * Hosts the "create these entries?" dialog of the automations (FR-105 §5.4). `useAutomationConfirm()` returns an `ask`
+ * Hosts the "create / change these entries?" dialog of the automations (FR-105 §5.4). `useAutomationConfirm()` returns an `ask`
  * for `runWithConfirm`: it resolves `true` on the Create button; Cancel, Escape, a press outside or the close button resolve `false`.
- * A second plan while one is open replaces it (the first answers `false`). Focus starts on Cancel, so Enter never confirms.
+ * A plan that comes while another is open waits for its turn, so no save loses its question. Focus starts on Cancel, so Enter never confirms.
  */
 export function AutomationConfirmProvider({ children }: { children: React.ReactNode }) {
   const t = useTranslations('erp');
   const locale = useLocale() === 'fa' ? 'fa' : 'en';
   const [plan, setPlan] = useState<ConfirmPlan | null>(null);
-  const answer = useRef<((ok: boolean) => void) | null>(null);
+  const queue = useRef<{ plan: ConfirmPlan; answer: (ok: boolean) => void }[]>([]);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   const settle = useCallback((ok: boolean) => {
-    const done = answer.current;
-    answer.current = null;
-    setPlan(null);
-    done?.(ok);
+    const done = queue.current.shift();
+    setPlan(queue.current[0]?.plan ?? null);
+    done?.answer(ok);
   }, []);
 
   const ask = useCallback<Ask>((p) => new Promise<boolean>((resolve) => {
-    answer.current?.(false);
-    answer.current = resolve;
-    setPlan(p);
+    queue.current.push({ plan: p, answer: resolve });
+    setPlan(queue.current[0].plan);
   }), []);
 
   // A provider that goes away with a dialog open must not leave a save waiting forever.
-  useEffect(() => () => { answer.current?.(false); answer.current = null; }, []);
+  useEffect(() => () => { for (const q of queue.current.splice(0)) q.answer(false); }, []);
+
+  // The next question must start on Cancel too: the dialog stays open, so it does not focus by itself.
+  useEffect(() => { if (plan) cancelRef.current?.focus(); }, [plan]);
 
   const copy = useMemo(() => (plan ? confirmCopy(t, plan, locale) : null), [plan, t, locale]);
 
@@ -95,23 +96,29 @@ export function useAutomationConfirm(): Ask {
   return useContext(AskContext) ?? (async () => false);
 }
 
-/** After a save: a toast naming what the rules created, with links for tables the person can open. */
-export function useCreatedToast(): (created: CreatedRow[] | undefined) => void {
+/** After a save: a toast naming what the rules created and changed, with links for tables the person can open. */
+export function useCreatedToast(): (saved: Pick<SavedRow, 'created' | 'updated'>) => void {
   const t = useTranslations('erp');
   const rawLocale = useLocale();
   const locale = rawLocale === 'fa' ? 'fa' : 'en';
   const boot = useErpBoot();
-  return useCallback((created) => {
-    if (!created || created.length === 0) return;
-    const byTable = new Map<string, CreatedRow[]>();
-    for (const c of created) byTable.set(c.table_id, [...(byTable.get(c.table_id) ?? []), c]);
+  return useCallback(({ created = [], updated = [] }) => {
+    if (created.length + updated.length === 0) return;
+    const groups = new Map<string, { key: 'auto.created' | 'auto.updated'; tableId: string; rows: CreatedRow[] }>();
+    for (const [key, list] of [['auto.updated', updated], ['auto.created', created]] as const) {
+      for (const c of list) {
+        const g = groups.get(key + c.table_id) ?? { key, tableId: c.table_id, rows: [] };
+        g.rows.push(c);
+        groups.set(key + c.table_id, g);
+      }
+    }
     toast.success(
       <div className="grid gap-1">
-        {[...byTable.entries()].map(([tableId, rows]) => {
+        {[...groups.values()].map(({ key, tableId, rows }) => {
           const table = boot.tables.find((x) => x.id === tableId);
           return (
-            <div key={tableId}>
-              {table && <p>{t('auto.created', { table: erpLabel(table, locale) })}</p>}
+            <div key={key + tableId}>
+              {table && <p>{t(key, { table: erpLabel(table, locale) })}</p>}
               <ul className="ms-4 list-disc">
                 {rows.map((r) => {
                   const title = typeof r.title === 'string' && r.title.trim() ? r.title : r.auto_no !== null ? `#${r.auto_no}` : '—';

@@ -31,10 +31,12 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 
 - ◐ Built on `feat/erp-automations` in `../bj-automations` (local commits only, no PR until the owner asks). SQL, unit, type and lint checks pass.
 - ☐ Plan Task 10, still to do: run `tests/e2e/erp-automations.spec.ts` (never finished) and the seven other `erp-*.spec.ts` on :3501 (env vars in the plan), then check the screens in fa / en, phone and desktop.
-- ☐ **Owner:** test on :3501, confirm the Farsi wording, and decide whether Bid → No bid refreshes the decision date and person (built that way; the plan's question 1).
+- ◐ **Owner:** testing on :3501 since 2026-12-16; confirm the Farsi wording. (Bid → No bid refreshes the decision date and person: decided.)
+- ☐ The browser spec `erp-automations.spec.ts` leaves its tables behind and signs in as the real admin. Fix before running it.
+- ◐ `semver` advisory GHSA-rfgr-cjwv-66j6: fixed on this branch only (`package-lock.json`, 7.8.6). Until it merges, a deploy from any other branch is refused by `audit-gate`.
 - ☐ **Agreed order after it (owner, after the CEO meeting):** (1) scan and clean the Liara VM disk (~6 GB free; each file is stored twice, volume + mirror), then the **Attachment** field with files on the VM; (2) **Items field** + technical offer
   revisions (from 0, several per sale); (3) **hiding linked prices and costs** (costs: Sales Engineer Manager and CEO only), before any real price is entered.
-- ☐ Later (owner 2026-12-15): **limit who can be assigned** in an ERP person field (today the picker offers everyone).
+- ☐ Later: a role with Forms access sees only its own / assigned rows (owner 2026-12-16: not now, spec D20).
 - ☐ Later (owner 2026-12-15): redesign the ERP page as a personal page.
 
 ## FR-102 ERP tables engine (branch `feat/tables-engine`)

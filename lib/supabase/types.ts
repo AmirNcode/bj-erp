@@ -2001,7 +2001,7 @@ export type Database = {
       app_erp_my_rows: { Args: { p_table?: string | null; p_search?: string; p_offset?: number; p_limit?: number }; Returns: Json }
       app_erp_link_options: { Args: { p_field: string; p_search?: string; p_offset?: number; p_limit?: number; p_row?: string | null; p_linked_only?: boolean }; Returns: Json }
       app_erp_row_history: { Args: { p_row: string; p_before_seq?: string | number | null; p_limit?: number }; Returns: Json }
-      app_erp_people: { Args: { p_search?: string; p_limit?: number }; Returns: Json }
+      app_erp_people: { Args: { p_search?: string; p_limit?: number; p_table?: string }; Returns: Json }
       app_erp_access: { Args: { p_table: string }; Returns: Json }
       app_erp_save_grid_prefs: { Args: { p_table: string; p: Json }; Returns: undefined }
       app_erp_change_type: { Args: { p_field: string; p_type: string; p_config: Json; p_dry_run: boolean }; Returns: Json }

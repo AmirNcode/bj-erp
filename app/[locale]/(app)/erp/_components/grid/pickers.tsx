@@ -16,9 +16,9 @@ type Locale = 'fa' | 'en';
 
 const inCalendar = (target: EventTarget | null) => target instanceof Element && target.closest('.rmdp-portal') !== null;
 
-/** Toolbar button + popover (Sort / Filter / Hide). An active menu is bold and `aria-pressed`, not colour alone. */
-export function MenuPopover({ label, count, className, children }: {
-  label: string; count: number; className?: string; children: React.ReactNode;
+/** Toolbar button + popover (Sort / Filter / Fields). An active menu is bold and `aria-pressed`, not colour alone. */
+export function MenuPopover({ label, count, active = count > 0, className, children }: {
+  label: string; count: number; active?: boolean; className?: string; children: React.ReactNode;
 }) {
   const t = useTranslations('erp.grid');
   const locale: Locale = useLocale() === 'fa' ? 'fa' : 'en';
@@ -28,8 +28,8 @@ export function MenuPopover({ label, count, className, children }: {
         <Button
           type="button"
           variant="outline"
-          aria-pressed={count > 0}
-          className={cn('max-md:h-11', count > 0 && 'font-semibold')}
+          aria-pressed={active}
+          className={cn('max-md:h-11', active && 'font-semibold')}
         >
           {count > 0 ? t('withCount', { label, n: formatNumber(count, 0, locale) }) : label}
           <ChevronDown aria-hidden="true" />
@@ -240,8 +240,10 @@ export function PlacePicker({ field, places, province, value, onChange, label, l
 }
 
 /** Searches `erpPeople` (debounced 250 ms, 20 results); `onPeople` should be a stable callback. */
-export function PersonPicker({ value, onChange, multiple, label, people, onPeople, invalid, describedBy }: {
+export function PersonPicker({ value, onChange, multiple, label, people, onPeople, invalid, describedBy, table }: {
   invalid?: boolean; describedBy?: string;
+  /** Offer only people who can open this table. */
+  table?: string;
   value: string[]; onChange: (v: string[]) => void; multiple: boolean; label: string;
   people: Record<string, Person>; onPeople?: (p: Record<string, Person>) => void;
 }) {
@@ -257,13 +259,13 @@ export function PersonPicker({ value, onChange, multiple, label, people, onPeopl
     if (!open) return;
     let live = true;
     const h = setTimeout(async () => {
-      const r = await erpPeople(query);
+      const r = await erpPeople(query, table);
       if (!live || !r.ok) return;
       setResults(r.data.slice(0, 20));
       onPeopleRef.current?.(Object.fromEntries(r.data.map((p) => [p.id, p])));
     }, query ? 250 : 0);
     return () => { live = false; clearTimeout(h); };
-  }, [open, query]);
+  }, [open, query, table]);
 
   const label_ = (p: Person) => (p.active ? p.full_name : t('inactivePerson', { name: p.full_name }));
   const chosen = value.map((id) => people[id]).filter((p): p is Person => !!p);

@@ -12,6 +12,8 @@ import type { WorkList, WorkRow } from '@/lib/erp/types';
 import { useErpBoot } from './ErpBootContext';
 
 const PAGE = 20;
+/** Inquiry numbers are identifiers: Persian digits, never a thousands separator. */
+const toFaDigits = (s: string) => s.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 const tag = 'rounded-sm bg-secondary px-1.5 py-0.5 text-xs font-medium';
 const urgent = 'rounded-sm bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive';
 
@@ -50,6 +52,7 @@ export function AssignedWork({ initial }: { initial: WorkList }) {
         <table className="data-table w-full [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2.5 max-md:block max-md:[&_tbody]:block">
           <thead className="max-md:sr-only">
             <tr>
+              <th scope="col" className="text-start">{t('work.colNo')}</th>
               <th scope="col" className="text-start">{t('work.colName')}</th>
               <th scope="col" className="text-start">{t('work.colTable')}</th>
               <th scope="col" className="text-start">{t('work.colDue')}</th>
@@ -58,6 +61,7 @@ export function AssignedWork({ initial }: { initial: WorkList }) {
           <tbody className="divide-y divide-border">
             {rows.map((r) => (
               <tr key={r.id} className="max-md:flex max-md:flex-col max-md:gap-1 max-md:px-3 max-md:py-2 max-md:[&_td]:p-0">
+                <td className="tabular-nums text-muted-foreground">{r.no ? <bdi>{locale === 'fa' ? toFaDigits(r.no) : r.no}</bdi> : null}</td>
                 <td>
                   <Link
                     href={`/${rawLocale}/erp/t/${r.table_id}?row=${r.id}`}

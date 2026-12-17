@@ -49,8 +49,9 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
   const [serverErr, setServerErr] = useState<{ key: string; text: string } | null>(null);
 
   const isCreate = a.kind === 'create';
+  const toTarget = a.kind !== 'fill';
   const source = ctx.table.fields;
-  const targetId = isCreate ? a.action.target_table_id ?? '' : '';
+  const targetId = toTarget ? a.action.target_table_id ?? '' : '';
 
   useEffect(() => {
     if (!targetId) return;
@@ -62,7 +63,7 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
     return () => { live = false; };
   }, [targetId]);
 
-  const loaded = isCreate ? (targetId ? targetFields : null) : source;
+  const loaded = toTarget ? (targetId ? targetFields : null) : source;
   const set = (patch: Partial<AutomationInput>) => { setA((x) => ({ ...x, ...patch })); setServerErr(null); };
   const setAction = (patch: Partial<AutomationInput['action']>) => set({ action: { ...a.action, ...patch } });
 
@@ -76,10 +77,10 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
   const links = (targetFields ?? []).filter((f) => f.active && f.type === 'link' && f.config?.target_table_id === ctx.table.id
     && source.some((s) => s.id === f.config?.reverse_field_id && s.active));
   // The one possible link is taken without the owner choosing it.
-  const linkId = a.action.link_field_id ?? (isCreate && links.length === 1 ? links[0].id : undefined);
-  const full: AutomationInput = isCreate && linkId && !a.action.link_field_id ? { ...a, action: { ...a.action, link_field_id: linkId } } : a;
+  const linkId = a.action.link_field_id ?? (toTarget && links.length === 1 ? links[0].id : undefined);
+  const full: AutomationInput = toTarget && linkId && !a.action.link_field_id ? { ...a, action: { ...a.action, link_field_id: linkId } } : a;
 
-  const checks = validateAutomation(full, source, isCreate ? targetFields : null);
+  const checks = validateAutomation(full, source, toTarget ? targetFields : null);
   const fieldsForText = [...source, ...(targetFields ?? [])];
   const text = (reason: ErpReason, fieldId?: string) =>
     erpErrorText(t, { code: 'invalid', reason, ...(fieldId ? { field_id: fieldId } : {}) }, fieldsForText, locale);
@@ -104,7 +105,7 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
     setPending(false);
     if (r.ok) { onSaved(); onClose(); return; }
     const msg = erpErrorText(t, r, fieldsForText, locale);
-    if (r.reason === 'rule_fill' || r.reason === 'rule_money') {
+    if (r.reason === 'rule_fill' || r.reason === 'rule_money' || r.reason === 'rule_keep') {
       const fid = r.field_id ?? r.cause?.field_id;
       if (fid && (a.action.fills.some((f) => f.field_id === fid))) return setServerErr({ key: `fill.${fid}`, text: msg });
     }
@@ -185,22 +186,22 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
 
       <fieldset className="grid gap-2">
         <legend className={label}>{t('auto.do')}</legend>
-        {(['create', 'fill'] as const).map((k) => (
+        {(['create', 'update', 'fill'] as const).map((k) => (
           <label key={k} className="flex min-h-9 items-center gap-2 text-sm max-md:min-h-11">
             <input type="radio" name={`${id}-kind`} className="size-4 accent-primary" checked={a.kind === k}
               disabled={!!rule}
-              onChange={() => { setTargetFields(null); set({ kind: k, action: k === 'create' ? { names_field_id: null, fills: [] } : { fills: [] } }); }} />
-            {t(k === 'create' ? 'auto.kindCreate' : 'auto.kindFill')}
+              onChange={() => { setTargetFields(null); set({ kind: k, ask: true, action: emptyAutomation(ctx.table.id, k).action }); }} />
+            {t(k === 'create' ? 'auto.kindCreate' : k === 'update' ? 'auto.kindUpdate' : 'auto.kindFill')}
           </label>
         ))}
       </fieldset>
 
-      {isCreate && (
+      {toTarget && (
         <div className="grid gap-4">
           <div className="grid gap-1.5">
-            <label htmlFor={`${id}-target`} className={label}>{t('auto.targetTable')}</label>
+            <label htmlFor={`${id}-target`} className={label}>{t(isCreate ? 'auto.targetTable' : 'auto.updateTable')}</label>
             <select id={`${id}-target`} value={targetId} className={select}
-              onChange={(e) => { setTargetFields(null); set({ action: { names_field_id: a.action.names_field_id, target_table_id: e.target.value || undefined, fills: [] } }); }}>
+              onChange={(e) => { setTargetFields(null); set({ action: { ...(isCreate ? { names_field_id: a.action.names_field_id } : {}), target_table_id: e.target.value || undefined, fills: [] } }); }}>
               <option value="">{t('auto.pickTable')}</option>
               {tables.map((x) => <option key={x.id} value={x.id}>{erpLabel(x, locale)}</option>)}
             </select>
@@ -226,7 +227,7 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
             </div>
           )}
 
-          {namesFields.length > 0 && (
+          {isCreate && namesFields.length > 0 && (
             <div className="grid gap-1.5">
               <label htmlFor={`${id}-names`} className={label}>{t('auto.namesField')}</label>
               <select id={`${id}-names`} value={a.action.names_field_id ?? ''} aria-describedby={`${id}-names-hint`} className={select}
@@ -239,24 +240,26 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
             </div>
           )}
 
-          <div className="grid gap-1.5">
+          {!isCreate && <p className="max-w-prose text-sm text-muted-foreground">{t('auto.updateHint')}</p>}
+          {isCreate && <div className="grid gap-1.5">
             <label className="flex min-h-9 items-center gap-2 text-sm font-medium max-md:min-h-11">
               <input type="checkbox" className="size-4 accent-primary" checked={a.ask ?? true} aria-describedby={`${id}-ask-hint`}
                 onChange={(e) => set({ ask: e.target.checked })} />
               {t('auto.ask')}
             </label>
             <p id={`${id}-ask-hint`} className="max-w-prose text-sm text-muted-foreground">{t((a.ask ?? true) ? 'auto.askHint' : 'auto.askOffHint')}</p>
-          </div>
+          </div>}
         </div>
       )}
 
-      {loaded && (!isCreate || linkId) && (
+      {loaded && (!toTarget || linkId) && (
         <div className="grid gap-2">
           <span className={label}>{t('auto.fills')}</span>
-          <p className="max-w-prose text-sm text-muted-foreground">{t('auto.fillsHint')}</p>
+          {isCreate && <p className="max-w-prose text-sm text-muted-foreground">{t('auto.fillsHint')}</p>}
           {!isCreate && <p className="max-w-prose text-sm text-muted-foreground">{t('auto.fillsRepeat')}</p>}
           <FillRows source={source} target={loaded} isCreate={isCreate} linkFieldId={linkId} fills={fills}
             onChange={(next: AutoFill[]) => setAction({ fills: next })} errors={fillErrors} locale={locale} knownPeople={rule?.people} />
+          {err('fills')}
         </div>
       )}
 
