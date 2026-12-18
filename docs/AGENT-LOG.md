@@ -20,12 +20,14 @@ left the next agent blind.
 
 **Verification**
 - Deploy and status both reported health 200, SMS off, zero active cron jobs. The ledger ends at 20261218120001.
+- Step 4.4. Verified daily-20261218T213727Z.dump (91,783,630 bytes) against the server SHA-256 in ~/Backups/bj-erp. Copied only this dump and checksum to avoid running the offsite reporting SQL. Local x_pr57pre213727 restore showed only expected cron and GraphQL errors. Ledger through 20261214120002. Dropped this scratch DB after reading counts.
+- **Pre-deploy baseline, all rows** at 21:37:27 UTC on December 18. public.profiles 150 (139 active), public.leave_requests 815, public.sales_rfps 3 (1 undeleted), public.erp_rows 48 (48 undeleted). The earlier dry run had 813 leave requests. Use 815 for comparison.
 
 **State left behind**
 - PR #57 remains draft. The owner can sign in at the :3501 APP_ORIGIN. The main checkout is untouched.
 
 **For the next agent**
-- Next verify the fresh backup and record pre-deploy counts locally. Wait for the owner's explicit merge instruction.
+- Step 4.5. Stop for explicit owner approval. If authorized later, merge PR #57 without a skip directive, watch Liara CI, then compare read-only counts against this baseline and report every difference. Never repair data manually.
 
 ## 2026-12-18 — PR #57 review and regression fixes
 
