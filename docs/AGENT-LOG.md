@@ -5,6 +5,28 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-18 — PR #57 local release and pre-deploy baseline
+
+**Agent:** GPT-6 via Codex
+**Branch / HEAD at start:** feat/erp-ui-redesign @ 514bdd8
+**Trigger:** Continue at Medium after review. Stop for owner testing and explicit approval.
+
+**What changed**
+- Step 4.3. Deployed the reviewed code on :3501. Updated release status and requested owner testing. No further application changes.
+
+**Actions outside the repo**
+- `BJ_KEEP_DUMPS=6 scripts/local-stack.sh deploy pr57review` preserved all five older dumps and wrote pre-pr57review-20261218-163702.dump. Applied only 20261218120001. The script pruned Docker build cache at 90% disk use, leaving 76% used.
+- Ran the normal Liara backup routine. No manual server SQL or production deployment.
+
+**Verification**
+- Deploy and status both reported health 200, SMS off, zero active cron jobs. The ledger ends at 20261218120001.
+
+**State left behind**
+- PR #57 remains draft. The owner can sign in at the :3501 APP_ORIGIN. The main checkout is untouched.
+
+**For the next agent**
+- Next verify the fresh backup and record pre-deploy counts locally. Wait for the owner's explicit merge instruction.
+
 ## 2026-12-18 — PR #57 review and regression fixes
 
 **Agent:** GPT-6 via Codex
