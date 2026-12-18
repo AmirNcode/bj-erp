@@ -78,6 +78,7 @@ docs/
   DATA_MODEL.md            tables, columns, enums, ledger + day-counting logic (source of truth)
   PERMISSIONS.md           roles, visibility matrix, RLS policy descriptions (source of truth)
   DESIGN.md                "Blueprint" design system: tokens, tables, tabs, buttons, cards, phone rules
+  ERP-UI.md                ERP screen patterns (home, table page, forms, automations, settings) on top of DESIGN.md
   TASKS.md                 open work only
   CHANGELOG.md             what changed, per release (Keep a Changelog format)
   MEMORY.md                durable lessons (gotchas that outlive a change)
@@ -93,7 +94,7 @@ docs/
 - **Always:** this file → the newest 3 entries of **`docs/AGENT-LOG.md`** (what the last agents
   did) → `docs/TASKS.md` (open work).
 - **When the task touches it:** `docs/DATA_MODEL.md` (schema, ledger maths) ·
-  `docs/PERMISSIONS.md` (roles, RLS) · `docs/DESIGN.md` (any UI work) · `docs/REQUIREMENTS.md` (FR/NFR) · the matching spec in
+  `docs/PERMISSIONS.md` (roles, RLS) · `docs/DESIGN.md` (any UI work; ERP screens also `docs/ERP-UI.md`) · `docs/REQUIREMENTS.md` (FR/NFR) · the matching spec in
   `docs/specs/` · `supabase/schema.sql` (current SQL) · `docs/MEMORY.md` (lessons) · `docs/PLAN.md`.
 - **Only on demand:** `docs/CHANGELOG.md`, `docs/plans/`, the deploy runbooks.
 - **Never, unless the user asks:** `docs/archive/`. Root `.ignore` hides it from ripgrep search.

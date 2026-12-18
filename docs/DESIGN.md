@@ -126,6 +126,13 @@ wrapping lists or tables. Pattern (`ApprovalQueue`, `ApprovalHistory`):
   Warnings take a full-width line of their own.
 - One action per outcome: do not show two buttons that end the same thing.
 
+## ERP screens
+
+The new ERP (`app/[locale]/(app)/erp`) follows **`docs/ERP-UI.md`** on top of these rules: icon-rail
+shell on table pages, table tabs on a tint band, a views panel, side panels for records and table tools,
+collapsible tinted sections on phones, record and form tiles on the ERP home, and the builders for forms
+and automations. Read it before any ERP UI work; it wins where it is more specific than this file.
+
 ## Right-to-left
 
 Use logical utilities only (`ms-`, `pe-`, `start-`, `border-s`, `text-end`). Farsi URLs have
