@@ -16,10 +16,17 @@ export type PrefsChange =
   | { kind: 'filter_remove'; index: number }
   | { kind: 'filter_clear' }
   | { kind: 'hide_toggle'; field: string; automatic?: boolean }
-  | { kind: 'show_all'; automatic?: string[] };
+  | { kind: 'show_all'; automatic?: string[] }
+  /** Arrange columns: the full column order (field ids). */
+  | { kind: 'order_set'; order: string[] }
+  /** Group by a field (grid ↔ grouped). */
+  | { kind: 'group_set'; group: string | null }
+  /** Calendar date field. */
+  | { kind: 'date_set'; date: string };
 
 /** Sort and filter changes alter which rows come back; hiding does not. */
-export const changesRows = (c: PrefsChange): boolean => c.kind.startsWith('sort_') || c.kind.startsWith('filter_');
+export const changesRows = (c: PrefsChange): boolean =>
+  c.kind.startsWith('sort_') || c.kind.startsWith('filter_') || c.kind === 'group_set' || c.kind === 'date_set';
 
 /**
  * Returns the new prefs, or the same object when the change is refused (a 4th sort, a 21st
@@ -71,6 +78,14 @@ export function applyPrefsChange(prefs: GridPrefs, change: PrefsChange): GridPre
     }
     case 'show_all':
       return { ...prefs, hidden: [], shown: change.automatic ?? [] };
+    case 'order_set':
+      return { ...prefs, order: change.order };
+    case 'group_set':
+      return change.group
+        ? { ...prefs, kind: 'group', group: change.group }
+        : { ...prefs, kind: 'grid', group: null };
+    case 'date_set':
+      return { ...prefs, date: change.date };
   }
 }
 
@@ -84,11 +99,26 @@ export function activeFilter(prefs: GridPrefs): RowFilter {
 }
 
 /** Active fields by position, primary first; automatic ones only when the person shows them (old blobs: none). */
+/**
+ * Column order: a view's `order` (Arrange columns) first, then the table's own order for fields the
+ * view has not placed yet (added later).
+ */
+export function byOrder(order: string[] | undefined): (a: ErpField, b: ErpField) => number {
+  const at = new Map((order ?? []).map((id, i) => [id, i]));
+  return (a, b) => {
+    const x = at.get(a.id); const y = at.get(b.id);
+    if (x !== undefined && y !== undefined) return x - y;
+    if (x !== undefined) return -1;
+    if (y !== undefined) return 1;
+    return a.position - b.position;
+  };
+}
+
 export function visibleFields(fields: ErpField[], prefs: GridPrefs, primaryId: string): ErpField[] {
   const shown = prefs.shown ?? [];
   const list = fields
     .filter((f) => f.active && (f.id === primaryId || (isAutomatic(f.type) ? shown.includes(f.id) : !prefs.hidden.includes(f.id))))
-    .sort((a, b) => a.position - b.position);
+    .sort(byOrder(prefs.order));
   const primary = list.filter((f) => f.id === primaryId);
   return [...primary, ...list.filter((f) => f.id !== primaryId)];
 }

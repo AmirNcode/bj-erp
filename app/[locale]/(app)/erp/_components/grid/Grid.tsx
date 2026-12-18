@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Maximize2, Plus } from 'lucide-react';
+import { ChevronDown, Maximize2, Plus } from 'lucide-react';
 import { moveTarget } from '@/lib/erp/columnMove';
 import { displayCell, erpLabel } from '@/lib/erp/format';
 import { TYPE_ICONS } from '@/lib/erp/fieldTypes';
-import type { ErpField, GridPrefs } from '@/lib/erp/types';
+import type { ErpField, ErpRow, GridPrefs } from '@/lib/erp/types';
+import { Tag, optionTone } from '../ui/Tag';
 import { cn } from '@/lib/utils';
 import { CellView, isNumeric } from './CellView';
 import { rowNumberSize } from './rowNumber';
@@ -21,9 +22,26 @@ type Props = {
   page: number;
   pageSize: number;
   loading: boolean;
+  /** Grouped view: a bar before each run of rows with the same value (rows come sorted by it). */
+  group?: GroupBy;
 };
 
-export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }: Props) {
+export type GroupBy = {
+  field: ErpField;
+  /** Group key ('' = empty) → rows in the whole filtered set. */
+  counts: Map<string, number>;
+  collapsed: Set<string>;
+  onToggle: (key: string) => void;
+};
+
+/** The group a row belongs to: its raw value as text, '' when empty (a cleared yes/no is empty too). */
+export function groupKey(row: ErpRow, f: ErpField): string {
+  const v = row.cells[f.id];
+  if (v === undefined || v === null || v === '' || v === false) return '';
+  return String(v);
+}
+
+export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, group }: Props) {
   const t = useTranslations('erp.grid');
   const tEdit = useTranslations('erp.edit');
   const tRow = useTranslations('erp.row');
@@ -263,11 +281,18 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
           </thead>
           <tbody>
             {rows.map((row, ri) => {
+              const gk = group ? groupKey(row, group.field) : null;
+              const bar = group && gk !== null && (ri === 0 || groupKey(rows[ri - 1], group.field) !== gk)
+                ? <GroupBar key={`g:${gk}`} group={group} k={gk} row={row} ctx={ctx} span={fields.length + 1 + (ext.onOpenRow ? 1 : 0) + (ext.onAddField ? 1 : 0)} />
+                : null;
+              if (group && gk !== null && group.collapsed.has(gk)) return bar;
               const name = (primary && displayCell(primary, row.cells[primary.id], {
                 locale, people: ctx.people, currencies: ctx.currencies, places: ctx.places, cells: row.cells,
               })) || tRow('untitled');
               return (
-                <tr key={row.id} role="row" aria-rowindex={ri + 2} aria-selected={sel ? sel.selected.has(row.id) : undefined}>
+                <Fragment key={row.id}>
+                {bar}
+                <tr role="row" aria-rowindex={ri + 2} aria-selected={sel ? sel.selected.has(row.id) : undefined}>
                   <th
                     scope="row"
                     role="rowheader"
@@ -352,6 +377,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                   })}
                   {ext.onAddField && <td aria-hidden="true" />}
                 </tr>
+                </Fragment>
               );
             })}
           </tbody>
@@ -369,5 +395,36 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
         )}
       </div>
     </div>
+  );
+}
+
+function GroupBar({ group, k, row, ctx, span }: { group: GroupBy; k: string; row: ErpRow; ctx: TableCtx; span: number }) {
+  const t = useTranslations('erp.views');
+  const { field } = group;
+  const open = !group.collapsed.has(k);
+  const opt = field.type === 'single_select' ? field.config?.options?.find((o) => o.id === k) : undefined;
+  const text = k === ''
+    ? t('emptyValue')
+    : displayCell(field, row.cells[field.id], { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, places: ctx.places, cells: row.cells });
+  const n = group.counts.get(k);
+  const nf = new Intl.NumberFormat(ctx.locale === 'fa' ? 'fa-IR' : 'en-US');
+  return (
+    <tr className="erp-group-bar">
+      <td colSpan={span} className="!h-10 !border-b !border-border !bg-band !px-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={open ? t('collapse', { value: text }) : t('expand', { value: text })}
+          onClick={() => group.onToggle(k)}
+          className="sticky start-2 inline-flex items-center gap-2 rounded-sm px-1 py-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', !open && '-rotate-90 rtl:rotate-90')} aria-hidden="true" />
+          <span className="text-11 font-semibold uppercase tracking-wide text-muted-foreground">{erpLabel(field, ctx.locale)}</span>
+          {k === '' ? <span className="text-13 text-muted-foreground">{text}</span>
+            : <Tag tone={opt ? optionTone(opt.color) : 'neutral'}>{text}</Tag>}
+          {n !== undefined && <span className="text-xs tabular-nums text-muted-foreground">{nf.format(n)}</span>}
+        </button>
+      </td>
+    </tr>
   );
 }

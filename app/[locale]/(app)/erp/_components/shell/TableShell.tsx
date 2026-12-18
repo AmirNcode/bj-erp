@@ -16,12 +16,10 @@ import { PageRefreshButton } from '../../../_components/PageRefreshButton';
 import { useViewAs } from '../../../_components/ViewAsContext';
 import { useErpBoot } from '../ErpBootContext';
 import { NameDialog, type NameValue } from '../NameDialog';
+import { menuContent, menuItem } from '../ui/menu';
 
 const ICONS: Record<Section, typeof Table2> = { data: Table2, forms: FileText, automations: Zap, access: ShieldCheck };
 
-const menuItem =
-  'flex min-h-10 cursor-pointer items-center gap-2 rounded-sm px-3 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground';
-const menuContent = 'z-50 min-w-52 rounded-md border border-border bg-popover p-1 text-popover-foreground';
 
 /**
  * The table page frame (docs/ERP-UI.md §5): top bar (ERP › module ▾, the module's sections, updated

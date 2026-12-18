@@ -24,7 +24,7 @@ function SearchBox({ initial, onSearch, visibleLabel }: { initial: string; onSea
   const [text, setText] = useState(initial);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   return (
-    <div className={visibleLabel ? 'flex min-w-0 flex-col gap-1.5' : 'flex w-[200px] min-w-0 shrink-0 flex-col'}>
+    <div className={visibleLabel ? 'flex min-w-0 flex-col gap-1.5' : 'flex w-[200px] min-w-32 shrink flex-col'}>
       {visibleLabel && <label htmlFor={id} className="text-sm font-medium">{t('searchLabel')}</label>}
       <div className="relative">
         <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -72,14 +72,15 @@ export function GridToolbar(p: Props) {
   const [sheet, setSheet] = useState(false);
   const { fields, prefs, onChange, locale } = p;
   const filterProps = { fields, prefs, locale, currencies: p.currencies, people: p.people, addPeople: p.addPeople, onChange };
-  const fieldsProps = { fields, primaryId: p.primaryId, prefs, locale, onChange, onOrder: p.ext.orderColumns };
+  // Column order is Arrange columns (saved in the view); the old table-order list is not shown here.
+  const fieldsProps = { fields, primaryId: p.primaryId, prefs, locale, onChange };
   const sortCount = prefs.sort.length;
   const filterCount = activeFilter(prefs).conds.length;
   const sheetCount = sortCount + filterCount + hiddenCount(fields, prefs, p.primaryId);
 
   return (
     <>
-      <div role="toolbar" aria-label={t('toolbar')} className="hidden h-12 shrink-0 items-center gap-1 border-b border-border bg-background px-3 md:flex">
+      <div role="toolbar" aria-label={t('toolbar')} className="hidden h-12 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-background px-3 [scrollbar-width:thin] md:flex">
         {p.start}
         <FilterMenu {...filterProps} />
         <SortMenu fields={fields} prefs={prefs} locale={locale} onChange={onChange} />
