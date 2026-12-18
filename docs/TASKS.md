@@ -38,7 +38,9 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
   revisions (from 0, several per sale); (3) **hiding linked prices and costs** (costs: Sales Engineer Manager and CEO only), before any real price is entered.
 - ◐ Automations from any field + "Also change finished rows" (spec §14): built 2026-12-17 on this branch, on :3501, not committed. **Owner:** test; check the new Farsi wording.
 - ☐ Later: a role with Forms access sees only its own / assigned rows (owner 2026-12-16: not now, spec D20).
-- ☐ Later (owner 2026-12-15): redesign the ERP page as a personal page.
+- ◐ ERP UI redesign (owner 2026-12-17, handoff `docs/handoff/2026-12-17-erp-ui-redesign-handoff.md`): phases 1–6 built on `feat/erp-ui-redesign` (worktree `../bj-erp-ui`, branched from `feat/erp-automations`), on :3501 since 2026-12-18. **Owner:** test. Phase 7 (cleanup) not started.
+- ☐ Redesign gaps left on purpose (see the 2026-12-18 AGENT-LOG entry): field type picker is still the searchable list (no two-step card grid); currency edit is a dialog, not a side panel; Options editor not restyled; no member counts on Access; the e2e specs were updated but not run.
+- ☐ `tests/sql/erp-rules-any-field.sql` fails at "off: finished rows stay and are named" (after 93 passes), with or without the redesign migration: check the test or the rule.
 
 ## FR-102 ERP tables engine (branch `feat/tables-engine`)
 

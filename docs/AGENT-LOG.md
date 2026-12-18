@@ -5,6 +5,15 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-18 — ERP UI redesign phases 1–6 built; rules on any field committed; :3501 updated (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `feat/erp-ui-redesign` in `../bj-erp-ui` (from `feat/erp-automations`). **Local commits only; no push, PR or merge.** Owner approved the plan with defaults.
+**Commits** — `d3b205f` wip rules on any field (FR-105, on `feat/erp-automations`, unchanged) · `165188d` merge `docs/erp-ui-redesign` · `d480bd5` phase 1 (UI parts, ERP home, views / prefs backend, migration `20261218120000_erp_ui_views.sql`) · `aca6d0d` phase 2 (table shell, rail, grid, record panels) · `178d7a5` phase 3 (saved views, grouping, calendar, arrange columns) · `65db34b` phase 4 (forms) · `f1b8959` phase 5 (automations) · `1df3638` phase 6 (access page, assigned work panel, field / retired / history restyle).
+**Checks** — after each phase `tsc`, lint, unit (2,402 pass). End: `npm run build` ok, `audit-gate` ok (0), `npm run test:deploy` ok. Clone dry-run of the new migration: erp-ui-views 52, erp-form-access 73, erp-forms-submit 91, erp-forms-schema 110 pass. `tests/sql/erp-rules-any-field.sql` **fails** at "off: finished rows stay and are named" after 93 passes, also on a clone without the redesign migration (pre-existing). e2e specs updated, **not run**.
+**Screens** — checked with temporary zz preview pages (fake data, no session) at 1280 / 390, en / fa for home, table, forms builder, automations; removed before each commit. No real-data browser pass on :3501 (owner tests). Differences from the canvas listed in TASKS.
+**:3501** — `local-stack.sh use /Users/amir/Workspace/bj-erp-ui` (needs a path, not a name), `deploy erp-ui-redesign`: pre-dump `pre-erp-ui-redesign-20261218-102647.dump` (oldest dump `pre-fr105-20261215-161156` rotated out), `20261218120000` applied (now frozen), app `1df3638`, health 200, SMS off, cron 0. Build cache pruned (disk 85 % → 72 %).
+**Main checkout** — temporary `erp-ui-preview` launch config removed; its other uncommitted docs untouched.
+
 ## 2026-12-17 — FR-105 owner test round 2: No. column; why Bid leaves Cancelled; rules on any field, finished rows (Claude, lead)
 
 **Agent:** Claude Opus 5.5 · `feat/erp-automations` in `../bj-automations`. **Uncommitted; deployed to :3501 with one new migration; no push or PR.**

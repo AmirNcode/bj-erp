@@ -9,6 +9,17 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP new look (ERP UI redesign, branch `feat/erp-ui-redesign`)
+
+- **ERP home** shows your modules as tiles or a list (your choice is remembered), with what is assigned to you on top.
+- **Table pages** have a side rail with the module's tables and sections (Records, Forms, Automations, Access); on phones the rail becomes a menu.
+- **Saved views**: save filters, sorting, grouping and hidden columns as a view. Staff can adjust a shared view for themselves, reset it, or save it as their own.
+- **Group by** a field, a **calendar** view for date fields, and **Arrange columns** that saves into the view. The grid footer adds up the first number or money field, per currency.
+- **Forms** list per module with "+ New form"; the form builder shows a live preview in English and Farsi; filling a form ends on a summary of what changed and what automations did.
+- **Automations** list per module (when, what it does, last run, on / off) and a full-page editor written in plain words. Rules on any field ("Is filled in / Changes / Is cleared") and "Also change finished rows" use the new editor; skipped finished rows show in amber.
+- **Access** is its own page: one row per role, None / View / Forms / Edit.
+- **Assigned work** opens as a side panel; the field dialog, retired fields and record history have a cleaner layout.
+
 ### ERP automations, assigned work and form access (FR-105)
 
 - A status choice or yes/no change can fill fields and create linked rows. Review the proposed
