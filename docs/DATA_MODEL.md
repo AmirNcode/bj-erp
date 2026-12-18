@@ -972,7 +972,7 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
   off is refused while a cell holds 2+ people (`person_single`) or a rollup condition uses `all_of`.
   Saving keeps people already in the cell even when they turned inactive (`erp_cell(field, value, old)`).
 - **Assignment:** a row's assignees = people in its active person fields with `assign = true`
-  (`private.erp_is_assigned`); `private.erp_row_mine` = created by or assigned.
+  (`private.erp_is_assigned`). A row is mine through manual creation or assignment. Generated rows qualify only by assignment.
 - **`erp_table_access.level`** adds `form` (view < form < edit). **`erp_changes`**: entity `form`,
   new nullable `form_id` (stamped by `private.erp_log` from the transaction setting `erp.form_id`).
 - **`erp_forms`** (id, company_id, table_id, kind `create`|`update`, name_fa / en, intro_fa / en,
@@ -984,7 +984,7 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
   (update: `edit` or `erp_row_mine`), runs the shared row-write bodies (`private.erp_row_create` /
   `erp_row_save`), then the required check on the resulting row (`required`, ids in `names`).
 - **Reads:** `app_erp_forms`, `app_erp_form`, `app_erp_form_rows` (update picker), `app_erp_my_rows`
-  (backend for a later "assigned to me" screen); bootstrap adds `forms`; history entries add `form`.
+  and the FR-105 work list below. Bootstrap includes forms and history records the form used.
 
 ## FR-102 (g2) ERP sub-forms in link fields (2026-12-08, migrations `20261208150000`–`150001`, branch only)
 
@@ -993,7 +993,7 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
 - **`app_erp_form`** adds `subforms: {<child form id>: <child form read>}` for usable child forms the
   caller has `form` on; built from `private.erp_form_read` (never recursive), child items without the
   back-link item(s) and without `new_form`.
-- **`app_erp_submit_form(…, p_new jsonb default null)`** (8 args; the 7-arg one is dropped):
+- **`app_erp_submit_form(…, p_new jsonb default null, p_confirm text default null)`** takes nine arguments since FR-105.
   `p_new` = ≤ 20 `{id, form, form_version, field, cells}`; each id must sit exactly once in its
   `field`'s link value. Locks every involved table once (uuid order), creates each new row with
   `erp.form_id` = its child form, then writes the parent, then checks required (parent, then each
@@ -1095,9 +1095,15 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
   field, `erp_automate` rewrites it on the live rows the rule created that are still linked. A field
   group (money + currency, city + province) stops once `erp_changes` has a line for it without
   `automation_id` (`private.erp_auto_hand`).
-- **Kind `update`** writes its fills to the rows linked through `link_field_id`, except finished ones.
-  Order in one save: fill, keep, update, create. Save results carry `created` and `updated`.
+- **Kind `update`** writes fills to rows linked through `link_field_id`. Finished rows require explicit inclusion.
+  Each save runs fill, keep, update and create in order and returns created, updated and skipped rows.
 - Restoring a table or module turns off its active rules whose target can't be used (`erp_auto_restored`).
+
+## ERP views and screen preferences (20261218120000)
+
+- `erp_views` stores a table’s named grid, grouped or calendar configuration. A null owner means shared. `erp_grid_prefs` holds the caller’s active view, adjustments, column order and visibility.
+- `erp_ui_prefs` stores Tiles or List and section states by user. `app_erp_save_ui_prefs` merges section keys. The active module stays in the browser tab.
+- `app_erp_work` accepts offset, limit, optional `p_only` and `p_created`. It returns counts for both tabs, totals for the chosen tab and a page of visible unfinished records. Self-assignments and migration backfills do not count as new.
 
 ## FR-94 ERP › Sales module (2026-11-16, not deployed)
 

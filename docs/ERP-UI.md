@@ -64,7 +64,7 @@ The admin builds tables, forms and automations and does not work the records, so
 - **Choice buttons** instead of dropdowns when a list has ≤ 6 options (Type, Status, "What it does"):
   bordered boxes with a radio dot; selected = primary border + `#F3F4FB` fill. Multi-select = the same
   with a checkbox.
-- **Side panel** (record, new record, table tools, edit currency): slides from the end edge,
+- **Side panel** (record, new record, table tools): slides from the end edge,
   520px (600px for field settings), scrim `rgba(20,22,29,.42)`. Header: context tag
   ("Inquiries · 11637"), actions, ✕; title 20px; optional tabs. Body scrolls. Footer sticks: status
   text at the start, buttons at the end.
@@ -75,8 +75,10 @@ The admin builds tables, forms and automations and does not work the records, so
 
 ## 4. ERP home
 
+The module follows `?m=` or the last module in this browser tab. For non-admin ERP readers, the navigation badge counts unopened assignments from `totals.new` on layout load.
+
 - **Non-admin desktop:** title; tabs *Assigned to me (n)* / *Created by me (n)*; filter row
-  (Filter and sort + quick filters Overdue · n, Due soon · n, New · n) with the Tile/List switch at the
+  (quick filters Overdue · n, Due soon · n, New · n) with the Tile/List switch at the
   end; record tiles (number · table, title, due + tags); then a **Forms** section (form tiles or a
   table in list view).
 - **Non-admin phone:** Records/Forms switch; Records = the tabs, a full-width Filter and sort button,
@@ -104,7 +106,7 @@ Top to bottom:
    ERP access to the table). It is a dashed outline button with primary text, so it never looks like a view.
 5. **Grid:** header band `#F3F4F8`, 12px, type icon + name, start-aligned, 1px column lines (resizable).
    First column header reads **"Row"** (no select-all checkbox); then an **expand ⤢ column** that opens
-   the record panel; then the fields; admin gets a "+" header to add a field. Row height 36px, hover
+   the record panel, then the fields. Builders get **+ Add column** in the last header, on empty tables and on phones. Row height 36px, hover
    `#F5F6FB`. "+ Add record" under the last row adds a blank row inline (Edit access only).
    Footer: record count at the start, a total at the end.
 6. **Grouped view:** a group bar per value (chevron, field label, value tag, count); groups collapse.
@@ -116,9 +118,7 @@ Top to bottom:
    footer "Changes save as you go" + Close.
    **History:** one entry per change: avatar, "Name changed **Field**", old → new, time, and
    "by automation “…”" when an automation did it.
-9. **Access tab** (admin): table tabs; "Who can use {table}" + **Give access**; a one-line legend for
-   View / Form / Edit; a row per **role** (as in the code today) with members and a square segmented
-   control No access / View / Form / Edit, and remove ✕. Admins always have Edit.
+9. **Access tab** shows one row per role with None / View / Forms / Edit and a Save button. Admins always have Edit. Member counts are deferred.
 
 **Phone table page:** "Sales ▾" at the start, a section dropdown (Data / Forms / Automations /
 Access) at the end; table tabs scroll sideways; full-width "+ New {row}"; a row of view picker ▾ +
@@ -154,28 +154,26 @@ Automations and Access on the phone, built from the same list patterns.
 - **Automations home / tab:** like Forms home. Columns: Automation (⚡ amber icon) · When ·
   Does (kind tag + short text) · Last run · On switch · ⋯. Phone: collapsible sections with switches.
 - **Builder:** header with an **On** switch next to Save. Sections: Name (en/fa) · **When** (table
-  fixed, Field, "Reaches" value checkboxes) · **Do this** (three choice cards with examples: Create rows
+  fixed, Field, filled / changed / cleared or selected values) · **Do this** (three choice cards with examples: Create rows
   in another table / Fill in fields of this row / Change the linked rows) · target settings (Create in,
   Link back through, One row for each name in) · **Fill in** (one row per field: field ‹ source ▾
   value ▾, Keep up to date, ✕; sources: a field of this row, a fixed value, the person who saves,
   today's date, the name being created) · **Before it runs**. "Ask before creating" shows for
   **create rules only**; change-linked rules always ask; fill rules never ask. Right: the plain-language
-  summary and Last runs.
+  summary and Last runs. Change-linked rules skip finished rows unless **Also change finished rows** is on. The saved result names skipped rows.
 
 ## 8. Settings and table tools
 
 - **ERP settings** (admin): tabs Currencies · Modules · Cities.
   Currencies table: name en + fa under it, ISO, symbol, decimals, Rials per unit, rate updated
-  (date, person), status, Edit. Edit opens a side panel; ISO locked once used ("Was …" under the rate);
+  (date, person), status, Edit. Currency editing opens a dialog. ISO locks after first use.
   Retire in the footer. Modules: order ↑↓, name en/fa, tables, status, Rename, Retire/Restore.
   Cities: province list with search at the start; the chosen province's cities with Hide/Show and
   "+ Add city"; the note that Old Sales shares the list.
 - **Assigned work** (table menu, side panel): note on who counts as assigned; Finished when (field +
   values); up to 3 reminders (date field + days before); Number shown first; a preview of an
   "Assigned to me" row.
-- **Add field** (side panel 600px): name, search, type cards in groups (Text, Numbers, Choices,
-  People and dates, Connections and calculations, Automatic) with one-line descriptions; disabled
-  types are greyed. Then "Next: settings".
+- **Add field** uses a searchable type list. **Primary column** is available for text, number, date and auto-number. The existing options editor remains in place.
 - **Edit field:** type shown read-only with "Change type…"; names en/fa; for lists, options rows
   (grip, colour, en, fa, Retire) + Add option; default value.
 - **Retired fields:** list with type, date and Restore.

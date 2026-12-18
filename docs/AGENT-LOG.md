@@ -21,14 +21,14 @@ left the next agent blind.
 - Updated the eight specs for the record panel, editable cells, phone Forms switch and automation result links. First fresh run 7/8 because Core retired its EUR fixture. Formulas now creates its own. Final run 8/8 in 1.3 minutes without retries. Checked 16 synthetic screenshots of rule, confirmation, tile and work in English and Farsi at 1440 and 390.
 
 **Actions outside the repo**
-- Local Docker only. The test database x_erp_e2e_cw and both generated scratch databases were dropped. Manual cleanup reported zero remaining matching users or departments. No production access.
+- Local Docker only. The test database x_erp_e2e_cw and both generated scratch databases were dropped. Manual cleanup reported zero remaining matching users or departments. No production access. Local :3501 remained on the owner's round 2 build, health 200, SMS off, cron 0 and no clones left.
 
 **Verification**
 - Clean worktree, 33 commits ahead of main. Git confirmed feat/erp-automations is an ancestor.
 - Step 2.5. Reproduced missing Add column before the first row, module picker overflow at 390px and Latin digits in the Farsi next-number error. Restored builder access to Add column on empty tables and phones, let module names truncate, and localized the maximum. All six gates passed again (audit rerun directly after a log path error). Field types 23/23, overall 2,402 passed and 5 skipped, deploy 57. No migration changes. Three older frozen files have trailing blank lines flagged by diff --check. Left intact.
 
 **State left behind**
-- Tests and UI fixes committed. Docs next. Early attempts used the wrong Docker network separator and a numeric Next host that caused a locale redirect loop. The first long wait for the retired inline editor was interrupted. The runner now uses localhost for Next and bounds actions. Static Jalali months are needed by Home. No accrual or View as spec and no real-roster browser run.
+- Step 3. Updated the changelog, tasks, FR-105, data model, permissions, ERP UI and onboarding. Next open one draft PR and stop for High effort. Early attempts used the wrong Docker network separator and a numeric Next host that caused a locale redirect loop. The first long wait for the retired inline editor was interrupted. The runner now uses localhost for Next and bounds actions. Static Jalali months are needed by Home. No accrual or View as spec and no real-roster browser run.
 
 **For the next agent**
 - Check scratch names before clone because the helper drops an existing database. Pause for High effort after opening the PR. No merge approval.

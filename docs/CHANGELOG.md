@@ -11,8 +11,8 @@ was deployed; semantic versioning starts at the first tag.
 
 ### ERP new look (ERP UI redesign, branch `feat/erp-ui-redesign`)
 
-- **ERP home** shows your modules as tiles or a list (your choice is remembered), with what is assigned to you on top.
-- **Table pages** have a side rail with the module's tables and sections (Records, Forms, Automations, Access); on phones the rail becomes a menu.
+- **ERP home** remembers the open module for each browser tab. Staff can switch between assigned work and records they created, then filter for new or upcoming and overdue work.
+- **Table pages** use module and table switchers with Data, Forms, Automations and Access sections according to role. Long module names leave room for the section menu on phones.
 - **Saved views**: save filters, sorting, grouping and hidden columns as a view. Staff can adjust a shared view for themselves, reset it, or save it as their own.
 - **Group by** a field and a **calendar** view for date fields. The grid footer adds up the first number or money field, per currency.
 - **Manage fields** replaces Hide fields and Arrange columns: drag fields into order, tick the ones to show, Apply (saved into the view). The field form has a **Primary column** box (the frozen first column and each row's name); the grid's last header is **+ Add column**.
@@ -30,9 +30,9 @@ was deployed; semantic versioning starts at the first tag.
   duplicating existing sales. Rules can copy the inquiry number and assign people.
 - **Assigned to me** and the Home tile show new work and deadlines. Finished rows leave the list.
 - Builders can restrict each form to selected roles. Existing forms keep their current audience.
-- **Hide fields** is now **Fields**: builders can also drag fields into a new order and press Apply, for everyone.
+- Builders can add a column before the first record and on phones. The next-number warning uses the current language’s digits.
 - **Keep up to date** on a copied field: the created row follows later changes of the inquiry until someone changes that field there by hand.
-- New automation action **Change the linked rows in another table**, for example set the sales' Stage to Cancelled when an inquiry leaves Bid. It always asks first, leaves finished rows alone and deletes nothing.
+- **Change the linked rows** asks before updating and skips finished rows by default. Builders can opt in to updating finished rows.
 - "Assigned to me" starts with **Inquiry No.**; builders choose the field in "Assigned work…".
 - Person fields offer only people who can open that table. Filters still offer everyone.
 - Fixed: restoring a table could block saves when a rule's target table was still retired; two quick edits that both ask no longer lose the first; an automation with nothing to fill in can't be saved.
