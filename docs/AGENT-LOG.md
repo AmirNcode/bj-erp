@@ -10,6 +10,7 @@ left the next agent blind.
 **Agent:** GPT-6 via Codex
 **Branch / HEAD at start:** feat/erp-ui-redesign @ 292b246
 **Trigger:** Prepare one reviewed PR, verify locally and stop before merge.
+- Step 2.3. Dry run on x_releasecw from same dump, expected cron/graphql restore errors only. bj_apply_migrations applied nine. Per-table ERP hashes and counts identical, assignment or seen mismatches 0. Profiles/leave/Sales/ERP rows 150/813/3/48 unchanged (historical, refresh before merge). Same eleven known failures before/after. ERP and race results identical to clone. Dropped scratch. Next isolate all eight specs because each uses the real admin.
 - Step 2.2. All 27 ERP SQL files passed on x_fr105cw (2,836 PASS lines, including 100 any-field). All four races passed. Clone dropped.
 - Step 2.1. Audit 0 advisories after correcting a log path, lint, tsc, 2,402 unit passes (5 skipped), 57 deploy checks and build passed.
 - Step 1. Daily backup 20261218T021106Z ends at 20261214120002. All nine PR migrations absent. Local :3501 health 200, SMS off, cron 0.
