@@ -1,6 +1,6 @@
 // Pure rules of the field builder (spec §7.4, D13). No Next.js imports.
 import { formulaErrorText } from '@/lib/erp/formulaErrors';
-import { erpLabel } from '@/lib/erp/format';
+import { erpLabel, formatNumber } from '@/lib/erp/format';
 import type { ErpField, ErpReason, FieldInput, FieldType, Named } from '@/lib/erp/types';
 
 /** Twin of SQL `private.erp_name_key`: ي/ك → ی/ک, no ZWNJ, trimmed, one space, lower case. */
@@ -141,8 +141,10 @@ export function erpErrorText(
   }
   if (e.reason && e.reason !== 'cell' && e.reason !== 'schema') {
     const field = fields?.find((f) => f.id === e.field_id);
+    const max = e.max ?? field?.config?.max ?? 5;
     return t(`errors.${e.reason}`, {
-      names: (e.names ?? []).map((n) => readableName(t, n)).join('، '), count: e.count ?? 0, max: e.max ?? field?.config?.max ?? 5,
+      names: (e.names ?? []).map((n) => readableName(t, n)).join('، '), count: e.count ?? 0,
+      max: e.reason === 'next_number_low' ? formatNumber(max, 0, locale === 'fa' ? 'fa' : 'en') : max,
       field: field ? erpLabel(field, locale) : t('common.thisField'),
     });
   }

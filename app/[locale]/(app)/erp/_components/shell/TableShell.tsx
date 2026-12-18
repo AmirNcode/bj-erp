@@ -72,7 +72,7 @@ export function TableShell({ tableId, updatedAt, children }: { tableId: string; 
           type="button"
           aria-label={t('switchModule')}
           className={cn(
-            'inline-flex items-center gap-1 rounded-sm px-1.5 font-bold text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            'inline-flex min-w-0 items-center gap-1 rounded-sm px-1.5 font-bold text-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
             big ? 'h-10 text-lg' : 'h-11 text-base',
           )}
         >
@@ -144,7 +144,7 @@ export function TableShell({ tableId, updatedAt, children }: { tableId: string; 
               <button
                 type="button"
                 aria-label={t('section')}
-                className="inline-flex h-11 items-center gap-1.5 rounded-sm border border-input px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-sm border border-input px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 {label(section)}
                 <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />

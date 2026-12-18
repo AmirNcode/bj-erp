@@ -213,6 +213,12 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
           <ChevronDown aria-hidden="true" />
         </Button>
         {tweak && <div className="flex flex-wrap items-center gap-1">{tweak}</div>}
+        {ext.onAddField && (
+          <Button type="button" variant="outline" onClick={ext.onAddField} className="h-11 w-full">
+            <Plus aria-hidden="true" />
+            {t('grid.addColumn')}
+          </Button>
+        )}
         {ext.createWith && (
           <Button type="button" onClick={() => setNewOpen(true)} className="h-11 w-full">
             <Plus aria-hidden="true" />
@@ -265,6 +271,12 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
 
       {empty && (
         <div className="flex max-w-prose flex-col items-start gap-2 py-6 md:px-5">
+          {ext.onAddField && (
+            <Button type="button" variant="outline" onClick={ext.onAddField} className="max-md:hidden">
+              <Plus aria-hidden="true" />
+              {t('grid.addColumn')}
+            </Button>
+          )}
           {filtered ? (
             <>
               <p className="font-semibold">{t('grid.emptyFiltered')}</p>

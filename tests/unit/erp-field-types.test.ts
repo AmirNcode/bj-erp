@@ -130,7 +130,9 @@ describe('fieldForm', () => {
     return String(s).replace(/\{(\w+)\}/g, (_, k) => String(v?.[k] ?? `{${k}}`));
   };
   it('error_text_field_and_max', () => {
-    expect(erpErrorText(t, { code: 'invalid', reason: 'next_number_low', max: 8150 })).toContain('8150');
+    const low = { code: 'invalid', reason: 'next_number_low', max: 8150 } as const;
+    expect(erpErrorText(t, low, [], 'en')).toContain('8,150');
+    expect(erpErrorText(t, low, [], 'fa')).toContain('۸٬۱۵۰');
     const fields = [f('email', {}, { id: 'e', name_fa: 'ایمیل', name_en: 'Work email' })];
     expect(erpErrorText(t, { code: 'invalid', reason: 'bad_email', field_id: 'e' }, fields, 'en')).toContain('Work email');
     expect(erpErrorText(t, { code: 'invalid', reason: 'bad_email' })).toContain('This field');
