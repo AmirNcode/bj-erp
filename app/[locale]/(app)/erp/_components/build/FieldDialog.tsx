@@ -190,7 +190,7 @@ type Props = { open: boolean; onOpenChange: (o: boolean) => void; ctx: TableCtx;
 export function FieldDialog({ open, onOpenChange, ...rest }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
+      <ModalContent className="max-h-[92dvh] overflow-y-auto sm:max-w-[600px]">
         <FieldForm onClose={() => onOpenChange(false)} {...rest} />
       </ModalContent>
     </Dialog>
@@ -381,21 +381,27 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
   return (
     <form onSubmit={submit} noValidate className="grid gap-4">
       <DialogHeader>
-        <DialogTitle>{t(edit ? 'build.editField' : 'build.addField')}</DialogTitle>
+        <span className="text-xs text-muted-foreground">{erpLabel(ctx.table, ctx.locale)}</span>
+        <DialogTitle className="flex flex-wrap items-center gap-2">
+          {t(edit ? 'build.editField' : 'build.addField')}
+          {edit && <span className="rounded-sm bg-neutral-tag px-1.5 py-0.5 text-xs font-medium text-neutral-tag-foreground">{t(`types.${type}`)}</span>}
+        </DialogTitle>
         <DialogDescription className="sr-only">{t(edit ? 'build.editField' : 'build.addField')}</DialogDescription>
       </DialogHeader>
 
+      <div className="grid gap-4 sm:grid-cols-2">
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-en`} className={label}>{t('common.nameEn')} <span aria-hidden className="text-destructive">*</span></label>
-        <Input id={`${id}-en`} dir="ltr" value={en} onChange={(e) => setEn(e.target.value)} autoFocus required aria-required className={`${FIELD_W.name} max-md:h-11`}
+        <Input id={`${id}-en`} dir="ltr" value={en} onChange={(e) => setEn(e.target.value)} autoFocus required aria-required className="w-full max-md:h-11"
           aria-invalid={errs.name_en ? true : undefined} aria-describedby={describe('name_en')} />
         {err('name_en')}
       </div>
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-fa`} className={label}>{t('common.nameFa')}</label>
-        <Input id={`${id}-fa`} value={fa} onChange={(e) => setFa(e.target.value)} className={`${FIELD_W.name} max-md:h-11`}
+        <Input id={`${id}-fa`} value={fa} onChange={(e) => setFa(e.target.value)} className="w-full max-md:h-11"
           aria-invalid={errs.name_fa ? true : undefined} aria-describedby={describe('name_fa')} />
         {err('name_fa')}
+      </div>
       </div>
 
       <div className="grid gap-1.5">

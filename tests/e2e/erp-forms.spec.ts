@@ -134,13 +134,11 @@ test('ERP forms: build, fill (phone), assignment, update via form, history', asy
     await adminPage.getByRole('button', { name: exact('common.save') }).click();
     await expect.poll(async () => (await formsOf()).find((f) => f.name_en === updateName)?.items.length, { timeout: 15_000 }).toBe(1);
 
-    await adminPage.goto(`/erp/t/${T}`);
-    await adminPage.getByRole('button', { name: M('build.tableMenu') }).click();
-    await adminPage.getByRole('menuitem', { name: M('build.access') }).click();
-    const group = dialog(adminPage).getByRole('radiogroup', { name: M('build.levelFor', { role: roleName }) });
+    await adminPage.goto(`/erp/t/${T}/access`);
+    const group = adminPage.getByRole('radiogroup', { name: M('build.levelFor', { role: roleName }) });
     await group.getByText(exact('build.levelForm')).click();
-    await dialog(adminPage).getByRole('button', { name: exact('common.save') }).click();
-    await expect(dialog(adminPage)).toHaveCount(0, { timeout: 15_000 });
+    await adminPage.getByRole('button', { name: exact('common.save') }).click();
+    await expect(adminPage.getByRole('status').filter({ hasText: M('accessUi.saved') })).toBeVisible({ timeout: 15_000 });
 
     // ---- user A (phone): home lists both forms, create form, required error, saved ------------------------
     await login(aPage, ua.code, ua.password);

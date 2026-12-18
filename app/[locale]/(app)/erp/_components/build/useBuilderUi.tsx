@@ -14,7 +14,6 @@ import type { ErpError, ErpField, ErpResult } from '@/lib/erp/types';
 import { ModalContent } from '../ErpModal';
 import { NameDialog, type NameValue } from '../NameDialog';
 import type { TableCtx } from '../grid/types';
-import { AccessDialog } from './AccessDialog';
 import { ChangeTypeDialog } from './ChangeTypeDialog';
 import { ColumnMenu, type ColumnAction } from './ColumnMenu';
 import { FieldDialog } from './FieldDialog';
@@ -120,7 +119,6 @@ export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): 
       {dlg?.kind === 'change-type' && (
         <ChangeTypeDialog key={dlg.f.id} open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} field={dlg.f} onOpenRow={openRow} />
       )}
-      {dlg?.kind === 'access' && <AccessDialog open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
       {dlg?.kind === 'work' && <TableWorkDialog open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
       <RetiredFields open={dlg?.kind === 'retired-fields'} onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />
       <NameDialog

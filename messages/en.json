@@ -4438,7 +4438,8 @@
       "noDefault": "No default",
       "defaultHint": "New rows and forms start with this. Existing rows do not change.",
       "tickedByDefault": "Ticked by default",
-      "defaultDropped": "A retired option was removed from the default."
+      "defaultDropped": "A retired option was removed from the default.",
+      "retiredIntro": "Retired fields are hidden everywhere, but their values are kept. Restore one to show it again."
     },
     "rollup": {
       "count": "Count",
@@ -4789,7 +4790,8 @@
       "colNo": "Inquiry No.",
       "numberField": "Inquiry No. shows",
       "numberAuto": "The row number",
-      "numberHint": "The number shown first in “Assigned to me”."
+      "numberHint": "The number shown first in “Assigned to me”.",
+      "tag": "Assigned work"
     },
     "ui": {
       "updated": "Updated {time}",
@@ -5057,6 +5059,16 @@
       "turnOnFor": "Turn on {name}",
       "fieldsCount": "{n, plural, one {# field} other {# fields}}",
       "find": "Find an automation"
+    },
+    "accessUi": {
+      "title": "Who can use {name}",
+      "give": "Give access",
+      "viewHelp": "See records and make personal views.",
+      "formHelp": "View, plus use this table's forms.",
+      "editHelp": "Form, plus add and change records in the grid.",
+      "adminNote": "Admins always have Edit on every table. Access is given by role.",
+      "unsaved": "Unsaved changes",
+      "saved": "Access saved."
     }
   }
 }
