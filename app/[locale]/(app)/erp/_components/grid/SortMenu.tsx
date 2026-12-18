@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Plus, X } from 'lucide-react';
+import { ArrowUpDown, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { nativeSelectClass } from '@/lib/native-select';
 import { erpLabel } from '@/lib/erp/format';
@@ -68,7 +68,7 @@ export function SortPanel({ fields, prefs, locale, onChange }: PanelProps) {
 export function SortMenu(props: PanelProps) {
   const t = useTranslations('erp.grid');
   return (
-    <MenuPopover label={t('sort')} count={props.prefs.sort.length} className="w-[min(92vw,30rem)]">
+    <MenuPopover icon={<ArrowUpDown aria-hidden="true" />} label={t('sort')} count={props.prefs.sort.length} className="w-[min(92vw,30rem)]">
       <SortPanel {...props} />
     </MenuPopover>
   );

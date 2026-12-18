@@ -61,12 +61,16 @@ export function RowHistory({ ctx, rowId, version }: { ctx: TableCtx; rowId: stri
     xs.map((x) => (x.deleted ? `${x.label} ${t('links.deletedRow')}` : x.label)).join(sep);
   return (
     <div className="grid gap-4">
-      <ol className="divide-y divide-border border-b border-border">
+      <ol className="grid">
         {entries.map((e) => {
           const line = historyLine(e, ctx.table.fields, lctx);
           const field = line.retired ? t('row.retiredField', { field: line.field || '—' }) : line.field;
           return (
-            <li key={e.seq} className="grid gap-0.5 py-3 text-sm">
+            <li key={e.seq} className="flex gap-3 border-b border-border py-3 text-sm last:border-b-0">
+              <span aria-hidden="true" className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-primary">
+                {(e.actor_name || '?').trim().charAt(0)}
+              </span>
+              <div className="grid min-w-0 flex-1 gap-0.5">
               <p className="font-medium">
                 {line.kind === 'create' && t('row.created', { name: e.actor_name })}
                 {line.kind === 'delete' && t('row.deleted', { name: e.actor_name })}
@@ -76,6 +80,12 @@ export function RowHistory({ ctx, rowId, version }: { ctx: TableCtx; rowId: stri
                 <p className="text-xs text-muted-foreground">
                   {t('row.viaForm', { name: erpLabel(e.form, ctx.locale) })}
                   {!e.form.active && ` ${t('row.retiredForm')}`}
+                </p>
+              )}
+              {e.automation && (
+                <p className="text-xs text-muted-foreground">
+                  {t('auto.by', { name: erpLabel(e.automation, ctx.locale) })}
+                  {!e.automation.active && ` ${t('auto.ruleOff')}`}
                 </p>
               )}
               {line.links && (
@@ -90,7 +100,8 @@ export function RowHistory({ ctx, rowId, version }: { ctx: TableCtx; rowId: stri
               {line.kind === 'update' && !line.links && (
                 <p className="whitespace-normal break-words">{t('row.change', { from: line.from, to: line.to })}</p>
               )}
-              <p className="text-xs text-muted-foreground">{formatPersianConsentTimestamp(e.at, ctx.locale)}</p>
+              <p className="text-xs tabular-nums text-muted-foreground">{formatPersianConsentTimestamp(e.at, ctx.locale)}</p>
+              </div>
             </li>
           );
         })}

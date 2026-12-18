@@ -1,40 +1,16 @@
-/**
- * ERP tables engine (FR-102): the core flow on the local :3502 stack. Run with E2E_BASE_URL set to the
- * stack's APP_ORIGIN and NEXT_PUBLIC_SUPABASE_ANON_KEY empty (that turns the shared global setup off,
- * which would otherwise rewrite the real admin's language).
+/** Run serially with the disposable ERP sandbox. See tests/e2e/_erp.ts.
  *
- * No admin password is used. The admin session comes from the local GoTrue (service role key from the
- * stack's .env: magic-link token, then verify) and is put in the browser as the `bj-auth` cookie. Setup
- * (module, table, fields, currency, access) goes through the app_erp_* functions with that session; the
+ * Setup uses app_erp_* for the module, table, fields, currency and access. The
  * throwaway role and the 999… user are made in the UI, and the user does everything else in the browser.
  * Selectors use accessible names from the message files, matched in either locale.
  */
-import { test, expect, type Page, type BrowserContext, type Locator } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { test, expect, type Page, type Locator } from '@playwright/test';
+import { adminSession, rpcAs, signInAsAdmin } from './_erp';
 import { createEmployee, login } from './_helpers';
 import { deleteRoleIfPresent } from './_sales';
 import en from '../../messages/en.json';
 import fa from '../../messages/fa.json';
 
-const ENV_FILE = process.env.ERP_ENV_FILE ?? '/Users/amir/Workspace/bj/.bj-deploy/erp-tables/.env';
-const env: Record<string, string> = {};
-for (const line of readFileSync(ENV_FILE, 'utf8').split('\n')) {
-  const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-  if (m) env[m[1]] = m[2].replace(/^["']|["']$/g, '');
-}
-const APP_ORIGIN = env.APP_ORIGIN;
-const API = (process.env.ERP_BASE_URL ?? 'http://127.0.0.1:3502').replace(/\/$/, '');
-// Local stack only: this file sends the stack's service-role key to API (seed-erp-demo.mjs has the same guard).
-{
-  const originHost = (() => { try { return new URL(APP_ORIGIN).hostname; } catch { return null; } })();
-  const host = new URL(API).hostname;
-  if (!['127.0.0.1', 'localhost'].includes(host) && host !== originHost) {
-    throw new Error(`erp-core.spec: refusing host ${host} (local stack only)`);
-  }
-}
-
-// ---- messages in both locales ---------------------------------------------------------------
 function lookup(root: unknown, path: string): string {
   let v = root as Record<string, unknown> | string;
   for (const k of path.split('.')) v = (v as Record<string, unknown>)[k] as Record<string, unknown> | string;
@@ -56,45 +32,6 @@ function prefix(path: string): RegExp {
   return new RegExp(`${cut(en)}|${cut(fa)}`);
 }
 
-// ---- admin session without a password -------------------------------------------------------
-type Session = { access_token: string; [k: string]: unknown };
-async function body(res: Response) {
-  const text = await res.text();
-  if (!res.ok) throw new Error(`${res.status} ${res.url.replace(API, '')}: ${text}`.slice(0, 500));
-  return text ? JSON.parse(text) : null;
-}
-async function adminSession(): Promise<Session> {
-  const email = execFileSync('docker', ['exec', 'bj-approvals-finance-db-1', 'psql', '-U', 'supabase_admin', '-d', 'erp', '-tAc',
-    "select u.email from auth.users u join public.user_roles r on r.user_id = u.id where r.role = 'admin' limit 1"],
-  { encoding: 'utf8' }).trim();
-  const link = await body(await fetch(`${API}/auth/v1/admin/generate_link`, {
-    method: 'POST',
-    headers: { apikey: env.SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ type: 'magiclink', email }),
-  }));
-  return body(await fetch(`${API}/auth/v1/verify`, {
-    method: 'POST',
-    headers: { apikey: env.ANON_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ type: 'magiclink', token_hash: link.hashed_token ?? link.properties?.hashed_token }),
-  }));
-}
-async function signInAsAdmin(ctx: BrowserContext, s: Session) {
-  const value = 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url');
-  const cookies: { name: string; value: string; url: string }[] = [];
-  for (let i = 0; i * 3000 < value.length; i++) {
-    cookies.push({ name: `bj-auth.${i}`, value: value.slice(i * 3000, (i + 1) * 3000), url: APP_ORIGIN });
-  }
-  await ctx.addCookies(cookies);
-}
-function rpcAs(s: Session) {
-  return async (name: string, args: Record<string, unknown> = {}) =>
-    body(await fetch(`${API}/rest/v1/rpc/${name}`, {
-      method: 'POST',
-      headers: { apikey: env.ANON_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(args),
-    }));
-}
-
 // ---- UI helpers ------------------------------------------------------------------------------
 async function createErpRole(page: Page, name: string): Promise<string> {
   await page.goto('/settings/roles/new');
@@ -113,13 +50,13 @@ const grid = (page: Page) => page.getByRole('grid');
 const rowOf = (page: Page, name: string) => grid(page).getByRole('row').filter({ hasText: name });
 /** Column index (0 = primary) in the field order the test creates. */
 const COL = { name: 0, amount: 1, stage: 2, due: 3, currency: 4, price: 5, tags: 6, done: 7, notes: 8, no: 9 } as const;
-const cellOf = (page: Page, name: string, col: number): Locator => rowOf(page, name).getByRole('gridcell').nth(col);
+const cellOf = (page: Page, name: string, col: number): Locator => rowOf(page, name).locator('[data-cell]').nth(col);
 
 async function addRow(page: Page, name: string) {
-  await page.getByRole('button', { name: M('edit.addRow') }).first().click();
-  const input = grid(page).getByRole('textbox').first();
+  await page.getByRole('button', { name: M('grid.newRecord') }).first().click();
+  const input = page.getByRole('dialog').getByRole('textbox').first();
   await input.fill(name);
-  await input.press('Enter');
+  await page.getByRole('dialog').getByRole('button', { name: M('newRecord.create') }).click();
   await expect(rowOf(page, name)).toBeVisible();
 }
 async function editText(page: Page, name: string, col: number, value: string) {
@@ -183,7 +120,7 @@ test('ERP core: build, edit, sort, filter, hide, history, conflict, delete', asy
     await page.goto('/erp');
     await page.getByRole('link', { name: tableName }).click();
     await expect(page).toHaveURL(new RegExp(`/erp/t/${tableId}`));
-    await expect(page.getByRole('button', { name: M('edit.addRow') }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: M('grid.newRecord') }).first()).toBeVisible();
 
     const r1 = `Row one ${tag}`;
     const r2 = `Row two ${tag}`;
@@ -248,9 +185,9 @@ test('ERP core: build, edit, sort, filter, hide, history, conflict, delete', asy
 
     // hide a column; the reload keeps it
     await expect(grid(page).getByRole('columnheader', { name: /Notes/ })).toBeVisible();
-    await page.getByRole('button', { name: M('grid.hide') }).first().click();
+    await page.getByRole('button', { name: M('grid.manage') }).first().click();
     await page.getByRole('checkbox', { name: 'Notes' }).uncheck();
-    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: M('views.apply') }).click();
     await expect(grid(page).getByRole('columnheader', { name: /Notes/ })).toHaveCount(0);
     await page.waitForTimeout(1500); // grid prefs save is debounced
     await page.reload();

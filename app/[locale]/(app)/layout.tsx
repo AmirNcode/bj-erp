@@ -10,10 +10,11 @@ import { getCachedUser, getCachedRoles, getCachedProfile, getCachedPermissions }
 import { redirectIfViewDead } from '@/lib/auth/viewAs';
 import { getApprovalCapabilities } from '@/lib/auth/approval-capabilities';
 import { ROLE_PRIORITY, subtitleRole } from '@/lib/auth/roleSubtitle';
-import { parsePermsClaim, type Perms } from '@/lib/permissions/catalog';
+import { can, parsePermsClaim, type Perms } from '@/lib/permissions/catalog';
 import { createClient } from '@/lib/supabase/server';
 import { getPendingApprovals } from '@/lib/actions/leave/approvals';
 import { getMyPendingRequests } from '@/lib/actions/leave/outcomes';
+import { erpWork } from '@/lib/actions/erp';
 import { getOwnFontStep } from '@/lib/prefs/fontStep.server';
 import { AppShell } from './_components/AppShell';
 import { FontStepStyle } from './_components/FontStepStyle';
@@ -98,6 +99,13 @@ export default async function AppLayout({ children, params }: Props) {
         .then((r) => (r.ok ? r.requests.length : 0))
         .catch(() => 0)
     : undefined;
+  // ERP badge: new assigned work (not opened yet) for everyone but the admin, who builds and has no
+  // assigned-work list. Streamed like the approvals badge.
+  const erpNewCount = !roles.includes('admin') && can(perms, 'erp', 'read')
+    ? erpWork(0, 1)
+        .then((r) => (r.ok ? r.data.totals.new : 0))
+        .catch(() => 0)
+    : undefined;
   // Everyone can request leave: the outcome banner watches the caller's own
   // pending requests. Streamed for the same reason as the badge.
   const myPending = getMyPendingRequests(locale)
@@ -137,6 +145,7 @@ export default async function AppLayout({ children, params }: Props) {
         appName={t('appName')}
         profile={profileSummary}
         pendingCount={pendingCount}
+        erpNewCount={erpNewCount}
         myPending={myPending}
         viewAs={view ? { name: view.name, personnelNo: view.personnelNo, expiresAt: view.expiresAt } : null}
       >

@@ -411,6 +411,9 @@ select pg_temp.expect('form_rows search other table',pg_temp.fr('u_edit','fm_upd
 select pg_temp.expect('form_rows create form',pg_temp.rr(pg_temp.fr('u_edit','fm_new','')),'bad_value');
 select pg_temp.expect('form_rows view',substr(pg_temp.as_scalar('u_view',format('select public.app_erp_form_rows(%L)::text',pg_temp.fx('fm_upd'))),1,12),'ERROR 42501 ');
 select pg_temp.expect('form_rows p shape',pg_temp.fr('u_form2','fm_upd','')->'rows'->0->>'p','Echo');
+-- picker tags (20261218120000): every row says created / assigned; a form holder only sees rows that are one of them
+select pg_temp.expect('form_rows tags present',((pg_temp.fr('u_form2','fm_upd','')->'rows'->0) ?& array['created','assigned'])::text,'true');
+select pg_temp.expect('form_rows tag set',(((pg_temp.fr('u_form2','fm_upd','')->'rows'->0->>'created')::boolean) or ((pg_temp.fr('u_form2','fm_upd','')->'rows'->0->>'assigned')::boolean))::text,'true');
 -- my_rows
 select pg_temp.expect('my_rows u_form',pg_temp.rks(pg_temp.mr('u_form','T1','')),'?,row_a,row_g');
 select pg_temp.expect('my_rows flags',(select string_agg(coalesce(f.k,'?')||':'||(e->>'created')||':'||(e->>'assigned'),',' order by f.k)

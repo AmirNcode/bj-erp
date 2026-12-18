@@ -11,11 +11,7 @@ database** spanning every department (HR, quality control, finance, procurement,
 manual, paper-based time-off process. Other client companies, if any, get **separate deploys on
 separate servers** (not one shared DB); focus now is this one company.
 
-**Status (2026-12-10):** ERP tables engine (FR-102: grid, links, forms, sub-forms, formulas, field types) squash-merged to `main` (PR #46, `5ec1535`) and live on Liara; ERP starts empty (admin + CEO role). Files (Attachment) on hold for the CEO. **Earlier (2026-11-29):** ERP › Sales merged to `main` and live on Liara through PR #39 (FR-99 change history + customer phone book: PR #37). Repo cleaned 2026-11-29: only the main checkout; kept branches `feat/erp-sales-module` (1 unmerged log commit) and two `worktree-agent-*` wip branches. **Earlier (2026-11-20):** Module #2 **ERP › Sales (FR-94)** built (spec `docs/specs/2026-11-16-sales-rfp-module-design.md`). **In progress: CEO feedback round 1** (title link, currencies, Our total price, Products, record Files) — spec `docs/specs/2026-11-20-sales-ceo-feedback-design.md`, plan `docs/plans/2026-11-20-sales-ceo-feedback.md` (tasks 0–9; progress in `docs/AGENT-LOG.md` top entry). HR → leave module live for testing on Liara; FR-92 (Manager negative balance) and FR-93 (lunch break not deducted from hourly leave) deployed; SMS username + API key connection and PR #17 F4/F5 pushed 2026-11-16. Beyond v1: leave v2
-(minutes, monthly accrual, hourly, replacement, serials), work + daily errands, signed approvals,
-Persian-only calendar, `hr` role, approval chain, reports, print, CSV import, org chart, bulk
-personnel import (add / update / replace), department-manager approval step. What shipped:
-`docs/CHANGELOG.md` · next: `docs/TASKS.md` · frozen designs: `docs/specs/`.
+**Status (2026-12-18)** HR, Sales and the ERP tables engine through FR-104 are on main. Draft PR #57 combines FR-105 and ERP UI phases 1–6 on `feat/erp-ui-redesign` in `../bj-erp-ui`. Review fixes bring the release to ten migrations. Final :3501 testing and explicit merge approval are pending. See `docs/CHANGELOG.md` and `docs/TASKS.md`.
 
 ## Stack (decided)
 
@@ -78,6 +74,7 @@ docs/
   DATA_MODEL.md            tables, columns, enums, ledger + day-counting logic (source of truth)
   PERMISSIONS.md           roles, visibility matrix, RLS policy descriptions (source of truth)
   DESIGN.md                "Blueprint" design system: tokens, tables, tabs, buttons, cards, phone rules
+  ERP-UI.md                ERP screen patterns (home, table page, forms, automations, settings) on top of DESIGN.md
   TASKS.md                 open work only
   CHANGELOG.md             what changed, per release (Keep a Changelog format)
   MEMORY.md                durable lessons (gotchas that outlive a change)
@@ -93,7 +90,7 @@ docs/
 - **Always:** this file → the newest 3 entries of **`docs/AGENT-LOG.md`** (what the last agents
   did) → `docs/TASKS.md` (open work).
 - **When the task touches it:** `docs/DATA_MODEL.md` (schema, ledger maths) ·
-  `docs/PERMISSIONS.md` (roles, RLS) · `docs/DESIGN.md` (any UI work) · `docs/REQUIREMENTS.md` (FR/NFR) · the matching spec in
+  `docs/PERMISSIONS.md` (roles, RLS) · `docs/DESIGN.md` (any UI work; ERP screens also `docs/ERP-UI.md`) · `docs/REQUIREMENTS.md` (FR/NFR) · the matching spec in
   `docs/specs/` · `supabase/schema.sql` (current SQL) · `docs/MEMORY.md` (lessons) · `docs/PLAN.md`.
 - **Only on demand:** `docs/CHANGELOG.md`, `docs/plans/`, the deploy runbooks.
 - **Never, unless the user asks:** `docs/archive/`. Root `.ignore` hides it from ripgrep search.
@@ -263,7 +260,7 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
 - **React bubbles events from portalled content (Radix menus, dialogs) to its React parents:** a handler on a `th`/row that wraps a `…` menu must check `e.currentTarget.contains(e.target)` first (ERP `Grid.tsx` header drag / double-click).
 - **No `crypto.randomUUID()` in browser code:** it exists only in secure contexts, and the LAN test stacks are plain HTTP. Use `newId()` (`lib/erp/uuid.ts`).
 - **Docker VM has ~2 GB RAM:** never run two `compose build` / `next build` at once; a cancelled client leaves the build running inside the VM and it swaps until killed.
-- **ERP engine (FR-102) lives on `feat/tables-engine` (worktree `../bj-tables`) and its own stack `:3502`** (db `erp` in the `:3501` db container, files + `stack.sh` in `.bj-deploy/erp-tables/`, see `docs/DEPLOY-ASSISTANT.md`). Admin session there without a password: GoTrue `admin/generate_link` (magiclink, service-role key from that `.env`) → `verify` → cookies `bj-auth.0/.1` (`tests/e2e/erp-core.spec.ts`).
+- **ERP browser tests** run with `node scripts/erp-e2e.mjs` against a synthetic sandbox on :3515 using the :3501 schema and public reference lists. Never use the restored admin or roster.
 - **A DB restored with `--no-owner` breaks GoTrue** (it must own the `auth` tables): copy the `auth` owners from db `postgres` (done for `erp`, 2026-12-02).
 - **Docker VM (2 GB) cannot build the app while both app stacks run:** the build swaps at "Running TypeScript", every container stalls and `:3501` restarts. Stop the running app containers first (`docker stop bj-erp-tables-eapp-1`, and `:3501`'s app if it is up), then build; never two builds at once.
 - **Screenshots / e2e in a set locale:** an unprefixed URL follows the `bj-locale` cookie, then the token's `app_locale`; `/fa/...` redirects to the unprefixed path. To force Farsi for an admin whose language is English, set cookie `bj-locale=fa`.
@@ -271,8 +268,17 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
 - **ERP linked data is open to every ERP reader for now (links spec L4):** `app_erp_row`, its History, link options and lookups ignore per-table access. Settle (per-field hiding) before Sales data moves onto the engine.
 - **ERP forms (FR-102 g): per-table access is view < form < edit; grid writes need edit, form holders write only through `app_erp_submit_form`.** It sets the transaction setting `erp.form_id`, which stamps `erp_changes.form_id`; set it nowhere else. Form holders pick only rows they created or are assigned to (`private.erp_row_mine`), never delete, and never change assignment fields.
 - **ERP person cells are a string (single) or an array of 1–50 ids (`multiple`):** every reader (filters, format, history, `private.erp_is_assigned`) handles both shapes; "Counts as assignment" person fields define assignment.
-- **ERP sub-forms (FR-102 g2): `app_erp_submit_form` has 8 args (`p_new` last); new rows go first, then the parent, all in one transaction.** A new-row error carries `new_row` in its detail; `link_single` against another row carries `clash_field_id` / `clash_name_fa` / `clash_name_en` + `names` (show via `erpErrorText`, which calls `linkTakenText`). `app_erp_form` builds `subforms` from `private.erp_form_read`, never by calling itself (forms may point at each other).
+- **ERP sub-forms (FR-102 g2): `app_erp_submit_form` has 9 args (`p_new`, then `p_confirm`); new rows go first, then the parent, all in one transaction.** A new-row error carries `new_row` in its detail; `link_single` against another row carries `clash_field_id` / `clash_name_fa` / `clash_name_en` + `names` (show via `erpErrorText`, which calls `linkTakenText`). `app_erp_form` builds `subforms` from `private.erp_form_read`, never by calling itself (forms may point at each other).
+- **ERP automations (FR-105)** run only through `app_erp_create_row`, `app_erp_save_row` and `app_erp_submit_form`. On `erp: confirm` (PT409), repeat the same row ids and client op with the approved token. Internal writes use a null op to avoid replaying the parent.
+- **ERP automation triggers (FR-105 §14):** a new way for a rule to write a field goes into `private.erp_auto_writes`, or rules can set each other off unnoticed; a new field type that is never part of a save goes into `NOT_WATCHABLE` (`lib/erp/automationForm.ts`) and the list in `private.erp_automation_problem`.
+- **ERP "Keep up to date" (FR-105)** treats any `erp_changes` row line without `automation_id` as a hand change that stops following: a builder rewrite or bulk job that logs cell lines must be excluded in `private.erp_auto_hand`.
+- **ERP forms (FR-105)** use `private.erp_can_form` on parent and child. Rows created by rules count as mine only through assignment. Keep the assignment trigger and rebuild in sync with `private.erp_is_assigned`.
 - **ERP formulas (FR-102 c): values only in `row.computed`, never in `cells`;** a new reader of `erp_fields` types must handle `formula` (lookup / rollup targets use `config.kind` via `asValueField`). Formula errors are reason `bad_formula`, `names = [code, detail…]`, shown only through `formulaErrorText` (owner: always a full sentence). SQL keeps `erp_formula_check` and `lib/erp/formula.ts` `checkFormula` in step: both run `tests/fixtures/erp-formula-cases.json`.
+- **ERP redesign pages (2026-12-18):** a table's sections are routes under `erp/t/<tableId>/` (`forms`, `automations`, `automations/<ruleId|new>`, `access`); `lib/erp/sections.ts › sectionOf` reads the segment after the table id. Full-page editors mark their root `data-rail` (the shell hides the rail); `data-wide` still needs a line in `tests/unit/page-width.test.ts`. Per-person UI choices (Tiles / List, open sections) go in `erp_ui_prefs` via `useUiPrefs`, never `localStorage`.
+- **Manage fields** sends one `fields_set` preference change on Apply for order and visibility. The primary field stays first and visible.
+- **ERP home** keeps the open module in `?m=` and remembers it per tab in `sessionStorage` under `bj-erp-module`.
+- **Nav badges** use `NavBadge`. ERP shows `app_erp_work` → `totals.new` for non-admin ERP readers when the layout loads.
+- **Primary column** calls `app_erp_set_primary` after saving the field. Only text, number, date and auto-number qualify. A rejected switch leaves the saved field in place. Check implicit rule names before changing the primary.
 - **ERP automatic columns (`created_at` / `created_by` / `updated_at` / `updated_by` types) read `erp_rows`' own columns like `auto_number`, never `cells`;** builder column rewrites (change type, person multi switch, takeover) must not stamp `updated_at` / `updated_by`.
 - **ERP phone rule (FR-104) lives twice:** SQL `private.erp_phone_format` ≡ TS `formatPhone` (`lib/erp/phone.ts`); both run `tests/fixtures/erp-phone-cases.json` (embedded in `tests/sql/erp-phone-defaults.sql`, sync-tested). Compare phones with `private.erp_phone_key`, never the raw text.
 - **ERP defaults fill only an absent key:** create forms must always send a defaulted field (`createCells`: value or `null`); a missing key makes `private.erp_row_create` put the default back.

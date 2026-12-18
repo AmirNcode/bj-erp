@@ -47,21 +47,22 @@ export function RetiredFields({ open, onOpenChange, ctx }: Props) {
       <ModalContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('build.retiredFieldsTitle')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('build.retiredFieldsTitle')}</DialogDescription>
+          <DialogDescription className="max-w-prose">{t('build.retiredIntro')}</DialogDescription>
         </DialogHeader>
         {retired.length === 0 ? (
           <p className="max-w-prose text-sm text-muted-foreground">{t('build.noRetiredFields')}</p>
         ) : (
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className="grid gap-2">
             {retired.map((f) => {
               const name = erpLabel(f, ctx.locale);
               return (
-                <li key={f.id} className="grid gap-1 py-2">
+                <li key={f.id} className="grid gap-1 rounded-md border border-border px-3 py-2">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 truncate text-sm">
-                      <span className="font-medium">{name}</span>
-                      <span className="ms-2 text-muted-foreground">{t(`types.${f.type}`)}</span>
-                      {f.type === 'link' && <span className="ms-1 text-muted-foreground">{t('build.bothSides')}</span>}
+                    <span className="grid min-w-0 text-sm">
+                      <span className="truncate font-medium">{name}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {t(`types.${f.type}`)}{f.type === 'link' && ` ${t('build.bothSides')}`}
+                      </span>
                     </span>
                     <Button type="button" variant="outline" pending={busy === f.id} aria-label={t('build.restoreField', { name })}
                       onClick={() => restore(f.id)} className="max-md:h-11">

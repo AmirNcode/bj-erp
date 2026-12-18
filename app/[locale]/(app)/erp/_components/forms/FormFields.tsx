@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseCellInput } from '@/lib/erp/cellInput';
 import { defaultValues, isInputItem, itemHelp, itemLabel, visibleItems, type FormValues } from '@/lib/erp/forms';
+import { parseNames } from '@/lib/erp/names';
 import { formatPhone } from '@/lib/erp/phone';
 import { cityFieldsOf, placeName } from '@/lib/erp/places';
 import { linkRefLabel } from '@/lib/erp/links';
@@ -15,7 +16,7 @@ import {
   MAX_NEW_ROWS, addDraft, draftLabel, dropUnlinkedDrafts, mergePick, removeDraft, type NewRowDraft,
 } from '@/lib/erp/subforms';
 import {
-  isAutomatic, type CellValue, type ConflictItem, type CurrencyCell, type ErpField, type ErpForm, type ErpReason, type ErpRow, type LinkRef,
+  isAutomatic, type NameItem, type NameStatus, type CellValue, type ConflictItem, type CurrencyCell, type ErpField, type ErpForm, type ErpReason, type ErpRow, type LinkRef,
   type LinkValue, type Person,
 } from '@/lib/erp/types';
 import { newId } from '@/lib/erp/uuid';
@@ -35,10 +36,13 @@ import { MoneyEditor } from '../grid/editors/MoneyEditor';
 import { NumberEditor } from '../grid/editors/NumberEditor';
 import { PersonEditor } from '../grid/editors/PersonEditor';
 import { RatingEditor } from '../grid/editors/RatingEditor';
+import { NamesEditor } from '../grid/editors/NamesEditor';
 import { TextEditor } from '../grid/editors/TextEditor';
 import { SubformPanel } from './SubformPanel';
 
 export type FormFieldsProps = {
+  /** Builder preview: labels, help and headings in this language instead of the page's. */
+  locale?: Locale;
   form: ErpForm; values: FormValues; row?: ErpRow | null; // row: update forms (current cells, auto_no, computed)
   onChange: (fieldId: string, value: CellValue | null, parseError: ErpReason | null) => void;
   errors: Record<string, string>; // field id -> message under the field
@@ -66,7 +70,8 @@ type Locale = 'fa' | 'en';
 export function FormFields(props: FormFieldsProps) {
   const { form, values, row, errors, conflicts, canAssign, people, preview, readOnly } = props;
   const t = useTranslations('erp');
-  const locale: Locale = useLocale() === 'en' ? 'en' : 'fa';
+  const pageLocale = useLocale();
+  const locale: Locale = props.locale ?? (pageLocale === 'en' ? 'en' : 'fa');
   const boot = useErpBoot();
   const uid = useId();
   const disabled = !!(preview || readOnly);
@@ -81,7 +86,7 @@ export function FormFields(props: FormFieldsProps) {
       {items.map((it) => {
         if (it.t === 'heading') {
           return (
-            <h2 key={it.id} className="border-b border-border pb-1 pt-2 text-base font-semibold">
+            <h2 key={it.id} className="border-b border-border pb-1 pt-2 text-sm font-semibold text-primary">
               {locale === 'en' ? it.text_en || it.text_fa : it.text_fa}
             </h2>
           );
@@ -180,7 +185,7 @@ export function FormFields(props: FormFieldsProps) {
 const asIds = (v: CellValue | null | undefined): string[] => (Array.isArray(v) ? (v as string[]) : []);
 
 /** One non-link input with its own draft; a changed outside value (keep theirs, reload) replaces the draft. */
-function FieldInput({ field, value, row, values, id, label, invalid, describedBy, locale, people, onPeople, onChange, cityProvince }: {
+export function FieldInput({ field, value, row, values, id, label, invalid, describedBy, locale, people, onPeople, onChange, cityProvince }: {
   cityProvince: string | null;
   field: ErpField; value: CellValue | null; row: ErpRow | null; values: FormValues; id: string; label: string;
   invalid: boolean; describedBy?: string; locale: Locale;
@@ -210,6 +215,16 @@ function FieldInput({ field, value, row, values, id, label, invalid, describedBy
     return (
       <PlacePicker field={field} places={boot.places} province={cityProvince} value={typeof value === 'string' ? value : null}
         onChange={(v) => onChange(v, null)} label={label} locale={locale} invalid={invalid} describedBy={describedBy} />
+    );
+  }
+
+  if (field.type === 'names') {
+    // Blank boxes stay in the value so typing is never interrupted; the fill page drops them on submit (`parseNames`).
+    const items = Array.isArray(value) ? (value as NameItem[]) : [];
+    const status = row?.computed?.[field.id] as NameStatus | undefined;
+    return (
+      <NamesEditor value={items} status={status} label={label} locale={locale} invalid={invalid} describedBy={describedBy}
+        onChange={(v) => { const p = parseNames(v); onChange(v, p.ok ? null : p.reason); }} />
     );
   }
 
@@ -275,7 +290,7 @@ function FieldInput({ field, value, row, values, id, label, invalid, describedBy
       );
     case 'person':
       return (
-        <PersonEditor value={draft as string[]} multiple={!!field.config?.multiple} label={label} people={people}
+        <PersonEditor table={field.table_id} value={draft as string[]} multiple={!!field.config?.multiple} label={label} people={people}
           onPeople={onPeople} invalid={invalid} describedBy={describedBy} onChange={edit} />
       );
     case 'currency': {

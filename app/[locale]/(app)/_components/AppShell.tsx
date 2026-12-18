@@ -27,6 +27,8 @@ type Props = {
   profile?: { id?: string; name: string; subtitle: string };
   /** Pending approvals for the side-panel badge; streamed, never awaited here. */
   pendingCount?: Promise<number>;
+  /** New ERP assigned work for the ERP badge. */
+  erpNewCount?: Promise<number>;
   /** The caller's own pending requests, for the outcome banner; streamed. */
   myPending?: Promise<WatchedRequest[]>;
   /** FR-86: the live view, for the strip. */
@@ -51,6 +53,7 @@ export function AppShell({
   appName,
   profile,
   pendingCount,
+  erpNewCount,
   myPending,
   viewAs,
   children,
@@ -59,10 +62,10 @@ export function AppShell({
 
   return (
     <ViewAsProvider value={viewAs ?? null}>
-    <div className="min-h-dvh md:ps-60">
+    <div className="app-shell min-h-dvh md:ps-60">
       {viewAs && <ViewAsBar locale={locale} />}
       {(viewAs || roles.includes('admin')) && <ViewAsTabSync />}
-      <MobileTopBar locale={locale} appName={appName} />
+      <MobileTopBar locale={locale} appName={appName} initialUpdatedAt={initialUpdatedAt} />
       {/* The top bar takes the top safe-area inset; the bottom one is 0 outside the installed iPhone PWA. */}
       <main className="mx-auto w-full max-w-7xl px-4 pt-5 has-[[data-wide]]:max-w-none pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:py-7 md:pb-8">
         {myPending && <RequestOutcomeBanner pending={myPending} />}
@@ -81,6 +84,7 @@ export function AppShell({
         profile={profile}
         initialUpdatedAt={initialUpdatedAt}
         pendingCount={pendingCount}
+        erpNewCount={erpNewCount}
       />
       <RoutePrefetcher roles={roles} perms={perms} canApprove={canApprove} canDelegate={canDelegate} hasReports={hasReports} absencesPage={absencesPage} timeOff={timeOff} locale={locale} />
       <Toaster position="top-center" richColors />

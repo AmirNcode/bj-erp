@@ -945,6 +945,24 @@ Finance's `finance_forms` is read-only, shown as Yes/No and dependent on `financ
   writes keep needing `edit`. Building forms = admin. Row-level read limits come later (reads stay
   open per the interim rule above).
 
+### FR-105 automation and form rules
+
+- Only builders configure rules, form role lists, finished options and reminders. No new permission
+  key. The rule, run, form access and assignment tables have RLS enabled and no client grants.
+- `private.erp_can_form` checks table access and the form restriction on reads and submissions,
+  including child forms. Admin and Edit holders can use every form. Form holders need a listed role
+  when restricted. Removing the final listed role leaves the form restricted.
+- The builder saves form edits first and role changes second. If the second step fails, the previous access list still applies. When narrowing access to sensitive fields, save and verify the restriction before adding those fields.
+- A permitted save can trigger a rule even when the caller lacks access to the destination. The
+  caller is recorded as creator, but a generated row never qualifies as their own through creation.
+  To update a generated row through a form, the caller needs assignment or Edit. Manual creators can still update their own rows. Conflict details omit hidden row names.
+- Kept copies and the "change linked rows" action also write without the caller having access to the
+  destination. The confirmation names the rows to everyone who triggers it.
+- `app_erp_people(…, p_table)` needs view access to the table and lists the admin and active people who
+  can open it (`private.erp_person_sees`). It limits the picker only; a stored person stays valid.
+- Staff see unfinished work on accessible, active tables. Assigned to me uses assignment fields. Created by me excludes generated rows. Opening a row or update form marks only the caller’s assignment seen. Test accounts cannot read either list. View as stays read-only.
+- Any table reader can save a personal view. Only its owner can change it. Builders manage shared views. Adjustments by staff stay personal and grant no extra access. `erp_views` and `erp_ui_prefs` use RLS and have no client grants.
+
 ## ERP › Sales (FR-94, 2026-11-16, not deployed)
 
 Seven catalog items in a new section **ERP · Sales**; **no preset role holds any** (the admin

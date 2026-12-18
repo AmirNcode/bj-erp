@@ -5,6 +5,160 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-18 — PR #57 local release and pre-deploy baseline
+
+**Agent:** GPT-6 via Codex
+**Branch / HEAD at start:** feat/erp-ui-redesign @ 514bdd8
+**Trigger:** Continue at Medium after review. Stop for owner testing and explicit approval.
+
+**What changed**
+- Step 4.3. Deployed the reviewed code on :3501. Updated release status and requested owner testing. No further application changes.
+
+**Actions outside the repo**
+- `BJ_KEEP_DUMPS=6 scripts/local-stack.sh deploy pr57review` preserved all five older dumps and wrote pre-pr57review-20261218-163702.dump. Applied only 20261218120001. The script pruned Docker build cache at 90% disk use, leaving 76% used.
+- Ran the normal Liara backup routine. No manual server SQL or production deployment.
+
+**Verification**
+- Deploy and status both reported health 200, SMS off, zero active cron jobs. The ledger ends at 20261218120001.
+- Step 4.4. Verified daily-20261218T213727Z.dump (91,783,630 bytes) against the server SHA-256 in ~/Backups/bj-erp. Copied only this dump and checksum to avoid running the offsite reporting SQL. Local x_pr57pre213727 restore showed only expected cron and GraphQL errors. Ledger through 20261214120002. Dropped this scratch DB after reading counts.
+- **Pre-deploy baseline, all rows** at 21:37:27 UTC on December 18. public.profiles 150 (139 active), public.leave_requests 815, public.sales_rfps 3 (1 undeleted), public.erp_rows 48 (48 undeleted). The earlier dry run had 813 leave requests. Use 815 for comparison.
+
+**State left behind**
+- PR #57 remains draft. The owner can sign in at the :3501 APP_ORIGIN. The main checkout is untouched.
+
+**For the next agent**
+- Step 4.5. Stop for explicit owner approval. If authorized later, merge PR #57 without a skip directive, watch Liara CI, then compare read-only counts against this baseline and report every difference. Never repair data manually.
+
+## 2026-12-18 — PR #57 review and regression fixes
+
+**Agent:** GPT-6 via Codex
+**Branch / HEAD at start:** feat/erp-ui-redesign @ f710129
+**Trigger:** Step 4.2, High effort review of [PR #57](https://github.com/AmirNcode/bj-erp/pull/57) before local deployment.
+
+**What changed**
+- Reviewed the combined branch against the FR-105 spec, plan and UI handoff with a second read-only SQL review. Owner approved one new migration. `20261218120001_erp_automation_review.sql` is now frozen. The nine prior files are unchanged. Patched only the six changed hunks from before/after clone dumps into `supabase/schema.sql`.
+- Reproduced missed kept links after fills, chains after a primary change and overwriting a child submitted with its parent. Compare membership, account for the implicit text name and exclude newly submitted rows. Strengthened the unchanged-link test using a reverse-side edit because a hand edit on the copy would already stop syncing.
+- Calendar previously cut off matches at 100, hid records past three per day, and reported errors as empty months. A separately validated month filter applies before paging, including OR and full-length filters. Added expansion and an error state. The field dialog now closes out partial saves without offering duplicate creation. View as blocks direct automation submit even without the button.
+
+**Actions outside the repo**
+- Local Docker only for testing. Dropped our own x_pr57review, x_pr57links, x_releasecw and temporary synthetic browser databases. No shared DB migration, production access, fresh backup, merge or changes to the main checkout.
+
+**Verification**
+- `node scripts/audit-gate.mjs` 0 advisories, `npm run lint`, `npx tsc --noEmit`, `npm run test:unit` 2,406 passed and 5 skipped, `npm run test:deploy` 57 passed, `npm run build` passed. Initial calendar, primary and View as tests failed as expected after adding a missing runs mock. Final tests passed.
+- 47 action caller checks, 46 public ERP RPC ACLs, 1,074 fa/en ERP keys. All 35 original signatures remain callable with old arguments. No old binary swap simulation. Three frozen files still have EOF whitespace.
+- 27 SQL files, 2,847 assertions and four races passed on both the review clone and daily-20261218T021106Z restore. Rechecked the stronger 98-assertion keep suite on a fresh clone. All ten migrations applied via bj_apply_migrations. Only expected cron/GraphQL restore warnings. Same eleven non-ERP failures before and after, unchanged tracked hashes, zero assignment mismatches. Historical profile/leave/Sales/ERP counts 150/813/3/48.
+- Chromium 8/8 serial without retries on :3515 including manual cleanup. For this review a temporary copy of the isolated runner applied the new migration before seeding because :3501 still has nine. No shared admin, accrual or View as browser run.
+
+**State left behind**
+- Step 4.2 fixes go to the same draft PR, feature branch only. Main-only CI. No production approval. Form and access saves remain separate per plan. See PERMISSIONS for failure behaviour.
+
+**For the next agent**
+- Wait for the owner to return to Medium. Step 4.3 deploy this branch to :3501, verify 200, SMS off and cron 0, then ask for owner testing. Take the normal fresh backup and count profiles, leave requests, Sales and ERP rows from that backup before asking for merge. Update this log after each step. Wait for an explicit merge instruction.
+
+## 2026-12-18 — FR-105 and ERP redesign release preparation
+
+**Agent:** GPT-6 via Codex
+**Branch / HEAD at start:** feat/erp-ui-redesign @ 292b246
+**Trigger:** Prepare one reviewed PR, verify locally and stop before merge.
+- Step 2.3. Dry run on x_releasecw from same dump, expected cron/graphql restore errors only. bj_apply_migrations applied nine. Per-table ERP hashes and counts identical, assignment or seen mismatches 0. Profiles/leave/Sales/ERP rows 150/813/3/48 unchanged (historical, refresh before merge). Same eleven known failures before/after. ERP and race results identical to clone. Dropped scratch. Next isolate all eight specs because each uses the real admin.
+- Step 2.2. All 27 ERP SQL files passed on x_fr105cw (2,836 PASS lines, including 100 any-field). All four races passed. Clone dropped.
+- Step 2.1. Audit 0 advisories after correcting a log path, lint, tsc, 2,402 unit passes (5 skipped), 57 deploy checks and build passed.
+- Step 1. Daily backup 20261218T021106Z ends at 20261214120002. All nine PR migrations absent. Local :3501 health 200, SMS off, cron 0.
+
+**What changed**
+- Step 0. Read startup, implementation, PR review and wrap-up instructions. Preserved all five pending files in the main checkout.
+- Step 2.4. Run `node scripts/erp-e2e.mjs`. Every spec previously requested the real admin and retirement kept the fixture history. The runner copies schema and reference lists only, seeds a synthetic builder and uses isolated Auth, REST and app on loopback :3515. No shared sessions. Test credentials and signing key are ephemeral. ERP-only Playwright runs serially with global setup disabled, then manual cleanup and database disposal in finally.
+- Updated the eight specs for the record panel, editable cells, phone Forms switch and automation result links. First fresh run 7/8 because Core retired its EUR fixture. Formulas now creates its own. Final run 8/8 in 1.3 minutes without retries. Checked 16 synthetic screenshots of rule, confirmation, tile and work in English and Farsi at 1440 and 390.
+
+**Actions outside the repo**
+- Local Docker only. The test database x_erp_e2e_cw and both generated scratch databases were dropped. Manual cleanup reported zero remaining matching users or departments. No production access. Local :3501 remained on the owner's round 2 build, health 200, SMS off, cron 0 and no clones left.
+
+**Verification**
+- Clean worktree, 33 commits ahead of main. Git confirmed feat/erp-automations is an ancestor.
+- Step 2.5. Reproduced missing Add column before the first row, module picker overflow at 390px and Latin digits in the Farsi next-number error. Restored builder access to Add column on empty tables and phones, let module names truncate, and localized the maximum. All six gates passed again (audit rerun directly after a log path error). Field types 23/23, overall 2,402 passed and 5 skipped, deploy 57. No migration changes. Three older frozen files have trailing blank lines flagged by diff --check. Left intact.
+
+**State left behind**
+- Step 3. Updated the changelog, tasks, FR-105, data model, permissions, ERP UI and onboarding. Next open one draft PR and stop for High effort. Early attempts used the wrong Docker network separator and a numeric Next host that caused a locale redirect loop. The first long wait for the retired inline editor was interrupted. The runner now uses localhost for Next and bounds actions. Static Jalali months are needed by Home. No accrual or View as spec and no real-roster browser run.
+
+**For the next agent**
+- Step 4.1. Pushed only feat/erp-ui-redesign and opened [draft PR #57](https://github.com/AmirNcode/bj-erp/pull/57) into main. Release markers keep the code push free of a final skip directive. Stopped before review at owner request. No main changes, merge, Liara activity or production approval.
+- Resume at 4.2 after owner switches to High. Review against CLAUDE.md, spec, plan and .claude/agents/pr-reviewer.md. Ask before any migration. Return to Medium after fixes, deploy locally for owner testing, take the normal fresh live backup and count records from it before asking for merge. Prior dry-run counts are not the pre-deploy baseline.
+- Check scratch names before clone because the helper drops an existing database. The owner permits dropping only disposable local databases created for this work.
+
+## 2026-12-18 — ERP UI redesign: owner test rounds 1–2 fixes; flaky any-field SQL test explained (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `feat/erp-ui-redesign` in `../bj-erp-ui`. **Uncommitted; not deployed; no migration.**
+**Failing SQL test explained** — `tests/sql/erp-rules-any-field.sql` "off: finished rows stay and are named" is flaky, not a logic bug: both sales are created in one save (same `created_at`), and `private.erp_link_side` breaks the tie on the random row id, so `skipped.names` comes back as Sale 1, Sale 2 or Sale 2, Sale 1. The failing runs (2026-12-17 22:50 logs) had the right rows in the other order. The test now compares the names as a set; 100 pass (6 runs on a clone of :3501's DB, clone dropped).
+**Fixed (owner feedback)** — (1) phone sections on the ERP home: the list was pulled out of its box by `-m-3` (hover, dividers and tags spilled past the border); removed, sections clip on phones, rows 64px with 12px block padding. (2) New `roomyTable` (`ui/Tile.tsx`: 12×16 header, 14×16 cells) on the home List view, Forms, Automations and Access tables (`data-table` has no cell padding of its own). (3) "+ New automation" and automation links on the ERP home pointed to the old `/erp/automations/…` routes (404); now `/erp/t/<table>/automations` (the module's Automations tab) and `/erp/t/<table>/automations/<id>`. (4) The open module is in the URL (`?m=`), so Back returns to it; a plain `/erp` reopens the tab's last module (sessionStorage `bj-erp-module`). (5) Side-panel badges: `NavBadge`, smaller; in the rail the icon stays centred and the count sits on its top corner (`.nav-badge`). New ERP badge = `app_erp_work` `totals.new` (assigned, not opened) for non-admins with `erp` read; streamed from the layout like the approvals badge, so it updates on the next full load / refresh. (6) fa: every "خودکارسازی…" → "اتوماسیون…". (7) Grid header "+" → "+ Add column" (`erp.grid.addColumn`), 13px.
+**Checks** — `tsc`, lint, 2,402 unit tests pass. Screens not looked at in a browser (owner tests); e2e not run.
+**Round 2 (owner feedback, answers: reuse the existing primary switch, Manage fields saves like today, one PR, commit)** — (1) Field form "Primary column" box calls the existing `app_erp_set_primary` after the save (text / number / date / auto-number; greyed with a reason otherwise; the current primary can't be unticked). No migration. (2) **Manage fields** (`grid/FieldsMenu.tsx` `ManageFields`) replaces Hide fields + Arrange columns (`views/ArrangeColumns.tsx` deleted): drag or arrow keys to reorder, tick to show, nothing changes until Apply, which sends one new prefs change `fields_set` (order + hidden + shown); phone sheet opens the same dialog. e2e steps updated (`grid.manage` + Apply), unit test rewritten. (3) "+ Add column" icon/text centred (`leading-none`). (4) Column header: name grows, tag + … menu pinned to the end. (5) ERP home "+ New form" → the module's Forms page (no `?new=1`). (6) Settings › Modules: both arrow slots always present (invisible when unused) so Rename / Retire line up; roomier phone rows.
+**Checks (round 2)** — `tsc`, lint, 2,402 unit tests pass. Not looked at in a browser.
+**Commit + :3501 (round 2)** — committed `3e5a6dd` (owner asked; not pushed). `local-stack.sh deploy erp-ui-round2`: pre-dump `pre-erp-ui-round2-20261218-125941.dump` (oldest `pre-fr105-round2-20261216-185533` rotated out), 0 migrations, health 200, SMS off, cron 0. Handoff prompt for the PR agent written for the owner (one PR from `feat/erp-ui-redesign`, stop before merge).
+**:3501** — deployed on the owner's OK (`local-stack.sh deploy erp-ui-round1`, built from the uncommitted worktree on `cfac427`; build checked to contain the fixes): pre-dump `pre-erp-ui-round1-20261218-123405.dump` (oldest `pre-live-1215-20261215-172255` rotated out), 0 migrations, health 200, SMS off, cron 0, build cache pruned (86 % → 73 %).
+
+## 2026-12-18 — ERP UI redesign phases 1–6 built; rules on any field committed; :3501 updated (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `feat/erp-ui-redesign` in `../bj-erp-ui` (from `feat/erp-automations`). **Local commits only; no push, PR or merge.** Owner approved the plan with defaults.
+**Commits** — `d3b205f` wip rules on any field (FR-105, on `feat/erp-automations`, unchanged) · `165188d` merge `docs/erp-ui-redesign` · `d480bd5` phase 1 (UI parts, ERP home, views / prefs backend, migration `20261218120000_erp_ui_views.sql`) · `aca6d0d` phase 2 (table shell, rail, grid, record panels) · `178d7a5` phase 3 (saved views, grouping, calendar, arrange columns) · `65db34b` phase 4 (forms) · `f1b8959` phase 5 (automations) · `1df3638` phase 6 (access page, assigned work panel, field / retired / history restyle).
+**Checks** — after each phase `tsc`, lint, unit (2,402 pass). End: `npm run build` ok, `audit-gate` ok (0), `npm run test:deploy` ok. Clone dry-run of the new migration: erp-ui-views 52, erp-form-access 73, erp-forms-submit 91, erp-forms-schema 110 pass. `tests/sql/erp-rules-any-field.sql` **fails** at "off: finished rows stay and are named" after 93 passes, also on a clone without the redesign migration (pre-existing). e2e specs updated, **not run**.
+**Screens** — checked with temporary zz preview pages (fake data, no session) at 1280 / 390, en / fa for home, table, forms builder, automations; removed before each commit. No real-data browser pass on :3501 (owner tests). Differences from the canvas listed in TASKS.
+**:3501** — `local-stack.sh use /Users/amir/Workspace/bj-erp-ui` (needs a path, not a name), `deploy erp-ui-redesign`: pre-dump `pre-erp-ui-redesign-20261218-102647.dump` (oldest dump `pre-fr105-20261215-161156` rotated out), `20261218120000` applied (now frozen), app `1df3638`, health 200, SMS off, cron 0. Build cache pruned (disk 85 % → 72 %).
+**Main checkout** — temporary `erp-ui-preview` launch config removed; its other uncommitted docs untouched.
+
+## 2026-12-17 — FR-105 owner test round 2: No. column; why Bid leaves Cancelled; rules on any field, finished rows (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `feat/erp-automations` in `../bj-automations`. **Uncommitted; deployed to :3501 with one new migration; no push or PR.**
+**Built** — the grid's "No." column is sized by the digits of the page's last row number (`grid/rowNumber.ts`), not a fixed `w-10`. The owner's `w-4` in the inspector rendered as the digit's own width (10.9px), so that is what was matched; a real 16px slot would be too small from row 10 or 100 on. Column about 99px instead of 132px with one digit.
+**Explained, nothing changed** — Bid → Open / No bid → Bid leaves the sales' Stage on Cancelled (read-only queries on :3501). The create rule makes nothing twice (A4), leaving Bid is not undone (D17), the owner's rule "Status is bid" (Stage → Working) was turned off at 22:07:04, just before the test, and even when on it would skip the rows: Cancelled is a finished status in T Sales (A29). With every linked row skipped, the save says nothing (`erp_automate` drops the notes when no row is left to change).
+**Built after the owner's "Build both"** — spec §14 (D22–D24, A38–A44), migration `20261217120000_erp_rules_any_field.sql`. (1) Rules start when any field people type into is filled in, changes or is cleared (links and name lists included; yes / no keeps its values). The chain check now also counts the link a create rule sets, the other end of a filled link, and a city cleared by its province (`private.erp_auto_writes`). (2) Update rules: "Also change finished rows"; when only finished rows were left, the save returns `skipped` and the app names them.
+**Checks** — on a clone of :3501's DB: all 26 `erp-*.sql` files (new: `erp-rules-any-field.sql`, 100, with the owner's Bid → No bid → Bid case) and the race script pass; clones dropped. `schema.sql` patched from before / after dumps. `tsc`, lint, 2,376 unit tests pass. No. column widths measured with a stand-in table (fa / en, text size 1 / 1.1 / 1.5). Screens not looked at in the running app; browser specs not run.
+**Deployed to :3501** (owner's OK) — `local-stack.sh deploy fr105-any-field`: pre-dump `pre-fr105-any-field-20261217-141047.dump`, `20261217120000` applied (now frozen), app rebuilt 19:12, health 200, SMS off, cron 0. All 4 existing rules still pass the rule check.
+**Left** — owner tests; they tick the new switch on "Status is bid". That switch also moves sales at "Finished" back to Working; the confirmation names them. Farsi wording is a draft.
+
+## 2026-12-16 — FR-105 round 2: keep up to date, change linked rows, person list, Inquiry No., review fixes (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `feat/erp-automations` in `../bj-automations`. **Committed locally 2026-12-17 (owner asked); no push or PR.** Owner approved the list ("Yes, go ahead").
+**Design** — spec §13 (D16–D21, A22–A37), checked by `spec-builder-check`; its points changed A22 (follow only while still linked), A23 (a value that can't be carried over leaves the old one), A25 (deleting a linked row is not a hand change) and A37 (updates always ask).
+**Built** — `20261216120000` (person list per table, `work.number`, rules turned off on restore) and `20261216120001` (`keep`, kind `update`, `rule_keep` / `rule_empty`, save results gain `updated`). App: Keep switch (`setFillLine` moves money + currency and province + city together), third action in the rule form, confirmation wording and queue, Inquiry No. column, person picker by table.
+**Review findings** — (a), (b), (c) of the entry below are fixed. (d), the browser spec leaving data behind, is not.
+**Checks** — on a clone of :3501's DB: all 25 `erp-*.sql` files and the race script pass (new: `erp-rules-keep-update.sql`, 89). `tsc`, lint, 2,366 unit tests pass. Browser specs not run; screens not looked at (owner tests).
+**:3501** — deployed 2026-12-16 23:57 (`local-stack.sh deploy fr105-round2`, pre-dump `pre-fr105-round2-20261216-185533.dump`): both migrations applied and now frozen, health 200, SMS off, cron 0. It was built from the then uncommitted code, committed since. The owner's rule "Bid to Sales" is still on and valid; its Keep switches are off until the owner sets them.
+**semver (owner OK)** — `npm update semver`: 7.8.5 → 7.8.6 (via `next` → `sharp`) and dev copies 6.3.1 → 6.3.2; only `package-lock.json` changed. `audit-gate`, `tsc` and unit tests pass. :3501 rebuilt 2026-12-17 01:06 (`deploy semver-786`, no migrations): health 200, SMS off, cron 0, 7.8.6 in the container.
+
+## 2026-12-16 — FR-105 owner test round 1: row numbers, Fields menu; review findings recorded (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `feat/erp-automations` in `../bj-automations`. **Uncommitted; :3501 not rebuilt yet; no migration, push or PR.**
+**Owner decision** — Bid → No bid refreshes the decision date and person (as built; plan question 1 closed).
+**Built** — (1) The grid's "No." column always shows the row number; it was hidden on purpose when a table had an auto-number field. (2) "Hide fields" is now **Fields** (`grid/FieldsMenu.tsx`, replaces `HideMenu.tsx`): show / hide at once per person; builders also drag or use ↑ / ↓ on the grip and press **Apply**, which saves the shared column order through `moveFields` (`orderMoves` = fewest `app_erp_move_field` calls, one reload; not atomic, an error can leave part of the moves saved). On phones the list is inside the "Filter and sort" sheet, no longer a popover. (3) Seen in the owner's screenshot: adding a row left "1 row" / "1–1 of 1" behind; `useGridData.setRows` now updates the total too.
+**Waited for the owner's OK (new migration; given and built, see above)** — person fields offer only people with any access to that table (admin included): `app_erp_people` gets `p_table uuid default null`. Picker only, not `private.erp_cell`, because rules copy people into tables they may not have access to. Filters keep everyone. Changes spec D15 / A20.
+**Review of 2026-12-16 (read only, earlier session), nothing fixed, owner said "not now"** — (a) retire a rule's source table, then its target, restore only the source: the rule is still active and every save that triggers it fails (`app_erp_retire_table` / `_module`; found by reading; needs a new migration); (b) two quick grid edits that both need confirmation: the second dialog replaces the first and the first edit is undone silently (`AutomationConfirm.tsx` `ask`); (c) a fill rule with no fields can be saved and does nothing; (d) `erp-automations.spec.ts` only retires its module, so its tables and rows stay in the DB, and it signs in as the real admin.
+**Checks** — `tsc`, lint and 2,356 unit tests pass. Dragging not tried in a browser (owner tests). `audit-gate` **fails** on a new `semver` advisory (GHSA-rfgr-cjwv-66j6): CI would refuse the next deploy of any branch.
+
+## 2026-12-15 — FR-105 state after ChatGPT's session; review and checkpoint commit (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `feat/erp-automations` in `../bj-automations`. **Local commits only: no push, PR or merge until the owner says so.**
+**Who built what** — Claude's agents built tasks 0–3a and 5–9. ChatGPT (Codex) built 3b (`841c1fa`), 4 (`bf5dec0`) and the fix `bcd84aa`, then stopped halfway through browser testing without a log entry. Its uncommitted work (docs, shared e2e helper `tests/e2e/_erp.ts`, seven `erp-*.spec.ts` moved onto it, new `erp-automations.spec.ts`) is committed with this entry as it was left.
+**Review** — migrations `20261215120003`, the main parts of `…120004`, the three save functions, grants and the `bcd84aa` app diff read against the spec: no bug found. The new browser spec was not reviewed line by line.
+**Checks** — on a clone of the 2026-12-15 live data: 24 `erp-*.sql` files (2,593 assertions) and the race script pass. `tsc`, lint, 2,348 unit tests and the audit gate pass.
+**:3501** — runs this branch (app `bcd84aa`, all five FR-105 migrations) on the live dump `daily-20261215T221211Z`: 5 ERP tables, 48 rows, 3 forms. ERP checksums equal before / after the migrations. Live has no assignment fields in use, so the assignment backfill has never met a real one. SMS and cron off.
+**Left to do (plan Task 10)** — run `erp-automations.spec.ts` and the seven older ERP specs; look at the dialog, rule form, Assigned to me and Home tile in fa / en, phone and desktop; owner test on :3501; then PR with review when the owner asks.
+**Owner decisions open** — Farsi wording; whether Bid → No bid should refresh the decision date and person (the plan's question 1; built that way).
+**Elsewhere the same day** — live backup, :3501 refresh and the home server backup: see this day's entry on `feat/offsite-backup`.
+
+## 2026-12-15 — Spec: ERP automations, assigned work, form access (FR-105) (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `main` checkout, docs only, uncommitted. No server or DB touched.
+**Trigger** — owner had the CEO meeting (answers in the claude.ai Doc "Sales workflow — questions for the CEO meeting") and asked for questions before planning automations.
+**Result** — `docs/specs/2026-12-15-erp-automations-design.md`: rules run with the save after a confirmation, new Name list field, "Assigned to me" list + Home tile with due soon / overdue, per-form roles. `spec-builder-check` run; its 7 points are settled as A14–A20. **Owner approved the spec** the same day and added: every sale shows its inquiry's record number (D14, A21); limiting who can be assigned comes later (D15, in TASKS).
+**Plan** — `docs/plans/2026-12-15-erp-automations.md`, checked against the code by `plan-reviewer` (read only, no SQL run). **Waits for the owner's approval; no code, worktree or migration yet.** Spec, plan, TASKS and CHANGELOG edits are uncommitted on `main`; the lead commits spec and plan to `feat/erp-automations` first.
+**Facts for the next agent** — the live ERP now holds the owner's real tables and forms. Files stay on the Liara VM (about 6 GB free; each file is stored twice, volume + mirror), after a VM cleanup. Agreed order after this: cleanup + Attachment, then Items + offer revisions (from 0, on the Technical offer Table), then hiding linked prices / costs before real prices go in.
+
+## 2026-12-15 — PR #56 (FR-104) merged and deployed (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `main`. Owner asked for the merge via /start (the building session hit its usage limit first). Merge `667dc7f`, Deploy Liara run 49582675000 ✓ (build + deploy; VM pull delivered in 97 s, 1 attempt). Migrations `20261214120000`, `…120001`, `…120002` applied on the live DB; `https://bjeng.app/api/health` 200.
+**Not checked** — the new ERP screens signed in on Liara; e2e after the review fixes `7b8485c`.
+**State left behind** — `:3501` still runs `45b23b0` (without the review fixes). Worktrees `../bj-places`, `../bj-subform` and their branches kept (no cleanup asked). CHANGELOG headings marked deployed. Next ERP step (automations vs the known gaps) waits on whether the CEO meeting happened.
+
 ## 2026-12-14 — PR #56 reviewed (Claude, pr-reviewer)
 
 **Agent:** Claude Opus 5.5 · **Branch:** `feat/erp-places-phone-defaults` in `../bj-places`.

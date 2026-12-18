@@ -33,7 +33,7 @@ export function RowFields({ ctx, row, onRow, onDeleted, onOpenLinked }: {
   const { canEdit, table } = ctx;
   const mine = useRef<Record<string, CellValue | null>>({});
   const rs = useRowSave({ schemaVersion: table.schema_version, fields: table.fields, onRow, onSchemaChanged: () => void ctx.reloadTable(),
-    people: ctx.people, addPeople: ctx.addPeople });
+    people: ctx.people, addPeople: ctx.addPeople, tableId: table.id, refetch: ctx.refetch });
   const [confirm, setConfirm] = useState(false);
   const linkMine = useRef<Record<string, string[] | LinkDelta>>({});
 

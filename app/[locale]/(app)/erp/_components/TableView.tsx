@@ -1,45 +1,61 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { ChevronDown, PanelLeft, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { LinkPending } from '@/components/LinkPending';
 import { TableSkeleton } from '@/components/Skeletons';
-import { erpTable, saveGridPrefs } from '@/lib/actions/erp';
-import { erpLabel } from '@/lib/erp/format';
+import { erpTable } from '@/lib/actions/erp';
+import { erpLabel, formatNumber } from '@/lib/erp/format';
+import { sumFieldOf, totalParts } from '@/lib/erp/tableView';
 import { activeFilter, applyPrefsChange, changesRows, visibleFields, type PrefsChange } from '@/lib/erp/prefs';
-import { emptyPrefs } from '@/lib/erp/query';
-import { isAutomatic, type ErpTable, type GridPrefs } from '@/lib/erp/types';
-import { PageHeader } from '../../_components/PageHeader';
+import { isAutomatic, type ErpTable, type ErpView } from '@/lib/erp/types';
+import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useViewAs } from '../../_components/ViewAsContext';
-import { useErpBoot } from './ErpBootContext';
-import { Grid } from './grid/Grid';
+import { useErpBoot, useUiPrefs } from './ErpBootContext';
+import { ModalContent } from './ErpModal';
+import { Grid, type GroupBy } from './grid/Grid';
 import { GridToolbar } from './grid/GridToolbar';
 import { Pager } from './grid/Pager';
 import { PhoneList } from './grid/PhoneList';
 import { LinkedTablesContext, type CellPos, type TableCtx } from './grid/types';
 import { PAGE_SIZE, useGridData } from './grid/useGridData';
 import { useTableExtensions } from './useTableExtensions';
+import { NewRecordPanel } from './row/NewRecordPanel';
+import { Tag } from './ui/Tag';
+import { ConfirmDialog } from './ui/ConfirmDialog';
+import { CalendarView } from './views/CalendarView';
+import { GroupMenu } from './views/GroupMenu';
+import { ViewDialog } from './views/ViewDialog';
+import { ViewList } from './views/ViewList';
+import { useTableViews } from './views/useTableViews';
+
+type ViewDlg = { kind: 'create'; shared: boolean } | { kind: 'rename'; view: ErpView } | { kind: 'delete'; view: ErpView };
 
 export function TableView({ initialTable }: { initialTable: ErpTable }) {
   const t = useTranslations('erp');
   const rawLocale = useLocale();
-  const locale = rawLocale === 'fa' ? 'fa' : 'en';
+  const locale: 'fa' | 'en' = rawLocale === 'fa' ? 'fa' : 'en';
   const boot = useErpBoot();
   const viewAs = useViewAs();
 
   const [table, setTable] = useState(initialTable);
-  const [prefs, setPrefs] = useState<GridPrefs>(initialTable.prefs ?? emptyPrefs());
-  const prefsRef = useRef(prefs);
-  const saveChain = useRef<Promise<unknown>>(Promise.resolve());
+  const canBuild = table.build && !viewAs;
+  const views = useTableViews(initialTable, canBuild, viewAs !== null);
+  const { prefs, state: viewSt } = views;
+  const ui = useUiPrefs();
+  const panelOpen = ui.prefs.sections?.['erp-views'] ?? true;
+  const [viewDlg, setViewDlg] = useState<ViewDlg | null>(null);
+  const [viewsSheet, setViewsSheet] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [calEpoch, setCalEpoch] = useState(0);
   const [search, setSearch] = useState('');
   const [searchEpoch, setSearchEpoch] = useState(0);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<CellPos | null>(null);
-
-  const data = useGridData(table.id, prefs, search, page);
-  const { refetch } = data;
+  const [newOpen, setNewOpen] = useState(false);
 
   const fields = useMemo(
     () => table.fields.filter((f) => f.active).sort((a, b) => a.position - b.position),
@@ -47,26 +63,32 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
   );
   const primaryId = table.primary_field_id;
   const visible = useMemo(() => visibleFields(fields, prefs, primaryId), [fields, prefs, primaryId]);
+  const sumField = sumFieldOf(visible);
 
-  const commit = useCallback((next: GridPrefs) => {
-    prefsRef.current = next;
-    setPrefs(next);
-    if (viewAs) return;
-    // Saved in order, in the background; a failure only means the view is not remembered.
-    const saved = { ...next, filter: activeFilter(next) };
-    saveChain.current = saveChain.current.then(() => saveGridPrefs(table.id, saved)).catch(() => undefined);
-  }, [table.id, viewAs]);
+  const calendar = prefs.kind === 'calendar';
+  const data = useGridData(table.id, prefs, search, page, sumField?.id ?? null, !calendar);
+  const refetch = useCallback(() => { data.refetch(); setCalEpoch((n) => n + 1); }, [data]);
 
+  const { commit } = views;
   const change = useCallback((c: PrefsChange) => {
     if (c.kind === 'hide_toggle' && c.field === primaryId) return;
-    const next = applyPrefsChange(prefsRef.current, c);
-    if (next === prefsRef.current) return;
+    const cur = views.prefs;
+    const next = applyPrefsChange(cur, c);
+    if (next === cur) return;
     if (changesRows(c)) setPage(1);
+    if (c.kind === 'group_set') setCollapsed(new Set());
     commit(next);
-  }, [commit, primaryId]);
+  }, [commit, primaryId, views.prefs]);
+
+  const pickView = (id: string | null) => {
+    views.pick(id);
+    setPage(1);
+    setCollapsed(new Set());
+    setViewsSheet(false);
+  };
 
   const clearFilters = (alsoSort: boolean) => {
-    const cur = prefsRef.current;
+    const cur = views.prefs;
     setPage(1);
     setSearch('');
     setSearchEpoch((n) => n + 1);
@@ -94,39 +116,85 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
     selected,
     setSelected,
     canEdit,
-    canBuild: table.build && !viewAs,
+    canBuild,
     hideField: (id) => {
       const f = table.fields.find((x) => x.id === id);
       change({ kind: 'hide_toggle', field: id, automatic: f ? isAutomatic(f.type) : false });
     },
   };
-  const ext = useTableExtensions(ctx);
+  const baseExt = useTableExtensions(ctx);
+  // Header drag moves the table's own field order; once a view has its own order, Arrange columns does it.
+  const ext = prefs.order?.length ? { ...baseExt, moveColumn: undefined } : baseExt;
 
-  const mod = boot.modules.find((m) => m.id === table.module_id);
   const filtered = search !== '' || activeFilter(prefs).conds.length > 0;
   const badQuery = data.error?.reason === 'bad_query';
   const empty = !data.initial && !data.loading && !data.error && data.rows.length === 0;
+  const n = (v: number) => (locale === 'fa' ? (formatNumber(v, 0, 'fa') as unknown as number) : v);
+  const records = t('grid.records', { n: n(data.total) });
+  const sum = sumField ? totalParts(sumField, data.totals?.[sumField.id], boot.currencies, locale) : [];
+  const newButton = ext.createWith ? (
+    <Button type="button" size="sm" onClick={() => setNewOpen(true)} className="ms-1 h-8">
+      <Plus aria-hidden="true" />
+      {t('grid.newRecord')}
+    </Button>
+  ) : null;
+  const viewOnly = table.access === 'view' || viewAs !== null ? <Tag className="ms-1">{t('grid.viewOnly')}</Tag> : null;
+  const viewName = viewSt.view ? erpLabel(viewSt.view, locale) : t('views.allRecords');
+  const groupField = prefs.kind === 'group' ? fields.find((f) => f.id === prefs.group) : undefined;
+  const group: GroupBy | undefined = groupField ? {
+    field: groupField,
+    counts: new Map((data.groups ?? []).map((g) => [g.v ?? '', g.n])),
+    collapsed,
+    onToggle: (k) => setCollapsed((c) => { const n = new Set(c); if (!n.delete(k)) n.add(k); return n; }),
+  } : undefined;
+  const viewListProps = {
+    views: views.views,
+    current: viewSt.view?.id ?? null,
+    locale,
+    canBuild,
+    readOnly: viewAs !== null,
+    onPick: pickView,
+    onCreate: (shared: boolean) => { setViewsSheet(false); setViewDlg({ kind: 'create', shared }); },
+    onRename: (v: ErpView) => { setViewsSheet(false); setViewDlg({ kind: 'rename', view: v }); },
+    onDelete: (v: ErpView) => { setViewsSheet(false); setDeleteError(null); setViewDlg({ kind: 'delete', view: v }); },
+  };
+  const tweak = viewSt.mode === 'staff' && viewSt.tweaked && !viewAs ? (
+    <span className="ms-1 flex items-center gap-1">
+      <Tag tone="warn">{t('views.changed')}</Tag>
+      <Button type="button" variant="ghost" size="sm" className="h-8" onClick={views.reset}>{t('views.reset')}</Button>
+      <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => setViewDlg({ kind: 'create', shared: false })}>{t('views.saveMine')}</Button>
+    </span>
+  ) : null;
+  const start = (
+    <>
+      <button
+        type="button"
+        aria-pressed={panelOpen}
+        aria-label={t('views.panelToggle')}
+        title={t('views.panelToggle')}
+        onClick={() => ui.set({ sections: { 'erp-views': !panelOpen } })}
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-band hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:text-primary"
+      >
+        <PanelLeft className="size-4 rtl:-scale-x-100" aria-hidden="true" />
+      </button>
+      <span className="me-2 max-w-56 truncate text-13 font-semibold">{viewName}</span>
+      <span aria-hidden="true" className="me-1 h-5 w-px bg-border" />
+    </>
+  );
+  const viewTools = calendar ? null : (
+    <>
+      <GroupMenu fields={fields} prefs={prefs} locale={locale} onChange={change} />
+    </>
+  );
 
   return (
     <LinkedTablesContext.Provider value={table.linked ?? {}}>
-      <div>
-        {mod && (
-          <Link
-            href={`/${rawLocale}/erp`}
-            className="relative mb-2 inline-flex items-center gap-1 rounded-sm text-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            {t('grid.moduleLink', { module: erpLabel(mod, locale) })}
-            <LinkPending />
-          </Link>
-        )}
-        <PageHeader title={erpLabel(table, locale)} action={ext.headerActions} />
-      </div>
-
       <GridToolbar
         fields={fields}
         primaryId={primaryId}
         prefs={prefs}
         onChange={change}
+        inView={viewSt.mode === 'owner'}
         search={search}
         searchEpoch={searchEpoch}
         onSearch={(s) => { setSearch(s); setPage(1); }}
@@ -135,11 +203,55 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
         currencies={boot.currencies}
         people={data.people}
         addPeople={data.addPeople}
-        ext={ext}
+        ext={{ ...ext, toolbarEnd: <>{viewTools}{ext.toolbarEnd}{tweak}</> }}
+        start={start}
+        end={<>{newButton}{viewOnly}{ext.headerActions}</>}
       />
+      <div className="mt-3 flex flex-col gap-2 md:hidden">
+        <Button type="button" variant="outline" className="h-11 w-full justify-between" onClick={() => setViewsSheet(true)}>
+          <span className="truncate">{viewName}</span>
+          <ChevronDown aria-hidden="true" />
+        </Button>
+        {tweak && <div className="flex flex-wrap items-center gap-1">{tweak}</div>}
+        {ext.onAddField && (
+          <Button type="button" variant="outline" onClick={ext.onAddField} className="h-11 w-full">
+            <Plus aria-hidden="true" />
+            {t('grid.addColumn')}
+          </Button>
+        )}
+        {ext.createWith && (
+          <Button type="button" onClick={() => setNewOpen(true)} className="h-11 w-full">
+            <Plus aria-hidden="true" />
+            {t('grid.newRecord')}
+          </Button>
+        )}
+      </div>
 
+      <div className="flex min-h-0 flex-1">
+        {panelOpen && (
+          <aside aria-label={t('views.views')} className="hidden w-62 shrink-0 overflow-y-auto border-e border-border bg-background p-2 md:block">
+            <ViewList {...viewListProps} />
+          </aside>
+        )}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {calendar ? (
+        <CalendarView
+          tableId={table.id}
+          fields={fields}
+          primaryId={primaryId}
+          prefs={prefs}
+          search={search}
+          locale={locale}
+          currencies={boot.currencies}
+          linked={table.linked}
+          onChange={change}
+          onOpenRow={ext.onOpenRow}
+          epoch={calEpoch}
+        />
+      ) : (
+      <>
       {data.error && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+        <div role="alert" className="flex flex-wrap items-center gap-3 py-3 text-sm text-destructive md:px-5">
           <span>{badQuery ? t('errors.bad_query') : t('grid.loadError')}</span>
           {badQuery ? (
             <Button type="button" variant="outline" className="max-md:h-11" onClick={() => clearFilters(true)}>
@@ -153,10 +265,18 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
         </div>
       )}
 
-      {(data.initial || (data.loading && data.rows.length === 0)) && <TableSkeleton rows={10} cols={Math.min(6, visible.length || 4)} />}
+      {(data.initial || (data.loading && data.rows.length === 0)) && (
+        <div className="py-3 md:px-5"><TableSkeleton rows={10} cols={Math.min(6, visible.length || 4)} /></div>
+      )}
 
       {empty && (
-        <div className="flex max-w-prose flex-col items-start gap-2 py-6">
+        <div className="flex max-w-prose flex-col items-start gap-2 py-6 md:px-5">
+          {ext.onAddField && (
+            <Button type="button" variant="outline" onClick={ext.onAddField} className="max-md:hidden">
+              <Plus aria-hidden="true" />
+              {t('grid.addColumn')}
+            </Button>
+          )}
           {filtered ? (
             <>
               <p className="font-semibold">{t('grid.emptyFiltered')}</p>
@@ -177,7 +297,7 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
 
       {data.rows.length > 0 && (
         <>
-          <div className="hidden min-w-0 md:block">
+          <div className="hidden min-h-0 min-w-0 flex-1 flex-col bg-[#FAFBFC] md:flex">
             <Grid
               ctx={ctx}
               ext={ext}
@@ -187,9 +307,20 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
               page={page}
               pageSize={PAGE_SIZE}
               loading={data.loading}
+              group={group}
             />
+            <div className="flex h-9 shrink-0 items-center justify-between gap-4 border-t border-border bg-background px-3 text-xs text-muted-foreground">
+              <span className="tabular-nums" aria-live="polite">{records}</span>
+              {data.total > PAGE_SIZE && <Pager page={page} pageSize={PAGE_SIZE} total={data.total} locale={locale} onPage={setPage} compact />}
+              {sumField && sum.length > 0 ? (
+                <span className="tabular-nums">
+                  {t('grid.sumOf', { field: erpLabel(sumField, locale) })}{' '}
+                  <strong className="font-semibold text-foreground">{sum.join(' · ')}</strong>
+                </span>
+              ) : <span />}
+            </div>
           </div>
-          <div className="min-w-0 md:hidden" aria-busy={data.loading}>
+          <div className="mt-3 min-w-0 md:hidden" aria-busy={data.loading}>
             <PhoneList
               rows={data.rows}
               fields={visible}
@@ -200,11 +331,70 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
               linked={table.linked}
               onOpenRow={ext.onOpenRow}
             />
+            <p className="mt-3 text-center text-sm tabular-nums text-muted-foreground" aria-live="polite">
+              {records}{viewOnly && ` · ${t('grid.viewOnly')}`}
+            </p>
+            <div className="mt-2"><Pager page={page} pageSize={PAGE_SIZE} total={data.total} locale={locale} onPage={setPage} /></div>
           </div>
         </>
       )}
 
-      <Pager page={page} pageSize={PAGE_SIZE} total={data.total} locale={locale} onPage={setPage} />
+      </>
+      )}
+        </div>
+      </div>
+
+      <Dialog open={viewsSheet} onOpenChange={setViewsSheet}>
+        <ModalContent
+          aria-describedby={undefined}
+          className="inset-x-0 start-0 top-auto bottom-0 max-h-[85dvh] w-full max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-b-none sm:max-w-none rtl:translate-x-0"
+        >
+          <DialogHeader><DialogTitle>{t('views.views')}</DialogTitle></DialogHeader>
+          <ViewList {...viewListProps} touch />
+        </ModalContent>
+      </Dialog>
+      {viewDlg && viewDlg.kind !== 'delete' && (
+        <ViewDialog
+          open
+          onOpenChange={(o) => { if (!o) setViewDlg(null); }}
+          locale={locale}
+          fields={fields}
+          mode={viewDlg.kind === 'rename' ? viewDlg
+            : { kind: 'create', shared: viewDlg.shared, start: { kind: prefs.kind ?? 'grid', group: prefs.group ?? null, date: prefs.date ?? null } }}
+          onCreate={async (v) => { const r = await views.create(v); if (r.ok) { setPage(1); setCollapsed(new Set()); } return r; }}
+          onRename={views.rename}
+        />
+      )}
+      {viewDlg?.kind === 'delete' && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => { if (!o) setViewDlg(null); }}
+          title={t('views.deleteTitle', { name: erpLabel(viewDlg.view, locale) })}
+          intro={viewDlg.view.shared ? t('views.deleteBody') : t('views.deleteMine')}
+          confirmLabel={t('views.delete')}
+          destructive
+          pending={deleting}
+          error={deleteError}
+          onConfirm={async () => {
+            setDeleting(true);
+            const r = await views.remove(viewDlg.view.id);
+            setDeleting(false);
+            if (r.ok) setViewDlg(null);
+            else setDeleteError(t('errors.unknown'));
+          }}
+        />
+      )}
+      {ext.createWith && newOpen && (
+        <NewRecordPanel
+          open
+          onOpenChange={setNewOpen}
+          table={table}
+          locale={locale}
+          people={data.people}
+          onPeople={data.addPeople}
+          onCreate={ext.createWith}
+        />
+      )}
       {ext.overlays}
     </LinkedTablesContext.Provider>
   );

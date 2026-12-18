@@ -1,39 +1,42 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { moveField, retireField, retireTable, saveTable, setPrimary } from '@/lib/actions/erp';
+import { moveField, moveFields, retireField, retireTable, saveTable, setPrimary } from '@/lib/actions/erp';
+import { orderMoves } from '@/lib/erp/columnMove';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { erpLabel } from '@/lib/erp/format';
 import type { ErpError, ErpField, ErpResult } from '@/lib/erp/types';
 import { ModalContent } from '../ErpModal';
 import { NameDialog, type NameValue } from '../NameDialog';
 import type { TableCtx } from '../grid/types';
-import { AccessDialog } from './AccessDialog';
 import { ChangeTypeDialog } from './ChangeTypeDialog';
 import { ColumnMenu, type ColumnAction } from './ColumnMenu';
 import { FieldDialog } from './FieldDialog';
-import { FormsList } from './FormsList';
 import { RetiredFields } from './RetiredFields';
+import { TableWorkDialog } from './TableWorkDialog';
 import { TableMenu, type TableAction } from './TableMenu';
+import { sectionPath } from '@/lib/erp/sections';
 
 type Dlg =
   | { kind: 'add-field' }
   | { kind: 'edit-field'; f: ErpField }
   | { kind: 'change-type'; f: ErpField }
   | { kind: 'retire-field'; f: ErpField }
-  | { kind: 'rename-table' | 'access' | 'forms' | 'retired-fields' | 'retire-table' };
+  | { kind: 'rename-table' | 'access' | 'forms' | 'automations' | 'work' | 'retired-fields' | 'retire-table' };
 
 export type BuilderUi = {
   tableMenu: React.ReactNode;
   addFieldButton: React.ReactNode;
+  addField?: () => void;
   headerMenu?: (f: ErpField) => React.ReactNode;
   editColumn?: (f: ErpField) => void;
   moveColumn?: (fieldId: string, to: number) => Promise<void>;
+  orderColumns?: (ids: string[]) => Promise<string | null>;
   dialogs: React.ReactNode;
 };
 
@@ -42,12 +45,26 @@ export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): 
   const t = useTranslations('erp');
   const rawLocale = useLocale();
   const router = useRouter();
-  const [dlg, setDlg] = useState<Dlg | null>(null);
+  const params = useSearchParams();
+  const pathname = usePathname();
+  // ERP home tile menus open a tool here with ?tool=work | retired-fields.
+  const tool = params.get('tool');
+  const [dlg, setDlg] = useState<Dlg | null>(() =>
+    tool === 'work' ? { kind: 'work' } : tool === 'retired-fields' ? { kind: 'retired-fields' } : null);
   const [menuError, setMenuError] = useState<string | null>(null);
-  const close = () => setDlg(null);
+  const close = () => {
+    setDlg(null);
+    if (tool) {
+      const next = new URLSearchParams(params.toString());
+      next.delete('tool');
+      const qs = next.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    }
+  };
   const table = ctx.table;
 
   if (!ctx.canBuild) return { tableMenu: null, addFieldButton: null, dialogs: null };
+  const addField = () => setDlg({ kind: 'add-field' });
 
   const afterWrite = async (r: ErpResult<unknown>) => {
     if (r.ok) { setMenuError(null); await ctx.reloadTable(); }
@@ -64,7 +81,9 @@ export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): 
 
   const onTable = (a: TableAction) => {
     if (a === 'restore') void retireTable(table.id, false).then(async (r) => { await afterWrite(r); router.refresh(); });
-    else setDlg({ kind: a === 'rename' ? 'rename-table' : a === 'access' ? 'access' : a === 'forms' ? 'forms' : a === 'retired-fields' ? 'retired-fields' : 'retire-table' });
+    // Access, Forms and Automations are sections of the table page now.
+    else if (a === 'access' || a === 'forms' || a === 'automations') router.push(`/${rawLocale}${sectionPath(table.id, a)}`);
+    else setDlg({ kind: a === 'rename' ? 'rename-table' : a === 'retire' ? 'retire-table' : a });
   };
 
   const tableMenu = (
@@ -82,6 +101,11 @@ export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): 
   const headerMenu = (f: ErpField) => <ColumnMenu ctx={ctx} field={f} onAction={(a) => onColumn(f, a)} />;
   const editColumn = (f: ErpField) => setDlg({ kind: 'edit-field', f });
   const moveColumn = async (fieldId: string, to: number) => { await afterWrite(await moveField(fieldId, to)); };
+  const orderColumns = async (ids: string[]) => {
+    const r = await moveFields(orderMoves(table.fields, ids));
+    await ctx.reloadTable(); // also after an error: some of the moves may be saved
+    return r.ok ? null : erpErrorText(t, r);
+  };
 
   const dialogs = (
     <>
@@ -95,8 +119,7 @@ export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): 
       {dlg?.kind === 'change-type' && (
         <ChangeTypeDialog key={dlg.f.id} open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} field={dlg.f} onOpenRow={openRow} />
       )}
-      {dlg?.kind === 'access' && <AccessDialog open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
-      {dlg?.kind === 'forms' && <FormsList open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
+      {dlg?.kind === 'work' && <TableWorkDialog open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
       <RetiredFields open={dlg?.kind === 'retired-fields'} onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />
       <NameDialog
         key={`rename-${table.schema_version}`}
@@ -142,7 +165,7 @@ export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): 
     </>
   );
 
-  return { tableMenu, addFieldButton, headerMenu, editColumn, moveColumn, dialogs };
+  return { tableMenu, addFieldButton, addField, headerMenu, editColumn, moveColumn, orderColumns, dialogs };
 }
 
 type T = ReturnType<typeof useTranslations>;

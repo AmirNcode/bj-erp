@@ -6,9 +6,12 @@ import { Loader2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { createRow, deleteRows, erpRow } from '@/lib/actions/erp';
+import { runWithConfirm } from '@/lib/erp/confirm';
 import { erpErrorText } from '@/lib/erp/fieldForm';
+import { nameLock } from '@/lib/erp/names';
 import { formatNumber } from '@/lib/erp/format';
-import { isAutomatic, type ErpField, type ErpRow, type LinkValue } from '@/lib/erp/types';
+import { isAutomatic, type CellValue, type ErpField, type ErpRow, type LinkValue, type NameStatus } from '@/lib/erp/types';
+import { useAutomationConfirm, useCreatedToast } from '../AutomationConfirm';
 import { CellEditor } from './CellEditor';
 import { ConflictNote } from './ConflictNote';
 import { DeleteRowsDialog } from './DeleteRowsDialog';
@@ -22,6 +25,11 @@ type Editing = Pick<GridExtensions, 'editing' | 'startEdit' | 'renderEditor' | '
   addRowButton: React.ReactNode;
   phoneAddButton: React.ReactNode;
   deleteButton: React.ReactNode;
+  /** A blank row at the top of the grid, its primary cell in edit mode ("+ Add record"). */
+  addRow?: () => Promise<boolean>;
+  adding: boolean;
+  /** A row with these cells (New record panel); same confirm and toasts as Add record. */
+  createWith?: (cells: Record<string, CellValue | null>) => Promise<boolean>;
   dialogs: React.ReactNode;
 };
 
@@ -39,13 +47,15 @@ export function useGridEditing(ctx: TableCtx): Editing {
   const [adding, setAdding] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const mine = useRef<Record<string, SaveValue>>({});
+  const ask = useAutomationConfirm();
+  const createdToast = useCreatedToast();
 
   const onRow = useCallback(
     (row: ErpRow) => setRows((rows) => rows.map((r) => (r.id === row.id ? row : r))),
     [setRows],
   );
   const rs = useRowSave({ schemaVersion: table.schema_version, fields: table.fields, onRow, onSchemaChanged: () => void ctx.reloadTable(),
-    people: ctx.people, addPeople: ctx.addPeople });
+    people: ctx.people, addPeople: ctx.addPeople, tableId: table.id, refetch: ctx.refetch });
 
   const doSave = useCallback(async (row: ErpRow, fieldId: string, value: SaveValue, o?: { link?: boolean }) => {
     const outcome = await rs.save(row, fieldId, value, o);
@@ -91,6 +101,13 @@ export function useGridEditing(ctx: TableCtx): Editing {
     }
     if ((e.key === 'Delete' || e.key === 'Backspace') && (field.type === 'link' || field.type === 'lookup' || field.type === 'rollup' || field.type === 'formula')) {
       e.preventDefault(); // computed values and link lists are not cleared by a key
+      return true;
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && field.type === 'names') {
+      e.preventDefault(); // a name that already made a row (or whose row was deleted) stays: clear the open ones in the editor
+      const status = row.computed?.[field.id] as NameStatus | undefined;
+      const items = Array.isArray(row.cells[field.id]) ? (row.cells[field.id] as { id: string }[]) : [];
+      if (items.length > 0 && !items.some((n) => nameLock(status, n.id) !== 'open')) void doSave(row, field.id, null);
       return true;
     }
     if ((e.key === 'Delete' || e.key === 'Backspace') && field.type !== 'auto_number' && !isAutomatic(field.type)) {
@@ -158,21 +175,30 @@ export function useGridEditing(ctx: TableCtx): Editing {
     return null;
   };
 
-  const addRow = async () => {
+  const create = async (cells: Record<string, CellValue | null>, edit: boolean): Promise<boolean> => {
     setAdding(true);
-    const r = await createRow(table.id, {}, newId());
+    // The row id and the operation id stay the same for every attempt (the confirmed repeat too).
+    const rowId = newId();
+    const clientOp = newId();
+    const r = await runWithConfirm((confirm) => createRow(table.id, cells as Record<string, CellValue>, rowId, { clientOp, confirm }), ask);
     setAdding(false);
     if (!r.ok) {
-      toast.error(erpErrorText(t, r, table.fields, ctx.locale));
-      return;
+      if (r.code === 'cancelled') return false;
+      toast.error(r.code === 'confirm' ? t('edit.saveFailed') : erpErrorText(t, r, table.fields, ctx.locale));
+      return false;
     }
-    setRows((rows) => [r.data, ...rows]);
+    const { created, updated, skipped, ...fresh } = r.data;
+    setRows((rows) => [fresh, ...rows]);
+    createdToast({ created, updated, skipped });
+    if ([...(created ?? []), ...(updated ?? [])].some((c) => c.table_id === table.id)) ctx.refetch();
     // The creator is not in the people map yet: Created by / Last modified by would show a dash.
-    void erpRow(r.data.id).then((d) => { if (d.ok) ctx.addPeople(d.data.people); });
-    const pos = { rowId: r.data.id, fieldId: table.primary_field_id };
+    void erpRow(fresh.id).then((d) => { if (d.ok) ctx.addPeople(d.data.people); });
+    const pos = { rowId: fresh.id, fieldId: table.primary_field_id };
     ctx.setSelected(pos);
-    setEditing(pos);
+    if (edit) setEditing(pos);
+    return true;
   };
+  const addRow = () => create({}, true);
 
   const confirmDelete = async () => {
     const ids = [...selection];
@@ -188,7 +214,7 @@ export function useGridEditing(ctx: TableCtx): Editing {
   if (!canEdit) {
     return {
       editing: undefined, startEdit: undefined, renderEditor: undefined, renderCellNote: undefined,
-      onCellKey: undefined, rowSelection: undefined, addRowButton: null, phoneAddButton: null, deleteButton: null, dialogs: null,
+      onCellKey: undefined, rowSelection: undefined, addRowButton: null, phoneAddButton: null, deleteButton: null, dialogs: null, adding: false,
     };
   }
 
@@ -199,6 +225,9 @@ export function useGridEditing(ctx: TableCtx): Editing {
     renderCellNote,
     onCellKey,
     rowSelection: { selected: selection, onChange: (next) => setSelection(next) },
+    addRow,
+    adding,
+    createWith: (cells) => create(cells, false),
     addRowButton: (
       <Button type="button" pending={adding} onClick={addRow} className="max-md:hidden">
         <Plus aria-hidden="true" />
@@ -212,11 +241,11 @@ export function useGridEditing(ctx: TableCtx): Editing {
       </Button>
     ),
     deleteButton: selection.size > 0 ? (
-      <div className="ms-auto flex items-center gap-3 border-s border-border ps-3">
+      <div className="ms-1 flex items-center gap-2 border-s border-border ps-2 max-md:ms-0 max-md:border-0 max-md:ps-0">
         <span className="text-sm" aria-live="polite">
           {t('edit.selectedCount', { n: formatNumber(selection.size, 0, ctx.locale) })}
         </span>
-        <Button type="button" variant="outline" className="text-destructive max-md:h-11" onClick={() => setDeleteOpen(true)}>
+        <Button type="button" variant="outline" size="sm" className="text-destructive max-md:h-11" onClick={() => setDeleteOpen(true)}>
           {t('edit.deleteRows')}
         </Button>
       </div>

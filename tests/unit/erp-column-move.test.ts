@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveTarget } from '@/lib/erp/columnMove';
+import { moveInList, moveTarget, orderMoves } from '@/lib/erp/columnMove';
 
 // a = primary; h = hidden; r = retired (both absent from the visible list).
 const all = [
@@ -50,5 +50,37 @@ describe('moveTarget', () => {
     const tied = [{ id: 'a', position: 0 }, { id: 'c', position: 1 }, { id: 'b', position: 1 }];
     const to = moveTarget(tied, ['a', 'b', 'c'], 'c', 1)!;
     expect(to).toBe(1); // before b: [a, b] without c → index of b
+  });
+});
+
+describe('moveInList', () => {
+  it('drops before an index, in both directions, and keeps the array when nothing moves', () => {
+    const ids = ['b', 'c', 'd'];
+    expect(moveInList(ids, 'd', 0)).toEqual(['d', 'b', 'c']);
+    expect(moveInList(ids, 'b', 3)).toEqual(['c', 'd', 'b']);
+    expect(moveInList(ids, 'c', 1)).toBe(ids);
+    expect(moveInList(ids, 'c', 2)).toBe(ids);
+  });
+});
+
+describe('orderMoves', () => {
+  const run = (wanted: string[]) => {
+    const moves = orderMoves(all, wanted);
+    let ids = all.map((f) => f.id);
+    for (const m of moves) { ids = ids.filter((x) => x !== m.id); ids.splice(m.to, 0, m.id); }
+    return { ids, count: moves.length };
+  };
+  it('needs no move for the saved order', () => expect(run(['b', 'h', 'c', 'd']).count).toBe(0));
+  it('moves one field once, even from one end to the other', () => {
+    expect(run(['h', 'c', 'd', 'b']).count).toBe(1);
+    expect(run(['d', 'b', 'h', 'c']).count).toBe(1);
+  });
+  it('reaches every order of the listed fields and leaves the primary first', () => {
+    const perms = (a: string[]): string[][] => (a.length < 2 ? [a] : a.flatMap((x, i) => perms(a.filter((_, j) => j !== i)).map((r) => [x, ...r])));
+    for (const p of perms(['b', 'h', 'c', 'd'])) {
+      const { ids } = run(p);
+      expect(ids.filter((x) => p.includes(x))).toEqual(p);
+      expect(ids[0]).toBe('a');
+    }
   });
 });

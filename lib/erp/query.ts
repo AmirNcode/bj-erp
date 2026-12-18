@@ -27,6 +27,7 @@ export const OPS_BY_TYPE: Record<FieldType, FilterOp[]> = {
   phone: TEXT,
   province: PLACE,
   city: PLACE,
+  names: ['empty', 'not_empty'],
   percent: NUM,
   duration: NUM,
   rating: NUM,
@@ -71,7 +72,7 @@ export function normaliseDigits(s: string): string {
 }
 
 /** Link, lookup, rollup and formula values are computed: the database refuses them in `sort`. */
-export const sortable = (t: FieldType): boolean => t !== 'link' && t !== 'lookup' && t !== 'rollup' && t !== 'formula';
+export const sortable = (t: FieldType): boolean => t !== 'link' && t !== 'lookup' && t !== 'rollup' && t !== 'formula' && t !== 'names';
 
 /** Lookup, rollup and formula never filter; a link filters only with `empty`, `not_empty`, `any_of`. */
 export const filterable = (t: FieldType): boolean => t !== 'lookup' && t !== 'rollup' && t !== 'formula';

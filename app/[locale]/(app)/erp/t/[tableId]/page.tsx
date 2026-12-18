@@ -6,9 +6,5 @@ export default async function ErpTablePage({ params }: { params: Promise<{ table
   const { tableId } = await params;
   const r = await erpTable(tableId);
   if (!r.ok) notFound();
-  return (
-    <div data-wide className="flex flex-col gap-4">
-      <TableView initialTable={r.data} />
-    </div>
-  );
+  return <TableView initialTable={r.data} />;
 }

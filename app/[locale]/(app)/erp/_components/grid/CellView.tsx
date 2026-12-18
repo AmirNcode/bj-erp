@@ -1,17 +1,19 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Check, Star } from 'lucide-react';
+import Link from 'next/link';
+import { Check, Lock, Star } from 'lucide-react';
 import { cellOf, displayCell, fieldName, formatRial, optionDotClass } from '@/lib/erp/format';
 import { tidyText } from '@/lib/erp/cellInput';
 import { formatNumber } from '@/lib/i18n/format';
 import { formatNumber as formatCount } from '@/lib/erp/format';
 import { formatPhone, phoneHref } from '@/lib/erp/phone';
+import { nameLock } from '@/lib/erp/names';
 import { useErpBoot } from '../ErpBootContext';
 import { asValueField } from '@/lib/erp/formula';
 import { formulaDisplay, isComputed, linkRefLabel, lookupDisplay, rollupDisplay } from '@/lib/erp/links';
 import type {
-  CurrencyCell, ErpCurrency, ErpField, ErpRow, LinkValue, LinkedTable, LookupItem, Person,
+  CurrencyCell, ErpCurrency, ErpField, ErpRow, LinkValue, LinkedTable, LookupItem, NameItem, NameStatus, Person,
 } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 
@@ -63,6 +65,57 @@ export function resolveComputed(field: ErpField, fields: ErpField[] | undefined,
     primary: target?.fields.find((f) => f.id === target.primary_field_id),
     targetField: field.type === 'link' ? undefined : target?.fields.find((f) => f.id === field.config.target_field_id),
   };
+}
+
+/** Name list cell: a chip per name. A name that made a row shows a lock and, when its table is open to the person, links to the row; a name whose row was deleted is struck through. */
+function NameChips({ items, status, locale }: { items: NameItem[]; status?: NameStatus; locale: Locale }) {
+  const t = useTranslations('erp.names');
+  const boot = useErpBoot();
+  const chip = 'inline-flex max-w-48 shrink-0 items-center gap-1 rounded-sm bg-secondary px-1.5 py-0.5 text-xs';
+  return (
+    <div className="flex flex-nowrap items-center gap-1">
+      {items.map((n) => {
+        const lock = nameLock(status, n.id);
+        if (lock === 'deleted') {
+          return (
+            <span key={n.id} className={cn(chip, 'text-muted-foreground')}>
+              <span className="truncate line-through">{n.text}</span>
+              <span className="sr-only">{t('deleted')}</span>
+            </span>
+          );
+        }
+        if (lock === 'created') {
+          const entry = status?.[n.id]?.find((e) => !e.deleted && boot.tables.some((x) => x.id === e.table_id));
+          const body = (
+            <>
+              <Lock className="size-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">{n.text}</span>
+              <span className="sr-only">{t('created')}</span>
+            </>
+          );
+          return entry ? (
+            <Link
+              key={n.id}
+              href={`/${locale}/erp/t/${entry.table_id}?row=${entry.row}`}
+              aria-label={t('open', { name: n.text })}
+              onClick={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+              className={cn(chip, 'underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50')}
+            >
+              {body}
+            </Link>
+          ) : <span key={n.id} className={chip}>{body}</span>;
+        }
+        return <span key={n.id} className={chip}><span className="truncate">{n.text}</span></span>;
+      })}
+    </div>
+  );
+}
+
+/** The cell's names as plain text for a phone line: deleted ones are marked, as the chips strike them. */
+export function namesLine(items: NameItem[], status: NameStatus | undefined, deletedLabel: string, locale: Locale): string {
+  return items.map((n) => (nameLock(status, n.id) === 'deleted' ? `${n.text} (${deletedLabel})` : n.text))
+    .join(locale === 'fa' ? '، ' : ', ');
 }
 
 function OptionChips({ field, ids, locale }: { field: ErpField; ids: string[]; locale: Locale }) {
@@ -151,7 +204,7 @@ function ComputedView({ row, field, locale, people, currencies, fields, linked, 
     const items = Array.isArray(v) ? (v as LookupItem[]) : [];
     if (!targetField || items.length === 0) return <Empty />;
     if (targetField.type === 'single_select' || targetField.type === 'multi_select') {
-      const ids = items.flatMap((it) => (Array.isArray(it.v) ? it.v : [String(it.v)]));
+      const ids = items.flatMap((it) => (Array.isArray(it.v) ? it.v.filter((x): x is string => typeof x === 'string') : [String(it.v)]));
       return <div className="text-muted-foreground"><OptionChips field={targetField} ids={ids} locale={locale} /></div>;
     }
     const text = lookupDisplay(items, targetField, lctx);
@@ -253,9 +306,14 @@ export function CellView({ row, field, locale, people, currencies, fields, linke
       );
     }
 
+    case 'names': {
+      const items = Array.isArray(v) ? (v as unknown[]).flatMap((n) => (n && typeof n === 'object' && 'text' in n ? [n as NameItem] : [])) : [];
+      return items.length > 0 ? <NameChips items={items} status={row.computed?.[field.id] as NameStatus | undefined} locale={locale} /> : <Empty />;
+    }
+
     case 'single_select':
     case 'multi_select': {
-      const ids = Array.isArray(v) ? v : [String(v)];
+      const ids = (Array.isArray(v) ? v : [String(v)]).filter((x): x is string => typeof x === 'string');
       const options = ids.flatMap((id) => {
         const o = field.config?.options?.find((x) => x.id === id);
         return o ? [o] : [];

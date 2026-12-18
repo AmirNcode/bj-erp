@@ -29,3 +29,42 @@ export function moveTarget(
   const i = order.indexOf(visibleIds[visibleIds.length - 1]); // after the last visible column
   return i < 0 ? null : i + 1;
 }
+
+/** The Fields menu's list while dragging: `id` placed before index `insertAt`. Same array when nothing moves. */
+export function moveInList(ids: string[], id: string, insertAt: number): string[] {
+  const from = ids.indexOf(id);
+  if (from < 0 || insertAt === from || insertAt === from + 1) return ids;
+  const next = ids.filter((x) => x !== id);
+  next.splice(Math.max(0, insertAt > from ? insertAt - 1 : insertAt), 0, id);
+  return next;
+}
+
+/**
+ * The fewest `app_erp_move_field` calls that put the listed fields in the order `wanted`, run one
+ * after another. The longest run already in order stays still; each other field goes right after the
+ * one before it. Fields not listed (primary, retired) are never moved themselves.
+ */
+export function orderMoves(all: readonly Positioned[], wanted: readonly string[]): { id: string; to: number }[] {
+  let order = [...all].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((f) => f.id);
+  const target = wanted.filter((id) => order.includes(id));
+
+  const at = target.map((id) => order.indexOf(id));
+  const len: number[] = [];
+  const prev: number[] = [];
+  at.forEach((v, i) => {
+    len[i] = 1; prev[i] = -1;
+    for (let j = 0; j < i; j++) if (at[j] < v && len[j] + 1 > len[i]) { len[i] = len[j] + 1; prev[i] = j; }
+  });
+  const still = new Set<string>();
+  for (let i = len.indexOf(Math.max(0, ...len)); i >= 0; i = prev[i]) still.add(target[i]);
+
+  const moves: { id: string; to: number }[] = [];
+  target.forEach((id, i) => {
+    if (still.has(id)) return;
+    order = order.filter((x) => x !== id);
+    const to = i === 0 ? order.findIndex((x) => target.includes(x)) : order.indexOf(target[i - 1]) + 1;
+    order.splice(to, 0, id);
+    moves.push({ id, to });
+  });
+  return moves;
+}

@@ -145,7 +145,7 @@ export function displayCell(f: ErpField, v: CellValue | undefined, ctx: Ctx): st
       return v === true ? '✓' : '';
     case 'person':
       if (Array.isArray(v)) {
-        return v.flatMap((id) => (ctx.people[id] ? [ctx.people[id].full_name] : [])).join(locale === 'fa' ? '، ' : ', ');
+        return v.flatMap((id) => (typeof id === 'string' && ctx.people[id] ? [ctx.people[id].full_name] : [])).join(locale === 'fa' ? '، ' : ', ');
       }
       return typeof v === 'string' ? ctx.people[v]?.full_name ?? '' : '';
     case 'currency': {
@@ -179,6 +179,10 @@ export function displayCell(f: ErpField, v: CellValue | undefined, ctx: Ctx): st
     case 'updated_by':
       if (typeof v !== 'string') return '';
       return UUID.test(v) ? ctx.people[v]?.full_name ?? '' : v;
+    case 'names':
+      return Array.isArray(v)
+        ? v.flatMap((n) => (typeof n === 'object' && typeof n.text === 'string' ? [n.text] : [])).join(locale === 'fa' ? '، ' : ', ')
+        : '';
     case 'link':
     case 'lookup':
     case 'rollup':

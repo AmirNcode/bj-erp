@@ -7,13 +7,15 @@ const APP = 'app/[locale]/(app)/';
 
 describe('page frame', () => {
   // Each wide page's loading skeleton is wide too, so the frame doesn't jump when data arrives.
-  it('data-wide is only on Employees list, Sales records list, Sales Settings › Fields tab, the ERP grid and Finance (+ their loading skeletons)', () => {
+  it('data-wide is only on Employees list, Sales records list, Sales Settings › Fields tab, the ERP grid, the ERP form builder and Finance (+ their loading skeletons)', () => {
     const out = execSync(`grep -rl "data-wide" app components || true`, { encoding: 'utf8' })
       .split('\n').filter(Boolean).sort();
     expect(out).toEqual([
       APP + '_components/AppShell.tsx',
-      APP + 'erp/t/[tableId]/loading.tsx',
-      APP + 'erp/t/[tableId]/page.tsx',
+      // The ERP table frame (its layout), around every table section and its loading state.
+      APP + 'erp/_components/shell/TableShell.tsx',
+      // Form builder: settings column + sticky preview, full width under the rail.
+      APP + 'erp/_components/forms/FormBuilder.tsx',
       APP + 'finance/page.tsx',
       APP + 'manage/employees/(list)/loading.tsx',
       APP + 'manage/employees/(list)/page.tsx',

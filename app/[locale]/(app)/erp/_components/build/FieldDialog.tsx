@@ -7,7 +7,7 @@ import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { erpTable, saveField } from '@/lib/actions/erp';
+import { erpTable, saveField, setPrimary } from '@/lib/actions/erp';
 import { erpErrorText, validateFieldForm } from '@/lib/erp/fieldForm';
 import { erpLabel } from '@/lib/erp/format';
 import { formulaText } from '@/lib/erp/formula';
@@ -184,13 +184,16 @@ function NumberBox({ id, label: text, help, value, onChange, error }: {
   );
 }
 
+/** Field types that can be the primary column (SQL `app_erp_set_primary`). */
+const PRIMARY_TYPES: FieldType[] = ['text', 'number', 'date', 'auto_number'];
+
 type Props = { open: boolean; onOpenChange: (o: boolean) => void; ctx: TableCtx; field?: ErpField };
 
 /** Add field (no `field`) or rename and settings (`field`: the type is shown, never sent). */
 export function FieldDialog({ open, onOpenChange, ...rest }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <ModalContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
+      <ModalContent className="max-h-[92dvh] overflow-y-auto sm:max-w-[600px]">
         <FieldForm onClose={() => onOpenChange(false)} {...rest} />
       </ModalContent>
     </Dialog>
@@ -203,6 +206,9 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
   const boot = useErpBoot();
   const id = useId();
   const edit = !!field;
+  const wasPrimary = !!field && field.id === ctx.table.primary_field_id;
+  const [primary, setPrimaryBox] = useState(wasPrimary);
+  const [primaryError, setPrimaryError] = useState<string | null>(null);
   const [fa, setFa] = useState(field?.name_fa ?? '');
   const [en, setEn] = useState(field?.name_en ?? '');
   const [type, setType] = useState<FieldType>(field?.type ?? 'text');
@@ -348,8 +354,11 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     setErrs({});
     setPending(true);
     const r = await saveField(input);
+    // "Primary column" uses the existing switch (first column + row title), after the field is saved.
+    const p = r.ok && primary && !wasPrimary && PRIMARY_TYPES.includes(type) ? await setPrimary(ctx.table.id, r.data.id) : null;
     if (r.ok) await ctx.reloadTable();
     setPending(false);
+    if (p && !p.ok) return setPrimaryError(erpErrorText(t, p, fields, ctx.locale));
     if (r.ok) {
       if (type === 'province' || type === 'city') refreshPlaces();
       return onClose();
@@ -365,7 +374,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     }
     if (type === 'auto_number' && (reason === 'next_number_low' || reason === 'bad_value')) return setNumErr(text);
     if (type === 'rating' && (reason === 'rating_above_max' || reason === 'bad_value')) return setErrs({ config: text });
-    if (reason === 'in_use' || reason === 'link_target' || reason === 'province_locked' || reason === 'bad_city') return setErrs({ config: text });
+    if (reason === 'in_use' || reason === 'rule_default' || reason === 'link_target' || reason === 'province_locked' || reason === 'bad_city') return setErrs({ config: text });
     if (reason === 'name_required') setErrs({ name_en: t('common.nameEnRequired') });
     else if (reason === 'name_taken' || reason === 'too_long') setErrs({ name_en: text });
     else if (reason === 'auto_exists' || reason === 'use_change_type') setErrs({ type: text });
@@ -378,24 +387,41 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     ? <p id={`${id}-${k}-err`} className="text-sm text-destructive">{errs[k]}</p> : null;
   const describe = (k: 'name_fa' | 'name_en' | 'type') => (errs[k] ? `${id}-${k}-err` : undefined);
 
+  // The first RPC has committed. Resubmitting an Add form here would create a second field.
+  if (primaryError) return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{t('build.primaryFailed')}</DialogTitle>
+        <DialogDescription role="alert">{primaryError}</DialogDescription>
+      </DialogHeader>
+      <DialogFooter><Button type="button" onClick={onClose}>{t('common.close')}</Button></DialogFooter>
+    </>
+  );
+
   return (
     <form onSubmit={submit} noValidate className="grid gap-4">
       <DialogHeader>
-        <DialogTitle>{t(edit ? 'build.editField' : 'build.addField')}</DialogTitle>
+        <span className="text-xs text-muted-foreground">{erpLabel(ctx.table, ctx.locale)}</span>
+        <DialogTitle className="flex flex-wrap items-center gap-2">
+          {t(edit ? 'build.editField' : 'build.addField')}
+          {edit && <span className="rounded-sm bg-neutral-tag px-1.5 py-0.5 text-xs font-medium text-neutral-tag-foreground">{t(`types.${type}`)}</span>}
+        </DialogTitle>
         <DialogDescription className="sr-only">{t(edit ? 'build.editField' : 'build.addField')}</DialogDescription>
       </DialogHeader>
 
+      <div className="grid gap-4 sm:grid-cols-2">
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-en`} className={label}>{t('common.nameEn')} <span aria-hidden className="text-destructive">*</span></label>
-        <Input id={`${id}-en`} dir="ltr" value={en} onChange={(e) => setEn(e.target.value)} autoFocus required aria-required className={`${FIELD_W.name} max-md:h-11`}
+        <Input id={`${id}-en`} dir="ltr" value={en} onChange={(e) => setEn(e.target.value)} autoFocus required aria-required className="w-full max-md:h-11"
           aria-invalid={errs.name_en ? true : undefined} aria-describedby={describe('name_en')} />
         {err('name_en')}
       </div>
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-fa`} className={label}>{t('common.nameFa')}</label>
-        <Input id={`${id}-fa`} value={fa} onChange={(e) => setFa(e.target.value)} className={`${FIELD_W.name} max-md:h-11`}
+        <Input id={`${id}-fa`} value={fa} onChange={(e) => setFa(e.target.value)} className="w-full max-md:h-11"
           aria-invalid={errs.name_fa ? true : undefined} aria-describedby={describe('name_fa')} />
         {err('name_fa')}
+      </div>
       </div>
 
       <div className="grid gap-1.5">
@@ -521,6 +547,18 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
         </div>
       )}
       {type !== 'money' && type !== 'city' && type !== 'auto_number' && !isList(type) && type !== 'link' && type !== 'lookup' && type !== 'rollup' && type !== 'formula' && errs.config && err('config')}
+
+      <div className="grid gap-1.5">
+        <label className="flex min-h-9 items-center gap-2 text-sm max-md:min-h-11">
+          <input type="checkbox" className="size-4 accent-primary" checked={primary}
+            disabled={wasPrimary || !PRIMARY_TYPES.includes(type)} aria-describedby={`${id}-primary-hint`}
+            onChange={(e) => setPrimaryBox(e.target.checked)} />
+          {t('build.primaryColumn')}
+        </label>
+        <p id={`${id}-primary-hint`} className="max-w-prose text-sm text-muted-foreground">
+          {wasPrimary ? t('build.primaryColumnIs') : PRIMARY_TYPES.includes(type) ? t('build.primaryColumnHint') : t('build.primaryColumnType')}
+        </p>
+      </div>
 
       {alert && <p role="alert" className="text-sm text-destructive">{alert}</p>}
       <DialogFooter>

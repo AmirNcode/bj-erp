@@ -9,6 +9,7 @@ import type { ErpBootstrap, ErpField, ErpForm } from '@/lib/erp/types';
 const mocks = vi.hoisted(() => ({ submit: vi.fn() }));
 vi.mock('@/lib/actions/erp', () => ({
   submitForm: mocks.submit, erpRow: vi.fn(), loadForm: vi.fn(), erpLinkOptions: vi.fn(), erpFormRows: vi.fn(), erpPeople: vi.fn(),
+  erpSeen: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock('@/components/LinkPending', () => ({ LinkPending: () => null }));
 // The picker itself is covered elsewhere: one button picks the existing row "Existing".

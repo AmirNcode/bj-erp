@@ -9,14 +9,47 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
-### ERP: phone dashes, Province and City fields, default values (FR-104) — 2026-12-14, branch `feat/erp-places-phone-defaults`
+### ERP new look (ERP UI redesign, branch `feat/erp-ui-redesign`)
+
+- **ERP home** remembers the open module for each browser tab. Staff can switch between assigned work and records they created, then filter for new or upcoming and overdue work.
+- **Table pages** use module and table switchers with Data, Forms, Automations and Access sections according to role. Long module names leave room for the section menu on phones.
+- **Saved views**: save filters, sorting, grouping and hidden columns as a view. Staff can adjust a shared view for themselves, reset it, or save it as their own.
+- **Group by** a field or open a **calendar** for a date field. The calendar includes every page of the filtered month. Expand a busy day to open more records. The grid footer adds up the first number or money field, per currency.
+- **Manage fields** replaces Hide fields and Arrange columns: drag fields into order, tick the ones to show, Apply (saved into the view). The field form has a **Primary column** box (the frozen first column and each row's name); the grid's last header is **+ Add column**.
+- **Side panel**: counts sit on the icon's corner when the panel is narrow; the **ERP** icon counts new assigned records (staff). Farsi "اتوماسیون" everywhere.
+- **Forms** list per module with "+ New form"; the form builder shows a live preview in English and Farsi; filling a form ends on a summary of what changed and what automations did.
+- **Automations** list per module (when, what it does, last run, on / off) and a full-page editor written in plain words. Rules on any field ("Is filled in / Changes / Is cleared") and "Also change finished rows" use the new editor; skipped finished rows show in amber.
+- **Access** is its own page: one row per role, None / View / Forms / Edit.
+- **Assigned work** opens as a side panel; the field dialog, retired fields and record history have a cleaner layout.
+
+### ERP automations, assigned work and form access (FR-105)
+
+- Copied links follow changes made by fill rules. Resubmitting an unchanged link leaves the copy alone. A linked update skips children added on the same form. Changing the primary column cannot make the automatic record name trigger another rule.
+- A status choice or yes/no change can fill fields and create linked rows. Review the proposed
+  entries together before saving. Cancelling keeps your form draft and discards the save.
+- Use a **Name list** to create several sales from an inquiry, then add more names later without
+  duplicating existing sales. Rules can copy the inquiry number and assign people.
+- **Assigned to me** and the Home tile show new work and deadlines. Finished rows leave the list.
+- Builders can restrict each form to selected roles. Existing forms keep their current audience.
+- Builders can add a column before the first record and on phones. The next-number warning uses the current language’s digits.
+- **Keep up to date** on a copied field: the created row follows later changes of the inquiry until someone changes that field there by hand.
+- **Change the linked rows** asks before updating and skips finished rows by default. Builders can opt in to updating finished rows.
+- "Assigned to me" starts with **Inquiry No.**; builders choose the field in "Assigned work…".
+- Person fields offer only people who can open that table. Filters still offer everyone.
+- Fixed: restoring a table could block saves when a rule's target table was still retired; two quick edits that both ask no longer lose the first; an automation with nothing to fill in can't be saved.
+- The grid's "No." column always shows the row number, also in tables with an auto-number field. Adding a row updates the row count.
+- An automation can start from any field you can fill in: when it **is filled in**, **changes** or **is cleared**. Lists and yes / no fields still have their values.
+- "Change the linked rows" has a switch **Also change finished rows**. When finished rows are left alone, a message after the save names them.
+- The "No." column is narrower: the open button sits right after the number.
+
+### ERP: phone dashes, Province and City fields, default values (FR-104) — deployed 2026-12-15 (PR #56)
 
 - Phone numbers get dashes when you leave the box: `0912-345-6789`, `021-8888-7777`, `+98-912-345-6789`, `123-456-7890`. Anything else stays as typed. Older numbers show dashed without being rewritten; search finds a number with or without dashes and with `0` or `+98`.
 - New field types **Province** and **City**: searchable single-choice lists, the same lists old Sales uses. A City field follows a Province field of its table; changing the province clears the city.
 - ERP Settings has a **Cities** tab: pick a province, then add, rename or hide its cities. Changes show in old Sales too.
 - Single choice, multiple choice and yes / no fields can have a **default value**, filled in on forms and on new grid rows. Existing rows don't change.
 
-### ERP forms: one sub-form at a time — 2026-12-14, branch `feat/erp-places-phone-defaults`
+### ERP forms: one sub-form at a time — deployed 2026-12-15 (PR #56)
 
 - "+ New …" opens one sub-form and does nothing more until that one is finished with Done or removed. The new row's chip appears after Done. Done on an empty sub-form asks for at least one entry.
 - Add (pick from the list) keeps an open sub-form and what was typed in it.

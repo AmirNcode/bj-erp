@@ -4,10 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { erpRow, saveRow } from '@/lib/actions/erp';
+import { runWithConfirm } from '@/lib/erp/confirm';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { cityFieldsOf } from '@/lib/erp/places';
 import { mergeAfterSave } from '@/lib/erp/rowMerge';
-import type { CellValue, ConflictItem, ErpField, ErpReason, ErpRow, LinkDelta, Person } from '@/lib/erp/types';
+import type { CellValue, ConflictItem, CreatedRow, ErpField, ErpReason, ErpRow, LinkDelta, Person } from '@/lib/erp/types';
+import { newId } from '@/lib/erp/uuid';
+import { useAutomationConfirm, useCreatedToast } from '../AutomationConfirm';
 
 export const cellKey = (rowId: string, fieldId: string): string => `${rowId}:${fieldId}`;
 
@@ -15,8 +18,11 @@ type Opts = {
   schemaVersion: number; fields?: ErpField[]; onRow: (row: ErpRow) => void; onSchemaChanged: () => void;
   /** The people map and its adder: a saved row whose editor is not in the map gets that person added (Last modified by). */
   people?: Record<string, Person>; addPeople?: (p: Record<string, Person>) => void;
+  /** This table and its refetch: a row an automation created or changed in this table makes the grid reload. */
+  tableId?: string; refetch?: () => void;
 };
-export type SaveOutcome = 'ok' | 'error' | 'conflict';
+/** `cancelled` = the person said no to the automation's confirmation: the old value is back, no error is shown. */
+export type SaveOutcome = 'ok' | 'error' | 'conflict' | 'cancelled';
 export type SaveValue = CellValue | LinkDelta | null;
 export type SaveError = ErpReason | 'busy' | 'unknown';
 
@@ -37,8 +43,10 @@ const withCell = (row: ErpRow, fieldId: string, value: CellValue | null | undefi
  * Optimistic single-cell saves with per-cell pending / error / conflict state (spec §8, D14).
  * Keys of `pending`, `errors` and `conflicts` are `${rowId}:${fieldId}`. The row panel reuses this hook.
  */
-export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged, people, addPeople }: Opts) {
+export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged, people, addPeople, tableId, refetch }: Opts) {
   const t = useTranslations('erp');
+  const ask = useAutomationConfirm();
+  const createdToast = useCreatedToast();
   const locale = useLocale();
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
   const [errors, setErrors] = useState<Readonly<Record<string, SaveError>>>({});
@@ -46,8 +54,8 @@ export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged, peop
   const [conflicts, setConflicts] = useState<Readonly<Record<string, ConflictItem>>>({});
   const pendingRef = useRef<Set<string>>(new Set());
   const latest = useRef<Map<string, ErpRow>>(new Map()); // newest row this hook has emitted, by id
-  const opts = useRef({ schemaVersion, fields, onRow, onSchemaChanged, people, addPeople });
-  useEffect(() => { opts.current = { schemaVersion, fields, onRow, onSchemaChanged, people, addPeople }; });
+  const opts = useRef({ schemaVersion, fields, onRow, onSchemaChanged, people, addPeople, tableId, refetch, ask, createdToast });
+  useEffect(() => { opts.current = { schemaVersion, fields, onRow, onSchemaChanged, people, addPeople, tableId, refetch, ask, createdToast }; });
 
   const emit = useCallback((row: ErpRow) => {
     latest.current.set(row.id, row);
@@ -102,20 +110,41 @@ export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged, peop
       emit(back);
     };
 
-    let r = await saveRow(row.id, row.version, opts.current.schemaVersion, { [fieldId]: value });
-    // A deadlock on the server (someone saving the same rows): one silent retry on the current version.
-    if (!r.ok && r.code === 'conflict' && r.reason === 'busy') {
-      r = await saveRow(row.id, row.version, opts.current.schemaVersion, { [fieldId]: value });
-    }
+    // One operation id for the whole save: the busy retry and the confirmed repeat are the same operation.
+    const clientOp = newId();
+    const send = async (confirm: string | null) => {
+      const once = () => saveRow(row.id, row.version, opts.current.schemaVersion, { [fieldId]: value }, { clientOp, confirm });
+      const first = await once();
+      // A deadlock on the server (someone saving the same rows): one silent retry on the current version.
+      if (!first.ok && first.code === 'conflict' && first.reason === 'busy') return once();
+      return first;
+    };
+    const r = await runWithConfirm(send, (plan) => opts.current.ask(plan));
     mark(key, false);
     if (r.ok) {
-      emit(mergeAfterSave(latest.current.get(row.id) ?? optimistic, r.data, pendingFields(row.id, fieldId)));
+      const { created, updated, skipped, ...saved } = r.data;
+      emit(mergeAfterSave(latest.current.get(row.id) ?? optimistic, saved, pendingFields(row.id, fieldId)));
+      const touched = [...(created ?? []), ...(updated ?? [])];
+      if (touched.length > 0 || skipped?.length) {
+        opts.current.createdToast({ created, updated, skipped });
+        if (opts.current.tableId && touched.some((c: CreatedRow) => c.table_id === opts.current.tableId)) opts.current.refetch?.();
+      }
       const by = r.data.updated_by;
       if (by && opts.current.addPeople && !opts.current.people?.[by]) {
         // The editor is not in the people map yet: Last modified by would show a dash.
         void erpRow(row.id).then((d) => { if (d.ok) opts.current.addPeople?.(d.data.people); });
       }
-      return { outcome: 'ok', server: r.data };
+      return { outcome: 'ok', server: saved };
+    }
+    if (r.code === 'cancelled') {
+      revert();
+      return { outcome: 'cancelled' };
+    }
+    // `confirm` again after a confirmed repeat: a failed save, never a silent yes (it is PT409 too, so it comes before the conflicts).
+    if (r.code === 'confirm') {
+      revert();
+      setErrors((e) => ({ ...e, [key]: 'unknown' }));
+      return { outcome: 'error' };
     }
     if (r.code === 'conflict' && r.reason === 'schema') {
       revert();

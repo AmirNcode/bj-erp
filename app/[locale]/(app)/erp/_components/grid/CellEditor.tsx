@@ -7,13 +7,15 @@ import { parseCellInput, type CellParse } from '@/lib/erp/cellInput';
 import { cellErrorText, erpErrorText } from '@/lib/erp/fieldForm';
 import { displayCell, erpLabel } from '@/lib/erp/format';
 import { formatPhone } from '@/lib/erp/phone';
-import { isAutomatic, type CellValue, type CurrencyCell, type ErpField, type ErpRow } from '@/lib/erp/types';
+import { isAutomatic, type CellValue, type CurrencyCell, type ErpField, type ErpRow, type NameItem, type NameStatus } from '@/lib/erp/types';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { TableCtx } from './types';
 import { initDraft, toRaw, type Draft } from './cellDraft';
 import { CurrencyEditor, type CurrencyDraft } from './editors/CurrencyEditor';
 import { DateEditor } from './editors/DateEditor';
 import { ListEditor } from './editors/ListEditor';
+import { NamesEditor } from './editors/NamesEditor';
 import { LongTextEditor } from './editors/LongTextEditor';
 import { MoneyEditor } from './editors/MoneyEditor';
 import { NumberEditor } from './editors/NumberEditor';
@@ -128,7 +130,7 @@ export function CellEditor({ row, field, ctx, variant, save, onRow, onDone }: {
       if (field.type === 'long_text' && !(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
       commit();
-    } else if (e.key === 'Tab' && grid && field.type !== 'date') {
+    } else if (e.key === 'Tab' && grid && field.type !== 'date' && field.type !== 'names') {
       e.preventDefault();
       commit(undefined, e.shiftKey ? 'prev' : 'next');
     }
@@ -291,10 +293,31 @@ export function CellEditor({ row, field, ctx, variant, save, onRow, onDone }: {
       );
       break;
     }
+    case 'names':
+      // Saved on Done or when the editor closes (a press elsewhere, blur), never per key; Escape discards.
+      control = (
+        <div className="grid gap-2">
+          <NamesEditor
+            value={draft as NameItem[]}
+            status={row.computed?.[field.id] as NameStatus | undefined}
+            onChange={setDraft}
+            label={ariaName}
+            locale={ctx.locale}
+            invalid={invalid}
+            describedBy={describedBy}
+            autoFocus={grid}
+          />
+          <Button type="button" size="sm" className="justify-self-start max-md:h-11" onClick={() => commit()}>
+            {t('links.done')}
+          </Button>
+        </div>
+      );
+      break;
     case 'person': {
       const multiple = !!field.config?.multiple;
       control = (
         <PersonEditor
+          table={field.table_id}
           value={draft as string[]}
           multiple={multiple}
           label={ariaName}

@@ -36,7 +36,12 @@ export type GridExtensions = {
   headerMenu?: (field: ErpField) => React.ReactNode; // builders: the column's `…` menu
   editColumn?: (field: ErpField) => void; // builders: double-click on a header
   moveColumn?: (fieldId: string, to: number) => Promise<void> | void; // builders: `to` as app_erp_move_field's p_to
-  headerActions?: React.ReactNode; // PageHeader action slot
+  orderColumns?: (ids: string[]) => Promise<string | null>; // builders: the Fields menu's Apply; an error sentence or null
+  headerActions?: React.ReactNode; // builders: the table ⋯ menu (toolbar end)
+  onAddField?: () => void; // builders: the "+" column header
+  addRow?: () => Promise<boolean>; // edit: "+ Add record" under the grid
+  adding?: boolean;
+  createWith?: (cells: Record<string, import('@/lib/erp/types').CellValue | null>) => Promise<boolean>; // New record panel
   toolbarEnd?: React.ReactNode; // end of the toolbar
   phoneTop?: React.ReactNode; // phones: above the "Filter and sort" button
   overlays?: React.ReactNode; // dialogs / sheets, rendered once

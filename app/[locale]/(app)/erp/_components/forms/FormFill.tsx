@@ -3,13 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { ChevronLeft } from 'lucide-react';
+import { CircleCheck, ChevronRight } from 'lucide-react';
+import { Tag } from '../ui/Tag';
 import { Button } from '@/components/ui/button';
 import { LinkPending } from '@/components/LinkPending';
 import { FormSkeleton } from '@/components/Skeletons';
-import { erpRow, loadForm, submitForm } from '@/lib/actions/erp';
+import { erpRow, erpSeen, loadForm, submitForm } from '@/lib/actions/erp';
+import { runWithConfirm, skippedLines } from '@/lib/erp/confirm';
+import { parseNames } from '@/lib/erp/names';
 import { erpErrorText } from '@/lib/erp/fieldForm';
-import { cellOf, displayCell, erpLabel } from '@/lib/erp/format';
+import { cellOf, displayCell, erpLabel, formatNumber } from '@/lib/erp/format';
 import { cellErrorText } from '@/lib/erp/fieldForm';
 import { linkRefLabel } from '@/lib/erp/links';
 import {
@@ -20,23 +23,43 @@ import {
   type NewRowDraft,
 } from '@/lib/erp/subforms';
 import type {
-  CellValue, ConflictItem, ErpError, ErpField, ErpForm, ErpReason, ErpRow, LinkValue, NewRowResult, Person, RowDetail,
+  CellValue, ConflictItem, CreatedRow, ErpError, ErpField, ErpForm, ErpReason, ErpRow, LinkValue, NameItem, NewRowResult, Person,
+  RowDetail, SkippedRows, SubmitResult,
 } from '@/lib/erp/types';
 import { newId } from '@/lib/erp/uuid';
 import { useViewAs } from '../../../_components/ViewAsContext';
+import { useAutomationConfirm } from '../AutomationConfirm';
 import { useErpBoot } from '../ErpBootContext';
 import { FormFields } from './FormFields';
 import { FormRowPicker } from './FormRowPicker';
 
-type Saved = { row: ErpRow; people: Record<string, Person>; changed: string[] | null; newRows: NewRowResult[] };
+type Saved = {
+  /** Values before the save (update forms): "What changed" shows old → new. */
+  old: FormValues;
+  row: ErpRow; people: Record<string, Person>; changed: string[] | null; newRows: NewRowResult[]; created: CreatedRow[]; updated: CreatedRow[];
+  skipped: SkippedRows[];
+};
+
+/** Name list values leave the form trimmed, blank boxes dropped; no box with text = no value. */
+function namesParsed(f: ErpForm, values: FormValues): FormValues {
+  let out = values;
+  for (const fld of f.fields) {
+    if (fld.type !== 'names' || !Array.isArray(values[fld.id])) continue;
+    const p = parseNames(values[fld.id] as NameItem[]);
+    if (p.ok) out = { ...out, [fld.id]: p.value };
+  }
+  return out;
+}
 
 /** The fill page of a form: create (one new row) or update (one existing row). */
 export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: string | null }) {
   const t = useTranslations('erp');
+  const tu = useTranslations('erp.formsUi');
   const rawLocale = useLocale();
   const locale = rawLocale === 'en' ? 'en' : 'fa';
   const boot = useErpBoot();
   const viewAs = useViewAs();
+  const ask = useAutomationConfirm();
   const isUpdate = initial.kind === 'update';
 
   const [form, setForm] = useState(initial);
@@ -79,11 +102,16 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
       if (!live) return;
       // A row of another table can't be updated with this form (SQL refuses it): treat it as missing.
       if (r.ok && r.data.table.id !== initialRef.current.table.id) setRowState('missing');
-      else if (r.ok) { applyRow(r.data, initialRef.current); setRowState('ready'); }
+      else if (r.ok) {
+        applyRow(r.data, initialRef.current);
+        setRowState('ready');
+        // Opening the row is what "seen" means; View as would be refused (read-only transaction).
+        if (!viewAs) void erpSeen(rowId).catch(() => {});
+      }
       else setRowState(r.code === 'not_found' ? 'missing' : 'failed');
     });
     return () => { live = false; };
-  }, [isUpdate, rowId, applyRow]);
+  }, [isUpdate, rowId, applyRow, viewAs]);
 
   const focusFirstError = () => {
     requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
@@ -195,6 +223,9 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
       for (const n of r.names ?? []) e[n] = t('errors.required');
       setErrors(e);
       focusFirstError();
+    } else if (r.code === 'invalid' && r.field_id && !visibleItems(form).some((it) => it.t === 'field' && it.field_id === r.field_id)) {
+      // A field the person cannot see (not on this form): the message goes to the alert, not under nothing.
+      setAlertText(erpErrorText(t, r, form.fields, locale));
     } else if (r.code === 'invalid' && r.field_id) {
       setErrors({ [r.field_id]: erpErrorText(t, r, form.fields, locale) });
       focusFirstError();
@@ -217,7 +248,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     setAlertText(null);
     setNote(false);
     // A sub-form opened and left empty is ignored: it is not sent and does not fill a required link.
-    const vals = withoutDrafts(entered, drafts.filter(isBlankDraft));
+    const vals = namesParsed(form, withoutDrafts(entered, drafts.filter(isBlankDraft)));
     // The main form and its sub-form are checked together, so every message shows at once.
     const missing = missingRequired(form, vals);
     const bad = drafts
@@ -238,15 +269,20 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     if (isUpdate && Object.keys(cells).length === 0) { setNote(true); return; }
     if (isUpdate && !d) return;
     setPending(true);
-    let r: Awaited<ReturnType<typeof submitForm>>;
+    let r: Awaited<ReturnType<typeof runWithConfirm<SubmitResult>>>;
     try {
-      r = await submitForm({
+      const newRows = newRowsPayload(form, vals, drafts.map((x) => {
+        const sub = form.subforms?.[x.formId];
+        return sub ? { ...x, values: namesParsed(sub, x.values) } : x;
+      }), boot.caps.build);
+      // The same attempt (row id + op) goes out again after a Cancel or a repeated plan: the database sees one save.
+      r = await runWithConfirm((confirm) => submitForm({
         formId: form.id, formVersion: form.version, schemaVersion: form.table.schema_version, cells,
         rowId: isUpdate ? d!.row.id : attempt.current.rowId,
         baseVersion: isUpdate ? d!.row.version : null,
         clientOp: attempt.current.op,
-        newRows: newRowsPayload(form, vals, drafts, boot.caps.build),
-      });
+        newRows, confirm,
+      }), ask);
     } catch {
       // The request never came back (network): keep this attempt's row id and op so a retry is idempotent.
       setPending(false);
@@ -254,16 +290,19 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
       return;
     }
     setPending(false);
+    // Cancel: the form stays open with everything typed, no message, and the next Submit repeats this attempt.
+    if (!r.ok && r.code === 'cancelled') return;
     if (r.ok) {
       setSaved({
+        old: base,
         row: r.data, people: isUpdate ? people : {}, changed: isUpdate ? Object.keys(cells) : null,
-        newRows: r.data.new_rows ?? [],
+        newRows: r.data.new_rows ?? [], created: r.data.created ?? [], updated: r.data.updated ?? [], skipped: r.data.skipped ?? [],
       });
       attempt.current = { rowId: newId(), op: newId() };
       return;
     }
-    if (r.code !== 'unknown') attempt.current = { rowId: attempt.current.rowId, op: newId() };
-    if (!isUpdate && r.code !== 'unknown') attempt.current = { rowId: newId(), op: newId() };
+    if (r.code !== 'unknown' && r.code !== 'confirm') attempt.current = { rowId: attempt.current.rowId, op: newId() };
+    if (!isUpdate && r.code !== 'unknown' && r.code !== 'confirm') attempt.current = { rowId: newId(), op: newId() };
     fail(r);
   };
 
@@ -345,6 +384,9 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
   };
 
   const name = erpLabel(form, locale);
+  const primaryField = form.fields.find((f) => f.id === form.table.primary_field_id);
+  const rowTitle = (r: ErpRow) => (primaryField
+    ? displayCell(primaryField, r.cells[primaryField.id], { locale, people, currencies: boot.currencies, places: boot.places, cells: r.cells }) : '');
   const intro = locale === 'en' ? form.intro_en || form.intro_fa : form.intro_fa;
   const btn = 'max-md:h-11 max-md:w-full';
   const linkBtn = 'relative inline-flex h-9 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-md:h-11';
@@ -363,25 +405,38 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
       return displayCell(f, cellOf(f, row), ctx);
     };
     const title = primary ? displayCell(primary, row.cells[primary.id], ctx) : '';
+    const rowName = [row.auto_no != null ? formatNumber(row.auto_no, 0, locale) : null, title].filter(Boolean).join(' · ') || t('row.untitled');
+    const autoLists = [...saved.created.map((c) => ({ ...c, kind: 'auto.created' as const })), ...saved.updated.map((c) => ({ ...c, kind: 'auto.updated' as const }))];
     body = (
-      <div className="grid max-w-prose gap-4" role="status">
-        <h2 className="text-lg font-semibold">{t('forms.saved')}</h2>
-        {saved.changed === null ? (
-          <p className="text-sm">{title || (row.auto_no != null ? `#${row.auto_no}` : t('row.untitled'))}</p>
-        ) : (
-          <dl className="grid gap-2 text-sm">
-            {visibleItems(form).flatMap((it) => {
-              if (it.t !== 'field' || !saved.changed!.includes(it.field_id)) return [];
-              const f = form.fields.find((x) => x.id === it.field_id);
-              if (!f) return [];
-              return [(
-                <div key={f.id} className="grid gap-0.5">
-                  <dt className="text-muted-foreground">{itemLabel(it, f, locale)}</dt>
-                  <dd className="break-words">{show(f) || '—'}</dd>
-                </div>
-              )];
-            })}
-          </dl>
+      <div className="grid gap-6" role="status">
+        <div className="flex items-start gap-3 rounded-md border border-success/30 bg-success-foreground p-4">
+          <CircleCheck className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
+          <div className="grid gap-0.5">
+            <h2 className="text-lg font-semibold text-success">{tu(isUpdate ? 'savedUpdate' : 'savedCreate')}</h2>
+            <p className="text-sm">{erpLabel(form.table, locale)} {rowName}</p>
+          </div>
+        </div>
+        {saved.changed !== null && saved.changed.length > 0 && (
+          <section className="grid gap-2">
+            <h3 className="text-sm font-semibold text-primary">{tu('whatChanged')}</h3>
+            <dl className="grid gap-2 text-sm">
+              {visibleItems(form).flatMap((it) => {
+                if (it.t !== 'field' || !saved.changed!.includes(it.field_id)) return [];
+                const f = form.fields.find((x) => x.id === it.field_id);
+                if (!f) return [];
+                const was = f.type === 'link' ? '' : displayCell(f, saved.old[f.id] ?? undefined, ctx);
+                return [(
+                  <div key={f.id} className="grid gap-0.5 sm:grid-cols-[12rem_1fr] sm:gap-3">
+                    <dt className="text-muted-foreground">{itemLabel(it, f, locale)}</dt>
+                    <dd className="flex flex-wrap items-center gap-2 break-words">
+                      {was && <><span className="text-muted-foreground line-through">{was}</span><span aria-hidden="true">→</span></>}
+                      <span className="font-medium">{show(f) || '—'}</span>
+                    </dd>
+                  </div>
+                )];
+              })}
+            </dl>
+          </section>
         )}
         {saved.newRows.length > 0 && (
           <p className="text-sm">
@@ -396,15 +451,39 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
             })}
           </p>
         )}
+        {(autoLists.length > 0 || saved.skipped.length > 0) && (
+          <section className="grid gap-2 text-sm">
+            <h3 className="text-sm font-semibold text-primary">{tu('alsoDone')}</h3>
+            {(['auto.created', 'auto.updated'] as const).map((key) => {
+              const list = autoLists.filter((c) => c.kind === key);
+              return [...new Set(list.map((c) => c.table_id))].map((tid) => {
+                const tbl = boot.tables.find((x) => x.id === tid);
+                return (
+                  <div key={`${key}-${tid}`} className="flex flex-wrap items-center gap-1.5">
+                    {tbl && <span>{t(key, { table: erpLabel(tbl, locale) })}</span>}
+                    {list.filter((c) => c.table_id === tid).map((c) => {
+                      const label = c.title.trim() || (c.auto_no !== null ? formatNumber(c.auto_no, 0, locale) : '—');
+                      return tbl
+                        ? <Link key={c.id} href={`/${rawLocale}/erp/t/${tid}?row=${c.id}`} className="relative"><Tag tone="open">{label}</Tag><LinkPending /></Link>
+                        : <Tag key={c.id}>{label}</Tag>;
+                    })}
+                  </div>
+                );
+              });
+            })}
+            {skippedLines(t, saved.skipped, locale).map((x) => <p key={x} className="rounded-sm bg-warning-foreground px-2 py-1 text-warning-tag-foreground">{x}</p>)}
+          </section>
+        )}
         <div className="flex flex-col gap-2 sm:flex-row">
           {saved.changed === null ? (
-            <Button type="button" onClick={fillAgain} className={btn}>{t('forms.fillAgain')}</Button>
+            <Button type="button" onClick={fillAgain} className={btn}>{tu('addAnother')}</Button>
           ) : (
-            <Link href={listHref} className={linkBtn}>{t('forms.backToList')}<LinkPending /></Link>
+            <Button asChild className={btn}><Link href={listHref} className="relative">{tu('updateAnother')}<LinkPending /></Link></Button>
           )}
           <Link href={`/${rawLocale}/erp/t/${form.table.id}?row=${row.id}`} className={linkBtn}>
             {t('forms.viewRow')}<LinkPending />
           </Link>
+          <Link href={`/${rawLocale}/erp`} className={linkBtn}>{tu('backHome')}<LinkPending /></Link>
         </div>
       </div>
     );
@@ -425,9 +504,20 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
         ref={root}
         noValidate
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
-        className="grid max-w-prose gap-5"
+        className="grid gap-5"
       >
         {viewAs && <p className="text-sm text-muted-foreground">{t('forms.viewAs')}</p>}
+        {isUpdate && detail && (
+          <div className="flex items-center gap-3 rounded-md border border-border bg-band px-4 py-3">
+            <div className="grid min-w-0 flex-1 gap-0.5">
+              <span className="text-xs text-muted-foreground">{tu('updating')}{detail.row.auto_no != null ? ` · ${formatNumber(detail.row.auto_no, 0, locale)}` : ''}</span>
+              <span className="truncate text-sm font-medium">{rowTitle(detail.row) || t('row.untitled')}</span>
+            </div>
+            <Button asChild variant="outline" size="sm" className="max-md:h-11">
+              <Link href={listHref} className="relative" scroll={false}>{tu('change')}<LinkPending /></Link>
+            </Button>
+          </div>
+        )}
         {changedBanner && (
           <div role="alert" className="grid gap-2 text-sm">
             <p>{t('forms.changed')}</p>
@@ -461,26 +551,38 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
         {note && <p className="text-sm text-muted-foreground">{t('forms.noChanges')}</p>}
         {alertText && <p role="alert" className="text-sm text-destructive">{alertText}</p>}
         {!viewAs && (
-          <Button type="submit" pending={pending} className={`justify-self-start ${btn}`}>
-            {t(isUpdate ? 'forms.saveChanges' : 'forms.submit')}
-          </Button>
+          <div className="sticky bottom-0 z-10 -mx-4 flex gap-2 border-t border-border bg-background px-4 py-3 max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:justify-end">
+            <Button asChild variant="outline" className="max-md:h-11 max-md:flex-1">
+              <Link href={isUpdate ? listHref : `/${rawLocale}/erp`} className="relative">{isUpdate ? tu('back2') : tu('cancel')}<LinkPending /></Link>
+            </Button>
+            <Button type="submit" pending={pending} className="max-md:h-11 max-md:flex-1">
+              {t(isUpdate ? 'forms.saveChanges' : 'forms.submit')}
+            </Button>
+          </div>
         )}
       </form>
     );
   }
 
+  const table = boot.tables.find((x) => x.id === form.table.id);
+  const sub = saved ? null : isUpdate ? (rowId ? tu('step2') : tu('step1')) : tu('requiredNote');
   return (
-    <div className="flex w-full flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button asChild variant="outline" size="sm" className="max-md:h-11">
-          <Link href={`/${rawLocale}/erp`} className="relative">
-            <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true" /> {t('forms.backToErp')}
-            <LinkPending />
-          </Link>
-        </Button>
-        <h1 className="text-xl font-bold tracking-tight">{name}</h1>
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4">
+      <nav aria-label={tu('crumbForms')} className="flex items-center gap-1 text-13 text-muted-foreground">
+        <Link href={`/${rawLocale}/erp`} className="relative hover:text-foreground">{tu('crumbErp')}<LinkPending /></Link>
+        <ChevronRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+        {table ? (
+          <Link href={`/${rawLocale}/erp/t/${table.id}/forms`} className="relative hover:text-foreground">{tu('crumbForms')}<LinkPending /></Link>
+        ) : <span>{tu('crumbForms')}</span>}
+      </nav>
+      <div className="grid gap-2">
+        <Tag tone="open" className="justify-self-start">
+          {tu(isUpdate ? 'kindUpdate' : 'kindCreate', { table: erpLabel(form.table, locale) })}
+        </Tag>
+        <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
+        {intro && !saved && <p className="max-w-prose whitespace-pre-wrap text-sm text-muted-foreground">{intro}</p>}
+        {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
       </div>
-      {intro && !saved && <p className="max-w-prose whitespace-pre-wrap text-sm text-muted-foreground">{intro}</p>}
       {body}
     </div>
   );

@@ -64,16 +64,13 @@ export function ModulesEditor({ tabs }: { tabs: React.ReactNode }) {
     const name = erpLabel(m, locale);
     return (
       <>
-        {i > 0 && (
-          <Button variant="ghost" size="icon" className={iconBtn} pending={moving === `${m.id}:up`} disabled={moving !== null} aria-label={t('settings.moveUp', { name })} onClick={() => move(i, -1)}>
-            <ArrowUp aria-hidden="true" />
-          </Button>
-        )}
-        {i < list.length - 1 && (
-          <Button variant="ghost" size="icon" className={iconBtn} pending={moving === `${m.id}:down`} disabled={moving !== null} aria-label={t('settings.moveDown', { name })} onClick={() => move(i, 1)}>
-            <ArrowDown aria-hidden="true" />
-          </Button>
-        )}
+        {/* Both arrow slots always take their place (hidden when not available), so the buttons line up row to row. */}
+        <Button variant="ghost" size="icon" className={`${iconBtn} ${i > 0 ? '' : 'invisible'}`} pending={moving === `${m.id}:up`} disabled={moving !== null || i === 0} aria-hidden={i === 0 || undefined} aria-label={t('settings.moveUp', { name })} onClick={() => move(i, -1)}>
+          <ArrowUp aria-hidden="true" />
+        </Button>
+        <Button variant="ghost" size="icon" className={`${iconBtn} ${i < list.length - 1 ? '' : 'invisible'}`} pending={moving === `${m.id}:down`} disabled={moving !== null || i === list.length - 1} aria-hidden={i === list.length - 1 || undefined} aria-label={t('settings.moveDown', { name })} onClick={() => move(i, 1)}>
+          <ArrowDown aria-hidden="true" />
+        </Button>
         <Button variant="outline" onClick={() => setDlg({ kind: 'rename', m })} className="max-md:h-11">
           <Pencil aria-hidden="true" />
           {t('home.rename')}
@@ -130,12 +127,12 @@ export function ModulesEditor({ tabs }: { tabs: React.ReactNode }) {
           </div>
           <ul className="divide-y divide-border border-b border-border md:hidden">
             {list.map((m, i) => (
-              <li key={m.id} className={`flex flex-col gap-2 py-2 ${m.retired ? 'text-muted-foreground' : ''}`}>
+              <li key={m.id} className={`flex flex-col gap-2.5 py-3.5 ${m.retired ? 'text-muted-foreground' : ''}`}>
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 break-words font-medium">{erpLabel(m, locale)}</span>
                   <span className={tag}>{t(m.retired ? 'common.retired' : 'settings.active')}</span>
                 </div>
-                {canEdit && <div className="flex flex-wrap items-center gap-1">{actions(m, i)}</div>}
+                {canEdit && <div className="flex flex-wrap items-center gap-1.5">{actions(m, i)}</div>}
               </li>
             ))}
           </ul>

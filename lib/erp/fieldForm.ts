@@ -1,7 +1,7 @@
 // Pure rules of the field builder (spec §7.4, D13). No Next.js imports.
 import { formulaErrorText } from '@/lib/erp/formulaErrors';
-import { erpLabel } from '@/lib/erp/format';
-import type { ErpField, ErpReason, FieldInput, FieldType } from '@/lib/erp/types';
+import { erpLabel, formatNumber } from '@/lib/erp/format';
+import type { ErpField, ErpReason, FieldInput, FieldType, Named } from '@/lib/erp/types';
 
 /** Twin of SQL `private.erp_name_key`: ي/ك → ی/ک, no ZWNJ, trimmed, one space, lower case. */
 export function erpNameKey(s: string): string {
@@ -103,6 +103,9 @@ export function typeTargets(f: ErpField, isPrimary: boolean): FieldType[] {
 
 type T = (key: string, values?: Record<string, string | number>) => string;
 
+type ErrorLike = { code: string; reason?: string; count?: number; names?: string[]; clash_field_id?: string; clash_name_fa?: string;
+  clash_name_en?: string; field_id?: string; max?: number; cause?: ErrorLike; cause_field?: Named };
+
 type TakenError = { reason?: string; names?: string[]; clash_field_id?: string; clash_name_fa?: string; clash_name_en?: string };
 
 /** The named single-link refusal: both rows and the field that holds the link; null when the error lacks the names. */
@@ -113,10 +116,15 @@ export function linkTakenText(t: T, e: TakenError, locale: string): string | nul
   });
 }
 
+const WORK_TAG = ' › #work';
+
+/** The ` › #work` tag SQL puts on a table's assigned-work settings reads as the words in the reader's language. */
+const readableName = (t: T, n: string): string =>
+  n.endsWith(WORK_TAG) ? `${n.slice(0, -WORK_TAG.length)} › ${t('work.settings')}` : n;
+
 /** User-facing text of a failed action (`t` = `useTranslations('erp')`). */
 export function erpErrorText(
-  t: T, e: { code: string; reason?: string; count?: number; names?: string[]; clash_field_id?: string; clash_name_fa?: string;
-    clash_name_en?: string; field_id?: string; max?: number }, fields?: ErpField[], locale: string = 'fa',
+  t: T, e: ErrorLike, fields?: ErpField[], locale: string = 'fa',
 ): string {
   const taken = linkTakenText(t, e, locale);
   if (taken) return taken;
@@ -124,16 +132,30 @@ export function erpErrorText(
     const names = e.names ?? [];
     return formulaErrorText(t, { code: names[0] ?? '', args: names.slice(1) }, fields ?? [], locale);
   }
+  if (e.reason === 'automation') {
+    const cause = e.cause
+      ? erpErrorText(t, { ...e.cause, ...(e.cause_field ? { field_id: CAUSE_FIELD } : {}) },
+        e.cause_field ? [causeField(e.cause_field), ...(fields ?? [])] : fields, locale)
+      : t('errors.unknown');
+    return t('errors.automation', { rule: e.names?.[0] ?? '', cause });
+  }
   if (e.reason && e.reason !== 'cell' && e.reason !== 'schema') {
     const field = fields?.find((f) => f.id === e.field_id);
+    const max = e.max ?? field?.config?.max ?? 5;
     return t(`errors.${e.reason}`, {
-      names: (e.names ?? []).join('، '), count: e.count ?? 0, max: e.max ?? field?.config?.max ?? 5,
+      names: (e.names ?? []).map((n) => readableName(t, n)).join('، '), count: e.count ?? 0,
+      max: e.reason === 'next_number_low' ? formatNumber(max, 0, locale === 'fa' ? 'fa' : 'en') : max,
       field: field ? erpLabel(field, locale) : t('common.thisField'),
     });
   }
   if (e.code === 'forbidden' || e.code === 'not_found' || e.code === 'read_only') return t(`errors.${e.code}`);
   return t('errors.unknown');
 }
+
+const CAUSE_FIELD = '__cause_field';
+const causeField = (n: Named): ErpField => ({
+  id: CAUSE_FIELD, table_id: '', type: 'text', name_fa: n.name_fa, name_en: n.name_en, config: {}, position: 0, active: true,
+});
 
 /** Text of a client-side parse error for one field (same values as `erpErrorText`). */
 export function cellErrorText(t: T, reason: ErpReason, field: ErpField, locale: 'fa' | 'en'): string {

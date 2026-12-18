@@ -2,7 +2,7 @@
 
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Plus, X } from 'lucide-react';
+import { ListFilter, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PersianDateField } from '@/components/PersianDateField';
 import { dateObjectToGregorian, gregorianToPersianDateObject } from '@/lib/leave/dateConvert';
@@ -295,7 +295,7 @@ export function FilterPanel({ fields, prefs, locale, currencies, people, addPeop
 export function FilterMenu(props: PanelProps) {
   const t = useTranslations('erp.grid');
   return (
-    <MenuPopover label={t('filter')} count={activeFilter(props.prefs).conds.length} className="w-[min(94vw,52rem)]">
+    <MenuPopover icon={<ListFilter aria-hidden="true" />} label={t('filter')} count={activeFilter(props.prefs).conds.length} className="w-[min(94vw,52rem)]">
       <FilterPanel {...props} />
     </MenuPopover>
   );

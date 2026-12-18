@@ -36,6 +36,8 @@ type Props = {
   initialUpdatedAt?: string;
   /** Pending approvals for the Approvals badge; streamed so it never blocks the shell. */
   pendingCount?: Promise<number>;
+  /** New ERP assigned work for the ERP badge (non-admins). */
+  erpNewCount?: Promise<number>;
 };
 
 // Blueprint. Side panel (desktop, on --sidebar): white text, the active item
@@ -53,14 +55,12 @@ const tabActive =
 const sideItem =
   'relative flex items-center gap-3 whitespace-nowrap rounded-md px-3 py-[9px] text-sm transition-colors active:opacity-80';
 
-function ApprovalsBadge({ count, locale }: { count: Promise<number>; locale: string }) {
+/** Count badge on a side-panel item: after the label when open, on the icon's top corner in the rail (globals.css `.nav-badge`). */
+function NavBadge({ count, locale, testId }: { count: Promise<number>; locale: string; testId: string }) {
   const n = use(count);
   if (n <= 0) return null;
   return (
-    <span
-      data-testid="nav-approvals-count"
-      className="ms-auto rounded-sm bg-white px-1.5 text-11 font-semibold leading-5 text-sidebar"
-    >
+    <span data-testid={testId} className="nav-badge ms-auto rounded-sm bg-white px-1 text-11 font-semibold leading-4 text-sidebar">
       {formatNumber(n, locale)}
     </span>
   );
@@ -79,6 +79,7 @@ export function MainNav({
   profile,
   initialUpdatedAt,
   pendingCount,
+  erpNewCount,
 }: Props) {
   const t = useTranslations('nav');
   const pathname = usePathname();
@@ -112,15 +113,21 @@ export function MainNav({
           href={`/${locale}${item.href}`}
           data-testid={item.testId}
           aria-current={active ? 'page' : undefined}
-          className={cn(sideItem, active ? activeItem : inactiveItem)}
+          title={t(item.key)}
+          className={cn('nav-link', sideItem, active ? activeItem : inactiveItem)}
         >
           <span aria-hidden="true" className="shrink-0">
             {NAV_ITEM_ICONS[item.key]}
           </span>
-          <span>{t(item.key)}</span>
+          <span className="nav-label">{t(item.key)}</span>
           {item.key === 'approvals' && pendingCount && (
             <Suspense fallback={null}>
-              <ApprovalsBadge count={pendingCount} locale={locale} />
+              <NavBadge count={pendingCount} locale={locale} testId="nav-approvals-count" />
+            </Suspense>
+          )}
+          {item.key === 'erp' && erpNewCount && (
+            <Suspense fallback={null}>
+              <NavBadge count={erpNewCount} locale={locale} testId="nav-erp-count" />
             </Suspense>
           )}
           <LinkPending />
@@ -135,7 +142,7 @@ export function MainNav({
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       className={cn(
         'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card print:hidden', // mobile bottom bar
-        'md:inset-y-0 md:end-auto md:start-0 md:flex md:w-60 md:flex-col md:gap-0.5 md:overflow-y-auto md:border-t-0 md:bg-sidebar md:px-3 md:pt-4 md:text-sidebar-foreground' // desktop side panel (logical: start/end)
+        'main-nav md:inset-y-0 md:end-auto md:start-0 md:flex md:w-60 md:flex-col md:gap-0.5 md:overflow-y-auto md:border-t-0 md:bg-sidebar md:px-3 md:pt-4 md:text-sidebar-foreground' // desktop side panel (logical: start/end)
       )}
     >
       {/* Logo only, centred, 80% of the nav items' width (owner, 2026-10-13);
@@ -146,7 +153,7 @@ export function MainNav({
         href={`/${locale}/home`}
         aria-label={t('home')}
         data-testid="nav-logo-link"
-        className="hidden justify-center pt-1 pb-[18px] focus-visible:outline-2 focus-visible:outline-white md:flex"
+        className="nav-full hidden justify-center pt-1 pb-[18px] focus-visible:outline-2 focus-visible:outline-white md:flex"
       >
         <Image
           src="/bj-logo.png"
@@ -158,6 +165,15 @@ export function MainNav({
           className="h-auto w-4/5 object-contain bg-[linear-gradient(white,white)] bg-[length:calc(100%-4px)_calc(100%-4px)] bg-center bg-no-repeat"
           data-testid="nav-logo"
         />
+      </Link>
+
+      {/* Rail (ERP table and builder pages): the square app icon on its white frame. */}
+      <Link
+        href={`/${locale}/home`}
+        aria-label={t('home')}
+        className="nav-rail mx-auto mb-3 hidden size-10 shrink-0 overflow-hidden rounded-sm outline outline-1 outline-white/55 focus-visible:outline-2 focus-visible:outline-white"
+      >
+        <Image src="/icons/icon-192.png" alt="" width={40} height={40} className="size-10" />
       </Link>
 
       <ul className="mx-auto flex max-w-2xl justify-around md:mx-0 md:max-w-none md:flex-col md:gap-0.5">
@@ -175,18 +191,20 @@ export function MainNav({
             >
               <Link
                 href={`/${locale}${tab.href}`}
+                title={t(tab.key)}
                 // The desktop Employees item owns `nav-manage`; the mobile tab
                 // needs its own id so the two never match one locator together.
                 data-testid={mobileOnly ? 'nav-manage-tab' : `nav-${tab.key}`}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
+                  'nav-link',
                   'relative flex min-h-14 min-w-0 max-w-full flex-col items-center justify-center gap-1 whitespace-nowrap px-0.5 py-2 text-xs transition-colors active:opacity-80',
                   'md:min-h-0 md:flex-row md:justify-start md:gap-3 md:rounded-md md:px-3 md:py-[9px] md:text-sm',
                   active ? tabActive : inactiveItem
                 )}
               >
                 <span aria-hidden="true">{NAV_ICONS[tab.key]}</span>
-                <span className="max-w-full truncate">{t(tab.key)}</span>
+                <span className="nav-label max-w-full truncate">{t(tab.key)}</span>
                 <LinkPending className="top-1.5 end-[calc(50%-1.375rem)] translate-y-0 md:top-1/2 md:end-2 md:-translate-y-1/2" />
               </Link>
             </li>
@@ -212,7 +230,7 @@ export function MainNav({
 
       {manageItems.length > 0 && (
         <div className="hidden md:block">
-          <p className="px-3 pt-4 pb-1 text-11 font-semibold text-white/60">
+          <p className="nav-full px-3 pt-4 pb-1 text-11 font-semibold text-white/60">
             {t('manage')}
           </p>
           <ul className="flex flex-col gap-0.5">{manageItems.map(sideLink)}</ul>
@@ -221,7 +239,7 @@ export function MainNav({
 
       {(settings || admin) && (
         <div className="hidden md:block">
-          <div className="mx-1 my-3 h-px bg-white/15" />
+          <div className="nav-sep mx-1 my-3 h-px bg-white/15" />
           <ul className="flex flex-col gap-0.5">
             {settings && sideLink(settings)}
             {admin && sideLink(admin)}
@@ -236,12 +254,13 @@ export function MainNav({
             href={`/${locale}/help`}
             data-testid="nav-help"
             aria-current={isActive('/help') ? 'page' : undefined}
-            className={cn(sideItem, isActive('/help') ? activeItem : inactiveItem)}
+            title={t('help')}
+            className={cn('nav-link', sideItem, isActive('/help') ? activeItem : inactiveItem)}
           >
             <span aria-hidden="true" className="shrink-0">
               {HELP_ICON}
             </span>
-            <span>{t('help')}</span>
+            <span className="nav-label">{t('help')}</span>
             <LinkPending />
           </Link>
         </li>
@@ -249,13 +268,15 @@ export function MainNav({
 
       {/* Footer: refresh, profile, language — pinned to the bottom. */}
       <div className="hidden flex-col gap-2.5 border-t border-white/15 pt-4 pb-4 md:flex">
-        <PageRefreshButton initialUpdatedAt={initialUpdatedAt} onDark />
+        <div className="nav-full contents">
+          <PageRefreshButton initialUpdatedAt={initialUpdatedAt} onDark />
+        </div>
         <Link
           href={`/${locale}/profile`}
           data-testid="nav-profile"
           aria-label={t('profile')}
           aria-current={isActive('/profile') ? 'page' : undefined}
-          className="relative flex items-center gap-2.5 rounded-md p-1 transition-colors hover:bg-white/8 active:opacity-80"
+          className="nav-avatar relative flex items-center gap-2.5 rounded-md p-1 transition-colors hover:bg-white/8 active:opacity-80"
         >
           {profile?.id ? (
             <PersonAvatar id={profile.id} name={profile.name} className="size-9" />
@@ -268,7 +289,7 @@ export function MainNav({
             </span>
           )}
           {profile && (
-            <span className="min-w-0">
+            <span className="nav-label min-w-0">
               <span className="block truncate whitespace-nowrap text-13 font-semibold text-white">
                 <bdi>{profile.name}</bdi>
               </span>
@@ -279,7 +300,9 @@ export function MainNav({
           )}
           <LinkPending />
         </Link>
-        <LanguageSwitch locale={locale} onDark />
+        <div className="nav-full contents">
+          <LanguageSwitch locale={locale} onDark />
+        </div>
       </div>
     </nav>
   );

@@ -1976,8 +1976,8 @@ export type Database = {
       app_erp_places: { Args: Record<PropertyKey, never>; Returns: Json }
       app_erp_save_city: { Args: { p: Json }; Returns: Json }
       app_erp_retire_currency: { Args: { p_id: string; p_active: boolean }; Returns: undefined }
-      app_erp_create_row: { Args: { p_table: string; p_id?: string | null; p_cells?: Json; p_client_op?: string | null }; Returns: Json }
-      app_erp_save_row: { Args: { p_row: string; p_base_version: number; p_schema_version: number; p_cells: Json; p_client_op?: string | null }; Returns: Json }
+      app_erp_create_row: { Args: { p_table: string; p_id?: string | null; p_cells?: Json; p_client_op?: string | null; p_confirm?: string | null }; Returns: Json }
+      app_erp_save_row: { Args: { p_row: string; p_base_version: number; p_schema_version: number; p_cells: Json; p_client_op?: string | null; p_confirm?: string | null }; Returns: Json }
       app_erp_delete_rows: { Args: { p_ids: string[]; p_client_op?: string | null }; Returns: number }
       app_erp_use_today_rate: { Args: { p_row: string; p_field: string; p_base_version: number }; Returns: Json }
       app_erp_bootstrap: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -1987,14 +1987,25 @@ export type Database = {
       app_erp_row_links: { Args: { p_ids: string[] }; Returns: Json }
       app_erp_save_form: { Args: { p: Json }; Returns: Json }
       app_erp_retire_form: { Args: { p_id: string; p_active: boolean }; Returns: undefined }
-      app_erp_submit_form: { Args: { p_form: string; p_form_version: number; p_schema_version: number; p_cells: Json; p_row?: string | null; p_base_version?: number | null; p_client_op?: string | null; p_new?: Json | null }; Returns: Json }
+      app_erp_submit_form: { Args: { p_form: string; p_form_version: number; p_schema_version: number; p_cells: Json; p_row?: string | null; p_base_version?: number | null; p_client_op?: string | null; p_new?: Json | null; p_confirm?: string | null }; Returns: Json }
+      app_erp_set_form_access: { Args: { p_form: string; p_restricted: boolean; p_roles: string[] }; Returns: undefined }
+      app_erp_automations: { Args: { p_table: string }; Returns: Json }
+      app_erp_save_automation: { Args: { p: Json }; Returns: Json }
+      app_erp_retire_automation: { Args: { p_id: string; p_active: boolean }; Returns: undefined }
+      app_erp_save_table_work: { Args: { p_table: string; p: Json }; Returns: undefined }
+      app_erp_work: { Args: { p_offset?: number; p_limit?: number; p_only?: string; p_created?: boolean }; Returns: Json }
+      app_erp_save_ui_prefs: { Args: { p: Json }; Returns: undefined }
+      app_erp_save_view: { Args: { p: Json }; Returns: Json }
+      app_erp_delete_view: { Args: { p_id: string }; Returns: undefined }
+      app_erp_automation_runs: { Args: { p_id: string }; Returns: Json }
+      app_erp_seen: { Args: { p_row: string }; Returns: undefined }
       app_erp_forms: { Args: { p_table: string }; Returns: Json }
       app_erp_form: { Args: { p_form: string }; Returns: Json }
       app_erp_form_rows: { Args: { p_form: string; p_search?: string; p_offset?: number; p_limit?: number }; Returns: Json }
       app_erp_my_rows: { Args: { p_table?: string | null; p_search?: string; p_offset?: number; p_limit?: number }; Returns: Json }
       app_erp_link_options: { Args: { p_field: string; p_search?: string; p_offset?: number; p_limit?: number; p_row?: string | null; p_linked_only?: boolean }; Returns: Json }
       app_erp_row_history: { Args: { p_row: string; p_before_seq?: string | number | null; p_limit?: number }; Returns: Json }
-      app_erp_people: { Args: { p_search?: string; p_limit?: number }; Returns: Json }
+      app_erp_people: { Args: { p_search?: string; p_limit?: number; p_table?: string }; Returns: Json }
       app_erp_access: { Args: { p_table: string }; Returns: Json }
       app_erp_save_grid_prefs: { Args: { p_table: string; p: Json }; Returns: undefined }
       app_erp_change_type: { Args: { p_field: string; p_type: string; p_config: Json; p_dry_run: boolean }; Returns: Json }
