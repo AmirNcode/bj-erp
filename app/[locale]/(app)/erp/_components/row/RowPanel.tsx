@@ -8,16 +8,15 @@ import { DropdownMenu } from 'radix-ui';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FormSkeleton } from '@/components/Skeletons';
 import { LinkPending } from '@/components/LinkPending';
 import { erpRow, erpSeen } from '@/lib/actions/erp';
 import { popPanel, pushPanel, topPanel, type PanelEntry } from '@/lib/erp/panelStack';
 import type { ErpRow, RowDetail } from '@/lib/erp/types';
-import { tabClass, tabListClass } from '@/lib/ui/tabs';
+import { tabClass } from '@/lib/ui/tabs';
 import { useViewAs } from '../../../_components/ViewAsContext';
 import { useErpBoot } from '../ErpBootContext';
-import { ModalContent } from '../ErpModal';
+import { SidePanel } from '../ui/SidePanel';
 import type { TableCtx } from '../grid/types';
 import { RowFields, rowTitle } from './RowFields';
 import { RowHistory } from './RowHistory';
@@ -150,58 +149,61 @@ export function RowPanel({ ctx, rowId, onClose }: { ctx: TableCtx; rowId: string
     { id: 'history', label: t('row.tabHistory') },
   ];
 
-  return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <ModalContent
-        closeLabel={t('row.close')}
-        aria-describedby={undefined}
-        className="inset-y-0 end-0 start-auto top-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 border-s border-border p-0 shadow-none rtl:translate-x-0 sm:max-w-none md:max-w-lg data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100"
-      >
-        <DialogHeader className="gap-1 px-4 pb-3 pe-12 pt-4 text-start">
-          {(stack.length > 1 || canOpenTable || updateForms.length > 0) && (
-            <div className="flex flex-wrap items-center gap-2">
-              {stack.length > 1 && (
-                <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={back}>
-                  <BackIcon className="size-4" aria-hidden="true" />
-                  {tc('back')}
-                </Button>
-              )}
-              {canOpenTable && detail && (
-                <Button asChild variant="outline" size="sm" className="max-md:h-11">
-                  <Link href={`/${rawLocale}/erp/t/${detail.table.id}`}>
-                    {t('links.openTable')}
-                    <LinkPending />
+  const ctxTag = [tableName || erpLabel(ctx.table, ctx.locale), row?.auto_no != null
+    ? new Intl.NumberFormat(ctx.locale === 'fa' ? 'fa-IR' : 'en-US', { useGrouping: false }).format(row.auto_no) : '']
+    .filter(Boolean).join(' ');
+  const actions = (
+    <>
+      {stack.length > 1 && (
+        <Button type="button" variant="ghost" size="sm" className="max-md:h-11" onClick={back}>
+          <BackIcon className="size-4" aria-hidden="true" />
+          {tc('back')}
+        </Button>
+      )}
+      {canOpenTable && detail && (
+        <Button asChild variant="ghost" size="sm" className="max-md:h-11">
+          <Link href={`/${rawLocale}/erp/t/${detail.table.id}`}>
+            {t('links.openTable')}
+            <LinkPending />
+          </Link>
+        </Button>
+      )}
+      {row && updateForms.length > 0 && (
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <Button type="button" variant="outline" size="sm" className="max-md:h-11">{t('forms.updateWith')}</Button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content align="end" sideOffset={4} className="z-[60] min-w-48 rounded-md border bg-popover p-1 text-popover-foreground">
+              {updateForms.map((f) => (
+                <DropdownMenu.Item key={f.id} asChild>
+                  <Link
+                    href={`/${rawLocale}/erp/f/${f.id}?row=${row.id}`}
+                    className="flex min-h-10 cursor-pointer items-center rounded-sm px-3 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
+                  >
+                    {erpLabel(f, ctx.locale)}
                   </Link>
-                </Button>
-              )}
-              {row && updateForms.length > 0 && (
-                <DropdownMenu.Root>
-                  <DropdownMenu.Trigger asChild>
-                    <Button type="button" variant="outline" size="sm" className="max-md:h-11">{t('forms.updateWith')}</Button>
-                  </DropdownMenu.Trigger>
-                  <DropdownMenu.Portal>
-                    <DropdownMenu.Content align="start" sideOffset={4} className="z-[60] min-w-48 rounded-lg border bg-popover p-1 text-popover-foreground">
-                      {updateForms.map((f) => (
-                        <DropdownMenu.Item key={f.id} asChild>
-                          <Link
-                            href={`/${rawLocale}/erp/f/${f.id}?row=${row.id}`}
-                            className="flex min-h-10 cursor-pointer items-center rounded-md px-3 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
-                          >
-                            {erpLabel(f, ctx.locale)}
-                          </Link>
-                        </DropdownMenu.Item>
-                      ))}
-                    </DropdownMenu.Content>
-                  </DropdownMenu.Portal>
-                </DropdownMenu.Root>
-              )}
-            </div>
-          )}
-          <DialogTitle className="break-words text-lg">{title}</DialogTitle>
-          <DialogDescription className="sr-only">{foreign ? tableName : erpLabel(ctx.table, ctx.locale)}</DialogDescription>
-          {detail && !detail.can_edit && <p className="text-sm text-muted-foreground">{t('links.readOnly')}</p>}
-        </DialogHeader>
-        <div role="tablist" aria-label={title} className={`${tabListClass} px-4`}>
+                </DropdownMenu.Item>
+              ))}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      )}
+    </>
+  );
+
+  return (
+    <SidePanel
+      open
+      onOpenChange={(o) => { if (!o) onClose(); }}
+      closeLabel={t('row.close')}
+      context={ctxTag}
+      actions={actions}
+      title={<span className="break-words">{title}</span>}
+      description={foreign ? tableName : erpLabel(ctx.table, ctx.locale)}
+      bodyClassName="flex min-h-0 flex-1 flex-col"
+      tabs={
+        <div role="tablist" aria-label={title} className="-mb-px flex gap-6">
           {tabs.map((x) => (
             <button
               key={x.id}
@@ -217,45 +219,53 @@ export function RowPanel({ ctx, rowId, onClose }: { ctx: TableCtx; rowId: string
             </button>
           ))}
         </div>
-
-        {failed && (
-          <div className="grid gap-3 px-4 py-4">
-            <p role="alert" className="text-sm text-destructive">{t('row.loadError')}</p>
-            <Button type="button" variant="outline" className="justify-self-start max-md:h-11" onClick={() => { setLoad(null); setNonce((n) => n + 1); }}>
-              {t('grid.retry')}
-            </Button>
+      }
+      footer={
+        <>
+          <span className="text-sm text-muted-foreground">
+            {detail && !detail.can_edit ? t('links.readOnly') : t('row.saveNote')}
+          </span>
+          <Button type="button" variant="outline" onClick={onClose} className="ms-auto max-md:h-11">{t('row.done')}</Button>
+        </>
+      }
+    >
+      {failed && (
+        <div className="grid gap-3 px-5 py-4 max-md:px-4">
+          <p role="alert" className="text-sm text-destructive">{t('row.loadError')}</p>
+          <Button type="button" variant="outline" className="justify-self-start max-md:h-11" onClick={() => { setLoad(null); setNonce((n) => n + 1); }}>
+            {t('grid.retry')}
+          </Button>
+        </div>
+      )}
+      {!failed && !(row && ectx) && <div className="px-5 py-4 max-md:px-4"><FormSkeleton /></div>}
+      {row && ectx && (
+        <>
+          <div
+            role="tabpanel"
+            id="row-panel-fields"
+            aria-labelledby="row-tab-fields"
+            hidden={tab !== 'fields'}
+            ref={(el) => { bodies.current.fields = el; }}
+            onScroll={(e) => { scrolls.current.fields = e.currentTarget.scrollTop; }}
+            className="min-h-0 flex-1 overflow-y-auto px-5 py-4 max-md:px-4"
+          >
+            <RowFields ctx={ectx} row={row} onRow={onRow} onDeleted={deleted} onOpenLinked={openLinked} />
           </div>
-        )}
-        {!failed && !(row && ectx) && <div className="px-4 py-4"><FormSkeleton /></div>}
-        {row && ectx && (
-          <>
+          {visited.has('history') && (
             <div
               role="tabpanel"
-              id="row-panel-fields"
-              aria-labelledby="row-tab-fields"
-              hidden={tab !== 'fields'}
-              ref={(el) => { bodies.current.fields = el; }}
-              onScroll={(e) => { scrolls.current.fields = e.currentTarget.scrollTop; }}
-              className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+              id="row-panel-history"
+              aria-labelledby="row-tab-history"
+              hidden={tab !== 'history'}
+              ref={(el) => { bodies.current.history = el; }}
+              onScroll={(e) => { scrolls.current.history = e.currentTarget.scrollTop; }}
+              className="min-h-0 flex-1 overflow-y-auto px-5 py-4 max-md:px-4"
             >
-              {ectx && <RowFields ctx={ectx} row={row} onRow={onRow} onDeleted={deleted} onOpenLinked={openLinked} />}
+              <RowHistory ctx={ectx} rowId={row.id} version={row.version} />
             </div>
-            {visited.has('history') && (
-              <div
-                role="tabpanel"
-                id="row-panel-history"
-                aria-labelledby="row-tab-history"
-                hidden={tab !== 'history'}
-                ref={(el) => { bodies.current.history = el; }}
-                onScroll={(e) => { scrolls.current.history = e.currentTarget.scrollTop; }}
-                className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
-              >
-                <RowHistory ctx={ectx} rowId={row.id} version={row.version} />
-              </div>
-            )}
-          </>
-        )}
-      </ModalContent>
-    </Dialog>
+          )}
+        </>
+      )}
+    </SidePanel>
   );
 }

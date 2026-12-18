@@ -4186,7 +4186,7 @@
     "grid": {
       "sort": "Sort",
       "filter": "Filter",
-      "hide": "Fields",
+      "hide": "Hide fields",
       "fieldsHidden": "Fields ({n} hidden)",
       "moveField": "Move {name}",
       "moveFieldHint": "Drag, or use the up and down arrow keys",
@@ -4244,10 +4244,24 @@
       "headerHintMove": "Drag to move · double-click to edit",
       "ratingOf": "{n} of {max}",
       "ratingClear": "Clear rating",
-      "hiddenOption": "{name} (hidden)"
+      "hiddenOption": "{name} (hidden)",
+      "hiddenN": "{n, plural, one {# hidden field} other {# hidden fields}}",
+      "rowHeader": "Row",
+      "openCol": "Open",
+      "addField": "Add field",
+      "newRecord": "New record",
+      "viewOnly": "View only",
+      "records": "{n, plural, one {# record} other {# records}}",
+      "sumOf": "Sum of {field}:",
+      "sumNone": "—",
+      "dueOn": "Due {date}",
+      "noDue": "No due date",
+      "unassigned": "Unassigned",
+      "searchView": "Search",
+      "toolbar": "Table tools"
     },
     "edit": {
-      "addRow": "Add row",
+      "addRow": "Add record",
       "deleteRows": "Delete rows",
       "deleteRowsTitle": "Delete {n, plural, one {# row} other {# rows}}?",
       "deleteRowsBody": "They disappear for everyone. An admin can still find them in the change log.",
@@ -4286,7 +4300,10 @@
       "close": "Close row",
       "loadError": "This row could not load.",
       "viaForm": "via form «{name}»",
-      "retiredForm": "(retired)"
+      "retiredForm": "(retired)",
+      "saveNote": "Changes save as you go",
+      "done": "Close",
+      "historyN": "History ({n})"
     },
     "build": {
       "addField": "Add field",
@@ -4852,6 +4869,29 @@
       "emptyAutomations": "No automations in this module yet.",
       "moduleTabs": "Modules",
       "retiredName": "{name} (retired)"
+    },
+    "shell": {
+      "erp": "ERP",
+      "sections": "Sections",
+      "section": "Section",
+      "data": "Data",
+      "forms": "Forms",
+      "automations": "Automations",
+      "access": "Access",
+      "tables": "Tables",
+      "addTable": "Add table",
+      "switchModule": "Switch module",
+      "tableActions": "Table actions",
+      "moduleOf": "Module {name}",
+      "noTables": "This module has no tables yet."
+    },
+    "newRecord": {
+      "title": "New record",
+      "intro": "Fill in what you know now. You can change any field later.",
+      "create": "Create record",
+      "cancel": "Cancel",
+      "linksLater": "Links and name lists are added after the record is created.",
+      "noInputs": "This table has no fields to fill in yet."
     }
   }
 }

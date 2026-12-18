@@ -12,8 +12,8 @@ describe('page frame', () => {
       .split('\n').filter(Boolean).sort();
     expect(out).toEqual([
       APP + '_components/AppShell.tsx',
-      APP + 'erp/t/[tableId]/loading.tsx',
-      APP + 'erp/t/[tableId]/page.tsx',
+      // The ERP table frame (its layout), around every table section and its loading state.
+      APP + 'erp/_components/shell/TableShell.tsx',
       APP + 'finance/page.tsx',
       APP + 'manage/employees/(list)/loading.tsx',
       APP + 'manage/employees/(list)/page.tsx',

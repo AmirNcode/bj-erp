@@ -10,7 +10,7 @@ import { runWithConfirm } from '@/lib/erp/confirm';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { nameLock } from '@/lib/erp/names';
 import { formatNumber } from '@/lib/erp/format';
-import { isAutomatic, type ErpField, type ErpRow, type LinkValue, type NameStatus } from '@/lib/erp/types';
+import { isAutomatic, type CellValue, type ErpField, type ErpRow, type LinkValue, type NameStatus } from '@/lib/erp/types';
 import { useAutomationConfirm, useCreatedToast } from '../AutomationConfirm';
 import { CellEditor } from './CellEditor';
 import { ConflictNote } from './ConflictNote';
@@ -25,6 +25,11 @@ type Editing = Pick<GridExtensions, 'editing' | 'startEdit' | 'renderEditor' | '
   addRowButton: React.ReactNode;
   phoneAddButton: React.ReactNode;
   deleteButton: React.ReactNode;
+  /** A blank row at the top of the grid, its primary cell in edit mode ("+ Add record"). */
+  addRow?: () => Promise<boolean>;
+  adding: boolean;
+  /** A row with these cells (New record panel); same confirm and toasts as Add record. */
+  createWith?: (cells: Record<string, CellValue | null>) => Promise<boolean>;
   dialogs: React.ReactNode;
 };
 
@@ -170,17 +175,17 @@ export function useGridEditing(ctx: TableCtx): Editing {
     return null;
   };
 
-  const addRow = async () => {
+  const create = async (cells: Record<string, CellValue | null>, edit: boolean): Promise<boolean> => {
     setAdding(true);
     // The row id and the operation id stay the same for every attempt (the confirmed repeat too).
     const rowId = newId();
     const clientOp = newId();
-    const r = await runWithConfirm((confirm) => createRow(table.id, {}, rowId, { clientOp, confirm }), ask);
+    const r = await runWithConfirm((confirm) => createRow(table.id, cells as Record<string, CellValue>, rowId, { clientOp, confirm }), ask);
     setAdding(false);
     if (!r.ok) {
-      if (r.code === 'cancelled') return;
+      if (r.code === 'cancelled') return false;
       toast.error(r.code === 'confirm' ? t('edit.saveFailed') : erpErrorText(t, r, table.fields, ctx.locale));
-      return;
+      return false;
     }
     const { created, updated, skipped, ...fresh } = r.data;
     setRows((rows) => [fresh, ...rows]);
@@ -190,8 +195,10 @@ export function useGridEditing(ctx: TableCtx): Editing {
     void erpRow(fresh.id).then((d) => { if (d.ok) ctx.addPeople(d.data.people); });
     const pos = { rowId: fresh.id, fieldId: table.primary_field_id };
     ctx.setSelected(pos);
-    setEditing(pos);
+    if (edit) setEditing(pos);
+    return true;
   };
+  const addRow = () => create({}, true);
 
   const confirmDelete = async () => {
     const ids = [...selection];
@@ -207,7 +214,7 @@ export function useGridEditing(ctx: TableCtx): Editing {
   if (!canEdit) {
     return {
       editing: undefined, startEdit: undefined, renderEditor: undefined, renderCellNote: undefined,
-      onCellKey: undefined, rowSelection: undefined, addRowButton: null, phoneAddButton: null, deleteButton: null, dialogs: null,
+      onCellKey: undefined, rowSelection: undefined, addRowButton: null, phoneAddButton: null, deleteButton: null, dialogs: null, adding: false,
     };
   }
 
@@ -218,6 +225,9 @@ export function useGridEditing(ctx: TableCtx): Editing {
     renderCellNote,
     onCellKey,
     rowSelection: { selected: selection, onChange: (next) => setSelection(next) },
+    addRow,
+    adding,
+    createWith: (cells) => create(cells, false),
     addRowButton: (
       <Button type="button" pending={adding} onClick={addRow} className="max-md:hidden">
         <Plus aria-hidden="true" />
@@ -231,11 +241,11 @@ export function useGridEditing(ctx: TableCtx): Editing {
       </Button>
     ),
     deleteButton: selection.size > 0 ? (
-      <div className="ms-auto flex items-center gap-3 border-s border-border ps-3">
+      <div className="ms-1 flex items-center gap-2 border-s border-border ps-2 max-md:ms-0 max-md:border-0 max-md:ps-0">
         <span className="text-sm" aria-live="polite">
           {t('edit.selectedCount', { n: formatNumber(selection.size, 0, ctx.locale) })}
         </span>
-        <Button type="button" variant="outline" className="text-destructive max-md:h-11" onClick={() => setDeleteOpen(true)}>
+        <Button type="button" variant="outline" size="sm" className="text-destructive max-md:h-11" onClick={() => setDeleteOpen(true)}>
           {t('edit.deleteRows')}
         </Button>
       </div>

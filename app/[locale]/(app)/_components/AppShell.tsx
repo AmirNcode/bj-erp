@@ -59,7 +59,7 @@ export function AppShell({
 
   return (
     <ViewAsProvider value={viewAs ?? null}>
-    <div className="min-h-dvh md:ps-60">
+    <div className="app-shell min-h-dvh md:ps-60">
       {viewAs && <ViewAsBar locale={locale} />}
       {(viewAs || roles.includes('admin')) && <ViewAsTabSync />}
       <MobileTopBar locale={locale} appName={appName} initialUpdatedAt={initialUpdatedAt} />

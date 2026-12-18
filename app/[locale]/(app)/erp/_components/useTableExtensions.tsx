@@ -21,12 +21,13 @@ export function useTableExtensions(ctx: TableCtx): GridExtensions {
     editColumn: build.editColumn,
     moveColumn: build.moveColumn,
     orderColumns: build.orderColumns,
-    // Secondary (table menu) beside the primary (Add row), both together at the end of the header.
-    headerActions: edit.addRowButton || build.tableMenu
-      ? <div className="flex items-center gap-2">{build.tableMenu}{edit.addRowButton}</div>
-      : null,
-    toolbarEnd: <>{build.addFieldButton}{edit.deleteButton}</>,
-    phoneTop: edit.phoneAddButton,
+    headerActions: build.tableMenu,
+    onAddField: build.addField,
+    addRow: edit.addRow,
+    adding: edit.adding,
+    createWith: edit.createWith,
+    toolbarEnd: edit.deleteButton,
+    phoneTop: null,
     overlays: <>{edit.dialogs}{panel.sheet}{build.dialogs}</>,
   };
 }

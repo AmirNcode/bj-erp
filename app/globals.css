@@ -428,6 +428,37 @@ select {
   background-image: linear-gradient(to right, var(--border) 1px, transparent 1px);
 }
 
+/* ERP grid restyle (docs/ERP-UI.md §5): grey header band, 12px medium headers in sentence case,
+   36px rows, white cells, row hover #F5F6FB. */
+.data-table.erp-grid thead th {
+  background-color: var(--band);
+  color: var(--neutral-tag-foreground);
+  font-weight: 500;
+  font-size: calc(0.75rem * var(--font-scale, 1));
+  height: 2.25rem;
+  padding-block: 0;
+  padding-inline: 0.625rem;
+  border-bottom: 1px solid #d9dde4;
+}
+.data-table.erp-grid thead th:lang(en),
+.data-table.erp-grid thead th:lang(en) button {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: calc(0.75rem * var(--font-scale, 1));
+}
+.data-table.erp-grid tbody td,
+.data-table.erp-grid tbody th {
+  height: 2.25rem;
+  padding-block: 0;
+  padding-inline: 0.625rem;
+  border-bottom: 1px solid var(--border);
+  background-color: var(--background);
+}
+.data-table.erp-grid tbody tr:hover > td,
+.data-table.erp-grid tbody tr:hover > th {
+  background-color: var(--row-hover);
+}
+
 /* A date picker calendar drawn on the body (PersianDateField `portal`): an open Radix dialog
    switches pointer events off for everything outside it, so switch them back on here. */
 .rmdp-portal {
@@ -457,4 +488,63 @@ input[type='range'].text-size-range::-moz-range-thumb {
   background: var(--primary);
   border: none;
   border-radius: 9999px;
+}
+
+/* ERP rail shell (docs/ERP-UI.md §2): a page that renders `[data-rail]` (table page, builders,
+   ERP settings) gets the 64px icon rail instead of the 240px side panel and a full-height,
+   unpadded main column. Desktop only; phones keep the top bar + bottom tabs. Unlayered on
+   purpose: it must beat the shell's own padding utilities. */
+@media (min-width: 48rem) {
+  .app-shell:has([data-rail]) {
+    padding-inline-start: 4rem;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+  .app-shell:has([data-rail]) > main {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    max-width: none;
+  }
+  .app-shell:has([data-rail]) .main-nav {
+    width: 4rem;
+    padding-inline: 0.625rem;
+    padding-top: 0.75rem;
+  }
+  .app-shell:has([data-rail]) .main-nav .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .app-shell:has([data-rail]) .main-nav .nav-full {
+    display: none;
+  }
+  .app-shell:has([data-rail]) .main-nav .nav-rail {
+    display: flex;
+  }
+  .app-shell:has([data-rail]) .main-nav .nav-link {
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.5rem;
+    padding: 0;
+    margin-inline: auto;
+  }
+  .app-shell:has([data-rail]) .main-nav .nav-link::before {
+    inset-inline-start: -0.625rem;
+  }
+  .app-shell:has([data-rail]) .main-nav .nav-sep {
+    margin: 0.375rem auto;
+    width: 2rem;
+  }
+}
+@media (min-width: 48rem) {
+  .app-shell:has([data-rail]) .main-nav .nav-avatar {
+    justify-content: center;
+  }
 }

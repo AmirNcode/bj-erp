@@ -16,7 +16,11 @@ vi.mock('@/lib/actions/erp', () => ({
   erpTable: mocks.erpTable, saveAutomation: mocks.saveAutomation, listAutomations: mocks.listAutomations,
   retireAutomation: mocks.retireAutomation, saveTableWork: vi.fn(),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/erp/t/x',
+}));
 vi.mock('@/app/[locale]/(app)/erp/_components/ErpBootContext', () => ({
   useErpBoot: () => ({
     tables: [

@@ -8,24 +8,25 @@ import type { ErpError, ErpRow, GridPrefs, Person } from '@/lib/erp/types';
 
 export const PAGE_SIZE = 100;
 
-type Loaded = { key: string; rows: ErpRow[]; total: number };
+type Loaded = { key: string; rows: ErpRow[]; total: number; totals?: Record<string, Record<string, number>> };
 type Failed = { key: string; error: Pick<ErpError, 'code' | 'reason'> };
 
 /**
  * One page of rows for the current prefs / search / page. The previous rows stay in `rows`
  * while the next ones load (`loading`), so the grid never blanks or loses its scroll position.
  */
-export function useGridData(tableId: string, prefs: GridPrefs, search: string, page: number) {
+/** `sumField`: a number / money field summed over the whole filtered set (grid footer). */
+export function useGridData(tableId: string, prefs: GridPrefs, search: string, page: number, sumField: string | null = null) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState<Failed | null>(null);
   const [people, setPeople] = useState<Record<string, Person>>({});
   const [nonce, setNonce] = useState(0);
 
   const query = useMemo(
-    () => toQuery({ ...prefs, filter: activeFilter(prefs) }, search, page, PAGE_SIZE),
+    () => ({ ...toQuery({ ...prefs, filter: activeFilter(prefs) }, search, page, PAGE_SIZE), ...(sumField ? { totals: [sumField] } : {}) }),
     // Hidden columns do not change which rows come back.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [prefs.sort, prefs.filter, search, page],
+    [prefs.sort, prefs.filter, search, page, sumField],
   );
   const key = useMemo(() => JSON.stringify([tableId, query, nonce]), [tableId, query, nonce]);
 
@@ -34,7 +35,7 @@ export function useGridData(tableId: string, prefs: GridPrefs, search: string, p
     void erpRows(tableId, query).then((r) => {
       if (!live) return;
       if (r.ok) {
-        setLoaded({ key, rows: r.data.rows, total: r.data.total });
+        setLoaded({ key, rows: r.data.rows, total: r.data.total, totals: r.data.totals });
         setPeople((p) => ({ ...p, ...r.data.people }));
         setFailed(null);
       } else {
@@ -60,6 +61,7 @@ export function useGridData(tableId: string, prefs: GridPrefs, search: string, p
   return {
     rows: loaded?.rows ?? [],
     total: loaded?.total ?? 0,
+    totals: loaded?.totals,
     people,
     addPeople,
     setRows,

@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Maximize2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Maximize2, Plus } from 'lucide-react';
 import { moveTarget } from '@/lib/erp/columnMove';
 import { displayCell, erpLabel } from '@/lib/erp/format';
 import { TYPE_ICONS } from '@/lib/erp/fieldTypes';
@@ -35,7 +34,11 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
   const primary = table.fields.find((f) => f.id === table.primary_field_id);
   const offset = (page - 1) * pageSize;
   const sel = ext.rowSelection;
-  const { slot: rnSlot, column: rnWidth } = rowNumberSize(offset + rows.length, { select: !!sel, open: !!ext.onOpenRow });
+  // Row column: the number, with the row's checkbox over it on hover, focus or once picked.
+  const rnWidth = `max(44px, ${rowNumberSize(offset + rows.length, { select: false, open: false }).column})`;
+  const openWidth = ext.onOpenRow ? '36px' : '0px';
+  const primaryStart = `calc(${rnWidth} + ${openWidth})`;
+  const nf = new Intl.NumberFormat(locale === 'fa' ? 'fa-IR' : 'en-US', { useGrouping: false });
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const focusNext = useRef(false);
@@ -131,21 +134,20 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
     }
   };
 
-  const allOnPage = !!sel && rows.length > 0 && rows.every((r) => sel.selected.has(r.id));
   const sortedBy = prefs.sort[0];
 
   return (
-    <div className="flex flex-col">
-      <div aria-hidden="true" className="h-0.5 overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div aria-hidden="true" className="h-0.5 shrink-0 overflow-hidden">
         {loading && <div className="h-full w-1/3 bg-primary motion-safe:animate-pulse" />}
       </div>
-      <div ref={wrapRef} className="max-h-[75dvh] overflow-auto border-b border-border">
+      <div ref={wrapRef} className="min-h-0 flex-1 overflow-auto">
         <table
           role="grid"
           aria-rowcount={total + 1}
-          aria-colcount={fields.length + 1}
+          aria-colcount={fields.length + 1 + (ext.onOpenRow ? 1 : 0)}
           aria-busy={loading}
-          className="data-table erp-grid [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2.5"
+          className="data-table erp-grid text-13"
           // Columns size to their content and the table always fills the page (owner, 2026-12-07);
           // a table wider than the page scrolls inside its own box.
           style={{ width: '100%', tableLayout: 'auto' }}
@@ -155,22 +157,16 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
               <th
                 scope="col"
                 role="columnheader"
-                className="sticky start-0 top-0 z-30 text-start"
+                className="sticky start-0 top-0 z-30 !px-0 text-center"
                 style={{ width: rnWidth, minWidth: rnWidth }}
               >
-                <span className="flex items-center gap-2">
-                  {sel && (
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-primary"
-                      aria-label={tEdit('selectAll')}
-                      checked={allOnPage}
-                      onChange={() => sel.onChange(allOnPage ? new Set() : new Set(rows.map((r) => r.id)))}
-                    />
-                  )}
-                  {t('rowNo')}
-                </span>
+                {t('rowHeader')}
               </th>
+              {ext.onOpenRow && (
+                <th scope="col" role="columnheader" className="sticky top-0 z-30 !px-0" style={{ width: openWidth, minWidth: openWidth, insetInlineStart: rnWidth }}>
+                  <span className="sr-only">{t('openCol')}</span>
+                </th>
+              )}
               {fields.map((f, ci) => {
                 const Icon = TYPE_ICONS[f.type];
                 const isPrimary = f.id === table.primary_field_id;
@@ -196,7 +192,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                       movable && 'cursor-grab select-none [-webkit-touch-callout:none]',
                       dragCol?.id === f.id && 'cursor-grabbing opacity-60',
                     )}
-                    style={isPrimary ? { insetInlineStart: rnWidth } : undefined}
+                    style={isPrimary ? { insetInlineStart: primaryStart } : undefined}
                     onDoubleClick={(e) => { if (ext.editColumn && !notHeader(e)) ext.editColumn(f); }}
                     onKeyDown={(e) => {
                       if (!movable || !fromHeader(e) || !e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
@@ -240,7 +236,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                     {dropAt === fields.length && ci === fields.length - 1 && (
                       <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 end-0 w-0.5 bg-primary" />
                     )}
-                    <span className="flex items-center gap-1.5 pe-3">
+                    <span className="flex items-center gap-1.5">
                       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                       <span title={ext.editColumn ? t(movable ? 'headerHintMove' : 'headerHint') : undefined}>
                         {erpLabel(f, ctx.locale)}
@@ -250,9 +246,22 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                   </th>
                 );
               })}
+              {ext.onAddField && (
+                <th scope="col" role="columnheader" className="sticky top-0 z-20 w-11 !px-0 text-center">
+                  <button
+                    type="button"
+                    onClick={ext.onAddField}
+                    aria-label={t('addField')}
+                    title={t('addField')}
+                    className="inline-flex size-[30px] items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                  </button>
+                </th>
+              )}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody>
             {rows.map((row, ri) => {
               const name = (primary && displayCell(primary, row.cells[primary.id], {
                 locale, people: ctx.people, currencies: ctx.currencies, places: ctx.places, cells: row.cells,
@@ -262,14 +271,18 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                   <th
                     scope="row"
                     role="rowheader"
-                    className="sticky start-0 z-10 bg-background text-start font-normal tabular-nums"
+                    className="group/rn sticky start-0 z-10 !px-0 text-center font-normal tabular-nums text-muted-foreground text-xs"
                     style={{ width: rnWidth, minWidth: rnWidth }}
                   >
-                    <span className="flex items-center gap-2">
+                    <span className="relative inline-flex min-w-6 items-center justify-center">
+                      <span className={cn(sel && (sel.selected.has(row.id) ? 'invisible' : 'group-hover/rn:invisible group-has-[:focus-visible]/rn:invisible'))}>
+                        {nf.format(offset + ri + 1)}
+                      </span>
                       {sel && (
                         <input
                           type="checkbox"
-                          className="size-4 accent-primary"
+                          className={cn('absolute inset-0 m-auto size-4 accent-primary',
+                            !sel.selected.has(row.id) && 'opacity-0 group-hover/rn:opacity-100 focus-visible:opacity-100')}
                           aria-label={tEdit('selectRow', { name })}
                           checked={sel.selected.has(row.id)}
                           onChange={() => {
@@ -279,23 +292,20 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                           }}
                         />
                       )}
-                      <span className="shrink-0 text-muted-foreground" style={{ width: rnSlot }}>
-                        {new Intl.NumberFormat(locale === 'fa' ? 'fa-IR' : 'en-US', { useGrouping: false })
-                          .format(offset + ri + 1)}
-                      </span>
-                      {ext.onOpenRow && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={tEdit('openRow', { name })}
-                          onClick={() => ext.onOpenRow?.(row.id)}
-                        >
-                          <Maximize2 className="size-4" aria-hidden="true" />
-                        </Button>
-                      )}
                     </span>
                   </th>
+                  {ext.onOpenRow && (
+                    <td className="sticky z-10 !px-0 text-center" style={{ width: openWidth, minWidth: openWidth, insetInlineStart: rnWidth }}>
+                      <button
+                        type="button"
+                        aria-label={tEdit('openRow', { name })}
+                        onClick={() => ext.onOpenRow?.(row.id)}
+                        className="inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                      >
+                        <Maximize2 className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </td>
+                  )}
                   {fields.map((f, ci) => {
                     const isSel = selected?.rowId === row.id && selected.fieldId === f.id;
                     const isAnchor = anchor?.rowId === row.id && anchor.fieldId === f.id;
@@ -314,7 +324,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                           isSel ? 'outline-2 -outline-offset-2 outline-solid outline-primary' : 'outline-none',
                           isNumeric(f) && 'text-end',
                         )}
-                        style={isPrimary ? { insetInlineStart: rnWidth } : undefined}
+                        style={isPrimary ? { insetInlineStart: primaryStart } : undefined}
                         onFocus={() => { if (!isSel) setSelected({ rowId: row.id, fieldId: f.id }); }}
                         onKeyDown={(e) => onCellKey(e, ri, ci)}
                         onDoubleClick={() => ext.startEdit?.({ rowId: row.id, fieldId: f.id })}
@@ -340,11 +350,23 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                       </td>
                     );
                   })}
+                  {ext.onAddField && <td aria-hidden="true" />}
                 </tr>
               );
             })}
           </tbody>
         </table>
+        {ext.addRow && (
+          <button
+            type="button"
+            disabled={ext.adding}
+            onClick={() => void ext.addRow?.()}
+            className="m-0.5 ms-1 inline-flex h-9 items-center gap-1.5 rounded-sm px-2.5 text-13 text-foreground/80 outline-none hover:bg-band focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            {tEdit('addRow')}
+          </button>
+        )}
       </div>
     </div>
   );

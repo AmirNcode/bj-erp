@@ -4,7 +4,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Popover } from 'radix-ui';
 import { Check, ChevronDown } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { erpPeople } from '@/lib/actions/erp';
 import { fieldName, formatNumber, optionDotClass } from '@/lib/erp/format';
 import { erpNameKey } from '@/lib/erp/fieldForm';
@@ -17,23 +16,30 @@ type Locale = 'fa' | 'en';
 const inCalendar = (target: EventTarget | null) => target instanceof Element && target.closest('.rmdp-portal') !== null;
 
 /** Toolbar button + popover (Sort / Filter / Fields). An active menu is bold and `aria-pressed`, not colour alone. */
-export function MenuPopover({ label, count, active = count > 0, className, children }: {
-  label: string; count: number; active?: boolean; className?: string; children: React.ReactNode;
+/** A toolbar button (32px, ghost; primary text on a tinted fill while it holds something) that opens a panel. */
+export function MenuPopover({ label, count, active = count > 0, icon, className, children }: {
+  label: string; count: number; active?: boolean; icon?: React.ReactNode; className?: string; children: React.ReactNode;
 }) {
-  const t = useTranslations('erp.grid');
   const locale: Locale = useLocale() === 'fa' ? 'fa' : 'en';
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <Button
+        <button
           type="button"
-          variant="outline"
           aria-pressed={active}
-          className={cn('max-md:h-11', active && 'font-semibold')}
+          className={cn(
+            'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 text-13 outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-4 max-md:h-11',
+            active ? 'bg-secondary font-medium text-primary' : 'text-foreground/80 hover:bg-band',
+          )}
         >
-          {count > 0 ? t('withCount', { label, n: formatNumber(count, 0, locale) }) : label}
-          <ChevronDown aria-hidden="true" />
-        </Button>
+          {icon}
+          {label}
+          {count > 0 && (
+            <span className="rounded-sm bg-background px-1.5 text-11 font-semibold tabular-nums text-primary">
+              {formatNumber(count, 0, locale)}
+            </span>
+          )}
+        </button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content

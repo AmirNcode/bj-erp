@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { GripVertical } from 'lucide-react';
+import { EyeOff, GripVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { moveInList } from '@/lib/erp/columnMove';
 import { erpLabel, formatNumber } from '@/lib/erp/format';
@@ -30,7 +30,7 @@ export function FieldsMenu(p: PanelProps) {
   const t = useTranslations('erp.grid');
   const n = hiddenCount(p.fields, p.prefs, p.primaryId);
   return (
-    <MenuPopover label={n > 0 ? t('fieldsHidden', { n: formatNumber(n, 0, p.locale) }) : t('hide')} active={n > 0} count={0}
+    <MenuPopover icon={<EyeOff aria-hidden="true" />} label={n > 0 ? t('hiddenN', { n: p.locale === 'fa' ? (formatNumber(n, 0, 'fa') as unknown as number) : n }) : t('hide')} active={n > 0} count={0}
       className="flex w-[min(92vw,22rem)] flex-col overflow-hidden">
       <FieldsPanel {...p} />
     </MenuPopover>

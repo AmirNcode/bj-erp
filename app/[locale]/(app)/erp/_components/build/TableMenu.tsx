@@ -16,9 +16,8 @@ export function TableMenu({ retired, onAction }: { retired: boolean; onAction: (
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <Button variant="outline" className="max-md:h-11">
+        <Button variant="ghost" size="icon-sm" aria-label={t('tableMenu')} title={t('tableMenu')} className="max-md:size-11">
           <MoreHorizontal aria-hidden="true" />
-          {t('tableMenu')}
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
