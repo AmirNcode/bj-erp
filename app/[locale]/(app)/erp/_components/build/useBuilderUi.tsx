@@ -18,7 +18,6 @@ import { AccessDialog } from './AccessDialog';
 import { ChangeTypeDialog } from './ChangeTypeDialog';
 import { ColumnMenu, type ColumnAction } from './ColumnMenu';
 import { FieldDialog } from './FieldDialog';
-import { AutomationsList } from './AutomationsList';
 import { RetiredFields } from './RetiredFields';
 import { TableWorkDialog } from './TableWorkDialog';
 import { TableMenu, type TableAction } from './TableMenu';
@@ -122,7 +121,6 @@ export function useBuilderUi(ctx: TableCtx, openRow?: (rowId: string) => void): 
         <ChangeTypeDialog key={dlg.f.id} open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} field={dlg.f} onOpenRow={openRow} />
       )}
       {dlg?.kind === 'access' && <AccessDialog open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
-      {dlg?.kind === 'automations' && <AutomationsList open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
       {dlg?.kind === 'work' && <TableWorkDialog open onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />}
       <RetiredFields open={dlg?.kind === 'retired-fields'} onOpenChange={(o) => { if (!o) close(); }} ctx={ctx} />
       <NameDialog

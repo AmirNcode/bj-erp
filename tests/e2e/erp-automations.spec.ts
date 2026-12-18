@@ -164,11 +164,9 @@ test('ERP: restricted New Inquiry, cancel and confirm Bid, add one sale, revisio
     for (const lang of languages) {
       const t = messages[lang];
       await admin.setViewportSize(desktop);
-      await open(admin, lang, '/erp/t/' + f.inquiry.id);
-      await admin.getByRole('button', { name: t.build.tableMenu }).click();
-      await admin.getByRole('menuitem', { name: t.auto.menu }).click();
-      await admin.getByRole('button', { name: t.auto.editFor.replace('{name}', 'Bid to Sales') }).click();
-      const editor = admin.getByRole('dialog', { name: t.auto.edit });
+      await open(admin, lang, '/erp/t/' + f.inquiry.id + '/automations');
+      await admin.getByRole('link', { name: t.auto.editFor.replace('{name}', 'Bid to Sales') }).click();
+      const editor = admin.locator('form[data-rail]');
       await expect(editor.getByLabel(t.auto.linkField)).toHaveValue(f.back);
       await expect(editor.getByLabel(t.auto.namesField)).toHaveValue(f.names);
       await expect(editor.getByRole('checkbox', { name: t.auto.ask })).toBeChecked();
@@ -185,7 +183,7 @@ test('ERP: restricted New Inquiry, cancel and confirm Bid, add one sale, revisio
     await bdmPage.getByRole('combobox', { name: en.erp.grid.searchPeople }).fill(sales.name);
     await bdmPage.getByRole('option', { name: sales.name }).click();
     await bdmPage.getByRole('button', { name: en.erp.forms.submit, exact: true }).click();
-    await expect(bdmPage.getByRole('status').getByRole('heading', { name: en.erp.forms.saved })).toBeVisible();
+    await expect(bdmPage.getByRole('status').getByRole('heading', { name: en.erp.formsUi.savedCreate })).toBeVisible();
     const [source] = await rows(f.inquiry.id);
     expect(source.auto_no).toBe(8990);
     expect(source.cells[f.assigned]).toBe(sales.id);

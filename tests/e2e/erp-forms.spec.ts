@@ -157,7 +157,7 @@ test('ERP forms: build, fill (phone), assignment, update via form, history', asy
     await aPage.getByRole('combobox', { name: /Stage/ }).click();
     await aPage.getByRole('option', { name: 'Open' }).click();
     await aPage.getByRole('button', { name: exact('forms.submit') }).click();
-    await expect(aPage.getByRole('status').getByRole('heading', { name: exact('forms.saved') })).toBeVisible({ timeout: 15_000 });
+    await expect(aPage.getByRole('status').getByRole('heading', { name: exact('formsUi.savedCreate') })).toBeVisible({ timeout: 15_000 });
     await expect(aPage.getByRole('button', { name: exact('forms.fillAgain') })).toBeVisible();
 
     // A's grid has no + Row at form level
@@ -190,7 +190,7 @@ test('ERP forms: build, fill (phone), assignment, update via form, history', asy
     await bPage.getByRole('option', { name: 'Done' }).click();
     await expect(bPage.getByRole('combobox', { name: /Stage: Done/ })).toBeVisible();
     await bPage.getByRole('button', { name: exact('forms.saveChanges') }).click();
-    await expect(bPage.getByRole('status').getByRole('heading', { name: exact('forms.saved') })).toBeVisible({ timeout: 15_000 });
+    await expect(bPage.getByRole('status').getByRole('heading', { name: exact('formsUi.savedUpdate') })).toBeVisible({ timeout: 15_000 });
     await expect(bPage.getByRole('link', { name: exact('forms.backToList') }).or(bPage.getByRole('button', { name: exact('forms.backToList') }))).toBeVisible();
 
     // ---- admin: History says "via form «name»" ---------------------------------------------------------------

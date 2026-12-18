@@ -22,7 +22,7 @@ describe('confirmCopy', () => {
   it('names the table in the title and builds the spec example (en)', () => {
     const c = confirmCopy(tr('en'), plan(entry()), 'en');
     expect(c.title).toBe('Create 2 entries in Sales?');
-    expect(c.groups).toEqual([{ line: 'Inquiries #8990: setting Status to “Bid” will create:', names: entry().names, notes: [] }]);
+    expect(c.groups).toEqual([{ line: 'Inquiries #8990: setting Status to “Bid” will create:', names: entry().names, notes: [], finished: [] }]);
     expect(c.footer).toBe("You can't undo this from Inquiries.");
     expect(c.button).toBe('Create 2 entries');
   });
@@ -90,7 +90,8 @@ describe('confirmCopy', () => {
     expect(c.title).toMatch(/^Change 1 entry in /);
     expect(c.button).toBe('Change 1 entry');
     expect(c.groups[0].line).toContain('will change:');
-    expect(c.groups[0].notes).toEqual(['“Sale 2” is already finished, so it stays as it is.']);
+    expect(c.groups[0].notes).toEqual([]);
+    expect(c.groups[0].finished).toEqual(['“Sale 2” is already finished, so it stays as it is.']);
     const both = confirmCopy(tr('en'), plan(up, entry()), 'en');
     expect([both.title, both.button]).toEqual(['Create and change entries?', 'Create and change']);
     expect(both.groups.map((g) => g.line.includes('will change:'))).toEqual([true, false]);

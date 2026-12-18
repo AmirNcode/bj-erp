@@ -3,9 +3,12 @@ export type Section = 'data' | 'forms' | 'automations' | 'access';
 
 export const MODULE_LEVEL: Section[] = ['forms', 'automations'];
 
+/** The section of a table page path: the segment after `/t/<tableId>` (an automation's own page stays under Automations). */
 export const sectionOf = (pathname: string): Section => {
-  const last = pathname.split('/').filter(Boolean).pop();
-  return last === 'forms' || last === 'automations' || last === 'access' ? last : 'data';
+  const parts = pathname.split('/').filter(Boolean);
+  const i = parts.lastIndexOf('t');
+  const s = i >= 0 ? parts[i + 2] : parts.pop();
+  return s === 'forms' || s === 'automations' || s === 'access' ? s : 'data';
 };
 
 export const sectionPath = (tableId: string, s: Section) => `/erp/t/${tableId}${s === 'data' ? '' : `/${s}`}`;

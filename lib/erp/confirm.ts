@@ -25,7 +25,8 @@ export async function runWithConfirm<T>(
   }
 }
 
-export type ConfirmGroup = { line: string; names: string[]; notes: string[] };
+/** `finished`: linked rows an update leaves alone (shown apart, in amber). */
+export type ConfirmGroup = { line: string; names: string[]; notes: string[]; finished: string[] };
 export type ConfirmText = { title: string; groups: ConfirmGroup[]; footer: string; button: string };
 
 const sameName = (a: { name_fa: string | null; name_en: string }, b: { name_fa: string | null; name_en: string }) =>
@@ -79,7 +80,8 @@ export function confirmCopy(t: Tr, plan: ConfirmPlan, locale: Locale): ConfirmTe
     const mixed = entries.some((e) => !sameName(e.target, first.target));
     const names = entries.flatMap((e) =>
       e.names.map((n) => (mixed ? t('auto.confirmIn', { name: n, table: erpLabel(e.target, locale) }) : n)));
-    const notes = [...new Set(entries.flatMap((e) => e.notes.map((n) => noteText(n, e.op))))];
+    const notes = [...new Set(entries.flatMap((e) => e.notes.filter((n) => n.k !== 'finished').map((n) => noteText(n, e.op))))];
+    const finished = [...new Set(entries.flatMap((e) => e.notes.filter((n) => n.k === 'finished').map((n) => noteText(n, e.op))))];
     let line: string;
     if (first.why === 'names') line = t('auto.confirmNames', { source });
     else {
@@ -93,7 +95,7 @@ export function confirmCopy(t: Tr, plan: ConfirmPlan, locale: Locale): ConfirmTe
         line = t(update ? 'auto.updateReached' : 'auto.confirmReached', { source, field, value });
       }
     }
-    return { line, names, notes };
+    return { line, names, notes, finished };
   });
 
   const sources = plan.creates.map((e) => e.source.table);

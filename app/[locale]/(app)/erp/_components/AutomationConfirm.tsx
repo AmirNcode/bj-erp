@@ -52,7 +52,7 @@ export function AutomationConfirmProvider({ children }: { children: React.ReactN
       {children}
       <Dialog open={plan !== null} onOpenChange={(open) => { if (!open) settle(false); }}>
         <ModalContent
-          className="max-h-[85vh] overflow-y-auto"
+          className="max-h-[85vh] overflow-y-auto sm:max-w-lg"
           aria-describedby={undefined}
           onOpenAutoFocus={(e) => { e.preventDefault(); cancelRef.current?.focus(); }}
         >
@@ -63,14 +63,23 @@ export function AutomationConfirmProvider({ children }: { children: React.ReactN
               </DialogHeader>
               <div className="grid gap-4 text-sm">
                 {copy.groups.map((g, i) => (
-                  <section key={i} className="grid gap-1.5">
+                  <section key={i} className="grid gap-2">
                     <p>{g.line}</p>
-                    <ul className="ms-5 list-disc space-y-0.5 font-medium">
-                      {g.names.map((n, j) => <li key={j}>{n}</li>)}
+                    <ul className="grid gap-1">
+                      {g.names.map((n, j) => (
+                        <li key={j} className="rounded-sm border border-border bg-band px-3 py-1.5 font-medium">{n}</li>
+                      ))}
                     </ul>
                     {g.notes.length > 0 && (
                       <ul className="grid gap-0.5 text-muted-foreground">
                         {g.notes.map((n, j) => <li key={j}>{n}</li>)}
+                      </ul>
+                    )}
+                    {g.finished.length > 0 && (
+                      <ul className="grid gap-1">
+                        {g.finished.map((n, j) => (
+                          <li key={j} className="rounded-sm border border-warning/40 bg-warning-foreground px-3 py-1.5 text-warning-tag-foreground">{n}</li>
+                        ))}
                       </ul>
                     )}
                   </section>
@@ -103,7 +112,10 @@ export function useCreatedToast(): (saved: AutoResult) => void {
   const locale = rawLocale === 'fa' ? 'fa' : 'en';
   const boot = useErpBoot();
   return useCallback(({ created = [], updated = [], skipped = [] }) => {
-    for (const line of skippedLines(t, skipped, locale)) toast.info(line);
+    // Finished rows left alone: amber, so they read as a caution, not as done.
+    for (const line of skippedLines(t, skipped, locale)) {
+      toast.warning(line, { style: { background: 'var(--warning-foreground)', color: 'var(--warning-tag-foreground)', borderColor: 'var(--warning)' } });
+    }
     if (created.length + updated.length === 0) return;
     const groups = new Map<string, { key: 'auto.created' | 'auto.updated'; tableId: string; rows: CreatedRow[] }>();
     for (const [key, list] of [['auto.updated', updated], ['auto.created', created]] as const) {

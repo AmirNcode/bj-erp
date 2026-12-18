@@ -2,19 +2,19 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '@/messages/en.json';
-import { AutomationDialog } from '@/app/[locale]/(app)/erp/_components/build/AutomationDialog';
-import { AutomationsList } from '@/app/[locale]/(app)/erp/_components/build/AutomationsList';
+import { AutomationBuilder } from '@/app/[locale]/(app)/erp/_components/build/AutomationBuilder';
+import { ModuleAutomations } from '@/app/[locale]/(app)/erp/_components/build/ModuleAutomations';
 import { sourceKinds } from '@/app/[locale]/(app)/erp/_components/build/FillRows';
 import { useBuilderUi } from '@/app/[locale]/(app)/erp/_components/build/useBuilderUi';
 import type { TableCtx } from '@/app/[locale]/(app)/erp/_components/grid/types';
 import type { Automation, ErpField, ErpTable } from '@/lib/erp/types';
 
 const mocks = vi.hoisted(() => ({
-  erpTable: vi.fn(), saveAutomation: vi.fn(), listAutomations: vi.fn(), retireAutomation: vi.fn(),
+  erpTable: vi.fn(), saveAutomation: vi.fn(), listAutomations: vi.fn(), retireAutomation: vi.fn(), automationRuns: vi.fn(),
 }));
 vi.mock('@/lib/actions/erp', () => ({
   erpTable: mocks.erpTable, saveAutomation: mocks.saveAutomation, listAutomations: mocks.listAutomations,
-  retireAutomation: mocks.retireAutomation, saveTableWork: vi.fn(),
+  retireAutomation: mocks.retireAutomation, automationRuns: mocks.automationRuns, saveTableWork: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
@@ -24,10 +24,12 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/[locale]/(app)/erp/_components/ErpBootContext', () => ({
   useErpBoot: () => ({
     tables: [
-      { id: 'inq', name_fa: null, name_en: 'Inquiries', retired: false },
-      { id: 'sales', name_fa: null, name_en: 'Sales', retired: false },
+      { id: 'inq', name_fa: null, name_en: 'Inquiries', retired: false, module_id: 'm', position: 0 },
+      { id: 'sales', name_fa: null, name_en: 'Sales', retired: false, module_id: 'm', position: 1 },
     ],
+    modules: [{ id: 'm', name_fa: null, name_en: 'Sales' }],
   }),
+  useUiPrefs: () => ({ prefs: {}, set: () => {} }),
 }));
 // The real editor needs the whole boot; here it is one box that reports what is typed.
 vi.mock('@/app/[locale]/(app)/erp/_components/forms/FormFields', () => ({
@@ -68,20 +70,21 @@ const ctx = (canBuild = true): TableCtx => ({ table: table('inq', inqFields), lo
 const wrap = (ui: React.ReactNode) => <NextIntlClientProvider locale="en" messages={en}>{ui}</NextIntlClientProvider>;
 const mountDialog = (rule?: Automation) => {
   mocks.erpTable.mockResolvedValue({ ok: true, data: table('sales', salesFields) });
-  return render(wrap(<AutomationDialog open onOpenChange={() => {}} ctx={ctx()} rule={rule} onSaved={() => {}} />));
+  mocks.automationRuns.mockResolvedValue({ ok: true, data: [] });
+  return render(wrap(<AutomationBuilder table={table('inq', inqFields)} rule={rule} />));
 };
 const pick = (name: string | RegExp, value: string, root: HTMLElement | Document = document.body) =>
   fireEvent.change(within(root as HTMLElement).getByLabelText(name), { target: { value } });
 const line = (field: string) => screen.getByRole('group', { name: `${field}: fill with` });
 
-describe('AutomationDialog', () => {
+describe('AutomationBuilder', () => {
   it('builds "No bid → Cancelled": update rule, no name list, no ask switch', async () => {
     mocks.saveAutomation.mockResolvedValue({ ok: true, data: {} });
     mountDialog();
     fireEvent.change(screen.getByLabelText(/English/), { target: { value: 'Leaving Bid' } });
     pick('Field', 'status');
-    fireEvent.click(screen.getByLabelText('No bid'));
-    fireEvent.click(screen.getByLabelText('Change the linked rows in another table'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'No bid' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Change the linked rows in another table/ }));
     pick('Change in', 'sales');
     await screen.findByLabelText('Add field');
     expect(screen.queryByLabelText('Ask before creating')).toBeNull();
@@ -102,14 +105,14 @@ describe('AutomationDialog', () => {
     expect(options).toEqual(['Choose a field', 'Title', 'Status', 'Deadline', 'Sales admin', 'Sales to create', 'Sales']);
     fireEvent.change(screen.getByLabelText(/English/), { target: { value: 'Deadline moves' } });
     pick('Field', 'status');
-    expect(screen.getByLabelText('Bid')).toBeTruthy();
-    pick('Runs when it', 'changed');
-    expect(screen.queryByLabelText('Bid')).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Bid' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Changes' }));
+    expect(screen.queryByRole('checkbox', { name: 'Bid' })).toBeNull();
     expect(screen.getByText(/Creates rows only once/)).toBeTruthy();
     pick('Field', 'deadline');
-    expect((screen.getByLabelText('Runs when it') as HTMLSelectElement).value).toBe('filled');
-    pick('Runs when it', 'changed');
-    fireEvent.click(screen.getByLabelText('Change the linked rows in another table'));
+    expect(screen.getByRole('radio', { name: 'Is filled in' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('radio', { name: 'Changes' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Change the linked rows in another table/ }));
     fireEvent.click(screen.getByLabelText('Also change finished rows'));
     pick('Change in', 'sales');
     await screen.findByLabelText('Add field');
@@ -124,7 +127,7 @@ describe('AutomationDialog', () => {
     mountDialog();
     fireEvent.change(screen.getByLabelText(/English/), { target: { value: 'Keep' } });
     pick('Field', 'status');
-    fireEvent.click(screen.getByLabelText('Bid'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bid' }));
     pick('Create in', 'sales');
     await screen.findByLabelText('Add field');
     pick('Add field', 'due');
@@ -139,9 +142,9 @@ describe('AutomationDialog', () => {
   it('builds "Bid → Sales" and sends exactly the expected input', async () => {
     mocks.saveAutomation.mockResolvedValue({ ok: true, data: {} });
     mountDialog();
-    fireEvent.change(screen.getByLabelText('English name'), { target: { value: 'Bid creates the sales' } });
+    fireEvent.change(screen.getByLabelText(/^English name/), { target: { value: 'Bid creates the sales' } });
     pick('Field', 'status');
-    fireEvent.click(screen.getByLabelText('Bid'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bid' }));
     pick('Create in', 'sales');
     await waitFor(() => expect((screen.getByLabelText('Link back to this table through') as HTMLSelectElement).value).toBe('sale_inq'));
     pick('One row for each name in', 'names');
@@ -193,7 +196,7 @@ describe('AutomationDialog', () => {
 
   it('tells the owner to add a link field first when the two tables are not linked', async () => {
     mocks.erpTable.mockResolvedValue({ ok: true, data: table('sales', salesFields.filter((f) => f.id !== 'sale_inq')) });
-    render(wrap(<AutomationDialog open onOpenChange={() => {}} ctx={ctx()} onSaved={() => {}} />));
+    render(wrap(<AutomationBuilder table={table('inq', inqFields)} />));
     pick('Create in', 'sales');
     expect(await screen.findByText(/has no link to this table/)).toBeTruthy();
   });
@@ -201,9 +204,9 @@ describe('AutomationDialog', () => {
   it('shows the other rule by name for a server rule_chain', async () => {
     mocks.saveAutomation.mockResolvedValue({ ok: false, code: 'invalid', reason: 'rule_chain', names: ['Decision'] });
     mountDialog();
-    fireEvent.change(screen.getByLabelText('English name'), { target: { value: 'Chain' } });
+    fireEvent.change(screen.getByLabelText(/^English name/), { target: { value: 'Chain' } });
     pick('Field', 'status');
-    fireEvent.click(screen.getByLabelText('Bid'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bid' }));
     pick('Create in', 'sales');
     await waitFor(() => expect((screen.getByLabelText('Link back to this table through') as HTMLSelectElement).value).toBe('sale_inq'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -221,14 +224,14 @@ describe('AutomationDialog', () => {
 
   it('blocks a save with no trigger value and sends nothing', async () => {
     mountDialog();
-    fireEvent.change(screen.getByLabelText('English name'), { target: { value: 'No trigger' } });
+    fireEvent.change(screen.getByLabelText(/^English name/), { target: { value: 'No trigger' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/Pick an active field and when/)).toBeTruthy();
     expect(mocks.saveAutomation).not.toHaveBeenCalled();
   });
 });
 
-describe('AutomationsList', () => {
+describe('ModuleAutomations', () => {
   const rule: Automation = {
     id: 'r1', table_id: 'inq', kind: 'create', name_fa: null, name_en: 'Bid creates the sales',
     trigger: { field_id: 'status', values: ['bid'] },
@@ -236,20 +239,23 @@ describe('AutomationsList', () => {
     ask: true, active: true, version: 1, position: 0, warnings: [{ k: 'inactive_person', names: ['Ali'] }],
   };
   it('lists the rule in words, with its warning, and turns it off', async () => {
-    mocks.listAutomations.mockResolvedValue({ ok: true, data: [rule] });
+    mocks.listAutomations.mockImplementation(async (id: string) => ({ ok: true, data: id === 'inq' ? [rule] : [] }));
+    mocks.erpTable.mockImplementation(async (id: string) => ({ ok: true, data: table(id, id === 'inq' ? inqFields : salesFields) }));
     mocks.retireAutomation.mockResolvedValue({ ok: true, data: null });
-    render(wrap(<AutomationsList open onOpenChange={() => {}} ctx={ctx()} />));
-    expect(await screen.findByText('When Status is Bid')).toBeTruthy();
+    render(wrap(<ModuleAutomations tableId="inq" />));
+    expect((await screen.findAllByText('When Status is Bid')).length).toBeGreaterThan(0);
     expect(screen.getByText('Creates one row in Sales for each name in Sales to create')).toBeTruthy();
     expect(screen.getByText('No longer active, so left out: Ali')).toBeTruthy();
     expect(screen.getByRole('table').className).toContain('data-table');
-    fireEvent.click(screen.getByRole('button', { name: 'Turn off Bid creates the sales' }));
+    expect(screen.getByRole('link', { name: 'Edit Bid creates the sales' }).getAttribute('href')).toBe('/en/erp/t/inq/automations/r1');
+    fireEvent.click(screen.getByRole('switch', { name: 'Turn off Bid creates the sales' }));
     await waitFor(() => expect(mocks.retireAutomation).toHaveBeenCalledWith('r1', false));
   });
   it('says what a rule does when there are none', async () => {
     mocks.listAutomations.mockResolvedValue({ ok: true, data: [] });
-    render(wrap(<AutomationsList open onOpenChange={() => {}} ctx={ctx()} />));
-    expect(await screen.findByText(/changes linked rows or fills in fields/)).toBeTruthy();
+    mocks.erpTable.mockImplementation(async (id: string) => ({ ok: true, data: table(id, []) }));
+    render(wrap(<ModuleAutomations tableId="inq" />));
+    expect((await screen.findAllByText(/changes linked rows or fills in fields/)).length).toBe(2);
   });
 });
 

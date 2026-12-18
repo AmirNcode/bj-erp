@@ -140,7 +140,7 @@ test('ERP sub-forms: new linked contact on a form, taken contact refused', async
     await uPage.getByRole('button', { name: exact('links.done') }).last().click();
     await uPage.getByRole('button', { name: exact('forms.submit') }).click();
     const saved = uPage.getByRole('status');
-    await expect(saved.getByRole('heading', { name: exact('forms.saved') })).toBeVisible({ timeout: 20_000 });
+    await expect(saved.getByRole('heading', { name: exact('formsUi.savedCreate') })).toBeVisible({ timeout: 20_000 });
     await expect(saved).toContainText(M('forms.alsoAdded', { names: newContact }));
 
     const made = (await find(CU, newCust))[0];
