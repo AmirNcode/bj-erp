@@ -952,6 +952,7 @@ Finance's `finance_forms` is read-only, shown as Yes/No and dependent on `financ
 - `private.erp_can_form` checks table access and the form restriction on reads and submissions,
   including child forms. Admin and Edit holders can use every form. Form holders need a listed role
   when restricted. Removing the final listed role leaves the form restricted.
+- The builder saves form edits first and role changes second. If the second step fails, the previous access list still applies. When narrowing access to sensitive fields, save and verify the restriction before adding those fields.
 - A permitted save can trigger a rule even when the caller lacks access to the destination. The
   caller is recorded as creator, but a generated row never qualifies as their own through creation.
   To update a generated row through a form, the caller needs assignment or Edit. Manual creators can still update their own rows. Conflict details omit hidden row names.

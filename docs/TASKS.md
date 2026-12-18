@@ -29,7 +29,7 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 
 ## FR-105 and ERP UI redesign
 
-- ◐ One release on `feat/erp-ui-redesign`. Review and final :3501 owner testing remain open. Verify Farsi wording, restricted forms, unopened counts, Manage fields and switching the primary field.
+- ◐ [Draft PR #57](https://github.com/AmirNcode/bj-erp/pull/57) includes ten migrations after review. Deploy the reviewed branch to :3501 for owner testing. Verify Farsi wording, restricted forms, unopened counts, Manage fields, switching the primary field and expanding a busy calendar day.
 - ☐ Owner to check **Also change finished rows** on Bid after cancellation. Enabling it can reopen other finished sales too. Bid → No bid refreshes the decision date and person as agreed.
 - ☐ Deferred design work includes the two-step field type picker, currency side panel, Options editor restyle and Access member counts. Phase 7 removes old links only after launch sign-off.
 - ☐ Row-level read limits for Forms users remain deferred (D20). Keep real prices and costs out of linked records until field visibility is enforced.

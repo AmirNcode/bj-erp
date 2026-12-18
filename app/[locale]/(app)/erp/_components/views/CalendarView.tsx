@@ -39,6 +39,7 @@ type Props = {
  */
 export function CalendarView({ tableId, fields, primaryId, prefs, search, locale, currencies, linked, onChange, onOpenRow, epoch }: Props) {
   const t = useTranslations('erp.views');
+  const grid = useTranslations('erp.grid');
   const { places } = useErpBoot();
   const dateFields = fields.filter(canDateBy);
   const dateField = dateFields.find((f) => f.id === prefs.date) ?? dateFields[0];
@@ -47,14 +48,13 @@ export function CalendarView({ tableId, fields, primaryId, prefs, search, locale
   const [shift, setShift] = useState(0);
   const today = todayIso();
   const month = useMemo(() => jalaliMonth(today, shift), [today, shift]);
-  const [data, setData] = useState<{ key: string; rows: ErpRow[]; total: number; noDate: number | null; people: Record<string, Person> } | null>(null);
-  const [error, setError] = useState(false);
+  const [result, setResult] = useState<{ key: string; rows: ErpRow[]; noDate: number; people: Record<string, Person> } | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
 
   const filter = activeFilter(prefs);
-  // The date range joins the person's filter; an "any of" filter with several conditions cannot take
-  // it, so then the month is cut on this side from the first rows.
-  const canJoin = filter.mode === 'and' || filter.conds.length <= 1;
   const key = JSON.stringify([tableId, dateField?.id, filter, search, month.first, prefs.sort, epoch]);
+  const error = failedKey === key;
+  const data = result?.key === key && !error ? result : null;
 
   useEffect(() => {
     if (!dateField) return;
@@ -65,19 +65,29 @@ export function CalendarView({ tableId, fields, primaryId, prefs, search, locale
     ];
     const q: RowQuery = {
       sort: [{ field: dateField.id, dir: 'asc' as const }, ...prefs.sort.filter((s) => s.field !== dateField.id)].slice(0, 3),
-      filter: canJoin ? { mode: 'and', conds: [...filter.conds, ...range] } : filter,
+      filter, calendar: { mode: 'and', conds: range },
       search, offset: 0, limit: MAX,
     };
-    const empty: RowQuery | null = canJoin
-      ? { sort: [], filter: { mode: 'and', conds: [...filter.conds, { field: dateField.id, op: 'empty' }] }, search, offset: 0, limit: 1 }
-      : null;
-    void Promise.all([erpRows(tableId, q), empty ? erpRows(tableId, empty) : Promise.resolve(null)]).then(([r, e]) => {
+    const empty: RowQuery = { sort: [], filter, search, offset: 0, limit: 1,
+      calendar: { mode: 'and', conds: [{ field: dateField.id, op: 'empty' }] } };
+    const load = async () => {
+      const [first, undated] = await Promise.all([erpRows(tableId, q), erpRows(tableId, empty)]);
       if (!live) return;
-      if (!r.ok) { setError(true); return; }
-      setError(false);
-      setData({ key, rows: r.data.rows, total: r.data.total, noDate: e && e.ok ? e.data.total : null,
-        people: { ...r.data.people } });
-    });
+      if (!first.ok || !undated.ok) return setFailedKey(key);
+      const rows = new Map(first.data.rows.map((row) => [row.id, row]));
+      const people = { ...first.data.people };
+      for (let offset = MAX; offset < first.data.total; offset += MAX) {
+        const page = await erpRows(tableId, { ...q, offset });
+        if (!live) return;
+        if (!page.ok) return setFailedKey(key);
+        for (const row of page.data.rows) rows.set(row.id, row);
+        Object.assign(people, page.data.people);
+        if (page.data.rows.length < MAX) break;
+      }
+      setFailedKey(null);
+      setResult({ key, rows: [...rows.values()], noDate: undated.data.total, people });
+    };
+    void load().catch(() => { if (live) setFailedKey(key); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -143,7 +153,7 @@ export function CalendarView({ tableId, fields, primaryId, prefs, search, locale
   return (
     <div className="flex min-h-0 flex-1 flex-col" aria-busy={loading}>
       {header}
-      {error && <p role="alert" className="px-3 py-2 text-sm text-destructive">{t('noRecordsMonth')}</p>}
+      {error && <p role="alert" className="px-3 py-2 text-sm text-destructive">{grid('loadError')}</p>}
 
       {/* Desktop month grid */}
       <div className="hidden min-h-0 flex-1 flex-col overflow-auto bg-background md:flex">
@@ -174,7 +184,19 @@ export function CalendarView({ tableId, fields, primaryId, prefs, search, locale
                             </button>
                           </li>
                         ))}
-                        {list.length > PER_DAY && <li className="px-1 text-xs text-muted-foreground">{t('more', { n: nf.format(list.length - PER_DAY) })}</li>}
+                        {list.length > PER_DAY && (
+                          <li>
+                            <details>
+                              <summary className="cursor-pointer px-1 text-xs text-muted-foreground">{t('more', { n: nf.format(list.length - PER_DAY) })}</summary>
+                              {list.slice(PER_DAY).map((row) => (
+                                <button key={row.id} type="button" onClick={() => onOpenRow?.(row.id)} title={label(row)}
+                                  className={cn(tagClass(tone(row)), 'mt-0.5 w-full justify-start truncate text-start')}>
+                                  <span className="truncate">{label(row)}</span>
+                                </button>
+                              ))}
+                            </details>
+                          </li>
+                        )}
                       </ul>
                     </td>
                   );
@@ -188,7 +210,7 @@ export function CalendarView({ tableId, fields, primaryId, prefs, search, locale
 
       {/* Phone: the month as a list by date */}
       <div className="md:hidden">
-        {byDay.size === 0 && !loading && <p className="py-6 text-center text-sm text-muted-foreground">{t('noRecordsMonth')}</p>}
+        {byDay.size === 0 && data && <p className="py-6 text-center text-sm text-muted-foreground">{t('noRecordsMonth')}</p>}
         {[...byDay.entries()].map(([iso, list]) => (
           <section key={iso} className="mt-3">
             <h3 className="flex items-center gap-2 px-1 pb-1 text-sm font-semibold">

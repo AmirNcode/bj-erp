@@ -112,7 +112,8 @@ Top to bottom:
 6. **Grouped view:** a group bar per value (chevron, field label, value tag, count); groups collapse.
 7. **Calendar view:** **month only**; weeks start Saturday; Jalali months; "Today" + ‹ › + month
    title; "Date field ▾" picker; records as chips coloured by status (3px start rule); today = filled
-   primary circle; a note counts records with no date.
+   primary circle; a note counts records with no date. The calendar fetches all pages for the month.
+   On desktop, expand the count below the first three records to open any other record on that day.
 8. **Record panel** (from ⤢): context tag + "Update with form" + ⋯ + ✕; title; tabs **Fields** /
    **History (n)**; fields stacked, label above with a type icon, two short fields share a row;
    footer "Changes save as you go" + Close.

@@ -4349,6 +4349,7 @@
       "setPrimary": "Set as primary field",
       "primaryTag": "Primary",
       "primaryColumn": "Primary column",
+      "primaryFailed": "Field saved. The primary column could not be changed.",
       "primaryColumnHint": "The primary column is frozen first in the table and names each row in links, pickers and Assigned work.",
       "primaryColumnIs": "This is the primary column. To change it, tick this box on another field.",
       "primaryColumnType": "Only text, number, date and auto-number fields can be the primary column.",

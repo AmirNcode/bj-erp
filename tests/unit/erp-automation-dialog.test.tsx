@@ -6,13 +6,17 @@ import { AutomationBuilder } from '@/app/[locale]/(app)/erp/_components/build/Au
 import { ModuleAutomations } from '@/app/[locale]/(app)/erp/_components/build/ModuleAutomations';
 import { sourceKinds } from '@/app/[locale]/(app)/erp/_components/build/FillRows';
 import { useBuilderUi } from '@/app/[locale]/(app)/erp/_components/build/useBuilderUi';
+import { FieldDialog } from '@/app/[locale]/(app)/erp/_components/build/FieldDialog';
+import { ViewAsProvider } from '@/app/[locale]/(app)/_components/ViewAsContext';
 import type { TableCtx } from '@/app/[locale]/(app)/erp/_components/grid/types';
 import type { Automation, ErpField, ErpTable } from '@/lib/erp/types';
 
 const mocks = vi.hoisted(() => ({
+  saveField: vi.fn(), setPrimary: vi.fn(),
   erpTable: vi.fn(), saveAutomation: vi.fn(), listAutomations: vi.fn(), retireAutomation: vi.fn(), automationRuns: vi.fn(),
 }));
 vi.mock('@/lib/actions/erp', () => ({
+  saveField: mocks.saveField, setPrimary: mocks.setPrimary,
   erpTable: mocks.erpTable, saveAutomation: mocks.saveAutomation, listAutomations: mocks.listAutomations,
   retireAutomation: mocks.retireAutomation, automationRuns: mocks.automationRuns, saveTableWork: vi.fn(),
 }));
@@ -238,6 +242,19 @@ describe('ModuleAutomations', () => {
     action: { target_table_id: 'sales', link_field_id: 'sale_inq', names_field_id: 'names', fills: [] },
     ask: true, active: true, version: 1, position: 0, warnings: [{ k: 'inactive_person', names: ['Ali'] }],
   };
+  it('blocks a form submit in View as even when triggered without the Save button', async () => {
+    mocks.automationRuns.mockResolvedValue({ ok: true, data: [] });
+    mocks.erpTable.mockResolvedValue({ ok: true, data: table('sales', salesFields) });
+    mocks.saveAutomation.mockResolvedValue({ ok: false, code: 'forbidden' });
+    render(wrap(<ViewAsProvider value={{ name: 'Viewer', personnelNo: null, expiresAt: '2030-01-01' }}>
+      <AutomationBuilder table={table('inq', inqFields)} rule={rule} />
+    </ViewAsProvider>));
+    const link = await screen.findByLabelText('Link back to this table through');
+    await waitFor(() => expect((link as HTMLSelectElement).value).toBe('sale_inq'));
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    fireEvent.submit(link.closest('form')!);
+    expect(mocks.saveAutomation).not.toHaveBeenCalled();
+  });
   it('lists the rule in words, with its warning, and turns it off', async () => {
     mocks.listAutomations.mockImplementation(async (id: string) => ({ ok: true, data: id === 'inq' ? [rule] : [] }));
     mocks.erpTable.mockImplementation(async (id: string) => ({ ok: true, data: table(id, id === 'inq' ? inqFields : salesFields) }));
@@ -257,6 +274,19 @@ describe('ModuleAutomations', () => {
     render(wrap(<ModuleAutomations tableId="inq" />));
     expect((await screen.findAllByText(/changes linked rows or fills in fields/)).length).toBe(2);
   });
+});
+
+it('does not offer to create the field again when only the primary switch failed', async () => {
+  mocks.saveField.mockResolvedValueOnce({ ok: true, data: { id: 'fresh' } });
+  mocks.setPrimary.mockResolvedValueOnce({ ok: false, code: 'invalid', reason: 'rule_chain', names: ['Copy'] });
+  render(wrap(<FieldDialog open ctx={ctx()} onOpenChange={vi.fn()} />));
+  fireEvent.change(screen.getByLabelText(/English name/), { target: { value: 'New title' } });
+  fireEvent.click(screen.getByLabelText('Primary column'));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('Copy');
+  expect(mocks.setPrimary).toHaveBeenCalledWith('inq', 'fresh');
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  expect(mocks.saveField).toHaveBeenCalledTimes(1);
 });
 
 describe('View as', () => {

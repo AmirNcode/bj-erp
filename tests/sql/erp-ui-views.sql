@@ -168,6 +168,13 @@ select pg_temp.expect('total on text refused',pg_temp.rows('b','{"totals":["{nam
 select pg_temp.expect('groups',(select string_agg(coalesce(g->>'v','-')||'='||(g->>'n'),',' order by coalesce(g->>'v','-') collate "C") from jsonb_array_elements(pg_temp.rows('b','{"limit":1,"group":"{stage}"}')->'groups') g),'-=1,open=2,won=1');
 select pg_temp.expect('group on number refused',pg_temp.rows('b','{"group":"{qty}"}')->>'error','22023 erp: invalid input');
 select pg_temp.expect('no totals key unless asked',(pg_temp.rows('b','{"limit":1}') ? 'totals')::text,'false');
+select pg_temp.expect('month limits both sides of an OR before paging',pg_temp.rows('b','{
+  "limit":1,"filter":{"mode":"or","conds":[{"field":"{qty}","op":"gt","value":3},{"field":"{stage}","op":"any_of","value":["open"]}]},
+  "calendar":{"conds":[{"field":"{due}","op":"on_or_after","value":"1999-12-22"},{"field":"{due}","op":"on_or_before","value":"2000-01-20"}]}
+}')->>'total','1');
+select pg_temp.expect('calendar validates the date operator',pg_temp.rows('b','{
+  "calendar":{"conds":[{"field":"{due}","op":"gt","value":3}]}
+}')->>'error','22023 erp: invalid input');
 select pg_temp.expect('bootstrap row count',(select e#>>'{counts,rows}' from jsonb_array_elements(pg_temp.rd('b','select public.app_erp_bootstrap()')->'tables') e where e->>'id'=pg_temp.fx('S')::text),'4');
 select pg_temp.expect('automation count hidden from staff',(select e#>>'{counts,automations}' from jsonb_array_elements(pg_temp.rd('b','select public.app_erp_bootstrap()')->'tables') e where e->>'id'=pg_temp.fx('S')::text),null);
 select pg_temp.expect('automation count for builders',(select e#>>'{counts,automations}' from jsonb_array_elements(pg_temp.rd('admin','select public.app_erp_bootstrap()')->'tables') e where e->>'id'=pg_temp.fx('S')::text),'0');

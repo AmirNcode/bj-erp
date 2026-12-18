@@ -78,6 +78,8 @@ export type FilterOp = 'contains' | 'not_contains' | 'is' | 'is_not' | 'empty' |
 export type FilterCond = { field: string; op: FilterOp; value?: string | number | string[] };
 export type RowFilter = { mode: 'and' | 'or'; conds: FilterCond[] };
 export type RowQuery = { sort: SortKey[]; filter: RowFilter; search: string; offset: number; limit: number;
+  /** Month or undated rows, ANDed with the entire user filter. */
+  calendar?: RowFilter;
   /** Fields summed over the whole filtered set (number, money, percent, duration, rating). */
   totals?: string[];
   /** Field counted per value over the filtered set (Group view). */

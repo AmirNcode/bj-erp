@@ -5,6 +5,32 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-18 — PR #57 review and regression fixes
+
+**Agent:** GPT-6 via Codex
+**Branch / HEAD at start:** feat/erp-ui-redesign @ f710129
+**Trigger:** Step 4.2, High effort review of [PR #57](https://github.com/AmirNcode/bj-erp/pull/57) before local deployment.
+
+**What changed**
+- Reviewed the combined branch against the FR-105 spec, plan and UI handoff with a second read-only SQL review. Owner approved one new migration. `20261218120001_erp_automation_review.sql` is now frozen. The nine prior files are unchanged. Patched only the six changed hunks from before/after clone dumps into `supabase/schema.sql`.
+- Reproduced missed kept links after fills, chains after a primary change and overwriting a child submitted with its parent. Compare membership, account for the implicit text name and exclude newly submitted rows. Strengthened the unchanged-link test using a reverse-side edit because a hand edit on the copy would already stop syncing.
+- Calendar previously cut off matches at 100, hid records past three per day, and reported errors as empty months. A separately validated month filter applies before paging, including OR and full-length filters. Added expansion and an error state. The field dialog now closes out partial saves without offering duplicate creation. View as blocks direct automation submit even without the button.
+
+**Actions outside the repo**
+- Local Docker only for testing. Dropped our own x_pr57review, x_pr57links, x_releasecw and temporary synthetic browser databases. No shared DB migration, production access, fresh backup, merge or changes to the main checkout.
+
+**Verification**
+- `node scripts/audit-gate.mjs` 0 advisories, `npm run lint`, `npx tsc --noEmit`, `npm run test:unit` 2,406 passed and 5 skipped, `npm run test:deploy` 57 passed, `npm run build` passed. Initial calendar, primary and View as tests failed as expected after adding a missing runs mock. Final tests passed.
+- 47 action caller checks, 46 public ERP RPC ACLs, 1,074 fa/en ERP keys. All 35 original signatures remain callable with old arguments. No old binary swap simulation. Three frozen files still have EOF whitespace.
+- 27 SQL files, 2,847 assertions and four races passed on both the review clone and daily-20261218T021106Z restore. Rechecked the stronger 98-assertion keep suite on a fresh clone. All ten migrations applied via bj_apply_migrations. Only expected cron/GraphQL restore warnings. Same eleven non-ERP failures before and after, unchanged tracked hashes, zero assignment mismatches. Historical profile/leave/Sales/ERP counts 150/813/3/48.
+- Chromium 8/8 serial without retries on :3515 including manual cleanup. For this review a temporary copy of the isolated runner applied the new migration before seeding because :3501 still has nine. No shared admin, accrual or View as browser run.
+
+**State left behind**
+- Step 4.2 fixes go to the same draft PR, feature branch only. Main-only CI. No production approval. Form and access saves remain separate per plan. See PERMISSIONS for failure behaviour.
+
+**For the next agent**
+- Wait for the owner to return to Medium. Step 4.3 deploy this branch to :3501, verify 200, SMS off and cron 0, then ask for owner testing. Take the normal fresh backup and count profiles, leave requests, Sales and ERP rows from that backup before asking for merge. Update this log after each step. Wait for an explicit merge instruction.
+
 ## 2026-12-18 — FR-105 and ERP redesign release preparation
 
 **Agent:** GPT-6 via Codex

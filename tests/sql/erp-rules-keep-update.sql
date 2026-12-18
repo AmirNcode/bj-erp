@@ -251,6 +251,70 @@ select pg_temp.assert('keep is stored only where set',(select jsonb_path_query_a
     {"field_id":"{t_city}","keep":true,"from":[{"t":"field","field_id":"{s_city}"}]}
   ]}}')) as v) x));
 
+-- A23, A24, A28. Only changes to the membership of the source link should follow.
+savepoint kept_links;
+select pg_temp.f('alternate','S','link','{"target_table_id":"{C}"}');
+select pg_temp.rule('populate','{"table_id":"{S}","kind":"fill","name_en":"Copy alternate",
+  "trigger":{"field_id":"{st}","values":["open"]},
+  "action":{"fills":[{"field_id":"{s_cust}","from":[{"t":"field","field_id":"{alternate}"}]}]}}');
+do $$
+declare s uuid:=pg_temp.fx('early'); t uuid:=pg_temp.fx('early_sale');
+begin
+  perform pg_temp.ok(pg_temp.save_q(s,pg_temp.j('{"{alternate}":["{customer}"],"{st}":"open"}')));
+  perform pg_temp.assert('fill writes the link',pg_temp.edge('s_cust',s,pg_temp.fx('customer')));
+  perform pg_temp.assert('kept link follows a fill',pg_temp.edge('t_cust',t,pg_temp.fx('customer')));
+  -- Change the reverse side so the copy is stale without any hand edit on the target (A25).
+  perform pg_temp.ok(pg_temp.save_q(pg_temp.fx('customer'),pg_temp.j('{"{s_cust_back}":{"added":[],"removed":["{early}"]}}')));
+  perform pg_temp.ok(pg_temp.save_q(s,pg_temp.j('{"{s_cust}":[]}')));
+  perform pg_temp.assert('sending an unchanged link never catches up a stale copy',
+    not pg_temp.edge('s_cust',s,pg_temp.fx('customer')) and pg_temp.edge('t_cust',t,pg_temp.fx('customer')));
+end $$;
+rollback to kept_links;
+
+-- A43. A create rule also writes a new text primary that has no explicit fill.
+savepoint implicit_name;
+select pg_temp.f('future','T','text');
+select pg_temp.rule('watch','{"table_id":"{T}","kind":"fill","name_en":"When named",
+  "trigger":{"field_id":"{future}","values":"filled"},
+  "action":{"fills":[{"field_id":"{decision}","from":[{"t":"today"}]}]}}');
+select pg_temp.assert('primary change cannot introduce a chain',
+  pg_temp.reason(format('select public.app_erp_set_primary(%L,%L)',pg_temp.fx('T'),pg_temp.fx('future')))='rule_chain');
+rollback to implicit_name;
+select pg_temp.f('future','T','text');
+select public.app_erp_set_primary(pg_temp.fx('T'),pg_temp.fx('future'));
+select pg_temp.assert('a new rule cannot watch the implicit name',
+  pg_temp.reason(pg_temp.save_rule_q('{"table_id":"{T}","kind":"fill","name_en":"When named",
+  "trigger":{"field_id":"{future}","values":"changed"},
+  "action":{"fills":[{"field_id":"{decision}","from":[{"t":"today"}]}]}}'))='rule_chain');
+rollback to implicit_name;
+
+-- A32. A linked update applies to existing records only, including in a mixed form submission.
+savepoint same_form;
+select pg_temp.f('go','D','checkbox');
+select pg_temp.f('items','D','link','{"target_table_id":"{S}","multiple":true}');
+select pg_temp.keep('child',public.app_erp_save_form(pg_temp.j('{
+  "table_id":"{S}","name_en":"Add inquiry","kind":"create","items":[{"t":"field","field_id":"{s_title}","required":true}]}')));
+select pg_temp.keep('parent',public.app_erp_save_form(pg_temp.j('{
+  "table_id":"{D}","name_en":"Add parent","kind":"create","items":[{"t":"field","field_id":"{go}"},
+    {"t":"field","field_id":"{items}","required":true,"new_form":"{child}"}]}')));
+select pg_temp.rule('change','{"table_id":"{D}","kind":"update","name_en":"Rename linked",
+  "trigger":{"field_id":"{go}","values":true},"action":{"target_table_id":"{S}","link_field_id":"{items_back}",
+    "fills":[{"field_id":"{s_title}","from":[{"t":"fixed","value":"Changed"}]}]}}');
+do $$
+declare fresh uuid:=gen_random_uuid(); existing uuid:=gen_random_uuid(); q text; plan jsonb;
+begin
+  perform pg_temp.ok(pg_temp.create_q('S',existing,pg_temp.j('{"{s_title}":"Existing"}')));
+  q:=pg_temp.submit_q('parent',gen_random_uuid(),jsonb_build_object(pg_temp.fx('items'),jsonb_build_array(existing,fresh),pg_temp.fx('go'),true),
+    jsonb_build_array(jsonb_build_object('id',fresh,'form',pg_temp.fx('child'),'field',pg_temp.fx('items'),
+      'form_version',(select version from public.erp_forms where id=pg_temp.fx('child')),
+      'cells',pg_temp.j('{"{s_title}":"Manual"}'))));
+  plan:=pg_temp.plan(q,'mixed children');
+  perform pg_temp.ok(q,plan->>'token');
+  perform pg_temp.assert('existing link updated',pg_temp.cell(existing,'s_title')='Changed');
+  perform pg_temp.assert('new child retains the submitted value',pg_temp.cell(fresh,'s_title')='Manual');
+end $$;
+rollback to same_form;
+
 do $$
 declare s uuid:=pg_temp.fx('early'); t uuid:=pg_temp.fx('early_sale'); v jsonb; r public.erp_rows; n int; st0 jsonb;
 begin

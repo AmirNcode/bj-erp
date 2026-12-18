@@ -517,6 +517,7 @@ Validation/release status stays in `docs/TASKS.md`.
   individual forms by role. A copied field can be **kept up to date** until someone changes the copy
   by hand. A third action **changes the linked rows** in another table (always asks; skips finished
   rows unless the rule says otherwise, and names the ones left alone). Person fields offer only people who can open that table.
+  Linked updates skip children created in the same submission. Kept links follow membership changes on the source, including changes made by fill rules. A rule cannot trigger another rule through the target's automatic name.
   Staff can switch between assigned work and unfinished rows they created manually, filter by urgency and open a record from either list. The ERP badge counts new assignments for non-admin ERP readers.
   Existing forms stay unrestricted by default. Form restrictions apply to child forms too. Editors and builders retain access.
   See `docs/specs/2026-12-15-erp-automations-design.md` and `docs/ERP-UI.md`.

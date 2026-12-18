@@ -14,7 +14,7 @@ was deployed; semantic versioning starts at the first tag.
 - **ERP home** remembers the open module for each browser tab. Staff can switch between assigned work and records they created, then filter for new or upcoming and overdue work.
 - **Table pages** use module and table switchers with Data, Forms, Automations and Access sections according to role. Long module names leave room for the section menu on phones.
 - **Saved views**: save filters, sorting, grouping and hidden columns as a view. Staff can adjust a shared view for themselves, reset it, or save it as their own.
-- **Group by** a field and a **calendar** view for date fields. The grid footer adds up the first number or money field, per currency.
+- **Group by** a field or open a **calendar** for a date field. The calendar includes every page of the filtered month. Expand a busy day to open more records. The grid footer adds up the first number or money field, per currency.
 - **Manage fields** replaces Hide fields and Arrange columns: drag fields into order, tick the ones to show, Apply (saved into the view). The field form has a **Primary column** box (the frozen first column and each row's name); the grid's last header is **+ Add column**.
 - **Side panel**: counts sit on the icon's corner when the panel is narrow; the **ERP** icon counts new assigned records (staff). Farsi "اتوماسیون" everywhere.
 - **Forms** list per module with "+ New form"; the form builder shows a live preview in English and Farsi; filling a form ends on a summary of what changed and what automations did.
@@ -24,6 +24,7 @@ was deployed; semantic versioning starts at the first tag.
 
 ### ERP automations, assigned work and form access (FR-105)
 
+- Copied links follow changes made by fill rules. Resubmitting an unchanged link leaves the copy alone. A linked update skips children added on the same form. Changing the primary column cannot make the automatic record name trigger another rule.
 - A status choice or yes/no change can fill fields and create linked rows. Review the proposed
   entries together before saving. Cancelling keeps your form draft and discards the save.
 - Use a **Name list** to create several sales from an inquiry, then add more names later without

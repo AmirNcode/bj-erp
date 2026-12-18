@@ -11,7 +11,7 @@ database** spanning every department (HR, quality control, finance, procurement,
 manual, paper-based time-off process. Other client companies, if any, get **separate deploys on
 separate servers** (not one shared DB); focus now is this one company.
 
-**Status (2026-12-18)** HR, Sales and the ERP tables engine through FR-104 are on main. FR-105 and ERP UI phases 1–6 are together on `feat/erp-ui-redesign` in `../bj-erp-ui`. Review, final :3501 owner checks and explicit merge approval are pending. See `docs/CHANGELOG.md` and `docs/TASKS.md`.
+**Status (2026-12-18)** HR, Sales and the ERP tables engine through FR-104 are on main. Draft PR #57 combines FR-105 and ERP UI phases 1–6 on `feat/erp-ui-redesign` in `../bj-erp-ui`. Review fixes bring the release to ten migrations. Final :3501 testing and explicit merge approval are pending. See `docs/CHANGELOG.md` and `docs/TASKS.md`.
 
 ## Stack (decided)
 
@@ -278,7 +278,7 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
 - **Manage fields** sends one `fields_set` preference change on Apply for order and visibility. The primary field stays first and visible.
 - **ERP home** keeps the open module in `?m=` and remembers it per tab in `sessionStorage` under `bj-erp-module`.
 - **Nav badges** use `NavBadge`. ERP shows `app_erp_work` → `totals.new` for non-admin ERP readers when the layout loads.
-- **Primary column** calls `app_erp_set_primary` after saving the field. Only text, number, date and auto-number qualify.
+- **Primary column** calls `app_erp_set_primary` after saving the field. Only text, number, date and auto-number qualify. A rejected switch leaves the saved field in place. Check implicit rule names before changing the primary.
 - **ERP automatic columns (`created_at` / `created_by` / `updated_at` / `updated_by` types) read `erp_rows`' own columns like `auto_number`, never `cells`;** builder column rewrites (change type, person multi switch, takeover) must not stamp `updated_at` / `updated_by`.
 - **ERP phone rule (FR-104) lives twice:** SQL `private.erp_phone_format` ≡ TS `formatPhone` (`lib/erp/phone.ts`); both run `tests/fixtures/erp-phone-cases.json` (embedded in `tests/sql/erp-phone-defaults.sql`, sync-tested). Compare phones with `private.erp_phone_key`, never the raw text.
 - **ERP defaults fill only an absent key:** create forms must always send a defaulted field (`createCells`: value or `null`); a missing key makes `private.erp_row_create` put the default back.

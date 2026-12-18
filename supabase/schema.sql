@@ -2086,11 +2086,20 @@ begin
     end loop;
   end loop;
 
-  -- the old value of a watched link is kept too: links are not in cells (A41)
+  -- Links live outside cells. Snapshot watched links AND sources of kept copies before any fill.
+  with links as (
+    select a.table_id, (a.trigger->>'field_id')::uuid as fid
+      from public.erp_automations a where a.id = any(v_rule_ids)
+    union
+    select a.table_id, (src->>'field_id')::uuid
+      from public.erp_automations a, jsonb_array_elements(a.action->'fills') fl,
+           jsonb_array_elements(fl->'from') src
+     where a.id = any(v_rule_ids) and a.kind = 'create' and fl->'keep' = 'true'::jsonb and src->>'t' = 'field'
+  )
   select jsonb_object_agg(s->>'row', r.cells || coalesce((
-           select jsonb_object_agg(f.id::text, private.erp_auto_value(f, r)) from public.erp_automations a
-             join public.erp_fields f on f.id = (a.trigger->>'field_id')::uuid and f.type = 'link'
-            where a.id = any(v_rule_ids) and a.table_id = r.table_id), '{}'::jsonb)), jsonb_object_agg(s->>'row', s->'cells')
+           select jsonb_object_agg(f.id::text, private.erp_auto_value(f, r)) from links l
+             join public.erp_fields f on f.id = l.fid and f.type = 'link'
+            where l.table_id = r.table_id), '{}'::jsonb)), jsonb_object_agg(s->>'row', s->'cells')
     into v_old, v_sent from jsonb_array_elements(p_saves) s
     left join public.erp_rows r on not (s->>'new')::boolean and r.id = (s->>'row')::uuid
       and r.company_id = v_co and r.table_id = (s->>'table_id')::uuid;
@@ -2730,7 +2739,12 @@ CREATE FUNCTION private.erp_auto_writes(a public.erp_automations) RETURNS TABLE(
            where c.id not in (select f2.fid from fills f2 where f2.fid is not null)
   )
   select fills.fid, fills.x from fills
-  union all select extra.fid, '{"from":[{"t":"field"}]}'::jsonb from extra where extra.fid is not null;
+  union all select extra.fid, '{"from":[{"t":"field"}]}'::jsonb from extra where extra.fid is not null
+  -- erp_auto_values supplies a name even when the primary changed after this rule was saved.
+  union all select f.id, '{"from":[{"t":"name"}]}'::jsonb
+    from public.erp_tables t join public.erp_fields f on f.id = t.primary_field_id
+   where a.kind = 'create' and t.id = (a.action->>'target_table_id')::uuid and f.type = 'text'
+     and not exists (select 1 from fills where fills.fid = f.id);
 $$;
 
 
@@ -2783,7 +2797,9 @@ begin
           cross join lateral jsonb_array_elements(fl->'from') s
           join public.erp_fields src on src.id = case s->>'t' when 'field' then (s->>'field_id')::uuid when 'name' then st.primary_field_id end
          where fl->'keep' = 'true'::jsonb
-           and case when src.type = 'link' then (p_ctx->'sent'->r.id::text) ? src.id::text
+           and case when src.type = 'link' then
+                      nullif(p_ctx->'old'->r.id::text->src.id::text, 'null'::jsonb)
+                        is distinct from private.erp_auto_value(src, r)
                     else (p_ctx->'old'->r.id::text->src.id::text) is distinct from (r.cells->src.id::text) end);
       if cardinality(v_keys) = 0 then continue; end if;
       v_title := coalesce(nullif(btrim(r.cells->>st.primary_field_id::text), ''), '#' || r.auto_no::text);
@@ -2828,7 +2844,10 @@ begin
                   join public.erp_fields bk on bk.id = (lf.config->>'reverse_field_id')::uuid
                   cross join lateral unnest(private.erp_link_side(bk, r.id)) with ordinality l(id, o)
                   join public.erp_rows x on x.id = l.id and x.table_id = tt.id and x.deleted_at is null
-                 where lf.id = (a.action->>'link_field_id')::uuid order by l.o loop
+                 where lf.id = (a.action->>'link_field_id')::uuid
+                   -- JSON null means created in this save. A missing key is a pre-existing linked row.
+                   and (p_ctx->'old'->x.id::text) is distinct from 'null'::jsonb
+                 order by l.o loop
         v_input := private.erp_auto_values(a, r, null, tr.id);
         v_cells := private.erp_auto_diff(tr, v_input->'cells');
         if v_cells = '{}'::jsonb then continue; end if;
@@ -15354,6 +15373,10 @@ begin
   end if;
   v_order := private.erp_query_order(p_table, q->'sort');
   v_where := private.erp_query_where(p_table, q->'filter');
+  -- Apply the month after the user's entire filter, including OR or all 20 conditions.
+  if q ? 'calendar' then
+    v_where := format('(%s) and (%s)', v_where, private.erp_query_where(p_table, q->'calendar'));
+  end if;
   v_sch := private.erp_query_search(p_table, v_search);
   v_base := format('from public.erp_rows r where r.table_id = %L and r.company_id = %L and r.deleted_at is null and %s and %s',
     p_table::text, v_co::text, v_where, v_sch);
@@ -16434,6 +16457,12 @@ begin
   if v_old is not distinct from p_field then return; end if;
   update public.erp_tables set primary_field_id = p_field, schema_version = schema_version + 1,
     updated_at = now(), updated_by = auth.uid() where id = p_table returning schema_version into v_ver;
+  -- Rule saves also lock the target table. A conflict rolls the primary change back.
+  if v_f.type = 'text' then
+    perform private.erp_automation_check(a.id, true)
+      from public.erp_automations a
+     where a.company_id = v_co and a.active and a.kind = 'create' and a.action->>'target_table_id' = p_table::text;
+  end if;
   perform private.erp_log('table', p_table, p_table, null, null, 'update', v_ver,
     jsonb_build_object('primary_field_id', v_old), jsonb_build_object('primary_field_id', p_field), null);
 end; $$;

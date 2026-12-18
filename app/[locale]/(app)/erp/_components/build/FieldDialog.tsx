@@ -208,6 +208,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
   const edit = !!field;
   const wasPrimary = !!field && field.id === ctx.table.primary_field_id;
   const [primary, setPrimaryBox] = useState(wasPrimary);
+  const [primaryError, setPrimaryError] = useState<string | null>(null);
   const [fa, setFa] = useState(field?.name_fa ?? '');
   const [en, setEn] = useState(field?.name_en ?? '');
   const [type, setType] = useState<FieldType>(field?.type ?? 'text');
@@ -357,7 +358,7 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     const p = r.ok && primary && !wasPrimary && PRIMARY_TYPES.includes(type) ? await setPrimary(ctx.table.id, r.data.id) : null;
     if (r.ok) await ctx.reloadTable();
     setPending(false);
-    if (p && !p.ok) return setAlert(erpErrorText(t, p, fields, ctx.locale));
+    if (p && !p.ok) return setPrimaryError(erpErrorText(t, p, fields, ctx.locale));
     if (r.ok) {
       if (type === 'province' || type === 'city') refreshPlaces();
       return onClose();
@@ -385,6 +386,17 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
   const err = (k: 'name_fa' | 'name_en' | 'type' | 'config') => errs[k]
     ? <p id={`${id}-${k}-err`} className="text-sm text-destructive">{errs[k]}</p> : null;
   const describe = (k: 'name_fa' | 'name_en' | 'type') => (errs[k] ? `${id}-${k}-err` : undefined);
+
+  // The first RPC has committed. Resubmitting an Add form here would create a second field.
+  if (primaryError) return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{t('build.primaryFailed')}</DialogTitle>
+        <DialogDescription role="alert">{primaryError}</DialogDescription>
+      </DialogHeader>
+      <DialogFooter><Button type="button" onClick={onClose}>{t('common.close')}</Button></DialogFooter>
+    </>
+  );
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-4">

@@ -1067,7 +1067,7 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
   SQL sentences use `coalesce(name_fa, name_en)`; TS shows `erpLabel(x, locale)` (en → `name_en`; fa →
   `name_fa || name_en`).
 
-## FR-105 ERP automations and assigned work (migrations 20261215120000–20261215120004, 20261216120000–20261216120001, 20261217120000)
+## FR-105 ERP automations and assigned work (migrations 20261215120000–20261215120004, 20261216120000–20261216120001, 20261217120000, 20261218120001)
 
 - `erp_forms.restricted` defaults to false. `erp_form_access(form_id, role_id)` stores the allowed
   roles. Updating that list leaves the form version unchanged.
@@ -1095,12 +1095,14 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
   field, `erp_automate` rewrites it on the live rows the rule created that are still linked. A field
   group (money + currency, city + province) stops once `erp_changes` has a line for it without
   `automation_id` (`private.erp_auto_hand`).
-- **Kind `update`** writes fills to rows linked through `link_field_id`. Finished rows require explicit inclusion.
+- `erp_auto_begin` snapshots sorted link membership for triggers and kept sources. After fills, only changed memberships propagate. A text primary can receive a fallback name, so `erp_auto_writes` includes it and `app_erp_set_primary` rechecks active create rules.
+- **Kind `update`** writes fills to existing rows linked through `link_field_id`. In the save context, a JSON null in `old` marks a newly submitted row to skip. An absent key denotes an existing linked row outside the form. Finished rows require explicit inclusion.
   Each save runs fill, keep, update and create in order and returns created, updated and skipped rows.
 - Restoring a table or module turns off its active rules whose target can't be used (`erp_auto_restored`).
 
 ## ERP views and screen preferences (20261218120000)
 
+- Since 20261218120001, `app_erp_rows` combines the optional `calendar` filter with the whole user filter using AND before paging. Both filters go through `private.erp_query_where`.
 - `erp_views` stores a table’s named grid, grouped or calendar configuration. A null owner means shared. `erp_grid_prefs` holds the caller’s active view, adjustments, column order and visibility.
 - `erp_ui_prefs` stores Tiles or List and section states by user. `app_erp_save_ui_prefs` merges section keys. The active module stays in the browser tab.
 - `app_erp_work` accepts offset, limit, optional `p_only` and `p_created`. It returns counts for both tabs, totals for the chosen tab and a page of visible unfinished records. Self-assignments and migration backfills do not count as new.

@@ -116,6 +116,7 @@ function RuleForm({ table, rule }: Props) {
 
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
+    if (viewAs || pending) return;
     setShown(true);
     setAlert(null);
     if (Object.values(checks).some(Boolean)) return;
