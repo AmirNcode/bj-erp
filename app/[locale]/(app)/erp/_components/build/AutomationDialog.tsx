@@ -6,10 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { erpTable, saveAutomation } from '@/lib/actions/erp';
-import { emptyAutomation, validateAutomation } from '@/lib/erp/automationForm';
+import { emptyAutomation, firstTriggerValues, isMoment, isWatchable, MOMENTS, validateAutomation } from '@/lib/erp/automationForm';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { erpLabel } from '@/lib/erp/format';
-import type { AutoFill, Automation, AutomationInput, ErpField, ErpReason } from '@/lib/erp/types';
+import type { AutoFill, AutoMoment, Automation, AutomationInput, ErpField, ErpReason } from '@/lib/erp/types';
 import { nativeSelectClass } from '@/lib/native-select';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { useErpBoot } from '../ErpBootContext';
@@ -67,7 +67,7 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
   const set = (patch: Partial<AutomationInput>) => { setA((x) => ({ ...x, ...patch })); setServerErr(null); };
   const setAction = (patch: Partial<AutomationInput['action']>) => set({ action: { ...a.action, ...patch } });
 
-  const triggerFields = source.filter((f) => f.active && (f.type === 'single_select' || f.type === 'checkbox'));
+  const triggerFields = source.filter(isWatchable);
   const trigger = source.find((f) => f.id === a.trigger.field_id);
   const namesFields = source.filter((f) => f.active && f.type === 'names');
   const optName = (o: { name_fa: string; name_en: string | null }) => (locale === 'en' ? o.name_en || o.name_fa : o.name_fa);
@@ -88,7 +88,7 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
   if (shown) {
     for (const [k, r] of Object.entries(checks)) {
       if (!r) continue;
-      errs[k] = k.startsWith('fill.') ? text(r, k.slice(5)) : k === 'name_en' && r === 'name_required' ? t('common.nameEnRequired') : text(r);
+      errs[k] = k.startsWith('fill.') ? text(r, k.slice(5)) : k === 'trigger' ? text(r, a.trigger.field_id) : k === 'name_en' && r === 'name_required' ? t('common.nameEnRequired') : text(r);
     }
   }
   if (serverErr) errs[serverErr.key] = serverErr.text;
@@ -109,7 +109,7 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
       const fid = r.field_id ?? r.cause?.field_id;
       if (fid && (a.action.fills.some((f) => f.field_id === fid))) return setServerErr({ key: `fill.${fid}`, text: msg });
     }
-    if (r.reason === 'rule_trigger') return setServerErr({ key: 'trigger', text: msg });
+    if (r.reason === 'rule_trigger' || r.reason === 'rule_default') return setServerErr({ key: 'trigger', text: msg });
     if (r.reason === 'rule_link' || r.reason === 'rule_link_single') return setServerErr({ key: 'link', text: msg });
     if (r.reason === 'rule_chain') {
       const names = (r.names ?? []).join(locale === 'fa' ? '، ' : ', ');
@@ -155,12 +155,21 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
             <select aria-label={t('auto.triggerField')} value={a.trigger.field_id} className={select}
               onChange={(e) => {
                 const f = source.find((x) => x.id === e.target.value);
-                set({ trigger: { field_id: e.target.value, values: f?.type === 'checkbox' ? true : [] } });
+                set({ trigger: { field_id: e.target.value, values: firstTriggerValues(f) } });
               }}>
               <option value="">{t('auto.pickField')}</option>
               {triggerFields.map((f) => <option key={f.id} value={f.id}>{erpLabel(f, locale)}</option>)}
             </select>
-            {trigger?.type === 'single_select' && (
+            {trigger && trigger.type !== 'checkbox' && (
+              <select aria-label={t('auto.triggerWhen')} value={isMoment(a.trigger.values) ? a.trigger.values : 'values'} className={select}
+                onChange={(e) => set({ trigger: { ...a.trigger, values: e.target.value === 'values' ? [] : e.target.value as AutoMoment } })}>
+                {trigger.type === 'single_select' && <option value="values">{t('auto.on_values')}</option>}
+                {MOMENTS.map((m) => <option key={m} value={m}>{t(`auto.on_${m}`)}</option>)}
+              </select>
+            )}
+            {trigger?.type === 'link' && <p className="max-w-prose text-sm text-muted-foreground">{t('auto.linkHint')}</p>}
+            {isCreate && a.trigger.values === 'changed' && <p className="max-w-prose text-sm text-muted-foreground">{t('auto.onceHint')}</p>}
+            {trigger?.type === 'single_select' && !isMoment(a.trigger.values) && (
               <div role="group" aria-label={t('auto.triggerValues')} className="grid gap-1">
                 <span className="text-sm text-muted-foreground">{t('auto.triggerValues')}</span>
                 {(trigger.config?.options ?? []).filter((o) => o.active).map((o) => (
@@ -201,7 +210,7 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
           <div className="grid gap-1.5">
             <label htmlFor={`${id}-target`} className={label}>{t(isCreate ? 'auto.targetTable' : 'auto.updateTable')}</label>
             <select id={`${id}-target`} value={targetId} className={select}
-              onChange={(e) => { setTargetFields(null); set({ action: { ...(isCreate ? { names_field_id: a.action.names_field_id } : {}), target_table_id: e.target.value || undefined, fills: [] } }); }}>
+              onChange={(e) => { setTargetFields(null); set({ action: { ...(isCreate ? { names_field_id: a.action.names_field_id } : {}), ...(a.action.finished ? { finished: true } : {}), target_table_id: e.target.value || undefined, fills: [] } }); }}>
               <option value="">{t('auto.pickTable')}</option>
               {tables.map((x) => <option key={x.id} value={x.id}>{erpLabel(x, locale)}</option>)}
             </select>
@@ -241,6 +250,14 @@ function RuleForm({ ctx, rule, onSaved, onClose }: Omit<Props, 'open' | 'onOpenC
           )}
 
           {!isCreate && <p className="max-w-prose text-sm text-muted-foreground">{t('auto.updateHint')}</p>}
+          {!isCreate && <div className="grid gap-1.5">
+            <label className="flex min-h-9 items-center gap-2 text-sm font-medium max-md:min-h-11">
+              <input type="checkbox" className="size-4 accent-primary" checked={!!a.action.finished} aria-describedby={`${id}-fin-hint`}
+                onChange={(e) => setAction({ finished: e.target.checked })} />
+              {t('auto.finished')}
+            </label>
+            <p id={`${id}-fin-hint`} className="max-w-prose text-sm text-muted-foreground">{t('auto.finishedHint')}</p>
+          </div>}
           {isCreate && <div className="grid gap-1.5">
             <label className="flex min-h-9 items-center gap-2 text-sm font-medium max-md:min-h-11">
               <input type="checkbox" className="size-4 accent-primary" checked={a.ask ?? true} aria-describedby={`${id}-ask-hint`}

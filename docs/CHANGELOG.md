@@ -24,6 +24,9 @@ was deployed; semantic versioning starts at the first tag.
 - Person fields offer only people who can open that table. Filters still offer everyone.
 - Fixed: restoring a table could block saves when a rule's target table was still retired; two quick edits that both ask no longer lose the first; an automation with nothing to fill in can't be saved.
 - The grid's "No." column always shows the row number, also in tables with an auto-number field. Adding a row updates the row count.
+- An automation can start from any field you can fill in: when it **is filled in**, **changes** or **is cleared**. Lists and yes / no fields still have their values.
+- "Change the linked rows" has a switch **Also change finished rows**. When finished rows are left alone, a message after the save names them.
+- The "No." column is narrower: the open button sits right after the number.
 
 ### ERP: phone dashes, Province and City fields, default values (FR-104) — deployed 2026-12-15 (PR #56)
 

@@ -122,11 +122,11 @@ export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged, peop
     const r = await runWithConfirm(send, (plan) => opts.current.ask(plan));
     mark(key, false);
     if (r.ok) {
-      const { created, updated, ...saved } = r.data;
+      const { created, updated, skipped, ...saved } = r.data;
       emit(mergeAfterSave(latest.current.get(row.id) ?? optimistic, saved, pendingFields(row.id, fieldId)));
       const touched = [...(created ?? []), ...(updated ?? [])];
-      if (touched.length > 0) {
-        opts.current.createdToast({ created, updated });
+      if (touched.length > 0 || skipped?.length) {
+        opts.current.createdToast({ created, updated, skipped });
         if (opts.current.tableId && touched.some((c: CreatedRow) => c.table_id === opts.current.tableId)) opts.current.refetch?.();
       }
       const by = r.data.updated_by;

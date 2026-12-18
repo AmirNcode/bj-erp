@@ -10,6 +10,7 @@ import { TYPE_ICONS } from '@/lib/erp/fieldTypes';
 import type { ErpField, GridPrefs } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
 import { CellView, isNumeric } from './CellView';
+import { rowNumberSize } from './rowNumber';
 import type { CellPos, GridExtensions, TableCtx } from './types';
 
 type Props = {
@@ -34,8 +35,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
   const primary = table.fields.find((f) => f.id === table.primary_field_id);
   const offset = (page - 1) * pageSize;
   const sel = ext.rowSelection;
-  // Padding + checkbox + fixed number slot + open button.
-  const rnWidth = Math.max(64, 24 + (sel ? 28 : 0) + 48 + (ext.onOpenRow ? 32 : 0));
+  const { slot: rnSlot, column: rnWidth } = rowNumberSize(offset + rows.length, { select: !!sel, open: !!ext.onOpenRow });
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const focusNext = useRef(false);
@@ -279,7 +279,7 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading }
                           }}
                         />
                       )}
-                      <span className="w-10 shrink-0 text-muted-foreground">
+                      <span className="shrink-0 text-muted-foreground" style={{ width: rnSlot }}>
                         {new Intl.NumberFormat(locale === 'fa' ? 'fa-IR' : 'en-US', { useGrouping: false })
                           .format(offset + ri + 1)}
                       </span>

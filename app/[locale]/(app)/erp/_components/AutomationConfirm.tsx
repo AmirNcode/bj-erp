@@ -6,9 +6,9 @@ import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { confirmCopy } from '@/lib/erp/confirm';
+import { confirmCopy, skippedLines } from '@/lib/erp/confirm';
 import { erpLabel } from '@/lib/erp/format';
-import type { ConfirmPlan, CreatedRow, SavedRow } from '@/lib/erp/types';
+import type { AutoResult, ConfirmPlan, CreatedRow } from '@/lib/erp/types';
 import { useErpBoot } from './ErpBootContext';
 import { ModalContent } from './ErpModal';
 
@@ -96,13 +96,14 @@ export function useAutomationConfirm(): Ask {
   return useContext(AskContext) ?? (async () => false);
 }
 
-/** After a save: a toast naming what the rules created and changed, with links for tables the person can open. */
-export function useCreatedToast(): (saved: Pick<SavedRow, 'created' | 'updated'>) => void {
+/** After a save: a toast naming what the rules created and changed, with links for tables the person can open, and one for finished rows left alone. */
+export function useCreatedToast(): (saved: AutoResult) => void {
   const t = useTranslations('erp');
   const rawLocale = useLocale();
   const locale = rawLocale === 'fa' ? 'fa' : 'en';
   const boot = useErpBoot();
-  return useCallback(({ created = [], updated = [] }) => {
+  return useCallback(({ created = [], updated = [], skipped = [] }) => {
+    for (const line of skippedLines(t, skipped, locale)) toast.info(line);
     if (created.length + updated.length === 0) return;
     const groups = new Map<string, { key: 'auto.created' | 'auto.updated'; tableId: string; rows: CreatedRow[] }>();
     for (const [key, list] of [['auto.updated', updated], ['auto.created', created]] as const) {

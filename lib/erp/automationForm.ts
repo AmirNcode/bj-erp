@@ -1,13 +1,24 @@
 // Pure rules of the automation form (FR-105 §5.1, §5.2): what can fill what, and the checks that give instant feedback.
 // Mirrors SQL `private.erp_automation_check` except A17 / A18 (rules watching each other, defaults), which only the server can judge.
 import { parseCellInput, type CellRaw } from '@/lib/erp/cellInput';
-import type { AutoFill, AutoKind, AutoSource, AutomationInput, CellValue, ErpField, ErpReason, FieldType } from '@/lib/erp/types';
+import type { AutoFill, AutoKind, AutoMoment, AutoSource, AutomationInput, AutoTrigger, CellValue, ErpField, ErpReason, FieldType } from '@/lib/erp/types';
 
 const TEXT_TYPES: FieldType[] = ['text', 'long_text', 'email', 'url', 'phone'];
 /** Fields a rule never writes. */
 const NOT_WRITABLE: FieldType[] = ['auto_number', 'lookup', 'rollup', 'formula', 'names', 'created_at', 'created_by', 'updated_at', 'updated_by'];
 /** Fields a rule never copies from. */
 const NOT_COPYABLE: FieldType[] = ['lookup', 'rollup', 'formula', 'names', 'created_at', 'created_by', 'updated_at', 'updated_by'];
+
+/** Fields a rule can't wait for: they are never part of a save (D22). */
+const NOT_WATCHABLE: FieldType[] = ['auto_number', 'lookup', 'rollup', 'formula', 'created_at', 'created_by', 'updated_at', 'updated_by'];
+export const MOMENTS: AutoMoment[] = ['filled', 'changed', 'cleared'];
+
+export const isWatchable = (f: ErpField): boolean => f.active && !NOT_WATCHABLE.includes(f.type);
+export const isMoment = (v: AutoTrigger['values']): v is AutoMoment => typeof v === 'string';
+
+/** What a newly picked trigger field starts with. */
+export const firstTriggerValues = (f: ErpField | undefined): AutoTrigger['values'] =>
+  !f || f.type === 'single_select' ? [] : f.type === 'checkbox' ? true : 'filled';
 
 export const isWritableTarget = (f: ErpField): boolean => f.active && !NOT_WRITABLE.includes(f.type);
 
@@ -102,16 +113,17 @@ export function validateAutomation(
   else if (name.length > 80 || (a.name_fa ?? '').trim().length > 80) out.name_en = 'too_long';
 
   const tf = source.find((f) => f.id === a.trigger.field_id);
-  if (!tf || !tf.active || (tf.type !== 'single_select' && tf.type !== 'checkbox')) out.trigger = 'rule_trigger';
+  if (!tf || !isWatchable(tf)) out.trigger = 'rule_trigger';
   else if (tf.type === 'checkbox') {
     if (typeof a.trigger.values !== 'boolean') out.trigger = 'rule_trigger';
-  } else {
+  } else if (!isMoment(a.trigger.values)) {
     const live = new Set((tf.config?.options ?? []).filter((o) => o.active).map((o) => o.id));
     const vs = a.trigger.values;
-    if (!Array.isArray(vs) || vs.length === 0 || vs.some((v) => !live.has(v))) out.trigger = 'rule_trigger';
+    if (tf.type !== 'single_select' || !Array.isArray(vs) || vs.length === 0 || vs.some((v) => !live.has(v))) out.trigger = 'rule_trigger';
   }
 
   const isCreate = a.kind === 'create';
+  if (isCreate && tf && !out.trigger && a.trigger.values === 'filled' && !empty(tf.config?.default)) out.trigger = 'rule_default';
   const toTarget = a.kind !== 'fill';
   const act = a.action;
   let writeTo: ErpField[] | null = source;

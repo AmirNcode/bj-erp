@@ -6,12 +6,12 @@ import en from '@/messages/en.json';
 import { AutomationConfirmProvider, useAutomationConfirm, useCreatedToast } from '@/app/[locale]/(app)/erp/_components/AutomationConfirm';
 import type { ConfirmPlan, CreatedRow } from '@/lib/erp/types';
 
-const mocks = vi.hoisted(() => ({ toast: { success: vi.fn() } }));
+const mocks = vi.hoisted(() => ({ toast: { success: vi.fn(), info: vi.fn() } }));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
 vi.mock('@/app/[locale]/(app)/erp/_components/ErpBootContext', () => ({
   useErpBoot: () => ({ tables: [{ id: 'sales', name_fa: null, name_en: 'Sales' }] }),
 }));
-afterEach(() => { cleanup(); mocks.toast.success.mockReset(); });
+afterEach(() => { cleanup(); mocks.toast.success.mockReset(); mocks.toast.info.mockReset(); });
 
 const plan = (token = 'tok', names = ['Pars – pumps', 'Pars – valves'], notes: ConfirmPlan['creates'][number]['notes'] = []): ConfirmPlan => ({
   token,
@@ -119,5 +119,10 @@ describe('useCreatedToast', () => {
     expect(screen.getByText('Changed in Sales:')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Old sale' })).toBeTruthy();
     expect(screen.getAllByRole('link')).toHaveLength(2);
+  });
+  it('says which finished rows stayed, even when nothing else happened', () => {
+    render(<NextIntlClientProvider locale="en" messages={en}><Toaster /></NextIntlClientProvider>);
+    held.show({ skipped: [{ target: { name_fa: null, name_en: 'Sales' }, names: ['2 pumps'] }] });
+    expect(mocks.toast.info).toHaveBeenCalledWith('Not changed in Sales, because already finished: 2 pumps');
   });
 });

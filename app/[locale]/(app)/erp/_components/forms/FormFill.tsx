@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { LinkPending } from '@/components/LinkPending';
 import { FormSkeleton } from '@/components/Skeletons';
 import { erpRow, erpSeen, loadForm, submitForm } from '@/lib/actions/erp';
-import { runWithConfirm } from '@/lib/erp/confirm';
+import { runWithConfirm, skippedLines } from '@/lib/erp/confirm';
 import { parseNames } from '@/lib/erp/names';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { cellOf, displayCell, erpLabel } from '@/lib/erp/format';
@@ -23,7 +23,7 @@ import {
 } from '@/lib/erp/subforms';
 import type {
   CellValue, ConflictItem, CreatedRow, ErpError, ErpField, ErpForm, ErpReason, ErpRow, LinkValue, NameItem, NewRowResult, Person,
-  RowDetail, SubmitResult,
+  RowDetail, SkippedRows, SubmitResult,
 } from '@/lib/erp/types';
 import { newId } from '@/lib/erp/uuid';
 import { useViewAs } from '../../../_components/ViewAsContext';
@@ -34,6 +34,7 @@ import { FormRowPicker } from './FormRowPicker';
 
 type Saved = {
   row: ErpRow; people: Record<string, Person>; changed: string[] | null; newRows: NewRowResult[]; created: CreatedRow[]; updated: CreatedRow[];
+  skipped: SkippedRows[];
 };
 
 /** Name list values leave the form trimmed, blank boxes dropped; no box with text = no value. */
@@ -290,7 +291,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     if (r.ok) {
       setSaved({
         row: r.data, people: isUpdate ? people : {}, changed: isUpdate ? Object.keys(cells) : null,
-        newRows: r.data.new_rows ?? [], created: r.data.created ?? [], updated: r.data.updated ?? [],
+        newRows: r.data.new_rows ?? [], created: r.data.created ?? [], updated: r.data.updated ?? [], skipped: r.data.skipped ?? [],
       });
       attempt.current = { rowId: newId(), op: newId() };
       return;
@@ -429,6 +430,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
             })}
           </p>
         )}
+        {skippedLines(t, saved.skipped, locale).map((x) => <p key={x} className="text-sm">{x}</p>)}
         {([['auto.updated', saved.updated], ['auto.created', saved.created]] as const).map(([key, list]) => list.length > 0 && (
           <div key={key} className="grid gap-1 text-sm">
             {[...new Set(list.map((c) => c.table_id))].map((tid) => {

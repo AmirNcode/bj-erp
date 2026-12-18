@@ -1,6 +1,6 @@
 import { createTranslator } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
-import { confirmCopy, runWithConfirm } from '@/lib/erp/confirm';
+import { confirmCopy, runWithConfirm, skippedLines } from '@/lib/erp/confirm';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { parseErpError } from '@/lib/erp/errors';
 import type { ConfirmEntry, ConfirmPlan, ErpField, ErpResult } from '@/lib/erp/types';
@@ -25,6 +25,19 @@ describe('confirmCopy', () => {
     expect(c.groups).toEqual([{ line: 'Inquiries #8990: setting Status to “Bid” will create:', names: entry().names, notes: [] }]);
     expect(c.footer).toBe("You can't undo this from Inquiries.");
     expect(c.button).toBe('Create 2 entries');
+  });
+  it('a rule that waits for a moment says what was done to the field', () => {
+    const at = (on: 'filled' | 'changed' | 'cleared', op?: 'update') =>
+      confirmCopy(tr('en'), plan(entry({ op, trigger: { field: { name_fa: null, name_en: 'Deadline' }, value: null, on } })), 'en').groups[0].line;
+    expect(at('filled')).toBe('Inquiries #8990: filling in Deadline will create:');
+    expect(at('cleared')).toBe('Inquiries #8990: clearing Deadline will create:');
+    expect(at('changed', 'update')).toBe('Inquiries #8990: changing Deadline will change:');
+  });
+  it('finished rows left alone: one line per table, no name twice', () => {
+    const target = { name_fa: 'فروش', name_en: 'Sales' };
+    const skipped = [{ target, names: ['2 pumps', ''] }, { target, names: ['2 pumps', '12 wellheads'] }];
+    expect(skippedLines(tr('en'), skipped, 'en')).toEqual(['Not changed in Sales, because already finished: 2 pumps, Untitled row, 12 wellheads']);
+    expect(skippedLines(tr('fa'), skipped.slice(1), 'fa')).toEqual(['در فروش تغییر نکرد، چون تمام شده است: 2 pumps، 12 wellheads']);
   });
   it('keeps a Farsi-only option visible in an English confirmation', () => {
     const opt = { name_fa: 'مناقصه', name_en: null };

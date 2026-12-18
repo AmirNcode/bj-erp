@@ -177,15 +177,19 @@ export type SubmitResult = SavedRow & { new_rows?: NewRowResult[] };
 
 // FR-105: automations, assigned work (spec docs/specs/2026-12-15-erp-automations-design.md).
 export type Named = { name_fa: string | null; name_en: string };
-/** Single list: option ids; yes/no: true or false. */
-export type AutoTrigger = { field_id: string; values: string[] | boolean };
+/** A rule can start when a field is filled in, changes or is cleared (spec §14). */
+export type AutoMoment = 'filled' | 'changed' | 'cleared';
+/** Single list: option ids or a moment; yes/no: true or false; any other field: a moment. */
+export type AutoTrigger = { field_id: string; values: string[] | boolean | AutoMoment };
 export type AutoSource = { t: 'field'; field_id: string } | { t: 'fixed'; value: CellValue } | { t: 'actor' }
   | { t: 'today' } | { t: 'name' };
 /** `keep` (create rules): the created row follows later changes of the source field, until someone changes it there by hand. */
 export type AutoFill = { field_id: string; from: AutoSource[]; keep?: boolean };
 export type AutoKind = 'create' | 'fill' | 'update';
 /** Create and update rules have target_table_id + link_field_id (a link on the target back to the source); fill rules only fills. */
-export type AutoAction = { target_table_id?: string; link_field_id?: string; names_field_id?: string | null; fills: AutoFill[] };
+export type AutoAction = { target_table_id?: string; link_field_id?: string; names_field_id?: string | null; fills: AutoFill[];
+  /** Update rules: also change rows their own table calls finished. */
+  finished?: boolean };
 export type Automation = { id: string; table_id: string; kind: AutoKind; name_fa: string | null; name_en: string;
   trigger: AutoTrigger; action: AutoAction; ask: boolean; active: boolean; version: number; position: number;
   warnings: { k: 'inactive_person'; names: string[] }[];
@@ -198,11 +202,15 @@ export type AutoNote = { k: 'no_option' | 'inactive_person'; field: Named; value
 /** One rule on one source row. `title` = the source row's own name (may be empty); `names` = the rows to create, or to change (`op: 'update'`). */
 export type ConfirmEntry = { op?: 'create' | 'update'; rule: Named; why: 'reached' | 'names';
   source: { table: Named; auto_no: number | null; title: string };
-  trigger: { field: Named; value: Named | Pick<ListOption, 'name_fa' | 'name_en'> | boolean }; target: Named; names: string[]; notes: AutoNote[] };
+  /** `on` = the rule waits for a moment, not a value; `value` is then null. */
+  trigger: { field: Named; value: Named | Pick<ListOption, 'name_fa' | 'name_en'> | boolean | null; on?: AutoMoment }; target: Named; names: string[]; notes: AutoNote[] };
 export type ConfirmPlan = { token: string; creates: ConfirmEntry[] };
 export type CreatedRow = NewRowResult & { title: string };
+/** Finished rows a rule left alone while it changed nothing else (one entry per rule and source row). */
+export type SkippedRows = { target: Named; names: string[] };
 /** Result of the three save functions; `created` / `updated` list rows made / changed by automations. */
-export type SavedRow = ErpRow & { created?: CreatedRow[]; updated?: CreatedRow[] };
+export type AutoResult = { created?: CreatedRow[]; updated?: CreatedRow[]; skipped?: SkippedRows[] };
+export type SavedRow = ErpRow & AutoResult;
 export type TableWork = { finished: { field_id: string; options: string[] } | null;
   reminders: { field_id: string; days: number }[];
   /** The field shown as the number in "Assigned to me"; none = the row number. */

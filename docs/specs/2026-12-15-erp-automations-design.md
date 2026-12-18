@@ -389,3 +389,28 @@ leaving Bid do not reach the sales, and approved the following ("Yes, go ahead")
   "Create and change entries?" and one block per kind. After the save, "Changed in Sales:" with links. Farsi wording is a
   draft for the owner to check. Confirmations wait in a queue; a second one never replaces the first.
 - "Assigned to me": **Inquiry No.** / «شماره استعلام» before Name. Empty when the row has none.
+
+## 14. Addition after the owner's second test (2026-12-17)
+
+The owner asked for automations on any field, and why returning to Bid leaves Stage on Cancelled. He approved both parts below ("Build both").
+
+| # | Topic | Decision |
+|---|---|---|
+| D22 | Any field can start a rule | Besides values of a list or yes/no field, a rule can run when a field **is filled in**, **changes** or **is cleared**. Offered for every field a person can type into, links and name lists included; a yes/no field keeps yes / no. Not for lookup, rollup, formula, auto-number and automatic columns: they are never part of a save. |
+| D23 | Finished rows | An update rule has the switch **Also change finished rows**, off by default. Changes A29. |
+| D24 | No silence | When a rule changed nothing because every row it would change is finished, a message after the save names those rows. |
+
+| # | Topic | Call |
+|---|---|---|
+| A38 | Meaning | Compared before and after the save. *Filled in*: empty → a value. *Cleared*: a value → empty. *Changes*: any difference, filled in and cleared included. |
+| A39 | New rows | A value typed while creating a row counts as filled in and as a change, so a form and a new grid row behave alike. A default value never counts (A18). *Cleared* never runs on a new row. |
+| A40 | Create rules | Still once per row, or once per name (A4, A15): "changes" does not create again. The form says so. New names added later (A5) create rows only for a chosen value or *is filled in*, which a row can still be at; *changes* and *is cleared* are moments. |
+| A41 | Links | Run only when the link is changed from this table's row, not from the other table (as A28). |
+| A42 | Cities | A change of province that clears the city counts as a change of the city. |
+| A43 | No chains (A17) | Any rule that can write the watched field is refused: every fill for *filled in* and *changes*, copies for *is cleared*. Also counted as writes: the link a create rule sets (both ends), the other end of a filled link, and a city cleared by a filled province. |
+| A44 | Defaults (A18) | A create rule can't run on *is filled in* for a field that has a default value. |
+
+Storage: `trigger.values` is a list of option ids, `true` / `false`, or one of `"filled" | "changed" | "cleared"`.
+`action.finished: true` on update rules. In the confirmation plan such a trigger has `value: null` and `on`.
+The three save functions may also return `skipped: [{target, names}]` (D24).
+Migration `20261217120000_erp_rules_any_field.sql`.

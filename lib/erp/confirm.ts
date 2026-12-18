@@ -1,6 +1,6 @@
 // The automation confirmation (FR-105 §5.4): repeat a save with the plan's token, and the words of the dialog. No Next.js imports.
 import { erpLabel, fieldName, formatNumber } from '@/lib/erp/format';
-import type { AutoNote, ConfirmEntry, ConfirmPlan, ErpResult } from '@/lib/erp/types';
+import type { AutoNote, ConfirmEntry, ConfirmPlan, ErpResult, SkippedRows } from '@/lib/erp/types';
 
 type Tr = (key: string, values?: Record<string, string | number>) => string;
 type Locale = 'fa' | 'en';
@@ -32,7 +32,7 @@ const sameName = (a: { name_fa: string | null; name_en: string }, b: { name_fa: 
   a.name_en === b.name_en && a.name_fa === b.name_fa;
 
 const triggerKey = (e: ConfirmEntry): string =>
-  typeof e.trigger.value === 'boolean'
+  e.trigger.value === null ? `${e.trigger.field.name_en}|on ${e.trigger.on}` : typeof e.trigger.value === 'boolean'
     ? `${e.trigger.field.name_en}|${e.trigger.value}`
     : `${e.trigger.field.name_en}|${e.trigger.value.name_en ?? e.trigger.value.name_fa}`;
 
@@ -84,8 +84,14 @@ export function confirmCopy(t: Tr, plan: ConfirmPlan, locale: Locale): ConfirmTe
     if (first.why === 'names') line = t('auto.confirmNames', { source });
     else {
       const v = first.trigger.value;
-      const value = typeof v === 'boolean' ? t(v ? 'common.yes' : 'common.no') : fieldName(v, locale);
-      line = t(first.op === 'update' ? 'auto.updateReached' : 'auto.confirmReached', { source, field: erpLabel(first.trigger.field, locale), value });
+      const field = erpLabel(first.trigger.field, locale);
+      const update = first.op === 'update';
+      if (v === null) {
+        line = t(`auto.${update ? 'update' : 'confirm'}${{ filled: 'Filled', changed: 'Changed', cleared: 'Cleared' }[first.trigger.on ?? 'changed']}`, { source, field });
+      } else {
+        const value = typeof v === 'boolean' ? t(v ? 'common.yes' : 'common.no') : fieldName(v, locale);
+        line = t(update ? 'auto.updateReached' : 'auto.confirmReached', { source, field, value });
+      }
     }
     return { line, names, notes };
   });
@@ -98,4 +104,16 @@ export function confirmCopy(t: Tr, plan: ConfirmPlan, locale: Locale): ConfirmTe
     footer: oneSource ? t('auto.noUndo', { table: erpLabel(sources[0], locale) }) : t('auto.noUndoMany'),
     button: mixedOps ? t('auto.confirmButtonBoth') : t(onlyUpdates ? 'auto.updateButton' : 'auto.confirmButton', { count: total, n: num(total) }),
   };
+}
+
+/** One line per table: the finished rows the rules left alone (D24). */
+export function skippedLines(t: Tr, skipped: SkippedRows[], locale: Locale): string[] {
+  const byTable = new Map<string, { target: SkippedRows['target']; names: string[] }>();
+  for (const s of skipped) {
+    const key = `${s.target.name_en}|${s.target.name_fa ?? ''}`;
+    const g = byTable.get(key) ?? { target: s.target, names: [] };
+    for (const n of s.names) { const name = n || t('row.untitled'); if (!g.names.includes(name)) g.names.push(name); }
+    byTable.set(key, g);
+  }
+  return [...byTable.values()].map((g) => t('auto.skipped', { table: erpLabel(g.target, locale), names: g.names.join(locale === 'fa' ? '، ' : ', ') }));
 }

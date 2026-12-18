@@ -1067,7 +1067,7 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
   SQL sentences use `coalesce(name_fa, name_en)`; TS shows `erpLabel(x, locale)` (en → `name_en`; fa →
   `name_fa || name_en`).
 
-## FR-105 ERP automations and assigned work (migrations 20261215120000–20261215120004, 20261216120000–20261216120001)
+## FR-105 ERP automations and assigned work (migrations 20261215120000–20261215120004, 20261216120000–20261216120001, 20261217120000)
 
 - `erp_forms.restricted` defaults to false. `erp_form_access(form_id, role_id)` stores the allowed
   roles. Updating that list leaves the form version unchanged.
@@ -1079,6 +1079,10 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
   affected tables in UUID order and captures the prior cells. `erp_automate` decides which rules
   fire, fills cells, checks the plan token, then creates rows. A refusal rolls back every write.
   The caller's `erp_ops` entry holds the final response including created rows.
+- `trigger.values`: option ids, `true` / `false`, or `"filled" | "changed" | "cleared"` (spec §14, any field that is
+  not calculated or automatic). `private.erp_auto_events` compares the row before and after the save; links are compared
+  through `private.erp_auto_value`, because they are not in `cells`. `action.finished` (update rules) includes finished
+  rows; a save's `skipped` names those left alone. `private.erp_auto_writes` lists every field a rule writes (A43).
 - `erp_rows.automation_id` identifies generated rows. `erp_changes.automation_id` identifies rule
   writes, which have no form stamp. Runs with a list are unique per source, list field, name id
   (including null for the fallback) and destination table. Other runs are unique per source and rule.

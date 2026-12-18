@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canKeep, compatibleSources, emptyAutomation, setFillLine, validateAutomation } from '@/lib/erp/automationForm';
+import { canKeep, compatibleSources, emptyAutomation, firstTriggerValues, isWatchable, setFillLine, validateAutomation } from '@/lib/erp/automationForm';
 import type { AutomationInput, ErpField, FieldType, ListOption } from '@/lib/erp/types';
 
 const opt = (id: string, active = true): ListOption => ({ id, name_fa: id, name_en: id, color: 'gray', active });
@@ -101,6 +101,29 @@ describe('validateAutomation: name, trigger', () => {
     expect(t('customer', ['bid'])).toBe('rule_trigger');
     expect(t('missing', ['bid'])).toBe('rule_trigger');
     expect(validateAutomation(create(), SOURCE.map((x) => (x.id === 'status' ? { ...x, active: false } : x)), TARGET).trigger).toBe('rule_trigger');
+  });
+});
+
+describe('rules on any field', () => {
+  const t = (field_id: string, values: AutomationInput['trigger']['values'], src = SOURCE) =>
+    validateAutomation(create({}, { trigger: { field_id, values } }), src, TARGET).trigger;
+  it('every field people fill in can start a rule; calculated and automatic ones cannot', () => {
+    expect(SOURCE.filter((x) => !isWatchable(x)).map((x) => x.id)).toEqual(['no', 'lk']);
+    for (const m of ['filled', 'changed', 'cleared'] as const) {
+      for (const id of ['customer', 'due', 'owner', 'amt', 'names', 'cat', 'city', 'status']) expect(t(id, m)).toBeUndefined();
+      expect(t('no', m)).toBe('rule_trigger');
+      expect(t('won', m)).toBe('rule_trigger');
+    }
+    expect(t('due', true)).toBe('rule_trigger');
+  });
+  it('a create rule on "filled" refuses a field with a default', () => {
+    const src = SOURCE.map((x) => (x.id === 'status' ? { ...x, config: { ...x.config, default: 'bid' } } : x));
+    expect(t('status', 'filled', src)).toBe('rule_default');
+    expect(t('status', 'changed', src)).toBeUndefined();
+  });
+  it('a newly picked field starts with something that fits it', () => {
+    const of = (id: string) => firstTriggerValues(SOURCE.find((x) => x.id === id));
+    expect([of('status'), of('won'), of('due'), of('missing')]).toEqual([[], true, 'filled', []]);
   });
 });
 

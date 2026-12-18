@@ -36,6 +36,7 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 - ◐ `semver` advisory GHSA-rfgr-cjwv-66j6: fixed on this branch only (`package-lock.json`, 7.8.6). Until it merges, a deploy from any other branch is refused by `audit-gate`.
 - ☐ **Agreed order after it (owner, after the CEO meeting):** (1) scan and clean the Liara VM disk (~6 GB free; each file is stored twice, volume + mirror), then the **Attachment** field with files on the VM; (2) **Items field** + technical offer
   revisions (from 0, several per sale); (3) **hiding linked prices and costs** (costs: Sales Engineer Manager and CEO only), before any real price is entered.
+- ◐ Automations from any field + "Also change finished rows" (spec §14): built 2026-12-17 on this branch, on :3501, not committed. **Owner:** test; check the new Farsi wording.
 - ☐ Later: a role with Forms access sees only its own / assigned rows (owner 2026-12-16: not now, spec D20).
 - ☐ Later (owner 2026-12-15): redesign the ERP page as a personal page.
 

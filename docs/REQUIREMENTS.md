@@ -506,16 +506,17 @@ Validation/release status stays in `docs/TASKS.md`.
   Settings › **Cities** (also rename / hide). Single choice, multiple choice and yes / no fields take a
   **default value** for new rows (forms and grid); existing rows are untouched and a cleared default
   stays cleared. Spec `docs/specs/2026-12-14-erp-places-phone-defaults-design.md`.
-- **FR-105** ◐ **ERP automations, assigned work and form access.** Builders choose a single choice or
-  yes/no trigger to fill fields or create linked rows during a save. Creation asks by default. One
+- **FR-105** ◐ **ERP automations, assigned work and form access.** Builders choose what starts a
+  rule (a list or yes/no field reaches a value, or any field people type into is filled in, changes or is
+  cleared) to fill fields or create linked rows during a save. Creation asks by default. One
   confirmation covers all sub-forms. Cancel discards the whole save. A Name list creates one row per
   name, with the source title or record number as fallback for an empty list. A rule can copy the
   inquiry number through to a sale and its first offer at revision 0. Created names lock. Adding a
   name later creates only the extra row. The ERP list and Home tile show assigned, unfinished work
   with new, due soon and overdue indicators, and the inquiry number first. Builders can limit
   individual forms by role. A copied field can be **kept up to date** until someone changes the copy
-  by hand. A third action **changes the linked rows** in another table (always asks, skips finished
-  rows). Person fields offer only people who can open that table.
+  by hand. A third action **changes the linked rows** in another table (always asks; skips finished
+  rows unless the rule says otherwise, and names the ones left alone). Person fields offer only people who can open that table.
   See `docs/specs/2026-12-15-erp-automations-design.md`.
 - **FR-100** ☐ **ERP › Sales record fields: table editing + Excel import / export.** Settings ›
   **Fields** lists every record field: 36 built-in (read-only) and the company's own. **Edit** turns

@@ -91,6 +91,30 @@ describe('AutomationDialog', () => {
     expect(mocks.saveAutomation.mock.calls[0][0]).toMatchObject({ kind: 'update', ask: true,
       action: { target_table_id: 'sales', link_field_id: 'sale_inq', fills: [{ field_id: 'due', from: [{ t: 'field', field_id: 'deadline' }] }] } });
   });
+  it('any field can start a rule; an update rule can include finished rows', async () => {
+    mocks.saveAutomation.mockResolvedValue({ ok: true, data: {} });
+    mountDialog();
+    const options = [...(screen.getByLabelText('Field') as HTMLSelectElement).options].map((o) => o.text);
+    expect(options).toEqual(['Choose a field', 'Title', 'Status', 'Deadline', 'Sales admin', 'Sales to create', 'Sales']);
+    fireEvent.change(screen.getByLabelText(/English/), { target: { value: 'Deadline moves' } });
+    pick('Field', 'status');
+    expect(screen.getByLabelText('Bid')).toBeTruthy();
+    pick('Runs when it', 'changed');
+    expect(screen.queryByLabelText('Bid')).toBeNull();
+    expect(screen.getByText(/Creates rows only once/)).toBeTruthy();
+    pick('Field', 'deadline');
+    expect((screen.getByLabelText('Runs when it') as HTMLSelectElement).value).toBe('filled');
+    pick('Runs when it', 'changed');
+    fireEvent.click(screen.getByLabelText('Change the linked rows in another table'));
+    fireEvent.click(screen.getByLabelText('Also change finished rows'));
+    pick('Change in', 'sales');
+    await screen.findByLabelText('Add field');
+    pick('Add field', 'due');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocks.saveAutomation).toHaveBeenCalledTimes(1));
+    expect(mocks.saveAutomation.mock.calls[0][0]).toMatchObject({
+      kind: 'update', trigger: { field_id: 'deadline', values: 'changed' }, action: { finished: true, target_table_id: 'sales' } });
+  });
   it('Keep up to date is sent for a copied field and offered only there', async () => {
     mocks.saveAutomation.mockResolvedValue({ ok: true, data: {} });
     mountDialog();
@@ -195,7 +219,7 @@ describe('AutomationDialog', () => {
     mountDialog();
     fireEvent.change(screen.getByLabelText('English name'), { target: { value: 'No trigger' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText(/Pick an active single list/)).toBeTruthy();
+    expect(await screen.findByText(/Pick an active field and when/)).toBeTruthy();
     expect(mocks.saveAutomation).not.toHaveBeenCalled();
   });
 });
@@ -221,7 +245,7 @@ describe('AutomationsList', () => {
   it('says what a rule does when there are none', async () => {
     mocks.listAutomations.mockResolvedValue({ ok: true, data: [] });
     render(wrap(<AutomationsList open onOpenChange={() => {}} ctx={ctx()} />));
-    expect(await screen.findByText(/creates rows or fills in fields/)).toBeTruthy();
+    expect(await screen.findByText(/changes linked rows or fills in fields/)).toBeTruthy();
   });
 });
 

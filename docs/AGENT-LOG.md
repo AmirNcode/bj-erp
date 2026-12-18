@@ -5,6 +5,16 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-17 — FR-105 owner test round 2: No. column; why Bid leaves Cancelled; rules on any field, finished rows (Claude, lead)
+
+**Agent:** Claude Opus 5.5 · `feat/erp-automations` in `../bj-automations`. **Uncommitted; deployed to :3501 with one new migration; no push or PR.**
+**Built** — the grid's "No." column is sized by the digits of the page's last row number (`grid/rowNumber.ts`), not a fixed `w-10`. The owner's `w-4` in the inspector rendered as the digit's own width (10.9px), so that is what was matched; a real 16px slot would be too small from row 10 or 100 on. Column about 99px instead of 132px with one digit.
+**Explained, nothing changed** — Bid → Open / No bid → Bid leaves the sales' Stage on Cancelled (read-only queries on :3501). The create rule makes nothing twice (A4), leaving Bid is not undone (D17), the owner's rule "Status is bid" (Stage → Working) was turned off at 22:07:04, just before the test, and even when on it would skip the rows: Cancelled is a finished status in T Sales (A29). With every linked row skipped, the save says nothing (`erp_automate` drops the notes when no row is left to change).
+**Built after the owner's "Build both"** — spec §14 (D22–D24, A38–A44), migration `20261217120000_erp_rules_any_field.sql`. (1) Rules start when any field people type into is filled in, changes or is cleared (links and name lists included; yes / no keeps its values). The chain check now also counts the link a create rule sets, the other end of a filled link, and a city cleared by its province (`private.erp_auto_writes`). (2) Update rules: "Also change finished rows"; when only finished rows were left, the save returns `skipped` and the app names them.
+**Checks** — on a clone of :3501's DB: all 26 `erp-*.sql` files (new: `erp-rules-any-field.sql`, 100, with the owner's Bid → No bid → Bid case) and the race script pass; clones dropped. `schema.sql` patched from before / after dumps. `tsc`, lint, 2,376 unit tests pass. No. column widths measured with a stand-in table (fa / en, text size 1 / 1.1 / 1.5). Screens not looked at in the running app; browser specs not run.
+**Deployed to :3501** (owner's OK) — `local-stack.sh deploy fr105-any-field`: pre-dump `pre-fr105-any-field-20261217-141047.dump`, `20261217120000` applied (now frozen), app rebuilt 19:12, health 200, SMS off, cron 0. All 4 existing rules still pass the rule check.
+**Left** — owner tests; they tick the new switch on "Status is bid". That switch also moves sales at "Finished" back to Working; the confirmation names them. Farsi wording is a draft.
+
 ## 2026-12-16 — FR-105 round 2: keep up to date, change linked rows, person list, Inquiry No., review fixes (Claude, lead)
 
 **Agent:** Claude Opus 5.5 · `feat/erp-automations` in `../bj-automations`. **Committed locally 2026-12-17 (owner asked); no push or PR.** Owner approved the list ("Yes, go ahead").

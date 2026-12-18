@@ -6,6 +6,7 @@ import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { listAutomations, retireAutomation } from '@/lib/actions/erp';
+import { isMoment } from '@/lib/erp/automationForm';
 import { erpErrorText } from '@/lib/erp/fieldForm';
 import { erpLabel } from '@/lib/erp/format';
 import type { Automation } from '@/lib/erp/types';
@@ -48,10 +49,12 @@ export function AutomationsList({ open, onOpenChange, ctx }: Props) {
   const optName = (o: { name_fa: string; name_en: string | null }) => (locale === 'en' ? o.name_en || o.name_fa : o.name_fa);
   const when = (r: Automation) => {
     const f = fields.find((x) => x.id === r.trigger.field_id);
+    const field = fieldName(r.trigger.field_id);
+    if (isMoment(r.trigger.values)) return t(`auto.when_${r.trigger.values}`, { field });
     const values = typeof r.trigger.values === 'boolean'
       ? t(r.trigger.values ? 'common.yes' : 'common.no')
       : (f?.config?.options ?? []).filter((o) => (r.trigger.values as string[]).includes(o.id)).map(optName).join(locale === 'fa' ? '، ' : ', ');
-    return t('auto.whenIs', { field: fieldName(r.trigger.field_id), values });
+    return t('auto.whenIs', { field, values });
   };
   const does = (r: Automation) => {
     if (r.kind === 'fill') return t('auto.doesFill', { fields: r.action.fills.map((x) => fieldName(x.field_id)).join(locale === 'fa' ? '، ' : ', ') });
