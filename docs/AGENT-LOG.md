@@ -5,6 +5,28 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-18 — PR #57 merged and deployed to Liara
+
+**Agent:** GPT-6 via Codex
+**Branch / HEAD at start:** feat/erp-ui-redesign @ 40e9513
+**Trigger:** Owner explicitly approved production deployment and will test ERP live. HR is already in active use.
+
+**What changed**
+- Merged [PR #57](https://github.com/AmirNcode/bj-erp/pull/57) into main at c44c84b. Preserved existing ERP setup. No reset or manual data repair.
+
+**Actions outside the repo**
+- Rechecked the backup checksum and expanded the baseline from a disposable local restore (only expected cron and GraphQL warnings). Dropped x_pr57_counts2203. Watched [Deploy Liara 50397768836](https://github.com/AmirNcode/bj-erp/actions/runs/50397768836). The only direct production operation this session was the authorized post-deploy read-only count query.
+
+**Verification**
+- Both CI jobs passed. VM pulled 138383360 bytes in 284 seconds over two attempts. No fallback. The deploy took its own backup, applied all ten migrations and verified the exact release and public health response (status ok).
+- All counts matched daily-20261218T213727Z.dump exactly. Profiles 150 (139 active), leave requests 815, leave ledger 1252, Sales records 3 (1 undeleted), ERP tables 5 (5 active), fields 55 (55 active), forms 3, ERP rows 48 (48 undeleted). CI also reported unchanged HR counts.
+
+**State left behind**
+- Production runs c44c84b. No authenticated HR or ERP browser interaction on production. Health and counts cannot rule out a brief interruption during restart. Preserved all pending main checkout files and worktrees.
+
+**For the next agent**
+- Owner will test ERP live. Keep real prices and costs out of linked data pending visibility controls. Ask before any destructive changes.
+
 ## 2026-12-18 — PR #57 local release and pre-deploy baseline
 
 **Agent:** GPT-6 via Codex

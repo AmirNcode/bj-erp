@@ -11,7 +11,7 @@ database** spanning every department (HR, quality control, finance, procurement,
 manual, paper-based time-off process. Other client companies, if any, get **separate deploys on
 separate servers** (not one shared DB); focus now is this one company.
 
-**Status (2026-12-18)** HR, Sales and the ERP tables engine through FR-104 are on main. Draft PR #57 combines FR-105 and ERP UI phases 1–6 on `feat/erp-ui-redesign` in `../bj-erp-ui`. Review fixes bring the release to ten migrations. Final :3501 testing and explicit merge approval are pending. See `docs/CHANGELOG.md` and `docs/TASKS.md`.
+**Status (2026-12-18)** PR #57 deployed FR-105 and ERP UI phases 1–6 to Liara at `c44c84b`. HR is in daily use. The owner is testing ERP in production ahead of staff rollout. See `docs/CHANGELOG.md` and `docs/TASKS.md`.
 
 ## Stack (decided)
 

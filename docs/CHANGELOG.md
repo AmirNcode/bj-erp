@@ -9,7 +9,7 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
-### ERP new look (ERP UI redesign, branch `feat/erp-ui-redesign`)
+### ERP new look — deployed 2026-12-18 (PR #57, c44c84b)
 
 - **ERP home** remembers the open module for each browser tab. Staff can switch between assigned work and records they created, then filter for new or upcoming and overdue work.
 - **Table pages** use module and table switchers with Data, Forms, Automations and Access sections according to role. Long module names leave room for the section menu on phones.
@@ -22,7 +22,7 @@ was deployed; semantic versioning starts at the first tag.
 - **Access** is its own page: one row per role, None / View / Forms / Edit.
 - **Assigned work** opens as a side panel; the field dialog, retired fields and record history have a cleaner layout.
 
-### ERP automations, assigned work and form access (FR-105)
+### ERP automations, assigned work and form access (FR-105) — deployed 2026-12-18 (PR #57, c44c84b)
 
 - Copied links follow changes made by fill rules. Resubmitting an unchanged link leaves the copy alone. A linked update skips children added on the same form. Changing the primary column cannot make the automatic record name trigger another rule.
 - A status choice or yes/no change can fill fields and create linked rows. Review the proposed

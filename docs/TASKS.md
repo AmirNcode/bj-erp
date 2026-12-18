@@ -25,11 +25,10 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 ## Liara deploys stall on the international link (2026-12-11)
 
 - ☐ Run 48823002756 (PR #49) was cancelled at the 25-minute job limit while `scp` was still sending the 134 MB release (21.7 MB arrived ≈ 14 KB/s; the previous run took ~8 min in total). Measured the same day: transfers **into** the VM from abroad ≈ 10 KB/s (5 MB scp from Canada), while downloads the VM starts are fast (Cloudflare 5.4 MB/s, GitHub 1.35 MB/s). The server itself is healthy (disk 66 %, RAM ok, app `f8acab8` up, health 200). Options: re-run when the link recovers, or change the deploy so the VM **pulls** the release (e.g. a short-lived GitHub artifact URL) instead of the runner pushing it. Leftover partial file: `/var/lib/bj-deploy/incoming/3cef1ca….tar` (21.7 MB, owner may delete).
-- ◐ Built on `fix/liara-pull-deploy` (plan `docs/plans/2026-12-11-liara-pull-deploy.md`, owner-approved): VM pulls with resume, push as fallback. Proof only on the next push to `main`: the deploy log must say `pull: delivered …`. Watch the first run.
 
 ## FR-105 and ERP UI redesign
 
-- ◐ [Draft PR #57](https://github.com/AmirNcode/bj-erp/pull/57) is on :3501 at 514bdd8 with ten migrations. Owner to verify Farsi wording, restricted forms, unopened counts, Manage fields, switching the primary field and expanding a busy calendar day.
+- ◐ [PR #57](https://github.com/AmirNcode/bj-erp/pull/57) deployed at c44c84b. Owner to test ERP live before staff rollout, including Farsi wording, restricted forms, unopened counts, Manage fields, switching the primary field and expanding a busy calendar day.
 - ☐ Owner to check **Also change finished rows** on Bid after cancellation. Enabling it can reopen other finished sales too. Bid → No bid refreshes the decision date and person as agreed.
 - ☐ Deferred design work includes the two-step field type picker, currency side panel, Options editor restyle and Access member counts. Phase 7 removes old links only after launch sign-off.
 - ☐ Row-level read limits for Forms users remain deferred (D20). Keep real prices and costs out of linked records until field visibility is enforced.
