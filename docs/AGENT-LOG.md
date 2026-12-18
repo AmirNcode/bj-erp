@@ -31,7 +31,9 @@ left the next agent blind.
 - Step 3. Updated the changelog, tasks, FR-105, data model, permissions, ERP UI and onboarding. Next open one draft PR and stop for High effort. Early attempts used the wrong Docker network separator and a numeric Next host that caused a locale redirect loop. The first long wait for the retired inline editor was interrupted. The runner now uses localhost for Next and bounds actions. Static Jalali months are needed by Home. No accrual or View as spec and no real-roster browser run.
 
 **For the next agent**
-- Check scratch names before clone because the helper drops an existing database. Pause for High effort after opening the PR. No merge approval.
+- Step 4.1. Pushed only feat/erp-ui-redesign and opened [draft PR #57](https://github.com/AmirNcode/bj-erp/pull/57) into main. Release markers keep the code push free of a final skip directive. Stopped before review at owner request. No main changes, merge, Liara activity or production approval.
+- Resume at 4.2 after owner switches to High. Review against CLAUDE.md, spec, plan and .claude/agents/pr-reviewer.md. Ask before any migration. Return to Medium after fixes, deploy locally for owner testing, take the normal fresh live backup and count records from it before asking for merge. Prior dry-run counts are not the pre-deploy baseline.
+- Check scratch names before clone because the helper drops an existing database. The owner permits dropping only disposable local databases created for this work.
 
 ## 2026-12-18 — ERP UI redesign: owner test rounds 1–2 fixes; flaky any-field SQL test explained (Claude, lead)
 
