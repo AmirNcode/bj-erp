@@ -5,6 +5,27 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-18 — FR-105 and ERP redesign release preparation
+
+**Agent:** GPT-6 via Codex
+**Branch / HEAD at start:** feat/erp-ui-redesign @ 292b246
+**Trigger:** Prepare one reviewed PR, verify locally and stop before merge.
+
+**What changed**
+- Step 0. Read startup, implementation, PR review and wrap-up instructions. Preserved all five pending files in the main checkout.
+
+**Actions outside the repo**
+- None.
+
+**Verification**
+- Clean worktree, 33 commits ahead of main. Git confirmed feat/erp-automations is an ancestor.
+
+**State left behind**
+- Orientation only. No push or deployment. Next check the daily backup ledger and run local gates.
+
+**For the next agent**
+- Check scratch names before clone because the helper drops an existing database. Pause for High effort after opening the PR. No merge approval.
+
 ## 2026-12-18 — ERP UI redesign: owner test rounds 1–2 fixes; flaky any-field SQL test explained (Claude, lead)
 
 **Agent:** Claude Opus 5.5 · `feat/erp-ui-redesign` in `../bj-erp-ui`. **Uncommitted; not deployed; no migration.**
