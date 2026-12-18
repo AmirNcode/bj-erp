@@ -19,6 +19,8 @@ export type PrefsChange =
   | { kind: 'show_all'; automatic?: string[] }
   /** Arrange columns: the full column order (field ids). */
   | { kind: 'order_set'; order: string[] }
+  /** Manage fields: order and show / hide applied together. */
+  | { kind: 'fields_set'; order: string[]; hidden: string[]; shown: string[] }
   /** Group by a field (grid ↔ grouped). */
   | { kind: 'group_set'; group: string | null }
   /** Calendar date field. */
@@ -80,6 +82,8 @@ export function applyPrefsChange(prefs: GridPrefs, change: PrefsChange): GridPre
       return { ...prefs, hidden: [], shown: change.automatic ?? [] };
     case 'order_set':
       return { ...prefs, order: change.order };
+    case 'fields_set':
+      return { ...prefs, order: change.order, hidden: change.hidden, shown: change.shown };
     case 'group_set':
       return change.group
         ? { ...prefs, kind: 'group', group: change.group }

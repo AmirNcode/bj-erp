@@ -190,9 +190,9 @@ test('ERP core: build, edit, sort, filter, hide, history, conflict, delete', asy
 
     // hide a column; the reload keeps it
     await expect(grid(page).getByRole('columnheader', { name: /Notes/ })).toBeVisible();
-    await page.getByRole('button', { name: M('grid.hide') }).first().click();
+    await page.getByRole('button', { name: M('grid.manage') }).first().click();
     await page.getByRole('checkbox', { name: 'Notes' }).uncheck();
-    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: M('views.apply') }).click();
     await expect(grid(page).getByRole('columnheader', { name: /Notes/ })).toHaveCount(0);
     await page.waitForTimeout(1500); // grid prefs save is debounced
     await page.reload();

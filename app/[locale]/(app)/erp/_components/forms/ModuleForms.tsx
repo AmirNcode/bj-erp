@@ -21,6 +21,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Section } from '../ui/Section';
 import { Tag } from '../ui/Tag';
 import { menuContent, menuItem } from '../ui/menu';
+import { roomyTable } from '../ui/Tile';
 
 /**
  * Forms tab of a module (docs/ERP-UI.md §6): one section per table with "+ New form" on its title row.
@@ -120,7 +121,7 @@ export function ModuleForms({ tableId }: { tableId: string }) {
     if (shown.length === 0) return <p className="py-4 text-sm text-muted-foreground max-md:px-3">{tf('noMatch', { q })}</p>;
     return (
       <div className="overflow-x-auto">
-        <table className="data-table w-full text-sm">
+        <table className={roomyTable}>
           <thead>
             <tr>
               <th scope="col" className="text-start">{tf('colForm')}</th>

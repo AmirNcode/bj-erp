@@ -95,8 +95,8 @@ Top to bottom:
    Automations / Access (underlined, icon + label) · last-updated time.
 2. **Table tabs** on a `#F3F4F8` band, 42px: active tab = white folder tab with border; then a 1px
    divider and **"+ Add table"** (admin) spaced away from the tabs.
-3. **Toolbar** 48px: views-panel toggle · current view ▾ · Filter · Sort · Group · *n* hidden fields ·
-   **Arrange columns** (grid and grouped views only, not calendar) · search · primary **+ New {row}**
+3. **Toolbar** 48px: views-panel toggle · current view ▾ · Filter · Sort · **Manage fields** (order by drag +
+   show / hide, one Apply; *n* hidden as its count) · Group · search · primary **+ New {row}**
    (opens the create form in the side panel). Active tools use the `secondary` fill with a count.
 4. **Views panel** 248px at the start: "Find a view" search at the top; **Shared views** (admin makes
    them; lock icon for staff); **My views** (staff, personal). The create button sits **under its own

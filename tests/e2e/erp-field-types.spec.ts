@@ -117,9 +117,9 @@ test('ERP field types: email, rating, created by, next number', async ({ browser
 
     // ---- Created by (automatic, hidden until shown) ---------------------------------------------------
     await expect(rowOf(page, r1)).not.toContainText(adminName);
-    await page.getByRole('button', { name: M('grid.hide') }).first().click();
+    await page.getByRole('button', { name: M('grid.manage') }).first().click();
     await page.getByRole('checkbox', { name: M('types.created_by') }).check();
-    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: M('views.apply') }).click();
     await expect(rowOf(page, r1)).toContainText(adminName);
 
     // ---- Next number ---------------------------------------------------------------------------------

@@ -27,6 +27,8 @@ type Props = {
   profile?: { id?: string; name: string; subtitle: string };
   /** Pending approvals for the side-panel badge; streamed, never awaited here. */
   pendingCount?: Promise<number>;
+  /** New ERP assigned work for the ERP badge. */
+  erpNewCount?: Promise<number>;
   /** The caller's own pending requests, for the outcome banner; streamed. */
   myPending?: Promise<WatchedRequest[]>;
   /** FR-86: the live view, for the strip. */
@@ -51,6 +53,7 @@ export function AppShell({
   appName,
   profile,
   pendingCount,
+  erpNewCount,
   myPending,
   viewAs,
   children,
@@ -81,6 +84,7 @@ export function AppShell({
         profile={profile}
         initialUpdatedAt={initialUpdatedAt}
         pendingCount={pendingCount}
+        erpNewCount={erpNewCount}
       />
       <RoutePrefetcher roles={roles} perms={perms} canApprove={canApprove} canDelegate={canDelegate} hasReports={hasReports} absencesPage={absencesPage} timeOff={timeOff} locale={locale} />
       <Toaster position="top-center" richColors />

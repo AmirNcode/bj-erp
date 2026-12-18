@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { DropdownMenu } from 'radix-ui';
 import { LayoutGrid, List, MoreHorizontal, Plus, Settings, Table2, Zap } from 'lucide-react';
@@ -30,6 +30,8 @@ type Dlg =
   | { kind: 'retire-module'; m: ErpModule }
   | { kind: 'retire-table'; x: ErpTableSummary };
 
+const LAST_MODULE = 'bj-erp-module';
+
 type Rule = Automation & { table: ErpTableSummary; fields: ErpField[] };
 
 const menuItem =
@@ -55,7 +57,24 @@ export function AdminHome() {
 
   const modules = useMemo(() => [...boot.modules]
     .sort((a, b) => Number(a.retired) - Number(b.retired) || a.position - b.position), [boot.modules]);
-  const [picked, setPicked] = useState<string | null>(null);
+  // The open module lives in the URL (?m=), so Back from a table, form or automation returns to it.
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const picked = search.get('m');
+  const setPicked = (id: string) => {
+    const q = new URLSearchParams(search.toString());
+    q.set('m', id);
+    try { sessionStorage.setItem(LAST_MODULE, id); } catch { /* private mode */ }
+    router.replace(`${pathname}?${q.toString()}`, { scroll: false });
+  };
+  // Plain /erp (the "ERP" link in the bar or side panel): reopen the module last used in this tab.
+  useEffect(() => {
+    if (picked) return;
+    let last: string | null = null;
+    try { last = sessionStorage.getItem(LAST_MODULE); } catch { /* private mode */ }
+    if (last && last !== modules.find((m) => !m.retired)?.id && modules.some((m) => m.id === last)) setPicked(last);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picked]);
   const mod = modules.find((m) => m.id === picked) ?? modules.find((m) => !m.retired) ?? modules[0] ?? null;
   const tables = useMemo(() => (mod ? boot.tables.filter((x) => x.module_id === mod.id)
     .sort((a, b) => Number(a.retired) - Number(b.retired) || a.position - b.position) : []), [boot.tables, mod]);
@@ -170,7 +189,7 @@ export function AdminHome() {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={4} className={menuBox}>
-          <DropdownMenu.Item className={menuItem} onSelect={() => router.push(`/${rawLocale}/erp/automations/${r.id}`)}>{t('common.edit')}</DropdownMenu.Item>
+          <DropdownMenu.Item className={menuItem} onSelect={() => router.push(ruleHref(r))}>{t('common.edit')}</DropdownMenu.Item>
           <DropdownMenu.Item className={menuItem} onSelect={() => void toggleRule(r)}>{t(r.active ? 'ui.turnOff' : 'ui.turnOn')}</DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -184,12 +203,12 @@ export function AdminHome() {
   );
   const newFormBtn = firstTable && (
     <Button variant="outline" className="max-md:h-11" asChild>
-      <Link href={tableHref(firstTable, '/forms?new=1')}><Plus aria-hidden="true" />{t('ui.newForm')}<LinkPending /></Link>
+      <Link href={tableHref(firstTable, '/forms')}><Plus aria-hidden="true" />{t('ui.newForm')}<LinkPending /></Link>
     </Button>
   );
   const newRuleBtn = firstTable && (
     <Button variant="outline" className="max-md:h-11" asChild>
-      <Link href={`/${rawLocale}/erp/automations/new?table=${firstTable.id}`}><Plus aria-hidden="true" />{t('ui.newAutomation')}<LinkPending /></Link>
+      <Link href={tableHref(firstTable, '/automations')}><Plus aria-hidden="true" />{t('ui.newAutomation')}<LinkPending /></Link>
     </Button>
   );
 
@@ -320,7 +339,7 @@ export function AdminHome() {
       <Tag tone={r.active ? 'success' : 'neutral'}>{t(r.active ? 'ui.on' : 'ui.off')}</Tag>
     </>
   );
-  const ruleHref = (r: Rule) => `/${rawLocale}/erp/automations/${r.id}`;
+  const ruleHref = (r: Rule) => tableHref(r.table, `/automations/${r.id}`);
   const rulesDesktop = !rulesReady ? (
     <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
   ) : layout === 'tiles' ? (
@@ -388,10 +407,10 @@ export function AdminHome() {
     ));
 
   const both = (desktop: React.ReactNode, phone: React.ReactNode, empty: string, has: boolean) => (
-    !has ? <p className="text-sm text-muted-foreground max-md:px-1">{empty}</p> : (
+    !has ? <p className="text-sm text-muted-foreground max-md:p-3">{empty}</p> : (
       <>
         <div className="max-md:hidden">{desktop}</div>
-        <div className="-m-3 md:hidden">{phone}</div>
+        <div className="overflow-hidden rounded-b-md md:hidden">{phone}</div>
       </>
     )
   );

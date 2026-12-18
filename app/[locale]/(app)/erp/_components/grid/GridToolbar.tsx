@@ -10,7 +10,7 @@ import { activeFilter, type PrefsChange } from '@/lib/erp/prefs';
 import type { ErpCurrency, ErpField, GridPrefs, Person } from '@/lib/erp/types';
 import { ModalContent } from '../ErpModal';
 import { FilterMenu, FilterPanel } from './FilterMenu';
-import { FieldsMenu, FieldsPanel, hiddenCount } from './FieldsMenu';
+import { ManageFields, hiddenCount } from './FieldsMenu';
 import { SortMenu, SortPanel } from './SortMenu';
 import type { GridExtensions } from './types';
 
@@ -52,6 +52,8 @@ type Props = {
   primaryId: string;
   prefs: GridPrefs;
   onChange: (c: PrefsChange) => void;
+  /** Manage fields saves into the open view (its owner) rather than the person's own copy. */
+  inView?: boolean;
   search: string;
   searchEpoch: number;
   onSearch: (s: string) => void;
@@ -72,8 +74,8 @@ export function GridToolbar(p: Props) {
   const [sheet, setSheet] = useState(false);
   const { fields, prefs, onChange, locale } = p;
   const filterProps = { fields, prefs, locale, currencies: p.currencies, people: p.people, addPeople: p.addPeople, onChange };
-  // Column order is Arrange columns (saved in the view); the old table-order list is not shown here.
-  const fieldsProps = { fields, primaryId: p.primaryId, prefs, locale, onChange };
+  // Manage fields: column order + show / hide, saved like every view choice.
+  const fieldsProps = { fields, primaryId: p.primaryId, prefs, locale, onChange, inView: Boolean(p.inView) };
   const sortCount = prefs.sort.length;
   const filterCount = activeFilter(prefs).conds.length;
   const sheetCount = sortCount + filterCount + hiddenCount(fields, prefs, p.primaryId);
@@ -84,7 +86,7 @@ export function GridToolbar(p: Props) {
         {p.start}
         <FilterMenu {...filterProps} />
         <SortMenu fields={fields} prefs={prefs} locale={locale} onChange={onChange} />
-        <FieldsMenu {...fieldsProps} />
+        <ManageFields {...fieldsProps} />
         {p.ext.toolbarEnd}
         <span className="ms-auto" />
         <SearchBox key={p.searchEpoch} initial={p.search} onSearch={p.onSearch} />
@@ -120,8 +122,8 @@ export function GridToolbar(p: Props) {
               <FilterPanel {...filterProps} />
             </section>
             <section className="flex flex-col gap-2">
-              <h2 className="text-sm font-semibold">{t('hide')}</h2>
-              <FieldsPanel {...fieldsProps} />
+              <h2 className="text-sm font-semibold">{t('manage')}</h2>
+              <ManageFields {...fieldsProps} className="w-full justify-center border border-border" />
             </section>
           </ModalContent>
         </Dialog>

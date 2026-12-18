@@ -7,7 +7,7 @@ import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { erpTable, saveField } from '@/lib/actions/erp';
+import { erpTable, saveField, setPrimary } from '@/lib/actions/erp';
 import { erpErrorText, validateFieldForm } from '@/lib/erp/fieldForm';
 import { erpLabel } from '@/lib/erp/format';
 import { formulaText } from '@/lib/erp/formula';
@@ -184,6 +184,9 @@ function NumberBox({ id, label: text, help, value, onChange, error }: {
   );
 }
 
+/** Field types that can be the primary column (SQL `app_erp_set_primary`). */
+const PRIMARY_TYPES: FieldType[] = ['text', 'number', 'date', 'auto_number'];
+
 type Props = { open: boolean; onOpenChange: (o: boolean) => void; ctx: TableCtx; field?: ErpField };
 
 /** Add field (no `field`) or rename and settings (`field`: the type is shown, never sent). */
@@ -203,6 +206,8 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
   const boot = useErpBoot();
   const id = useId();
   const edit = !!field;
+  const wasPrimary = !!field && field.id === ctx.table.primary_field_id;
+  const [primary, setPrimaryBox] = useState(wasPrimary);
   const [fa, setFa] = useState(field?.name_fa ?? '');
   const [en, setEn] = useState(field?.name_en ?? '');
   const [type, setType] = useState<FieldType>(field?.type ?? 'text');
@@ -348,8 +353,11 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
     setErrs({});
     setPending(true);
     const r = await saveField(input);
+    // "Primary column" uses the existing switch (first column + row title), after the field is saved.
+    const p = r.ok && primary && !wasPrimary && PRIMARY_TYPES.includes(type) ? await setPrimary(ctx.table.id, r.data.id) : null;
     if (r.ok) await ctx.reloadTable();
     setPending(false);
+    if (p && !p.ok) return setAlert(erpErrorText(t, p, fields, ctx.locale));
     if (r.ok) {
       if (type === 'province' || type === 'city') refreshPlaces();
       return onClose();
@@ -527,6 +535,18 @@ function FieldForm({ ctx, field, onClose }: Omit<Props, 'open' | 'onOpenChange'>
         </div>
       )}
       {type !== 'money' && type !== 'city' && type !== 'auto_number' && !isList(type) && type !== 'link' && type !== 'lookup' && type !== 'rollup' && type !== 'formula' && errs.config && err('config')}
+
+      <div className="grid gap-1.5">
+        <label className="flex min-h-9 items-center gap-2 text-sm max-md:min-h-11">
+          <input type="checkbox" className="size-4 accent-primary" checked={primary}
+            disabled={wasPrimary || !PRIMARY_TYPES.includes(type)} aria-describedby={`${id}-primary-hint`}
+            onChange={(e) => setPrimaryBox(e.target.checked)} />
+          {t('build.primaryColumn')}
+        </label>
+        <p id={`${id}-primary-hint`} className="max-w-prose text-sm text-muted-foreground">
+          {wasPrimary ? t('build.primaryColumnIs') : PRIMARY_TYPES.includes(type) ? t('build.primaryColumnHint') : t('build.primaryColumnType')}
+        </p>
+      </div>
 
       {alert && <p role="alert" className="text-sm text-destructive">{alert}</p>}
       <DialogFooter>

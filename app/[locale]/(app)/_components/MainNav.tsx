@@ -36,6 +36,8 @@ type Props = {
   initialUpdatedAt?: string;
   /** Pending approvals for the Approvals badge; streamed so it never blocks the shell. */
   pendingCount?: Promise<number>;
+  /** New ERP assigned work for the ERP badge (non-admins). */
+  erpNewCount?: Promise<number>;
 };
 
 // Blueprint. Side panel (desktop, on --sidebar): white text, the active item
@@ -53,14 +55,12 @@ const tabActive =
 const sideItem =
   'relative flex items-center gap-3 whitespace-nowrap rounded-md px-3 py-[9px] text-sm transition-colors active:opacity-80';
 
-function ApprovalsBadge({ count, locale }: { count: Promise<number>; locale: string }) {
+/** Count badge on a side-panel item: after the label when open, on the icon's top corner in the rail (globals.css `.nav-badge`). */
+function NavBadge({ count, locale, testId }: { count: Promise<number>; locale: string; testId: string }) {
   const n = use(count);
   if (n <= 0) return null;
   return (
-    <span
-      data-testid="nav-approvals-count"
-      className="ms-auto rounded-sm bg-white px-1.5 text-11 font-semibold leading-5 text-sidebar"
-    >
+    <span data-testid={testId} className="nav-badge ms-auto rounded-sm bg-white px-1 text-11 font-semibold leading-4 text-sidebar">
       {formatNumber(n, locale)}
     </span>
   );
@@ -79,6 +79,7 @@ export function MainNav({
   profile,
   initialUpdatedAt,
   pendingCount,
+  erpNewCount,
 }: Props) {
   const t = useTranslations('nav');
   const pathname = usePathname();
@@ -121,7 +122,12 @@ export function MainNav({
           <span className="nav-label">{t(item.key)}</span>
           {item.key === 'approvals' && pendingCount && (
             <Suspense fallback={null}>
-              <ApprovalsBadge count={pendingCount} locale={locale} />
+              <NavBadge count={pendingCount} locale={locale} testId="nav-approvals-count" />
+            </Suspense>
+          )}
+          {item.key === 'erp' && erpNewCount && (
+            <Suspense fallback={null}>
+              <NavBadge count={erpNewCount} locale={locale} testId="nav-erp-count" />
             </Suspense>
           )}
           <LinkPending />

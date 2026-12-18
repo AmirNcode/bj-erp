@@ -16,6 +16,7 @@ import { Section } from '../ui/Section';
 import { Switch } from '../ui/Switch';
 import { Tag } from '../ui/Tag';
 import { ruleDoes, ruleWhen } from './automationText';
+import { roomyTable } from '../ui/Tile';
 
 type Loaded = { rules: Automation[]; fields: ErpField[] };
 
@@ -80,7 +81,7 @@ export function ModuleAutomations({ tableId }: { tableId: string }) {
     const shown = d.rules.filter(match);
     return (
       <div className="overflow-x-auto">
-        <table className="data-table w-full text-sm">
+        <table className={roomyTable}>
           <thead>
             <tr>
               <th scope="col" className="text-start">{tu('colAutomation')}</th>

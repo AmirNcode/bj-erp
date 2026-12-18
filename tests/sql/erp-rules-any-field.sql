@@ -371,7 +371,8 @@ begin
   perform pg_temp.assert('cancelled, nothing skipped',pg_temp.cell(a,'t_state')='cancel' and pg_temp.cell(b,'t_state')='cancel' and not v ? 'skipped',v);
   v:=pg_temp.ok(pg_temp.save_q(s,pg_temp.j('{"{st}":"bid"}')));
   perform pg_temp.assert('off: finished rows stay and are named',pg_temp.cell(a,'t_state')='cancel'
-    and v#>'{skipped,0,names}'='["Sale 1","Sale 2"]' and v#>>'{skipped,0,target,name_en}'='Sales' and not v ? 'updated',v);
+    -- both sales share created_at, so link order ties on random ids: compare as a set
+    and (select jsonb_agg(x order by x) from jsonb_array_elements(v#>'{skipped,0,names}') x)='["Sale 1","Sale 2"]' and v#>>'{skipped,0,target,name_en}'='Sales' and not v ? 'updated',v);
   perform pg_temp.login('admin');
   perform public.app_erp_save_automation(pg_temp.j(format(replace(u,'{"table_id"','{"id":"{back}","table_id"'),'Back to Bid','bid','go',',"finished":true')));
   perform pg_temp.assert('the switch is stored',(select action->'finished'='true' from public.erp_automations where id=pg_temp.fx('back')));

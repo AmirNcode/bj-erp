@@ -254,26 +254,26 @@ export function Grid({ ctx, ext, prefs, fields, total, page, pageSize, loading, 
                     {dropAt === fields.length && ci === fields.length - 1 && (
                       <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 end-0 w-0.5 bg-primary" />
                     )}
-                    <span className="flex items-center gap-1.5">
+                    {/* Name at the start, tag + … menu pinned to the end of the header. */}
+                    <span className="flex w-full items-center gap-1.5">
                       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span title={ext.editColumn ? t(movable ? 'headerHintMove' : 'headerHint') : undefined}>
+                      <span className="flex-1" title={ext.editColumn ? t(movable ? 'headerHintMove' : 'headerHint') : undefined}>
                         {erpLabel(f, ctx.locale)}
                       </span>
-                      {ext.headerMenu?.(f)}
+                      {ext.headerMenu && <span className="flex shrink-0 items-center gap-1">{ext.headerMenu(f)}</span>}
                     </span>
                   </th>
                 );
               })}
               {ext.onAddField && (
-                <th scope="col" role="columnheader" className="sticky top-0 z-20 w-11 !px-0 text-center">
+                <th scope="col" role="columnheader" className="sticky top-0 z-20 w-0 !px-1.5 text-start">
                   <button
                     type="button"
                     onClick={ext.onAddField}
-                    aria-label={t('addField')}
-                    title={t('addField')}
-                    className="inline-flex size-[30px] items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    className="erp-add-col inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 font-medium leading-none text-primary outline-none hover:bg-secondary focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   >
-                    <Plus className="size-4" aria-hidden="true" />
+                    <Plus className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="leading-none">{t('addColumn')}</span>
                   </button>
                 </th>
               )}

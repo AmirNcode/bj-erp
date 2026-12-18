@@ -24,8 +24,11 @@ export const tileGrid = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4';
 
 /** Phone list row (ERP-UI §3): 60-64px, hairline between rows, title 15px semibold, sub-line 12px muted. */
 export const listRow =
-  'relative flex min-h-[3.75rem] items-center gap-3 border-b border-border px-4 py-2 text-foreground last:border-b-0 outline-none hover:bg-row-hover focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50';
+  'relative flex min-h-16 items-center gap-3 border-b border-border px-4 py-3 text-foreground last:border-b-0 outline-none hover:bg-row-hover focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50';
 
-/** List view table (Tile / List switch): Blueprint data-table with the frames' 10×12 cells and hairlines. */
-export const listTable =
-  'data-table w-full text-sm [&_td]:whitespace-nowrap [&_td]:border-b [&_td]:border-border [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3 [&_th]:py-2.5';
+/** Roomy Blueprint list table (home List view, Forms, Automations, Access): 12×16 header, 14×16 cells, hairlines; 12px sides on phones. */
+export const roomyTable =
+  'data-table w-full text-sm [&_th]:px-4 [&_th]:py-3 [&_td]:px-4 [&_td]:py-3.5 [&_td]:align-middle [&_td]:border-b [&_td]:border-border [&_tbody_tr:last-child_td]:border-b-0 max-md:[&_th]:px-3 max-md:[&_td]:px-3';
+
+/** List view table (Tile / List switch): roomy table, one line per cell. */
+export const listTable = `${roomyTable} [&_td]:whitespace-nowrap`;

@@ -26,7 +26,7 @@ export function Section({ prefKey, title, count, meta, action, defaultOpen = fal
   const id = `sec-${prefKey.replace(/[^a-z0-9_-]/gi, '')}`;
   const H = headingLevel === 2 ? 'h2' : 'h3';
   return (
-    <section aria-labelledby={id} className="max-md:rounded-md max-md:border max-md:border-border">
+    <section aria-labelledby={id} className="max-md:overflow-hidden max-md:rounded-md max-md:border max-md:border-border">
       <div className={`flex min-h-15 items-center justify-between gap-3 border-b border-border max-md:rounded-t-md max-md:bg-band max-md:ps-1 max-md:pe-3 ${
         open ? '' : 'max-md:border-b-0'}`}>
         <H id={id} className="flex min-w-0 flex-1 items-center gap-2 text-lg font-semibold max-md:text-base">

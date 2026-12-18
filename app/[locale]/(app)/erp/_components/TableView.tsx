@@ -24,7 +24,6 @@ import { useTableExtensions } from './useTableExtensions';
 import { NewRecordPanel } from './row/NewRecordPanel';
 import { Tag } from './ui/Tag';
 import { ConfirmDialog } from './ui/ConfirmDialog';
-import { ArrangeColumns } from './views/ArrangeColumns';
 import { CalendarView } from './views/CalendarView';
 import { GroupMenu } from './views/GroupMenu';
 import { ViewDialog } from './views/ViewDialog';
@@ -185,8 +184,6 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
   const viewTools = calendar ? null : (
     <>
       <GroupMenu fields={fields} prefs={prefs} locale={locale} onChange={change} />
-      <ArrangeColumns key={viewSt.view?.id ?? 'default'} fields={fields} primaryId={primaryId} prefs={prefs} locale={locale}
-        inView={viewSt.mode === 'owner'} onApply={(order) => change({ kind: 'order_set', order })} />
     </>
   );
 
@@ -197,6 +194,7 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
         primaryId={primaryId}
         prefs={prefs}
         onChange={change}
+        inView={viewSt.mode === 'owner'}
         search={search}
         searchEpoch={searchEpoch}
         onSearch={(s) => { setSearch(s); setPage(1); }}

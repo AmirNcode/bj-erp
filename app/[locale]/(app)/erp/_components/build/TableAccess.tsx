@@ -9,6 +9,7 @@ import { erpLabel } from '@/lib/erp/format';
 import type { Access, AccessRow, ErpTable } from '@/lib/erp/types';
 import { useViewAs } from '../../../_components/ViewAsContext';
 import { Tag } from '../ui/Tag';
+import { roomyTable } from '../ui/Tile';
 
 type Level = Access | 'none';
 
@@ -79,7 +80,7 @@ export function TableAccess({ table }: { table: ErpTable }) {
         {rows && rows.length === 0 && <p className="max-w-prose text-sm text-muted-foreground">{t('build.noRoles')}</p>}
         {rows && rows.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="data-table w-full text-sm">
+            <table className={roomyTable}>
               <thead>
                 <tr>
                   <th scope="col" className="whitespace-nowrap text-start">{t('build.colRole')}</th>
