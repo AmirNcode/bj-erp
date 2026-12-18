@@ -44,6 +44,16 @@
   --warning: oklch(0.5553 0.1455 49.00);        /* #B45309 */
   --warning-foreground: oklch(0.9619 0.0580 95.62);  /* bg #FEF3C7 */
   --errand: #0F766E;                            /* teal: work errand tags on the calendar (white text 5.5:1) */
+
+  /* ERP screens (docs/ERP-UI.md) */
+  --band: #F3F4F8;                              /* table-tab band, grid header, phone section title */
+  --row-hover: #F5F6FB;                         /* grid / list row hover */
+  --choice: #F3F4FB;                            /* selected choice button fill */
+  --neutral-tag: #F1F3F6;                       /* Off / No bid tag bg */
+  --neutral-tag-foreground: #4B5563;
+  --danger-tag: #FDECEC;                        /* Lost / Overdue tag bg */
+  --warning-tag-foreground: #92400E;            /* Bid / Due soon tag text */
+  --scrim: rgba(20, 22, 29, 0.42);              /* side panel backdrop */
 }
 
 /*
@@ -134,6 +144,14 @@ html {
   --color-warning: var(--warning);
   --color-errand: var(--errand);
   --color-warning-foreground: var(--warning-foreground);
+  --color-band: var(--band);
+  --color-row-hover: var(--row-hover);
+  --color-choice: var(--choice);
+  --color-neutral-tag: var(--neutral-tag);
+  --color-neutral-tag-foreground: var(--neutral-tag-foreground);
+  --color-danger-tag: var(--danger-tag);
+  --color-warning-tag-foreground: var(--warning-tag-foreground);
+  --color-scrim: var(--scrim);
 
   --font-sans: var(--font-rubik), var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
 }

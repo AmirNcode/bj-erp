@@ -1993,7 +1993,11 @@ export type Database = {
       app_erp_save_automation: { Args: { p: Json }; Returns: Json }
       app_erp_retire_automation: { Args: { p_id: string; p_active: boolean }; Returns: undefined }
       app_erp_save_table_work: { Args: { p_table: string; p: Json }; Returns: undefined }
-      app_erp_work: { Args: { p_offset?: number; p_limit?: number }; Returns: Json }
+      app_erp_work: { Args: { p_offset?: number; p_limit?: number; p_only?: string; p_created?: boolean }; Returns: Json }
+      app_erp_save_ui_prefs: { Args: { p: Json }; Returns: undefined }
+      app_erp_save_view: { Args: { p: Json }; Returns: Json }
+      app_erp_delete_view: { Args: { p_id: string }; Returns: undefined }
+      app_erp_automation_runs: { Args: { p_id: string }; Returns: Json }
       app_erp_seen: { Args: { p_row: string }; Returns: undefined }
       app_erp_forms: { Args: { p_table: string }; Returns: Json }
       app_erp_form: { Args: { p_form: string }; Returns: Json }

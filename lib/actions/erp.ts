@@ -13,6 +13,7 @@ import type {
   Access, AccessRow, Automation, AutomationInput, CellValue, City, CityInput, CurrencyInput, Places, ErpBootstrap, ErpCurrency, ErpField, ErpForm, ErpFormDef, ErpModule, ErpResult,
   ErpRow, ErpTable, ErpTableSummary, FieldConfig, FieldInput, FieldType, FormInput, FormRowOption, GridPrefs, HistoryEntry, LinkDelta, LinkOption, ModuleInput, NewRowInput, SubmitResult,
   MyRow, Person, RowDetail, RowLinks, RowQuery, RowsPage, SavedRow, TableInput, TableWork, TypeChangePreview, WorkList,
+  AutomationRun, ErpView, UiPrefs, ViewInput, WorkFilter,
 } from '@/lib/erp/types';
 
 type Rpc = { data: unknown; error: { message?: string; code?: string; details?: string | null } | null };
@@ -328,10 +329,40 @@ export async function saveTableWork(tableId: string, work: TableWork): Promise<E
 }
 
 /** Rows assigned to the caller that are not finished, most urgent first. */
-export async function erpWork(offset: number, limit: number): Promise<ErpResult<WorkList>> {
+/** The caller's open work: assigned (default) or added by them (`created`), optionally one quick filter. */
+export async function erpWork(
+  offset: number, limit: number, only: WorkFilter | null = null, created = false,
+): Promise<ErpResult<WorkList>> {
   const c = await requireCaller();
   if (!c.ok) return denied;
-  return done(await c.supabase.rpc('app_erp_work', { p_offset: offset, p_limit: limit }));
+  return done(await c.supabase.rpc('app_erp_work',
+    { p_offset: offset, p_limit: limit, p_only: only ?? undefined, p_created: created }));
+}
+
+/** Remembered screen choices (tiles / list, open phone sections). Sections merge on the server. */
+export async function saveUiPrefs(p: UiPrefs): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_save_ui_prefs', { p: json(p) }));
+}
+
+export async function saveView(p: ViewInput): Promise<ErpResult<ErpView>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_save_view', { p: json(p) }));
+}
+
+export async function deleteView(id: string): Promise<ErpResult<null>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_delete_view', { p_id: id }));
+}
+
+/** The five newest runs of one rule (builders only). */
+export async function automationRuns(id: string): Promise<ErpResult<AutomationRun[]>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_automation_runs', { p_id: id }));
 }
 
 /** Marks the caller's own assignment as seen. Never call it under View as: the write is refused. */

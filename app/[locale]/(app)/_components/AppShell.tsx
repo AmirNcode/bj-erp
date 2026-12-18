@@ -62,7 +62,7 @@ export function AppShell({
     <div className="min-h-dvh md:ps-60">
       {viewAs && <ViewAsBar locale={locale} />}
       {(viewAs || roles.includes('admin')) && <ViewAsTabSync />}
-      <MobileTopBar locale={locale} appName={appName} />
+      <MobileTopBar locale={locale} appName={appName} initialUpdatedAt={initialUpdatedAt} />
       {/* The top bar takes the top safe-area inset; the bottom one is 0 outside the installed iPhone PWA. */}
       <main className="mx-auto w-full max-w-7xl px-4 pt-5 has-[[data-wide]]:max-w-none pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:py-7 md:pb-8">
         {myPending && <RequestOutcomeBanner pending={myPending} />}

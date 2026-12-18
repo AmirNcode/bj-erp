@@ -240,7 +240,7 @@ select pg_temp.expect('order',(select string_agg(r->>'title',',' order by n) fro
   'overdue,soon,newer,new,seen');
 select pg_temp.expect('earliest of two',pg_temp.work('a')#>>'{rows,0,due,field_id}',pg_temp.fx('deadline')::text);
 select pg_temp.expect('page 2',pg_temp.rd('a','select public.app_erp_work(2,2)')#>>'{rows,0,title}','newer');
-select pg_temp.assert('page totals unchanged',pg_temp.rd('a','select public.app_erp_work(5,1)')=jsonb_build_object('rows','[]'::jsonb,'totals',pg_temp.work('a')->'totals'));
+select pg_temp.assert('page totals unchanged',pg_temp.rd('a','select public.app_erp_work(5,1)') - 'tabs' = jsonb_build_object('rows','[]'::jsonb,'totals',pg_temp.work('a')->'totals'));
 select pg_temp.expect('limit enforced',pg_temp.run('a','select public.app_erp_work(0,101)'),'ERROR 22023 erp: invalid input');
 select pg_temp.expect('needs ERP',pg_temp.work('plain')->>'error','42501 erp: forbidden');
 select pg_temp.expect('no test accounts',pg_temp.work('test')->>'error','42501 erp: forbidden');

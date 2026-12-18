@@ -60,26 +60,48 @@ export type ErpRow = { id: string; version: number; auto_no: number | null; cell
   created_at: string; created_by: string | null; updated_at: string; updated_by: string | null;
   /** Made by an automation: `created_by` caused it but the row is not "mine" (FR-105 A14). */
   by_rule?: true };
-export type RowsPage = { rows: ErpRow[]; total: number; people: Record<string, Person> };
+export type RowsPage = { rows: ErpRow[]; total: number; people: Record<string, Person>;
+  /** field id → {currency id or "": sum}; present only when asked for. */
+  totals?: Record<string, Record<string, number>>;
+  /** Group counts; v null = empty. Present only when asked for. */
+  groups?: { v: string | null; n: number }[] };
 export type Access = 'view' | 'form' | 'edit';
 export type ErpModule = { id: string; name_fa: string | null; name_en: string; position: number; retired: boolean };
 export type ErpTableSummary = { id: string; module_id: string; name_fa: string | null; name_en: string; position: number;
-  retired: boolean; access: Access };
+  retired: boolean; access: Access;
+  /** Bootstrap only: live rows, active forms, active automations (builders; null for others). */
+  counts?: { rows: number; forms: number; automations: number | null } };
 export type SortKey = { field: string; dir: 'asc' | 'desc' };          // field = field id
 export type FilterOp = 'contains' | 'not_contains' | 'is' | 'is_not' | 'empty' | 'not_empty'
   | 'eq' | 'ne' | 'lt' | 'lte' | 'gt' | 'gte' | 'before' | 'after' | 'on_or_before' | 'on_or_after'
   | 'any_of' | 'none_of' | 'all_of' | 'checked' | 'not_checked' | 'me';
 export type FilterCond = { field: string; op: FilterOp; value?: string | number | string[] };
 export type RowFilter = { mode: 'and' | 'or'; conds: FilterCond[] };
-export type RowQuery = { sort: SortKey[]; filter: RowFilter; search: string; offset: number; limit: number };
+export type RowQuery = { sort: SortKey[]; filter: RowFilter; search: string; offset: number; limit: number;
+  /** Fields summed over the whole filtered set (number, money, percent, duration, rating). */
+  totals?: string[];
+  /** Field counted per value over the filtered set (Group view). */
+  group?: string | null };
+export type ViewKind = 'grid' | 'group' | 'calendar';
 export type GridPrefs = { sort: SortKey[]; filter: RowFilter; hidden: string[]; widths: Record<string, number>;
   /** Ids of automatic fields the person shows; absent in blobs saved before field types. */
-  shown?: string[] };
+  shown?: string[];
+  /** ERP UI redesign: view kind, column order, group field, calendar date field. */
+  kind?: ViewKind; order?: string[]; group?: string | null; date?: string | null;
+  /** The person's own prefs only: the view they last used, and whether they changed it since. */
+  view_id?: string | null; tweaked?: boolean };
+/** A saved view (ERP-UI §5.4): shared (builders make them) or the caller's own. */
+export type ErpView = { id: string; table_id: string; shared: boolean; name_en: string; name_fa: string | null;
+  config: GridPrefs; position: number; updated_at: string };
+export type ViewInput = { id?: string; table_id?: string; shared?: boolean; name_en?: string; name_fa?: string | null;
+  config?: GridPrefs; position?: number };
 /** What the client needs to render values pulled from another table (spec §6.2 `linked`). */
 export type LinkedTable = { id: string; module_id: string; name_fa: string | null; name_en: string; retired: boolean;
   primary_field_id: string; fields: ErpField[] };
 export type ErpTable = ErpTableSummary & { primary_field_id: string; schema_version: number; fields: ErpField[];
   prefs: GridPrefs; build: boolean; linked: Record<string, LinkedTable>;
+  /** Shared views first, then the caller's own (app_erp_table). */
+  views?: ErpView[];
   /** Sent by app_erp_table; optional because linkedCtx builds an ErpTable without them. */
   auto_seq?: number; has_rows?: boolean;
   work?: TableWork | null };
@@ -95,8 +117,11 @@ export type ErpCurrency = { id: string; iso_code: string; name_fa: string; name_
   active: boolean; position: number; used: boolean };
 export type ErpBootstrap = { caps: { build: boolean }; me: string; modules: ErpModule[]; tables: ErpTableSummary[];
   currencies: ErpCurrency[]; forms: ErpFormSummary[];
+  /** Remembered screen choices (tiles / list, open phone sections). */
+  ui?: UiPrefs;
   /** null until the company has a Province or City field. */
   places: Places | null };
+export type UiPrefs = { home?: 'tiles' | 'list'; sections?: Record<string, boolean> };
 export type Province = { code: string; name_fa: string; name_en: string };
 export type City = { id: string; province_code: string; name_fa: string; name_en: string | null; active: boolean };
 /** The lists shared with old Sales; hidden cities included (old cells keep their name). */
@@ -193,6 +218,8 @@ export type AutoAction = { target_table_id?: string; link_field_id?: string; nam
 export type Automation = { id: string; table_id: string; kind: AutoKind; name_fa: string | null; name_en: string;
   trigger: AutoTrigger; action: AutoAction; ask: boolean; active: boolean; version: number; position: number;
   warnings: { k: 'inactive_person'; names: string[] }[];
+  /** app_erp_automations: when the rule last did something; null = never. */
+  last_run?: string | null;
   /** The people of fixed values, inactive ones included, so the editor can name them. */
   people?: Record<string, Person> };
 export type AutomationInput = Partial<Pick<Automation, 'id' | 'name_fa' | 'ask' | 'position'>>
@@ -217,4 +244,10 @@ export type TableWork = { finished: { field_id: string; options: string[] } | nu
   number?: string | null };
 export type WorkRow = { id: string; table_id: string; no: string | null; title: string; new: boolean;
   due: { field_id: string; date: string; state: 'overdue' | 'due_soon' } | null };
-export type WorkList = { rows: WorkRow[]; totals: { new: number; due_soon: number; overdue: number; all: number } };
+export type WorkList = { rows: WorkRow[]; totals: { new: number; due_soon: number; overdue: number; all: number };
+  /** Both home tabs' counts. */
+  tabs?: { assigned: number; created: number } };
+export type WorkFilter = 'overdue' | 'due_soon' | 'new';
+type RunRow = { id: string; table_id: string; title: string };
+/** app_erp_automation_runs: one save that set the rule off. */
+export type AutomationRun = { at: string; source: RunRow | null; rows: RunRow[] };

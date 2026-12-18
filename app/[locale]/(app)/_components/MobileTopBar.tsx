@@ -7,18 +7,21 @@ import { ChevronLeft } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { sectionFor } from '@/lib/nav/sectionFor';
+import { PageRefreshButton } from './PageRefreshButton';
 
 /**
  * Phone-only top bar (Blueprint): the section name at the start, the company
  * logo at the end (right in English, left in Farsi). Same blue as the desktop
  * side panel, which is the logo's own blue.
  */
-export function MobileTopBar({ locale, appName }: { locale: string; appName: string }) {
+export function MobileTopBar({ locale, appName, initialUpdatedAt }: { locale: string; appName: string; initialUpdatedAt?: string }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const path = pathname.startsWith(`/${locale}`) ? pathname.slice(locale.length + 1) : pathname;
   const section = sectionFor(path);
   const name = section ? t(section.key) : appName;
+  // ERP pages (docs/ERP-UI.md §2): the last-updated time sits in the middle of the bar.
+  const erp = path === '/erp' || path.startsWith('/erp/');
 
   return (
     <header
@@ -38,6 +41,7 @@ export function MobileTopBar({ locale, appName }: { locale: string; appName: str
       ) : (
         <span className="min-w-0 truncate text-lg font-semibold">{name}</span>
       )}
+      {erp && <PageRefreshButton initialUpdatedAt={initialUpdatedAt} onDark className="self-center border-0 px-1.5 text-xs" />}
       <Link href={`/${locale}/home`} aria-label={t('home')} data-testid="mobile-logo-link" className="shrink-0">
       <Image
         src="/bj-logo.png"

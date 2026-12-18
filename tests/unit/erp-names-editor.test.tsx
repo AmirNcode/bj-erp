@@ -7,6 +7,9 @@ import { ErpBootstrapProvider } from '@/app/[locale]/(app)/erp/_components/ErpBo
 import { NamesEditor } from '@/app/[locale]/(app)/erp/_components/grid/editors/NamesEditor';
 import type { ErpBootstrap, NameItem, NameStatus } from '@/lib/erp/types';
 
+// ErpBootstrapProvider saves remembered screen choices through a server action.
+vi.mock('@/lib/actions/erp', () => ({ saveUiPrefs: vi.fn() }));
+
 const n = (id: string, text: string): NameItem => ({ id, text });
 afterEach(cleanup);
 
