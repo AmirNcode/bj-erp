@@ -1,7 +1,4 @@
-/**
- * ERP Province / City, defaults and phone dashes (FR-104) on the local :3502 stack. Same set-up as
- * erp-field-types.spec.ts (E2E_BASE_URL = the stack's APP_ORIGIN, NEXT_PUBLIC_SUPABASE_ANON_KEY empty;
- * `npm run cleanup:e2e` after).
+/** Run serially with the disposable ERP sandbox. See tests/e2e/_erp.ts.
  *
  * The admin makes a table, adds a Province and a City field in the builder (the City follows the Province),
  * then a list with a default and a phone field. A form row saves with the default and a dashed phone; in the
@@ -42,7 +39,7 @@ test('ERP places: province, city, defaults, phone dashes, Settings › Cities', 
 
     // ---- Province and City through the builder --------------------------------------------------------
     const addField = async (name: string, search: string, extra?: (d: ReturnType<typeof dialog>) => Promise<void>) => {
-      await page.getByRole('button', { name: M('build.addField') }).first().click();
+      await page.getByRole('button', { name: M('grid.addColumn') }).first().click();
       const dlg = dialog(page);
       await dlg.getByLabel(M('common.nameFa')).fill(name);
       await dlg.getByLabel(M('common.nameEn')).fill(name);
@@ -93,8 +90,8 @@ test('ERP places: province, city, defaults, phone dashes, Settings › Cities', 
     await page.goto(`/erp/t/${tableId}`);
     await expect(grid(page)).toContainText('0912-345-6789');
     const row = grid(page).getByRole('row').nth(1);
-    const provCell = row.getByRole('gridcell').nth(1);
-    const cityCell = row.getByRole('gridcell').nth(2);
+    const provCell = row.locator('[data-cell]').nth(1);
+    const cityCell = row.locator('[data-cell]').nth(2);
     const pick = async (cell: typeof provCell, n: number) => {
       await cell.dblclick();
       await cell.getByRole('combobox').click();

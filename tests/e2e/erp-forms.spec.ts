@@ -1,6 +1,4 @@
-/**
- * ERP forms (FR-102 g) on the local :3502 stack. Same set-up and rules as erp-links.spec.ts (run with
- * E2E_BASE_URL = the stack's APP_ORIGIN and NEXT_PUBLIC_SUPABASE_ANON_KEY empty; `npm run cleanup:e2e` after).
+/** Run serially with the disposable ERP sandbox. See tests/e2e/_erp.ts.
  *
  * The admin makes table "E2E Jobs" (Name, Stage, Crew = several people + assignment) through app_erp_*, builds a
  * create and an update form in the builder UI and gives role R `form` in the Access dialog. User A (R, phone
@@ -57,7 +55,7 @@ async function newForm(page: Page, tableId: string, kind: 'create' | 'update', n
   await expect(page).toHaveURL(/\/erp\/forms\/[0-9a-f-]{36}\/edit$/, { timeout: 20_000 });
   return page.url().split('/').slice(-2)[0];
 }
-async function addItem(page: Page, fieldName: string) {
+async function addItem(page: Page, fieldName: string | RegExp) {
   await page.getByRole('button', { name: M('forms.addField') }).click();
   await page.getByRole('menuitem', { name: fieldName }).click();
 }
@@ -103,11 +101,11 @@ test('ERP forms: build, fill (phone), assignment, update via form, history', asy
     // ---- admin: create + update forms in the builder, then Access = form ----------------------------------
     const formsOf = async () => (await rpc('app_erp_forms', { p_table: T })) as { name_en: string; kind: string; items: unknown[] }[];
     await newForm(adminPage, T, 'create', createName);
-    await addItem(adminPage, 'Name');
+    await addItem(adminPage, /^(Name|نام)$/);
     await addItem(adminPage, 'Stage');
     // One field row is open at a time in the builder: open each, then tick Required.
     const req = adminPage.getByRole('checkbox', { name: M('forms.required') });
-    for (const f of ['Name', 'Stage']) {
+    for (const f of [/Name|نام/, 'Stage']) {
       const row = adminPage.locator('li button[aria-expanded]', { hasText: f });
       if ((await row.first().getAttribute('aria-expanded')) !== 'true') await row.first().click();
       await req.first().check();
@@ -124,7 +122,7 @@ test('ERP forms: build, fill (phone), assignment, update via form, history', asy
     await expect(adminPage.locator('ol > li[draggable]')).toHaveCount(3); // Name, Stage, Crew
     await expect(adminPage.getByRole('button', { name: exact('forms.addAll') })).toBeDisabled();
     await adminPage.getByRole('button', { name: M('forms.addField') }).click();
-    await expect(adminPage.getByRole('menuitem', { name: 'Name' })).toHaveCount(0);
+    await expect(adminPage.getByRole('menuitem', { name: /Name|نام/ })).toHaveCount(0);
     await expect(adminPage.getByRole('menuitem', { name: /Created time|زمان ایجاد/ })).toBeVisible();
     await adminPage.keyboard.press('Escape');
 
@@ -143,9 +141,9 @@ test('ERP forms: build, fill (phone), assignment, update via form, history', asy
     // ---- user A (phone): home lists both forms, create form, required error, saved ------------------------
     await login(aPage, ua.code, ua.password);
     await aPage.goto('/erp');
-    const forms = aPage.getByRole('group', { name: M('home.forms') });
-    await expect(forms.getByRole('link', { name: updateName })).toBeVisible();
-    await forms.getByRole('link', { name: createName }).click();
+    await aPage.getByRole('group', { name: M('ui.recordsForms') }).getByRole('button', { name: M('ui.forms') }).click();
+    await expect(aPage.getByRole('link', { name: updateName })).toBeVisible();
+    await aPage.getByRole('link', { name: createName }).click();
     await expect(aPage).toHaveURL(/\/erp\/f\/[0-9a-f-]{36}$/);
     const nameInput = aPage.getByRole('textbox', { name: /Name|نام/ }).first();
     await nameInput.fill(job1);
@@ -156,12 +154,12 @@ test('ERP forms: build, fill (phone), assignment, update via form, history', asy
     await aPage.getByRole('option', { name: 'Open' }).click();
     await aPage.getByRole('button', { name: exact('forms.submit') }).click();
     await expect(aPage.getByRole('status').getByRole('heading', { name: exact('formsUi.savedCreate') })).toBeVisible({ timeout: 15_000 });
-    await expect(aPage.getByRole('button', { name: exact('forms.fillAgain') })).toBeVisible();
+    await expect(aPage.getByRole('button', { name: exact('formsUi.addAnother') })).toBeVisible();
 
     // A's grid has no + Row at form level
     await aPage.goto(`/erp/t/${T}`);
     await expect(aPage.getByRole('button', { name: new RegExp(esc(job1)) })).toBeVisible({ timeout: 15_000 }); // phone: a list, not the grid
-    await expect(aPage.getByRole('button', { name: M('edit.addRow') })).toHaveCount(0);
+    await expect(aPage.getByRole('button', { name: M('grid.newRecord') })).toHaveCount(0);
 
     // ---- admin: B into Crew of A's row, a second row of the admin's own -----------------------------------
     const people = (await rpc('app_erp_people', { p_search: 'E2E ERP Forms B', p_limit: 20 })) as { id: string; full_name: string }[];
@@ -177,7 +175,7 @@ test('ERP forms: build, fill (phone), assignment, update via form, history', asy
     // ---- user B: picker lists only A's row; update the stage ------------------------------------------------
     await login(bPage, ub.code, ub.password);
     await bPage.goto('/erp');
-    await bPage.getByRole('group', { name: M('home.forms') }).getByRole('link', { name: updateName }).click();
+    await bPage.getByRole('link', { name: updateName }).click();
     await expect(bPage.getByRole('heading', { name: M('forms.pickRow') })).toBeVisible();
     await expect(bPage.getByRole('link', { name: new RegExp(esc(job1)) })).toBeVisible({ timeout: 15_000 });
     await expect(bPage.getByRole('link', { name: new RegExp(esc(job2)) })).toHaveCount(0);
@@ -189,7 +187,7 @@ test('ERP forms: build, fill (phone), assignment, update via form, history', asy
     await expect(bPage.getByRole('combobox', { name: /Stage: Done/ })).toBeVisible();
     await bPage.getByRole('button', { name: exact('forms.saveChanges') }).click();
     await expect(bPage.getByRole('status').getByRole('heading', { name: exact('formsUi.savedUpdate') })).toBeVisible({ timeout: 15_000 });
-    await expect(bPage.getByRole('link', { name: exact('forms.backToList') }).or(bPage.getByRole('button', { name: exact('forms.backToList') }))).toBeVisible();
+    await expect(bPage.getByRole('link', { name: exact('formsUi.updateAnother') }).or(bPage.getByRole('button', { name: exact('formsUi.updateAnother') }))).toBeVisible();
 
     // ---- admin: History says "via form «name»" ---------------------------------------------------------------
     await adminPage.goto(`/erp/t/${T}`);

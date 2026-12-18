@@ -1,11 +1,6 @@
-/**
- * ERP tables engine (FR-102): the core flow on the local :3502 stack. Run with E2E_BASE_URL set to the
- * stack's APP_ORIGIN and NEXT_PUBLIC_SUPABASE_ANON_KEY empty (that turns the shared global setup off,
- * which would otherwise rewrite the real admin's language).
+/** Run serially with the disposable ERP sandbox. See tests/e2e/_erp.ts.
  *
- * No admin password is used. The admin session comes from the local GoTrue (service role key from the
- * stack's .env: magic-link token, then verify) and is put in the browser as the `bj-auth` cookie. Setup
- * (module, table, fields, currency, access) goes through the app_erp_* functions with that session; the
+ * Setup uses app_erp_* for the module, table, fields, currency and access. The
  * throwaway role and the 999… user are made in the UI, and the user does everything else in the browser.
  * Selectors use accessible names from the message files, matched in either locale.
  */
@@ -55,13 +50,13 @@ const grid = (page: Page) => page.getByRole('grid');
 const rowOf = (page: Page, name: string) => grid(page).getByRole('row').filter({ hasText: name });
 /** Column index (0 = primary) in the field order the test creates. */
 const COL = { name: 0, amount: 1, stage: 2, due: 3, currency: 4, price: 5, tags: 6, done: 7, notes: 8, no: 9 } as const;
-const cellOf = (page: Page, name: string, col: number): Locator => rowOf(page, name).getByRole('gridcell').nth(col);
+const cellOf = (page: Page, name: string, col: number): Locator => rowOf(page, name).locator('[data-cell]').nth(col);
 
 async function addRow(page: Page, name: string) {
-  await page.getByRole('button', { name: M('edit.addRow') }).first().click();
-  const input = grid(page).getByRole('textbox').first();
+  await page.getByRole('button', { name: M('grid.newRecord') }).first().click();
+  const input = page.getByRole('dialog').getByRole('textbox').first();
   await input.fill(name);
-  await input.press('Enter');
+  await page.getByRole('dialog').getByRole('button', { name: M('newRecord.create') }).click();
   await expect(rowOf(page, name)).toBeVisible();
 }
 async function editText(page: Page, name: string, col: number, value: string) {
@@ -125,7 +120,7 @@ test('ERP core: build, edit, sort, filter, hide, history, conflict, delete', asy
     await page.goto('/erp');
     await page.getByRole('link', { name: tableName }).click();
     await expect(page).toHaveURL(new RegExp(`/erp/t/${tableId}`));
-    await expect(page.getByRole('button', { name: M('edit.addRow') }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: M('grid.newRecord') }).first()).toBeVisible();
 
     const r1 = `Row one ${tag}`;
     const r2 = `Row two ${tag}`;

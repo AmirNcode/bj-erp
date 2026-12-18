@@ -17,15 +17,17 @@ left the next agent blind.
 
 **What changed**
 - Step 0. Read startup, implementation, PR review and wrap-up instructions. Preserved all five pending files in the main checkout.
+- Step 2.4. Run `node scripts/erp-e2e.mjs`. Every spec previously requested the real admin and retirement kept the fixture history. The runner copies schema and reference lists only, seeds a synthetic builder and uses isolated Auth, REST and app on loopback :3515. No shared sessions. Test credentials and signing key are ephemeral. ERP-only Playwright runs serially with global setup disabled, then manual cleanup and database disposal in finally.
+- Updated the eight specs for the record panel, editable cells, phone Forms switch and automation result links. First fresh run 7/8 because Core retired its EUR fixture. Formulas now creates its own. Final run 8/8 in 1.3 minutes without retries. Checked 16 synthetic screenshots of rule, confirmation, tile and work in English and Farsi at 1440 and 390.
 
 **Actions outside the repo**
-- None.
+- Local Docker only. The test database x_erp_e2e_cw and both generated scratch databases were dropped. Manual cleanup reported zero remaining matching users or departments. No production access.
 
 **Verification**
 - Clean worktree, 33 commits ahead of main. Git confirmed feat/erp-automations is an ancestor.
 
 **State left behind**
-- Orientation only. No push or deployment. Next check the daily backup ledger and run local gates.
+- Test work committed. UI fixes next. Early attempts used the wrong Docker network separator and a numeric Next host that caused a locale redirect loop. The first long wait for the retired inline editor was interrupted. The runner now uses localhost for Next and bounds actions. Static Jalali months are needed by Home. No accrual or View as spec and no real-roster browser run.
 
 **For the next agent**
 - Check scratch names before clone because the helper drops an existing database. Pause for High effort after opening the PR. No merge approval.

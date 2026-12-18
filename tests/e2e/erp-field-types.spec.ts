@@ -1,6 +1,4 @@
-/**
- * ERP field types (FR-102 h) on the local :3502 stack. Same set-up as erp-subforms.spec.ts (run with
- * E2E_BASE_URL = the stack's APP_ORIGIN and NEXT_PUBLIC_SUPABASE_ANON_KEY empty; `npm run cleanup:e2e` after).
+/** Run serially with the disposable ERP sandbox. See tests/e2e/_erp.ts.
  *
  * The admin makes the table "E2E Field types" with an Auto-number column, then in the grid: adds an Email column
  * through the type picker, types a bad address (error naming the column) and a good one (mailto link), adds a
@@ -73,7 +71,7 @@ test('ERP field types: email, rating, created by, next number', async ({ browser
 
     // ---- Email column through the picker --------------------------------------------------------------
     const addField = async (name: string, search: string) => {
-      await page.getByRole('button', { name: M('build.addField') }).first().click();
+      await page.getByRole('button', { name: M('grid.addColumn') }).first().click();
       const dlg = dialog(page);
       await dlg.getByLabel(M('common.nameFa')).fill(name);
       await dlg.getByLabel(M('common.nameEn')).fill(name);
@@ -93,13 +91,13 @@ test('ERP field types: email, rating, created by, next number', async ({ browser
 
     // a row; columns: primary 0, number 1, email 2, rating 3
     const r1 = `Row one ${tag}`;
-    await page.getByRole('button', { name: M('edit.addRow') }).first().click();
-    const first = grid(page).getByRole('textbox').first();
+    await page.getByRole('button', { name: M('grid.newRecord') }).first().click();
+    const first = page.getByRole('dialog').getByRole('textbox').first();
     await first.fill(r1);
-    await first.press('Enter');
+    await page.getByRole('dialog').getByRole('button', { name: M('newRecord.create') }).click();
     await expect(rowOf(page, r1)).toBeVisible();
 
-    const mailCell = rowOf(page, r1).getByRole('gridcell').nth(2);
+    const mailCell = rowOf(page, r1).locator('[data-cell]').nth(2);
     await mailCell.dblclick();
     const mailInput = mailCell.locator('input').first();
     await mailInput.fill('ali@');
@@ -110,7 +108,7 @@ test('ERP field types: email, rating, created by, next number', async ({ browser
     await expect(rowOf(page, r1).locator('a[href="mailto:ali@example.com"]')).toBeVisible();
 
     // ---- Rating --------------------------------------------------------------------------------------
-    const starCell = rowOf(page, r1).getByRole('gridcell').nth(3);
+    const starCell = rowOf(page, r1).locator('[data-cell]').nth(3);
     await starCell.dblclick();
     await starCell.getByRole('button', { name: new RegExp(`^(4 of 5|${fa$('4')} از ${fa$('5')})$`) }).click();
     await expect(starCell.getByRole('img', { name: new RegExp(`^(4 of 5|${fa$('4')} از ${fa$('5')})$`) })).toBeVisible();
@@ -133,12 +131,12 @@ test('ERP field types: email, rating, created by, next number', async ({ browser
     await dlg.getByRole('button', { name: M('common.save') }).click();
     await expect(dlg).toBeHidden();
     const r2 = `Row two ${tag}`;
-    await page.getByRole('button', { name: M('edit.addRow') }).first().click();
-    const second = grid(page).getByRole('textbox').first();
+    await page.getByRole('button', { name: M('grid.newRecord') }).first().click();
+    const second = page.getByRole('dialog').getByRole('textbox').first();
     await second.fill(r2);
-    await second.press('Enter');
+    await page.getByRole('dialog').getByRole('button', { name: M('newRecord.create') }).click();
     await expect(rowOf(page, r2)).toBeVisible();
-    await expect(rowOf(page, r2).getByRole('gridcell').nth(2)).toHaveText(/8,?100|۸٬?۱۰۰/);
+    await expect(rowOf(page, r2).locator('[data-cell]').nth(2)).toHaveText(/8,?100|۸٬?۱۰۰/);
 
     await openNoSettings();
     dlg = dialog(page);

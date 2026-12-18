@@ -1,11 +1,11 @@
 /**
- * FR-105 §8. Run serially on the local stack with E2E_BASE_URL = APP_ORIGIN,
- * NEXT_PUBLIC_SUPABASE_ANON_KEY='', ERP_ENV_FILE and ERP_BASE_URL set for that stack.
+ * FR-105 §8. Synthetic sandbox only. Drop its disposable database after the suite
+ * to remove tables, history and automation runs even if the worker crashes.
  * Set ERP_SCREENSHOTS to a local scratch directory for the bilingual visual review.
  */
 import { test, expect, type Page, type Locator, type BrowserContext } from '@playwright/test';
 import { join } from 'node:path';
-import { adminSession, APP_ORIGIN, removeTemporaryEmployee, rpcAs, signInAsAdmin, temporaryEmployeeId } from './_erp';
+import { adminSession, APP_ORIGIN, rpcAs, signInAsAdmin, temporaryEmployeeId } from './_erp';
 import { createEmployee, login } from './_helpers';
 import type { AutomationInput, ErpRow, ErpTable, FieldConfig, FieldType } from '../../lib/erp/types';
 import en from '../../messages/en.json';
@@ -140,14 +140,10 @@ test('ERP: restricted New Inquiry, cancel and confirm Bid, add one sale, revisio
   };
   const admin = await newPage();
   await signInAsAdmin(admin.context(), session);
-  const roles: string[] = [];
-  const users: { name: string; code: string }[] = [];
   const employee = async (title: string): Promise<Account> => {
     const name = 'E2E ' + title + ' ' + tag;
     const role: string = await rpc('app_save_role', { p_id: null, p_name: name, p_permissions: { erp: 'read' } });
-    roles.push(role);
     const account = await createEmployee(admin, { name, roles: ['employee', role] });
-    users.push({ name, code: account.code });
     return { ...account, name, role, id: temporaryEmployeeId(account.code, name) };
   };
   const rows = async (p_table: string): Promise<ErpRow[]> =>
@@ -234,7 +230,7 @@ test('ERP: restricted New Inquiry, cancel and confirm Bid, add one sale, revisio
     }
     await page.getByRole('button', { name: fa.erp.forms.saveChanges, exact: true }).click();
     await dialog.getByRole('button', { name: 'ایجاد ۲ مورد' }).click();
-    await expect(page.getByRole('status').getByRole('listitem')).toHaveText(names.slice(0, 2));
+    await expect(page.getByRole('status').getByRole('link', { name: /^Pars / })).toHaveText(names.slice(0, 2));
     expect(await rows(f.sale.id)).toHaveLength(2);
     expect((await rows(f.inquiry.id))[0].cells).toMatchObject({ [f.actor]: sales.id, [f.decided]: expect.any(String) });
 
@@ -246,7 +242,7 @@ test('ERP: restricted New Inquiry, cancel and confirm Bid, add one sale, revisio
     await page.getByRole('button', { name: en.erp.forms.saveChanges, exact: true }).click();
     await expect(dialog.getByRole('listitem')).toHaveText([names[2]]);
     await dialog.getByRole('button', { name: 'Create 1 entry' }).click();
-    await expect(page.getByRole('status').getByRole('listitem')).toHaveText([names[2]]);
+    await expect(page.getByRole('status').getByRole('link', { name: /^Pars / })).toHaveText([names[2]]);
     const salesRows = await rows(f.sale.id);
     expect(salesRows.map((r) => r.cells[f.sale.primary_field_id]).sort()).toEqual([...names].sort());
     for (const row of salesRows) {
@@ -276,15 +272,15 @@ test('ERP: restricted New Inquiry, cancel and confirm Bid, add one sale, revisio
       await inspect(managerPage, lang, 'tile', tile);
       await tile.click();
       await expect(managerPage).toHaveURL(/\/erp$/);
-      const list = managerPage.getByRole('region', { name: messages[lang].work.title });
+      const list = managerPage.getByRole('region', { name: messages[lang].ui.work });
       await expect(list.getByRole('link')).toHaveCount(4);
-      await expect(list.getByText(messages[lang].work.overdue, { exact: true })).toHaveCount(3);
-      await expect(list.getByText(messages[lang].work.new, { exact: true })).toHaveCount(4);
+      await expect(list.getByRole('link').getByText(messages[lang].work.overdue, { exact: true })).toHaveCount(3);
+      await expect(list.getByRole('link').getByText(messages[lang].work.new, { exact: true })).toHaveCount(4);
       for (const name of names) await expect(list).toContainText(name);
       await inspect(managerPage, lang, 'work', list);
     }
     const seen = managerPage.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/erp/t/' + f.offer.id) && !!r.request().headers()['next-action']);
-    await managerPage.locator('a[href$="?row=' + offer.id + '"]').click();
+    await managerPage.getByRole('link').and(managerPage.locator('a[href$="?row=' + offer.id + '"]')).click();
     await expect(managerPage).toHaveURL(new RegExp('row=' + offer.id));
     await expect(managerPage.getByRole('dialog')).toContainText('Revision');
     await seen;
@@ -295,12 +291,6 @@ test('ERP: restricted New Inquiry, cancel and confirm Bid, add one sale, revisio
     expect(errors).toEqual([]);
   } finally {
     await Promise.all(contexts.map((ctx) => ctx.close()));
-    const cleanups = [];
-    if (moduleId) cleanups.push(rpc('app_erp_retire_module', { p_id: moduleId, p_retired: true }));
-    for (const { code, name } of users) cleanups.push(removeTemporaryEmployee(code, name));
-    const done = await Promise.allSettled(cleanups);
-    const rolesDone = await Promise.allSettled(roles.map((p_id) => rpc('app_delete_role', { p_id })));
-    const failed = [...done, ...rolesDone].filter((r) => r.status === 'rejected');
-    expect.soft(failed, 'All ERP fixture users, roles and the temporary module cleaned up').toEqual([]);
+    if (moduleId) await rpc('app_erp_retire_module', { p_id: moduleId, p_retired: true });
   }
 });

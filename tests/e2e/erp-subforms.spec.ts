@@ -1,6 +1,4 @@
-/**
- * ERP sub-forms (FR-102 g2) on the local :3502 stack. Same set-up and rules as erp-forms.spec.ts (run with
- * E2E_BASE_URL = the stack's APP_ORIGIN and NEXT_PUBLIC_SUPABASE_ANON_KEY empty; `npm run cleanup:e2e` after).
+/** Run serially with the disposable ERP sandbox. See tests/e2e/_erp.ts.
  *
  * The admin makes tables "E2E Customers" / "E2E Contacts" (Current company: single link, its reverse on Customers
  * is "Contact people"), the forms "E2E New contact" and "E2E Add customer" (Contact people with new_form), a

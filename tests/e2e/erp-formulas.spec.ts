@@ -1,6 +1,4 @@
-/**
- * ERP formulas (FR-102 c) on the local :3502 stack. Same set-up and rules as erp-links.spec.ts (run with
- * E2E_BASE_URL = the stack's APP_ORIGIN and NEXT_PUBLIC_SUPABASE_ANON_KEY empty; `npm run cleanup:e2e` after).
+/** Run serially with the disposable ERP sandbox. See tests/e2e/_erp.ts.
  *
  * Admin builds table A "E2E Formulas Items" (Qty, Cur, Unit price, Deadline) through app_erp_*, then adds the
  * formula `{Qty} * {Unit price}` in the field dialog (keyboard pick from the suggestions, live message for a bad
@@ -28,11 +26,11 @@ function numRe(s: string): string {
 
 const grid = (page: Page) => page.getByRole('grid');
 const rowOf = (page: Page, name: string) => grid(page).getByRole('row').filter({ hasText: name });
-const cellOf = (page: Page, name: string, col: number): Locator => rowOf(page, name).getByRole('gridcell').nth(col);
+const cellOf = (page: Page, name: string, col: number): Locator => rowOf(page, name).locator('[data-cell]').nth(col);
 const dialog = (page: Page) => page.getByRole('dialog');
 
 async function addFormulaField(page: Page, name: string): Promise<{ formula: Locator; save: Locator }> {
-  await page.getByRole('button', { name: M('build.addField') }).first().click();
+  await page.getByRole('button', { name: M('grid.addColumn') }).first().click();
   const dlg = dialog(page);
   await dlg.getByLabel(M('common.nameFa')).fill(name);
   await dlg.getByLabel(M('common.nameEn')).fill(name);
@@ -56,10 +54,10 @@ test('ERP formulas: builder, line total, rollup, DAYS', async ({ browser }) => {
   await signInAsAdmin(ctx, s);
   let moduleId: string | null = null;
   try {
-    const boot = await rpc('app_erp_bootstrap');
-    const eur = (boot.currencies as { id: string; iso_code: string; symbol?: string | null; decimals: number; active?: boolean }[])
-      .find((c) => c.iso_code === 'EUR' && c.active !== false);
-    if (!eur) throw new Error('no EUR currency (run npm run seed:erp)');
+    // The core test retires its currency. Start with our own on a fresh sandbox.
+    const eur = await rpc('app_erp_save_currency', {
+      p: { iso_code: 'EUR', name_fa: 'یورو ' + tag, name_en: 'Formula EUR ' + tag, decimals: 2, general_rate: '1050000' },
+    });
     const eurSym = eur.symbol || eur.iso_code;
 
     moduleId = (await rpc('app_erp_save_module', { p: { name_fa: `E2E Formulas module ${tag}`, name_en: `E2E Formulas module ${tag}` } })).id;

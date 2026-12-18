@@ -1,6 +1,4 @@
-/**
- * ERP links (FR-102 b) on the local :3502 stack. Same set-up and rules as erp-core.spec.ts (run with
- * E2E_BASE_URL = the stack's APP_ORIGIN and NEXT_PUBLIC_SUPABASE_ANON_KEY empty; `npm run cleanup:e2e` after).
+/** Run serially with the disposable ERP sandbox. See tests/e2e/_erp.ts.
  *
  * Admin builds tables A "E2E Orders" and B "E2E Clients" through app_erp_*; a user whose role has A `edit`
  * only picks a B row in A's grid, sees the lookup, opens the B row from the chip and from the row panel
@@ -50,7 +48,7 @@ const grid = (page: Page) => page.getByRole('grid');
 const rowOf = (page: Page, name: string) => grid(page).getByRole('row').filter({ hasText: name });
 /** Grid columns: 0 primary, then the fields in creation order. */
 const A_COL = { name: 0, client: 1, clientName: 2 } as const;
-const cellOf = (page: Page, name: string, col: number): Locator => rowOf(page, name).getByRole('gridcell').nth(col);
+const cellOf = (page: Page, name: string, col: number): Locator => rowOf(page, name).locator('[data-cell]').nth(col);
 const dialog = (page: Page) => page.getByRole('dialog');
 
 test('ERP links: pick, lookup, rollup, panel stack, delete warning', async ({ page, browser }) => {
@@ -97,10 +95,10 @@ test('ERP links: pick, lookup, rollup, panel stack, delete warning', async ({ pa
     // ---- the role's user: picks client one for order one ---------------------------------------------
     await login(page, u.code, u.password);
     await page.goto(`/erp/t/${A}`);
-    await page.getByRole('button', { name: M('edit.addRow') }).first().click();
-    const input = grid(page).getByRole('textbox').first();
+    await page.getByRole('button', { name: M('grid.newRecord') }).first().click();
+    const input = page.getByRole('dialog').getByRole('textbox').first();
     await input.fill(order1);
-    await input.press('Enter');
+    await page.getByRole('dialog').getByRole('button', { name: M('newRecord.create') }).click();
     await expect(rowOf(page, order1)).toBeVisible();
 
     const clientCell = cellOf(page, order1, A_COL.client);

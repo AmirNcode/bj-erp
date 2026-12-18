@@ -1,28 +1,16 @@
-/** ERP browser tests. Use the same local stack for DB lookups, auth, RPCs and the browser. */
+/** Run with node scripts/erp-e2e.mjs. The shared :3501 restore has a real admin and roster. */
 import type { BrowserContext } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { createClient } from '@supabase/supabase-js';
 
-const ENV_FILE = process.env.ERP_ENV_FILE ?? '/Users/amir/Workspace/bj/.bj-deploy/erp-tables/.env';
-const env: Record<string, string> = {};
-for (const line of readFileSync(ENV_FILE, 'utf8').split('\n')) {
-  const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-  if (m) env[m[1]] = m[2].replace(/^["']|["']$/g, '');
-}
-export const APP_ORIGIN = env.APP_ORIGIN;
-const API = (process.env.ERP_BASE_URL ?? 'http://127.0.0.1:3502').replace(/\/$/, '');
-const db = new URL(API).port === '3501' ? 'postgres' : 'erp';
-const api = new URL(API);
-const origin = new URL(APP_ORIGIN);
-if ((!['127.0.0.1', 'localhost'].includes(api.hostname) && api.hostname !== origin.hostname)
-  || api.port !== origin.port || !['3501', '3502'].includes(api.port)) {
-  throw new Error('ERP_BASE_URL must point at the local :3501 or :3502 stack matching ERP_ENV_FILE');
-}
+export const APP_ORIGIN = 'http://127.0.0.1:3515';
+const API = APP_ORIGIN;
+const db = process.env.ERP_TEST_DB ?? '';
+const anon = process.env.ERP_TEST_ANON ?? '';
 
 function localValue(query: string): string {
-  return execFileSync('docker', ['exec', 'bj-approvals-finance-db-1', 'psql', '-U', 'supabase_admin', '-d', db,
-    '-tAc', query], { encoding: 'utf8' }).trim();
+  if (!/^x_erp_e2e_[a-z0-9]+$/.test(db)) throw new Error('Expected a disposable ERP database');
+  return execFileSync('docker', ['exec', 'bj-approvals-finance-db-1', 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
+    '-U', 'supabase_admin', '-d', db, '-tAc', query], { encoding: 'utf8' }).trim();
 }
 
 export function localAdminName() {
@@ -37,13 +25,6 @@ export function temporaryEmployeeId(code: string, name: string) {
   return id;
 }
 
-export async function removeTemporaryEmployee(code: string, name: string) {
-  const id = temporaryEmployeeId(code, name);
-  const client = createClient(API, env.SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { error } = await client.auth.admin.deleteUser(id);
-  if (error) throw error;
-}
-
 type Session = { access_token: string; [k: string]: unknown };
 async function body(res: Response) {
   const text = await res.text();
@@ -51,20 +32,19 @@ async function body(res: Response) {
   return text ? JSON.parse(text) : null;
 }
 export async function adminSession(): Promise<Session> {
-  if (process.env.E2E_BASE_URL?.replace(/\/$/, '') !== origin.origin || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    throw new Error('Set E2E_BASE_URL to APP_ORIGIN and NEXT_PUBLIC_SUPABASE_ANON_KEY to an empty string');
+  if (process.env.E2E_BASE_URL !== APP_ORIGIN || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY !== ''
+    || !anon || !process.env.E2E_ADMIN_PASSWORD || process.env.E2E_ADMIN_CODE !== 'erpfixture') {
+    throw new Error('Run ERP tests on the synthetic sandbox with global setup disabled');
   }
-  const email = localValue("select u.email from auth.users u join public.user_roles r on r.user_id = u.id where r.role = 'admin' limit 1");
-  const link = await body(await fetch(`${API}/auth/v1/admin/generate_link`, {
+  const id = localValue("select p.id from profiles p join user_roles r on r.user_id=p.id where r.role='admin' and p.employee_code='erpfixture' and p.full_name='E2E Builder'");
+  if (!id) throw new Error('Missing synthetic ERP builder');
+  const session = await body(await fetch(API + '/auth/v1/token?grant_type=password', {
     method: 'POST',
-    headers: { apikey: env.SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ type: 'magiclink', email }),
+    headers: { apikey: anon, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'erpfixture@bj-app.internal', password: process.env.E2E_ADMIN_PASSWORD }),
   }));
-  return body(await fetch(`${API}/auth/v1/verify`, {
-    method: 'POST',
-    headers: { apikey: env.ANON_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ type: 'magiclink', token_hash: link.hashed_token ?? link.properties?.hashed_token }),
-  }));
+  if (session.user.id !== id) throw new Error('ERP sandbox and browser identities differ');
+  return session;
 }
 export async function signInAsAdmin(ctx: BrowserContext, s: Session) {
   const value = 'base64-' + Buffer.from(JSON.stringify(s)).toString('base64url');
@@ -78,7 +58,7 @@ export function rpcAs(s: Session) {
   return async (name: string, args: Record<string, unknown> = {}) =>
     body(await fetch(`${API}/rest/v1/rpc/${name}`, {
       method: 'POST',
-      headers: { apikey: env.ANON_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' },
+      headers: { apikey: anon, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(args),
     }));
 }
