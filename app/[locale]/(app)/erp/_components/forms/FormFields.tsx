@@ -41,6 +41,8 @@ import { TextEditor } from '../grid/editors/TextEditor';
 import { SubformPanel } from './SubformPanel';
 
 export type FormFieldsProps = {
+  /** Builder preview: labels, help and headings in this language instead of the page's. */
+  locale?: Locale;
   form: ErpForm; values: FormValues; row?: ErpRow | null; // row: update forms (current cells, auto_no, computed)
   onChange: (fieldId: string, value: CellValue | null, parseError: ErpReason | null) => void;
   errors: Record<string, string>; // field id -> message under the field
@@ -68,7 +70,8 @@ type Locale = 'fa' | 'en';
 export function FormFields(props: FormFieldsProps) {
   const { form, values, row, errors, conflicts, canAssign, people, preview, readOnly } = props;
   const t = useTranslations('erp');
-  const locale: Locale = useLocale() === 'en' ? 'en' : 'fa';
+  const pageLocale = useLocale();
+  const locale: Locale = props.locale ?? (pageLocale === 'en' ? 'en' : 'fa');
   const boot = useErpBoot();
   const uid = useId();
   const disabled = !!(preview || readOnly);
@@ -83,7 +86,7 @@ export function FormFields(props: FormFieldsProps) {
       {items.map((it) => {
         if (it.t === 'heading') {
           return (
-            <h2 key={it.id} className="border-b border-border pb-1 pt-2 text-base font-semibold">
+            <h2 key={it.id} className="border-b border-border pb-1 pt-2 text-sm font-semibold text-primary">
               {locale === 'en' ? it.text_en || it.text_fa : it.text_fa}
             </h2>
           );

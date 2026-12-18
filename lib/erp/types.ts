@@ -153,7 +153,9 @@ export type NewRowInput = { id: string; form: string; form_version: number; fiel
 export type NewRowResult = { id: string; table_id: string; p: CellValue | null; auto_no: number | null };
 export type FormInput = { id?: string; table_id?: string; kind?: FormKind; name_fa?: string | null; name_en?: string;
   intro_fa?: string | null; intro_en?: string | null; items?: FormItem[]; position?: number; client_op?: string };
-export type FormRowOption = { id: string; p: CellValue | null; auto_no: number | null; updated_at: string };
+export type FormRowOption = { id: string; p: CellValue | null; auto_no: number | null; updated_at: string;
+  /** Added by the caller by hand / assigned to them (the picker's tags); absent before 20261218120000. */
+  created?: boolean; assigned?: boolean };
 export type MyRow = FormRowOption & { table_id: string; created: boolean; assigned: boolean };
 export type ErpReason = 'name_required' | 'name_taken' | 'too_long' | 'bad_value' | 'bad_option' | 'bad_currency'
   | 'bad_person' | 'too_many_fields' | 'too_many_options' | 'primary_retire' | 'primary_type' | 'currency_in_use'

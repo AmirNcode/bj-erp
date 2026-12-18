@@ -46,12 +46,11 @@ async function createErpRole(page: Page, name: string): Promise<string> {
 const dialog = (page: Page) => page.getByRole('dialog');
 const exact = (path: string) => new RegExp(`^(${esc(lookup(en, `erp.${path}`))}|${esc(lookup(fa, `erp.${path}`))})$`);
 
-/** Table menu › Forms › New <kind> form › name → lands in the builder. */
+/** Module Forms tab › the table's "New form" › kind › name → lands in the builder. */
 async function newForm(page: Page, tableId: string, kind: 'create' | 'update', name: string) {
-  await page.goto(`/erp/t/${tableId}`);
-  await page.getByRole('button', { name: M('build.tableMenu') }).click();
-  await page.getByRole('menuitem', { name: M('build.forms') }).click();
-  await dialog(page).getByRole('button', { name: M(kind === 'create' ? 'forms.newCreate' : 'forms.newUpdate') }).click();
+  await page.goto(`/erp/t/${tableId}/forms`);
+  await page.getByRole('button', { name: M('formsUi.newForm') }).first().click();
+  await page.getByRole('menuitem', { name: M(kind === 'create' ? 'forms.kindCreate' : 'forms.kindUpdate') }).click();
   await dialog(page).last().getByLabel(M('common.nameFa')).fill(name);
   await dialog(page).last().getByLabel(M('common.nameEn')).fill(name);
   await dialog(page).last().getByRole('button', { name: M('home.create') }).click();
@@ -106,10 +105,13 @@ test('ERP forms: build, fill (phone), assignment, update via form, history', asy
     await newForm(adminPage, T, 'create', createName);
     await addItem(adminPage, 'Name');
     await addItem(adminPage, 'Stage');
+    // One field row is open at a time in the builder: open each, then tick Required.
     const req = adminPage.getByRole('checkbox', { name: M('forms.required') });
-    await expect(req).toHaveCount(2);
-    await req.nth(0).check();
-    await req.nth(1).check();
+    for (const f of ['Name', 'Stage']) {
+      const row = adminPage.locator('li button[aria-expanded]', { hasText: f });
+      if ((await row.first().getAttribute('aria-expanded')) !== 'true') await row.first().click();
+      await req.first().check();
+    }
     await adminPage.getByRole('button', { name: exact('common.save') }).click();
     await expect.poll(async () => (await formsOf()).find((f) => f.name_en === createName)?.items.length, { timeout: 15_000 }).toBe(2);
     await expect(dialog(adminPage).getByRole('heading', { name: exact('forms.savedTitle') })).toBeVisible();
@@ -119,7 +121,7 @@ test('ERP forms: build, fill (phone), assignment, update via form, history', asy
     // "Add all fields" adds every input field (Name, Stage, Crew), never the automatic ones (owner 2026-12-09).
     await newForm(adminPage, T, 'create', `E2E every field ${tag}`);
     await adminPage.getByRole('button', { name: exact('forms.addAll') }).click();
-    await expect(adminPage.getByRole('checkbox', { name: M('forms.required') })).toHaveCount(3); // Name, Stage, Crew
+    await expect(adminPage.locator('ol > li[draggable]')).toHaveCount(3); // Name, Stage, Crew
     await expect(adminPage.getByRole('button', { name: exact('forms.addAll') })).toBeDisabled();
     await adminPage.getByRole('button', { name: M('forms.addField') }).click();
     await expect(adminPage.getByRole('menuitem', { name: 'Name' })).toHaveCount(0);

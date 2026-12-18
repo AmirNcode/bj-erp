@@ -73,7 +73,7 @@ describe('confirmation on submit', () => {
     typeTitle();
     submit();
     fireEvent.click(await screen.findByRole('button', { name: /^Create 1 entry$/ }));
-    await screen.findByText('Saved');
+    await screen.findByRole('heading', { name: 'Row added' });
     const [a, b] = mocks.submit.mock.calls.map((c) => c[0]);
     expect(a.confirm).toBeNull();
     expect(b.confirm).toBe('tok');
@@ -131,7 +131,7 @@ describe('name list on a form', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add name' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Name 1' }), { target: { value: ' Alpha ' } });
     submit();
-    await screen.findByText('Saved');
+    await screen.findByRole('heading', { name: 'Row added' });
     const cells = mocks.submit.mock.calls[0][0].cells;
     expect(cells.Names).toHaveLength(1);
     expect(cells.Names[0]).toMatchObject({ text: 'Alpha' });

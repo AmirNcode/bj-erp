@@ -5,32 +5,32 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { DropdownMenu } from 'radix-ui';
-import { ArrowDown, ArrowUp, GripVertical, Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, GripVertical, Heading, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { FormSection } from '@/components/FormSection';
 import { LinkPending } from '@/components/LinkPending';
 import { erpAccess, saveForm, setFormAccess } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
-import { defaultValues, moveItem } from '@/lib/erp/forms';
+import { defaultValues, itemLabel, moveItem } from '@/lib/erp/forms';
+import { TYPE_ICONS } from '@/lib/erp/fieldTypes';
+import { nativeSelectClass } from '@/lib/native-select';
 import { erpLabel } from '@/lib/erp/format';
 import type { AccessRow, ErpField, ErpForm, ErpFormDef, FormItem, FormKind, Person } from '@/lib/erp/types';
 import { newId } from '@/lib/erp/uuid';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { cn } from '@/lib/utils';
 import { useViewAs } from '../../../_components/ViewAsContext';
-import { PageHeader } from '../../../_components/PageHeader';
 import { useErpBoot } from '../ErpBootContext';
 import { ModalContent } from '../ErpModal';
 import { FormFields } from './FormFields';
+import { Seg } from '../ui/Seg';
+import { Tag } from '../ui/Tag';
+import { menuItem } from '../ui/menu';
 
 type FieldItem = Extract<FormItem, { t: 'field' }>;
 const SYSTEM_TYPES: ErpField['type'][] = ['lookup', 'rollup', 'formula', 'auto_number', 'created_at', 'created_by', 'updated_at', 'updated_by'];
-const menuItem =
-  'flex min-h-10 cursor-pointer items-center rounded-md px-3 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground';
 const itemKey = (it: FormItem) => (it.t === 'field' ? it.field_id : it.id);
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
@@ -67,6 +67,11 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
   const [restricted, setRestricted] = useState(accessBase.restricted);
   const [roleIds, setRoleIds] = useState<string[]>(accessBase.roles);
   const [roleRows, setRoleRows] = useState<AccessRow[] | null>(null);
+  const [openItem, setOpenItem] = useState<string | null>(null);
+  const [previewLocale, setPreviewLocale] = useState<'fa' | 'en'>(locale);
+  const [phoneTab, setPhoneTab] = useState<'edit' | 'preview'>('edit');
+  const tf = useTranslations('erp.formsUi');
+  const nf = (n: number) => new Intl.NumberFormat(locale === 'fa' ? 'fa-IR' : 'en-US').format(n);
 
   useEffect(() => {
     let live = true;
@@ -159,184 +164,204 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
     else setAlert(erpErrorText(t, r, preview.fields, locale));
   }
 
-  return (
-    <div className="flex flex-col">
-      <PageHeader
-        title={t('forms.builderTitle', { name: erpLabel(def, locale) })}
-        action={
-          <Button asChild variant="outline" className="max-md:h-11">
-            <Link href={`/${rawLocale}/erp/t/${initial.table_id}`} className="relative">
-              {t('forms.backToTable')}
-              <LinkPending />
-            </Link>
-          </Button>
-        }
-      />
+  const table = boot.tables.find((x) => x.id === initial.table_id);
+  const mod = boot.modules.find((m) => m.id === table?.module_id);
+  const dirty = JSON.stringify([nameFa.trim(), nameEn.trim(), kind, introFa.trim(), introEn.trim(), items, restricted, [...roleIds].sort()])
+    !== JSON.stringify([(def.name_fa ?? '').trim(), def.name_en.trim(), def.kind, (def.intro_fa ?? '').trim(), (def.intro_en ?? '').trim(), def.items,
+      accessBase.restricted, [...accessBase.roles].sort()]);
+  const nFields = items.filter((it) => it.t === 'field').length;
+  const nHeadings = items.length - nFields;
+  const previewIntro = previewLocale === 'en' ? introEn || introFa : introFa || introEn;
+  const previewName = previewLocale === 'en' ? nameEn || nameFa : nameFa || nameEn;
+  const h2 = 'text-base font-semibold';
+  const lbl = 'text-sm font-medium';
 
-      <FormSection title={t('forms.title')}>
-        <Card>
-          <CardContent className="grid gap-4">
-            <div className="grid gap-1.5">
-              <label htmlFor={`${uid}-en`} className="text-sm font-medium">{t('common.nameEn')} <span aria-hidden className="text-destructive">*</span></label>
-              <Input id={`${uid}-en`} dir="ltr" value={nameEn} onChange={(e) => setNameEn(e.target.value)} required aria-required className={FIELD_W.name}
-                aria-invalid={nameError ? true : undefined} aria-describedby={nameError ? `${uid}-name-err` : undefined} />
-              {nameError && <p id={`${uid}-name-err`} role="alert" className="text-sm text-destructive">{nameError}</p>}
-            </div>
-            <div className="grid gap-1.5">
-              <label htmlFor={`${uid}-fa`} className="text-sm font-medium">{t('common.nameFa')}</label>
-              <Input id={`${uid}-fa`} value={nameFa} onChange={(e) => setNameFa(e.target.value)} className={FIELD_W.name} />
-            </div>
-            <fieldset className="grid gap-1.5">
-              <legend className="mb-1 text-sm font-medium">{t('forms.title')}</legend>
-              {(['create', 'update'] as const).map((k) => (
-                <label key={k} className="flex min-h-9 items-center gap-2 text-sm">
-                  <input type="radio" name={`${uid}-kind`} className="size-4 accent-primary" checked={kind === k} onChange={() => setKind(k)} />
-                  {k === 'create' ? t('forms.kindCreate') : t('forms.kindUpdate')}
+  const settings = (
+    <div className="mx-auto flex max-w-2xl flex-col gap-8">
+      <section aria-labelledby={`${uid}-s1`} className="flex flex-col gap-4">
+        <h2 id={`${uid}-s1`} className={h2}>{tf('sectionForm')}</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <label htmlFor={`${uid}-en`} className={lbl}>{t('common.nameEn')} <span aria-hidden className="text-destructive">*</span></label>
+            <Input id={`${uid}-en`} dir="ltr" value={nameEn} onChange={(e) => setNameEn(e.target.value)} required aria-required
+              aria-invalid={nameError ? true : undefined} aria-describedby={nameError ? `${uid}-name-err` : undefined} />
+            {nameError && <p id={`${uid}-name-err`} role="alert" className="text-sm text-destructive">{nameError}</p>}
+          </div>
+          <div className="grid gap-1.5">
+            <label htmlFor={`${uid}-fa`} className={lbl}>{t('common.nameFa')}</label>
+            <Input id={`${uid}-fa`} value={nameFa} onChange={(e) => setNameFa(e.target.value)} />
+          </div>
+        </div>
+        <div className="grid gap-1.5">
+          <span className={lbl}>{tf('kindLabel')}</span>
+          <Seg label={tf('kindLabel')} value={kind} onChange={setKind}
+            options={[{ value: 'create', label: t('forms.kindCreate') }, { value: 'update', label: t('forms.kindUpdate') }]} />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <label htmlFor={`${uid}-ifa`} className={lbl}>{tf('introFa')}</label>
+            <Textarea id={`${uid}-ifa`} rows={3} value={introFa} maxLength={2000} onChange={(e) => setIntroFa(e.target.value)} />
+          </div>
+          <div className="grid gap-1.5">
+            <label htmlFor={`${uid}-ien`} className={lbl}>{tf('introEn')}</label>
+            <Textarea id={`${uid}-ien`} rows={3} dir="ltr" value={introEn} maxLength={2000} onChange={(e) => setIntroEn(e.target.value)} />
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby={`${uid}-s2`} className="flex flex-col gap-3">
+        <h2 id={`${uid}-s2`} className={h2}>{tf('sectionWho')}</h2>
+        <fieldset className="grid gap-1" disabled={!!viewAs}>
+          <legend className="sr-only">{tf('sectionWho')}</legend>
+          {([false, true] as const).map((v) => (
+            <label key={String(v)} className="flex min-h-9 items-center gap-2 text-sm">
+              <input type="radio" name={`${uid}-who`} className="size-4 accent-primary" checked={restricted === v} onChange={() => setRestricted(v)} />
+              {v ? tf('whoRolesLabel') : tf('whoAllLabel')}
+            </label>
+          ))}
+        </fieldset>
+        {restricted && (
+          <div className="flex flex-wrap gap-2 ps-6">
+            {candidates.length === 0 && roleRows !== null && <p className="text-sm text-muted-foreground">{t('forms.whoNoRoles')}</p>}
+            {candidates.map((r) => {
+              const on = roleIds.includes(r.role_id);
+              return (
+                <label key={r.role_id} className={cn('inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-sm border px-2.5 text-sm max-md:min-h-11',
+                  on ? 'border-primary bg-secondary text-primary' : 'border-input')}>
+                  <input type="checkbox" className="size-4 accent-primary" disabled={!!viewAs} checked={on}
+                    onChange={(e) => setRoleIds((cur) => (e.target.checked ? [...cur, r.role_id] : cur.filter((x) => x !== r.role_id)))} />
+                  {r.erp && r.level === 'form' ? r.name : t('forms.whoLost', { role: r.name })}
                 </label>
-              ))}
-            </fieldset>
-            <div className="grid gap-1.5">
-              <label htmlFor={`${uid}-ifa`} className="text-sm font-medium">{t('forms.intro')} ({t('common.nameFa')})</label>
-              <Textarea id={`${uid}-ifa`} value={introFa} maxLength={2000} onChange={(e) => setIntroFa(e.target.value)} className={FIELD_W.notes} />
-            </div>
-            <div className="grid gap-1.5">
-              <label htmlFor={`${uid}-ien`} className="text-sm font-medium">{t('forms.intro')} ({t('common.nameEn')})</label>
-              <Textarea id={`${uid}-ien`} dir="ltr" value={introEn} maxLength={2000} onChange={(e) => setIntroEn(e.target.value)} className={FIELD_W.notes} />
-            </div>
-          </CardContent>
-        </Card>
-      </FormSection>
+              );
+            })}
+            {roleIds.length === 0 && <p role="status" className="w-full text-sm text-destructive">{t('forms.whoNone')}</p>}
+          </div>
+        )}
+        <p className="text-xs text-muted-foreground">{t('forms.whoEditNote')}</p>
+      </section>
 
-      <FormSection title={t('forms.whoTitle')}>
-        <Card>
-          <CardContent className="grid gap-3">
-            <fieldset className="grid gap-1.5" disabled={!!viewAs}>
-              <legend className="sr-only">{t('forms.whoTitle')}</legend>
-              {([false, true] as const).map((v) => (
-                <label key={String(v)} className="flex min-h-9 items-center gap-2 text-sm">
-                  <input type="radio" name={`${uid}-who`} className="size-4 accent-primary" checked={restricted === v}
-                    onChange={() => setRestricted(v)} />
-                  {t(v ? 'forms.whoRoles' : 'forms.whoAll')}
-                </label>
-              ))}
-            </fieldset>
-            {restricted && (
-              <div className="grid gap-1.5 ps-6">
-                {candidates.length === 0 && roleRows !== null && <p className="text-sm text-muted-foreground">{t('forms.whoNoRoles')}</p>}
-                {candidates.map((r) => (
-                  <label key={r.role_id} className="flex min-h-9 items-center gap-2 text-sm">
-                    <input type="checkbox" className="size-4 accent-primary" disabled={!!viewAs} checked={roleIds.includes(r.role_id)}
-                      onChange={(e) => setRoleIds((cur) => (e.target.checked ? [...cur, r.role_id] : cur.filter((x) => x !== r.role_id)))} />
-                    {r.erp && r.level === 'form' ? r.name : t('forms.whoLost', { role: r.name })}
-                  </label>
-                ))}
-                {roleIds.length === 0 && <p role="status" className="text-sm text-destructive">{t('forms.whoNone')}</p>}
-              </div>
-            )}
-            <p className="text-xs text-muted-foreground">{t('forms.whoEditNote')}</p>
-          </CardContent>
-        </Card>
-      </FormSection>
-
-      <FormSection title={t('forms.addField')}>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="grid content-start gap-3">
-            {!viewAs && (
-              <div className="flex flex-wrap gap-2">
-                <DropdownMenu.Root>
-                  <DropdownMenu.Trigger asChild>
-                    <Button type="button" variant="outline" disabled={addable.length === 0} className="max-md:h-11">
-                      <Plus aria-hidden="true" />
-                      {t('forms.addField')}
-                    </Button>
-                  </DropdownMenu.Trigger>
-                  <DropdownMenu.Portal>
-                    <DropdownMenu.Content align="start" sideOffset={4}
-                      className="z-50 max-h-80 min-w-52 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground">
-                      {[[t('forms.inputs'), inputs], [t('forms.readOnly'), system]].map(([title, list]) =>
-                        (list as ErpField[]).length === 0 ? null : (
-                          <DropdownMenu.Group key={title as string}>
-                            <DropdownMenu.Label className="px-3 py-1 text-xs text-muted-foreground">{title as string}</DropdownMenu.Label>
-                            {(list as ErpField[]).map((f) => (
-                              <DropdownMenu.Item key={f.id} className={menuItem} onSelect={() => addField(f)}>
-                                {erpLabel(f, locale)}
-                              </DropdownMenu.Item>
-                            ))}
-                          </DropdownMenu.Group>
+      <section aria-labelledby={`${uid}-s3`} className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id={`${uid}-s3`} className={h2}>{tf('sectionFields')}</h2>
+          <span className="text-sm text-muted-foreground">{tf('fieldCount', { fields: nf(nFields), headings: nf(nHeadings) })}</span>
+        </div>
+        {!viewAs && (
+          <div className="flex flex-wrap gap-2">
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <Button type="button" variant="outline" size="sm" disabled={addable.length === 0} className="max-md:h-11">
+                  <Plus aria-hidden="true" />
+                  {t('forms.addField')}
+                </Button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content align="start" sideOffset={4}
+                  className="z-50 max-h-80 min-w-52 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground">
+                  {[[t('forms.inputs'), inputs], [t('forms.readOnly'), system]].map(([title, list]) =>
+                    (list as ErpField[]).length === 0 ? null : (
+                      <DropdownMenu.Group key={title as string}>
+                        <DropdownMenu.Label className="px-3 py-1 text-xs text-muted-foreground">{title as string}</DropdownMenu.Label>
+                        {(list as ErpField[]).map((f) => (
+                          <DropdownMenu.Item key={f.id} className={menuItem} onSelect={() => { addField(f); setOpenItem(f.id); }}>
+                            {erpLabel(f, locale)}
+                          </DropdownMenu.Item>
                         ))}
-                    </DropdownMenu.Content>
-                  </DropdownMenu.Portal>
-                </DropdownMenu.Root>
-                <Button type="button" variant="outline" disabled={inputs.length === 0} onClick={addAll} className="max-md:h-11">
-                  <Plus aria-hidden="true" />
-                  {t('forms.addAll')}
-                </Button>
-                <Button type="button" variant="outline" className="max-md:h-11"
-                  onClick={() => setItems((cur) => [...cur, { t: 'heading', id: newId(), text_fa: '' }])}>
-                  <Plus aria-hidden="true" />
-                  {t('forms.addHeading')}
-                </Button>
-              </div>
-            )}
-            {items.length === 0 && <p className="max-w-prose text-sm text-muted-foreground">{t('forms.noItems')}</p>}
-            <ol className="grid gap-3">
-              {items.map((it, i) => {
-                const key = itemKey(it);
-                const f = it.t === 'field' ? fieldOf(it.field_id) : undefined;
-                const err = itemErrors[key];
-                const id = `${uid}-${key}`;
-                return (
-                  <li
-                    key={key}
-                    draggable={!viewAs}
-                    onDragStart={() => setDragFrom(i)}
-                    onDragEnd={() => setDragFrom(null)}
-                    onDragOver={(e) => { if (dragFrom !== null) e.preventDefault(); }}
-                    onDrop={(e) => { e.preventDefault(); if (dragFrom !== null) move(dragFrom, i); setDragFrom(null); }}
-                    onKeyDown={(e) => {
-                      if (viewAs || !e.altKey || e.target !== e.currentTarget) return;
-                      if (e.key === 'ArrowUp') { e.preventDefault(); move(i, i - 1); }
-                      else if (e.key === 'ArrowDown') { e.preventDefault(); move(i, i + 1); }
-                    }}
-                    tabIndex={0}
-                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                    className={cn('grid gap-3 rounded-md border border-border p-3', dragFrom === i && 'opacity-50')}
-                  >
-                    <div className="flex items-center gap-2">
-                      {!viewAs && <GripVertical className="size-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />}
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                        {it.t === 'heading' ? t('forms.headingText') : f ? erpLabel(f, locale) : '—'}
-                        {f && !f.active && <span className="ms-2 rounded-sm bg-secondary px-1.5 py-0.5 text-xs font-normal">{t('common.retired')}</span>}
-                      </span>
-                      {!viewAs && (
-                        <>
-                          <Button type="button" variant="ghost" size="icon" disabled={i === 0} className="max-md:size-11"
-                            aria-label={t('build.moveUp')} onClick={() => move(i, i - 1)}><ArrowUp aria-hidden="true" /></Button>
-                          <Button type="button" variant="ghost" size="icon" disabled={i === items.length - 1} className="max-md:size-11"
-                            aria-label={t('build.moveDown')} onClick={() => move(i, i + 1)}><ArrowDown aria-hidden="true" /></Button>
-                          <Button type="button" variant="ghost" size="icon" className="max-md:size-11" aria-label={t('forms.remove')}
-                            onClick={() => setItems((cur) => cur.filter((_, k) => k !== i))}><X aria-hidden="true" /></Button>
-                        </>
-                      )}
-                    </div>
+                      </DropdownMenu.Group>
+                    ))}
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+            <Button type="button" variant="outline" size="sm" disabled={inputs.length === 0} onClick={addAll} className="max-md:h-11">
+              <Plus aria-hidden="true" />
+              {t('forms.addAll')}
+            </Button>
+            <Button type="button" variant="outline" size="sm" className="max-md:h-11"
+              onClick={() => { const id = newId(); setItems((cur) => [...cur, { t: 'heading', id, text_fa: '' }]); setOpenItem(id); }}>
+              <Plus aria-hidden="true" />
+              {t('forms.addHeading')}
+            </Button>
+          </div>
+        )}
+        {items.length === 0 && <p className="max-w-prose text-sm text-muted-foreground">{t('forms.noItems')}</p>}
+        <ol className="grid gap-1.5">
+          {items.map((it, i) => {
+            const key = itemKey(it);
+            const f = it.t === 'field' ? fieldOf(it.field_id) : undefined;
+            const err = itemErrors[key];
+            const id = `${uid}-${key}`;
+            const isOpen = openItem === key || !!err;
+            const Icon = f ? TYPE_ICONS[f.type] : Heading;
+            const title = it.t === 'heading'
+              ? (locale === 'en' ? it.text_en || it.text_fa : it.text_fa) || tf('heading')
+              : f ? itemLabel(it, f, locale) : '—';
+            const target = f?.type === 'link' ? boot.tables.find((x) => x.id === f.config?.target_table_id) : undefined;
+            return (
+              <li
+                key={key}
+                draggable={!viewAs}
+                onDragStart={() => setDragFrom(i)}
+                onDragEnd={() => setDragFrom(null)}
+                onDragOver={(e) => { if (dragFrom !== null) e.preventDefault(); }}
+                onDrop={(e) => { e.preventDefault(); if (dragFrom !== null) move(dragFrom, i); setDragFrom(null); }}
+                onKeyDown={(e) => {
+                  if (viewAs || !e.altKey || e.target !== e.currentTarget) return;
+                  if (e.key === 'ArrowUp') { e.preventDefault(); move(i, i - 1); }
+                  else if (e.key === 'ArrowDown') { e.preventDefault(); move(i, i + 1); }
+                }}
+                tabIndex={0}
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                className={cn('rounded-md border bg-background outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                  isOpen ? 'border-primary' : 'border-border', dragFrom === i && 'opacity-50')}
+              >
+                <div className="flex min-h-11 items-center gap-2 ps-2 pe-1">
+                  {!viewAs && <GripVertical className="size-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />}
+                  <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <button type="button" aria-expanded={isOpen} aria-label={tf('openItem', { name: title })}
+                    onClick={() => setOpenItem(isOpen ? null : key)}
+                    className="flex min-w-0 flex-1 items-center gap-2 py-2 text-start text-sm outline-none">
+                    <span className={cn('truncate', it.t === 'heading' ? 'font-semibold' : 'font-medium')}>{title}</span>
+                    {target && <span className="shrink-0 text-xs text-muted-foreground">→ {erpLabel(target, locale)}</span>}
+                    {it.t === 'heading' && <Tag>{tf('heading')}</Tag>}
+                    {it.t === 'field' && it.required && !(f && cannotRequire(f)) && <Tag tone="open">{t('forms.required')}</Tag>}
+                    {f && !f.active && <Tag>{t('common.retired')}</Tag>}
+                  </button>
+                  {!viewAs && (
+                    <>
+                      <Button type="button" variant="ghost" size="icon-sm" disabled={i === 0} className="max-md:size-11"
+                        aria-label={`${t('build.moveUp')}: ${title}`} onClick={() => move(i, i - 1)}><ArrowUp aria-hidden="true" /></Button>
+                      <Button type="button" variant="ghost" size="icon-sm" disabled={i === items.length - 1} className="max-md:size-11"
+                        aria-label={`${t('build.moveDown')}: ${title}`} onClick={() => move(i, i + 1)}><ArrowDown aria-hidden="true" /></Button>
+                      <Button type="button" variant="ghost" size="icon-sm" className="max-md:size-11" aria-label={`${t('forms.remove')}: ${title}`}
+                        onClick={() => setItems((cur) => cur.filter((_, k) => k !== i))}><X aria-hidden="true" /></Button>
+                    </>
+                  )}
+                </div>
+                {isOpen && (
+                  <div className="grid gap-3 border-t border-border p-3">
                     {it.t === 'heading' ? (
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        <Input aria-label={`${t('forms.headingText')} (${t('common.nameFa')})`} placeholder={t('forms.phHeadingFa')} value={it.text_fa}
-                          onChange={(e) => patch(i, { text_fa: e.target.value })} aria-invalid={err ? true : undefined} />
-                        <Input dir="ltr" aria-label={`${t('forms.headingText')} (${t('common.nameEn')})`} placeholder={t('forms.phHeadingEn')} value={it.text_en ?? ''}
-                          onChange={(e) => patch(i, { text_en: e.target.value })} />
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="grid gap-1.5 text-sm"><span className={lbl}>{t('forms.headingText')} ({t('common.nameFa')})</span>
+                          <Input placeholder={t('forms.phHeadingFa')} value={it.text_fa} onChange={(e) => patch(i, { text_fa: e.target.value })} aria-invalid={err ? true : undefined} />
+                        </label>
+                        <label className="grid gap-1.5 text-sm"><span className={lbl}>{t('forms.headingText')} ({t('common.nameEn')})</span>
+                          <Input dir="ltr" placeholder={t('forms.phHeadingEn')} value={it.text_en ?? ''} onChange={(e) => patch(i, { text_en: e.target.value })} />
+                        </label>
                       </div>
                     ) : (
                       <>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          <Input aria-label={`${t('forms.label')} (${t('common.nameFa')})`} placeholder={f?.name_fa || t('forms.phLabelFa')} value={it.label_fa ?? ''}
-                            onChange={(e) => patch(i, { label_fa: e.target.value })} aria-invalid={err ? true : undefined} />
-                          <Input dir="ltr" aria-label={`${t('forms.label')} (${t('common.nameEn')})`} placeholder={f?.name_en || t('forms.phLabelEn')} value={it.label_en ?? ''}
-                            onChange={(e) => patch(i, { label_en: e.target.value })} />
-                          <Textarea aria-label={`${t('forms.help')} (${t('common.nameFa')})`} rows={2} placeholder={t('forms.phHelpFa')} value={it.help_fa ?? ''}
-                            onChange={(e) => patch(i, { help_fa: e.target.value })} />
-                          <Textarea dir="ltr" aria-label={`${t('forms.help')} (${t('common.nameEn')})`} rows={2} placeholder={t('forms.phHelpEn')} value={it.help_en ?? ''}
-                            onChange={(e) => patch(i, { help_en: e.target.value })} />
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <label className="grid gap-1.5 text-sm"><span className={lbl}>{t('forms.label')} ({t('common.nameFa')})</span>
+                            <Input placeholder={f?.name_fa || t('forms.phLabelFa')} value={it.label_fa ?? ''} onChange={(e) => patch(i, { label_fa: e.target.value })} aria-invalid={err ? true : undefined} />
+                          </label>
+                          <label className="grid gap-1.5 text-sm"><span className={lbl}>{t('forms.label')} ({t('common.nameEn')})</span>
+                            <Input dir="ltr" placeholder={f?.name_en || t('forms.phLabelEn')} value={it.label_en ?? ''} onChange={(e) => patch(i, { label_en: e.target.value })} />
+                          </label>
+                          <label className="grid gap-1.5 text-sm"><span className={lbl}>{t('forms.help')} ({t('common.nameFa')})</span>
+                            <Textarea rows={2} placeholder={t('forms.phHelpFa')} value={it.help_fa ?? ''} onChange={(e) => patch(i, { help_fa: e.target.value })} />
+                          </label>
+                          <label className="grid gap-1.5 text-sm"><span className={lbl}>{t('forms.help')} ({t('common.nameEn')})</span>
+                            <Textarea dir="ltr" rows={2} placeholder={t('forms.phHelpEn')} value={it.help_en ?? ''} onChange={(e) => patch(i, { help_en: e.target.value })} />
+                          </label>
                         </div>
                         <label className="flex min-h-9 items-center gap-2 text-sm">
                           <input
@@ -357,13 +382,13 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
                           const stale = it.new_form && !options.some((x) => x.id === it.new_form)
                             ? boot.forms.find((x) => x.id === it.new_form) : undefined;
                           return (
-                            <label className="grid gap-1 text-sm">
-                              {t('forms.newRowsUse')}
+                            <label className="grid gap-1.5 text-sm">
+                              <span className={lbl}>{t('forms.newRowsUse')}</span>
                               <select
                                 value={it.new_form ?? ''}
                                 disabled={!!viewAs}
                                 onChange={(e) => patch(i, { new_form: e.target.value || undefined })}
-                                className={cn('h-9 rounded-md border border-input bg-background px-2 text-sm max-md:h-11', FIELD_W.shortSelect)}
+                                className={cn(nativeSelectClass, 'max-md:h-11', FIELD_W.shortSelect)}
                               >
                                 <option value="">{t('forms.newRowsNone')}</option>
                                 {options.map((x) => <option key={x.id} value={x.id}>{t('forms.newRowsWith', { name: formName(x) })}</option>)}
@@ -376,34 +401,58 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
                         })()}
                       </>
                     )}
-                    {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
+                  </div>
+                )}
+                {err && <p role="alert" className="px-3 pb-2 text-sm text-destructive">{err}</p>}
+              </li>
+            );
+          })}
+        </ol>
+        {items.length > 1 && !viewAs && <p className="text-xs text-muted-foreground">{tf('dragHint')}</p>}
+      </section>
+    </div>
+  );
 
-          <div className="min-w-0">
-            <h2 className="mb-3 text-base font-semibold">{t('forms.preview')}</h2>
-            <div className="rounded-md border border-border p-4">
-              {(locale === 'en' ? introEn || introFa : introFa) && (
-                <p className="mb-4 max-w-prose whitespace-pre-wrap text-sm text-muted-foreground">{locale === 'en' ? introEn || introFa : introFa}</p>
-              )}
-              <FormFields form={preview} values={previewValues} onChange={() => {}} errors={{}} canAssign people={people}
-                onPeople={(p) => setPeople((x) => ({ ...x, ...p }))} preview />
-            </div>
+  return (
+    <div data-rail data-wide className="flex min-h-0 flex-1 flex-col bg-background">
+      <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2 md:px-5">
+        <Link href={`/${rawLocale}/erp/t/${initial.table_id}/forms`}
+          className="relative inline-flex items-center gap-1 text-13 text-muted-foreground outline-none hover:text-foreground focus-visible:underline">
+          <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+          {tf('back', { module: mod ? erpLabel(mod, locale) : '' })}
+          <LinkPending />
+        </Link>
+        <span aria-hidden="true" className="h-5 w-px bg-border max-md:hidden" />
+        <h1 className="text-base font-semibold">{t('forms.builderTitle', { name: erpLabel(def, locale) })}</h1>
+        {table && <Tag tone="open">{erpLabel(table, locale)}</Tag>}
+        {dirty && !viewAs && <Tag tone="warn">{tf('unsaved')}</Tag>}
+        <span className="ms-auto" />
+        {alert && <p role="alert" className="w-full text-sm text-destructive md:order-last">{alert}</p>}
+        <Button asChild variant="outline" size="sm" className="max-md:h-11">
+          <Link href={`/${rawLocale}/erp/f/${def.id}`} className="relative">{t('forms.openForm')}<LinkPending /></Link>
+        </Button>
+        {!viewAs && <Button type="button" size="sm" pending={pending} onClick={() => void save()} className="max-md:h-11">{t('common.save')}</Button>}
+      </header>
+      <div className="shrink-0 border-b border-border px-4 py-2 md:hidden">
+        <Seg label={tf('preview')} value={phoneTab} onChange={setPhoneTab} full
+          options={[{ value: 'edit', label: tf('tabEdit') }, { value: 'preview', label: tf('tabPreview') }]} />
+      </div>
+      <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(0,1fr)_minmax(320px,440px)]">
+        <div className={cn('min-h-0 overflow-y-auto px-4 py-5 md:px-6', phoneTab !== 'edit' && 'max-md:hidden')}>{settings}</div>
+        <aside aria-label={tf('preview')} className={cn('min-h-0 overflow-y-auto border-s border-border bg-band px-4 py-5 md:px-5', phoneTab !== 'preview' && 'max-md:hidden')}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-11 font-semibold uppercase tracking-wide text-muted-foreground">{tf('preview')}</span>
+            <Seg label={tf('previewLang')} value={previewLocale} onChange={setPreviewLocale}
+              options={[{ value: 'en', label: 'English' }, { value: 'fa', label: 'فارسی' }]} />
           </div>
-        </div>
-      </FormSection>
-
-      {!viewAs && (
-        <div className="flex flex-col gap-2 border-t border-border pt-4">
-          {alert && <p role="alert" className="text-sm text-destructive">{alert}</p>}
-          <div>
-            <Button type="button" pending={pending} onClick={() => void save()} className="max-md:h-11">{t('common.save')}</Button>
+          <div className="mt-3 rounded-md border border-border bg-background p-5" dir={previewLocale === 'fa' ? 'rtl' : 'ltr'} lang={previewLocale}>
+            <h2 className="text-lg font-semibold">{previewName}</h2>
+            {previewIntro && <p className="mb-4 mt-1 max-w-prose whitespace-pre-wrap text-sm text-muted-foreground">{previewIntro}</p>}
+            <FormFields locale={previewLocale} form={preview} values={previewValues} onChange={() => {}} errors={{}} canAssign people={people}
+              onPeople={(p) => setPeople((x) => ({ ...x, ...p }))} preview />
           </div>
-        </div>
-      )}
+        </aside>
+      </div>
 
       <Dialog open={savedOpen} onOpenChange={setSavedOpen}>
         <ModalContent className="sm:max-w-md">

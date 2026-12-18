@@ -14682,14 +14682,16 @@ begin
   v_key := private.erp_name_key(coalesce(p_search, ''));
   v_all := private.erp_can(v_f.table_id, 'edit');
   with m as (
-    select r.id, r.cells -> v_pk as p, r.auto_no, r.updated_at
+    select r.id, r.cells -> v_pk as p, r.auto_no, r.updated_at,
+           (r.created_by = auth.uid() and r.automation_id is null) as created
       from public.erp_rows r
      where r.table_id = v_f.table_id and r.company_id = v_co and r.deleted_at is null
        and (v_all or private.erp_row_mine(r.id, auth.uid()))
        and (v_key = '' or strpos(private.erp_name_key(coalesce(r.cells ->> v_pk, '')), v_key) > 0
             or strpos(coalesce(r.auto_no::text, ''), v_key) > 0))
   select (select count(*) from m),
-         coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'p', q.p, 'auto_no', q.auto_no, 'updated_at', q.updated_at)
+         coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'p', q.p, 'auto_no', q.auto_no, 'updated_at', q.updated_at,
+                                                      'created', q.created, 'assigned', private.erp_is_assigned(q.id, auth.uid()))
                                     order by q.updated_at desc, q.id)
                      from (select * from m order by updated_at desc, id offset p_offset limit p_limit) q), '[]'::jsonb)
     into v_total, v_rows;

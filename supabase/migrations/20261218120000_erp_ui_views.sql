@@ -490,3 +490,42 @@ begin
 end; $$;
 revoke all on function public.app_erp_work(integer, integer, text, boolean) from public, anon;
 grant execute on function public.app_erp_work(integer, integer, text, boolean) to authenticated;
+
+-- ================================================================ update-form row picker: + created, + assigned
+-- Each row the caller may update says whether they added it by hand or are assigned to it (the picker's tags).
+create or replace function public.app_erp_form_rows(p_form uuid, p_search text DEFAULT ''::text, p_offset integer DEFAULT 0, p_limit integer DEFAULT 20) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_co uuid := private.erp_company(); v_f public.erp_forms; v_t public.erp_tables; v_key text; v_pk text; v_all boolean;
+  v_rows jsonb; v_total int;
+begin
+  if v_co is null or not private.erp_reader() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  select * into v_f from public.erp_forms f where f.id = p_form and f.company_id = v_co;
+  if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
+  if not private.erp_can_build() and not (v_f.active and private.erp_can_form(v_f.id)) then
+    raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  if v_f.kind <> 'update' or char_length(coalesce(p_search, '')) > 200 or p_offset is null or p_offset < 0
+     or p_limit is null or p_limit not between 1 and 50 then
+    perform private.erp_invalid('bad_value'); end if;
+  select * into v_t from public.erp_tables t where t.id = v_f.table_id;
+  v_pk := v_t.primary_field_id::text;
+  v_key := private.erp_name_key(coalesce(p_search, ''));
+  v_all := private.erp_can(v_f.table_id, 'edit');
+  with m as (
+    select r.id, r.cells -> v_pk as p, r.auto_no, r.updated_at,
+           (r.created_by = auth.uid() and r.automation_id is null) as created
+      from public.erp_rows r
+     where r.table_id = v_f.table_id and r.company_id = v_co and r.deleted_at is null
+       and (v_all or private.erp_row_mine(r.id, auth.uid()))
+       and (v_key = '' or strpos(private.erp_name_key(coalesce(r.cells ->> v_pk, '')), v_key) > 0
+            or strpos(coalesce(r.auto_no::text, ''), v_key) > 0))
+  select (select count(*) from m),
+         coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'p', q.p, 'auto_no', q.auto_no, 'updated_at', q.updated_at,
+                                                      'created', q.created, 'assigned', private.erp_is_assigned(q.id, auth.uid()))
+                                    order by q.updated_at desc, q.id)
+                     from (select * from m order by updated_at desc, id offset p_offset limit p_limit) q), '[]'::jsonb)
+    into v_total, v_rows;
+  return jsonb_build_object('rows', v_rows, 'total', v_total);
+end; $$;
