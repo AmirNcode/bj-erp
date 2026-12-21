@@ -759,6 +759,40 @@ $$;
 
 
 --
+-- Name: caller_company_id(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.caller_company_id(uid uuid) RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$ select company_id from public.profiles where id = uid; $$;
+
+
+--
+-- Name: FUNCTION caller_company_id(uid uuid); Type: COMMENT; Schema: private; Owner: -
+--
+
+COMMENT ON FUNCTION private.caller_company_id(uid uuid) IS 'RLS helper: the profile''s company, no active filter; SECURITY DEFINER so a profiles policy can read it without recursing.';
+
+
+--
+-- Name: caller_department_id(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.caller_department_id(uid uuid) RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$ select department_id from public.profiles where id = uid; $$;
+
+
+--
+-- Name: FUNCTION caller_department_id(uid uuid); Type: COMMENT; Schema: private; Owner: -
+--
+
+COMMENT ON FUNCTION private.caller_department_id(uid uuid) IS 'RLS helper: the profile''s department, no active filter; SECURITY DEFINER so a profiles policy can read it without recursing.';
+
+
+--
 -- Name: can_act_on(uuid, uuid); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -12713,9 +12747,16 @@ CREATE FUNCTION public.app_approval_queue(p_status public.leave_status DEFAULT '
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select coalesce(jsonb_agg(public.app_request_approval_context(r.id) order by r.created_at),'[]')
-    from public.leave_requests r where r.status=p_status and private.can_read_approval_request(auth.uid(),r.id)
-      and (r.employee_id<>auth.uid() or private.is_admin(auth.uid()) or private.has_perm(auth.uid(),'leave_requests','read'));
+  with me as materialized (
+    select auth.uid() as id,
+           private.is_admin(auth.uid()) as admin,
+           private.has_perm(auth.uid(), 'leave_requests', 'read') as hr
+  )
+  select coalesce(jsonb_agg(public.app_request_approval_context(r.id) order by r.created_at), '[]')
+    from me, public.leave_requests r
+   where r.status = p_status
+     and private.can_read_approval_request(me.id, r.id)
+     and (r.employee_id <> me.id or me.admin or me.hr);
 $$;
 
 
@@ -26582,7 +26623,7 @@ CREATE VIEW public.team_leave_calendar AS
    FROM ((public.leave_requests lr
      JOIN public.profiles p ON ((p.id = lr.employee_id)))
      LEFT JOIN public.leave_types lt ON ((lt.id = lr.leave_type_id)))
-  WHERE (private.is_active(auth.uid()) AND (lr.status = ANY (ARRAY['pending'::public.leave_status, 'approved'::public.leave_status])) AND ((lr.employee_id = auth.uid()) OR (lr.replacement_id = auth.uid()) OR private.same_team(auth.uid(), lr.employee_id) OR private.reads_calendar(auth.uid())))
+  WHERE (( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (lr.status = ANY (ARRAY['pending'::public.leave_status, 'approved'::public.leave_status])) AND (( SELECT private.reads_calendar(( SELECT auth.uid() AS uid)) AS reads_calendar) OR (lr.employee_id = ( SELECT auth.uid() AS uid)) OR (lr.replacement_id = ( SELECT auth.uid() AS uid)) OR private.same_team(( SELECT auth.uid() AS uid), lr.employee_id)))
 UNION ALL
  SELECT e.id,
     lr.employee_id,
@@ -26604,7 +26645,7 @@ UNION ALL
    FROM ((public.errand_extensions e
      JOIN public.leave_requests lr ON ((lr.id = e.request_id)))
      JOIN public.profiles p ON ((p.id = lr.employee_id)))
-  WHERE ((e.status = 'pending'::text) AND (lr.status = 'approved'::public.leave_status) AND private.is_active(auth.uid()) AND ((lr.employee_id = auth.uid()) OR private.same_team(auth.uid(), lr.employee_id) OR private.reads_calendar(auth.uid())));
+  WHERE ((e.status = 'pending'::text) AND (lr.status = 'approved'::public.leave_status) AND ( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (( SELECT private.reads_calendar(( SELECT auth.uid() AS uid)) AS reads_calendar) OR (lr.employee_id = ( SELECT auth.uid() AS uid)) OR private.same_team(( SELECT auth.uid() AS uid), lr.employee_id)));
 
 
 --
@@ -30514,28 +30555,28 @@ ALTER TABLE public.absence_watchers ENABLE ROW LEVEL SECURITY;
 -- Name: absence_watchers absence_watchers_delete; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY absence_watchers_delete ON public.absence_watchers FOR DELETE TO authenticated USING ((private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
+CREATE POLICY absence_watchers_delete ON public.absence_watchers FOR DELETE TO authenticated USING ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
 
 
 --
 -- Name: absence_watchers absence_watchers_insert; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY absence_watchers_insert ON public.absence_watchers FOR INSERT TO authenticated WITH CHECK ((private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
+CREATE POLICY absence_watchers_insert ON public.absence_watchers FOR INSERT TO authenticated WITH CHECK ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
 
 
 --
 -- Name: absence_watchers absence_watchers_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY absence_watchers_select ON public.absence_watchers FOR SELECT TO authenticated USING (((user_id = ( SELECT auth.uid() AS uid)) OR (private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'read'::text) AND (company_id = ( SELECT private.caller_company() AS caller_company)))));
+CREATE POLICY absence_watchers_select ON public.absence_watchers FOR SELECT TO authenticated USING (((user_id = ( SELECT auth.uid() AS uid)) OR (( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'read'::text) AS has_perm) AND (company_id = ( SELECT private.caller_company() AS caller_company)))));
 
 
 --
 -- Name: absence_watchers absence_watchers_update; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY absence_watchers_update ON public.absence_watchers FOR UPDATE TO authenticated USING ((private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AND (company_id = ( SELECT private.caller_company() AS caller_company)))) WITH CHECK ((private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
+CREATE POLICY absence_watchers_update ON public.absence_watchers FOR UPDATE TO authenticated USING ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT private.caller_company() AS caller_company)))) WITH CHECK ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
 
 
 --
@@ -30548,9 +30589,9 @@ ALTER TABLE public.approval_delegations ENABLE ROW LEVEL SECURITY;
 -- Name: approval_delegations approval_delegations_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY approval_delegations_select ON public.approval_delegations FOR SELECT TO authenticated USING ((private.is_active(auth.uid()) AND (EXISTS ( SELECT 1
+CREATE POLICY approval_delegations_select ON public.approval_delegations FOR SELECT TO authenticated USING ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (EXISTS ( SELECT 1
    FROM public.profiles me
-  WHERE ((me.id = auth.uid()) AND (me.company_id = approval_delegations.company_id)))) AND ((principal_id = auth.uid()) OR (delegate_id = auth.uid()) OR private.is_admin(auth.uid()))));
+  WHERE ((me.id = ( SELECT auth.uid() AS uid)) AND (me.company_id = approval_delegations.company_id)))) AND ((principal_id = ( SELECT auth.uid() AS uid)) OR (delegate_id = ( SELECT auth.uid() AS uid)) OR ( SELECT private.is_admin(( SELECT auth.uid() AS uid)) AS is_admin))));
 
 
 --
@@ -30563,9 +30604,9 @@ ALTER TABLE public.approval_executive_settings ENABLE ROW LEVEL SECURITY;
 -- Name: approval_executive_settings approval_executive_settings_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY approval_executive_settings_select ON public.approval_executive_settings FOR SELECT TO authenticated USING ((private.is_active(auth.uid()) AND (EXISTS ( SELECT 1
+CREATE POLICY approval_executive_settings_select ON public.approval_executive_settings FOR SELECT TO authenticated USING ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (EXISTS ( SELECT 1
    FROM public.profiles p
-  WHERE ((p.id = auth.uid()) AND (p.company_id = approval_executive_settings.company_id))))));
+  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND (p.company_id = approval_executive_settings.company_id))))));
 
 
 --
@@ -30578,7 +30619,7 @@ ALTER TABLE public.approval_request_policy ENABLE ROW LEVEL SECURITY;
 -- Name: approval_request_policy approval_request_policy_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY approval_request_policy_select ON public.approval_request_policy FOR SELECT TO authenticated USING (public.app_can_read_approval_request(request_id));
+CREATE POLICY approval_request_policy_select ON public.approval_request_policy FOR SELECT TO authenticated USING (((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'leave_requests'::text, 'read'::text) AS has_perm) AND (company_id = ( SELECT private.caller_company_id(( SELECT auth.uid() AS uid)) AS caller_company_id))) OR public.app_can_read_approval_request(request_id)));
 
 
 --
@@ -30591,28 +30632,28 @@ ALTER TABLE public.approval_steps ENABLE ROW LEVEL SECURITY;
 -- Name: approval_steps approval_steps_delete_config; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY approval_steps_delete_config ON public.approval_steps FOR DELETE TO authenticated USING ((private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
+CREATE POLICY approval_steps_delete_config ON public.approval_steps FOR DELETE TO authenticated USING ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
 
 
 --
 -- Name: approval_steps approval_steps_insert_config; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY approval_steps_insert_config ON public.approval_steps FOR INSERT TO authenticated WITH CHECK ((private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
+CREATE POLICY approval_steps_insert_config ON public.approval_steps FOR INSERT TO authenticated WITH CHECK ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
 
 
 --
 -- Name: approval_steps approval_steps_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY approval_steps_select ON public.approval_steps FOR SELECT TO authenticated USING (private.is_active(( SELECT auth.uid() AS uid)));
+CREATE POLICY approval_steps_select ON public.approval_steps FOR SELECT TO authenticated USING (( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active));
 
 
 --
 -- Name: approval_steps approval_steps_update_config; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY approval_steps_update_config ON public.approval_steps FOR UPDATE TO authenticated USING ((private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AND (company_id = ( SELECT private.caller_company() AS caller_company)))) WITH CHECK ((private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
+CREATE POLICY approval_steps_update_config ON public.approval_steps FOR UPDATE TO authenticated USING ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT private.caller_company() AS caller_company)))) WITH CHECK ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'approval_steps'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
 
 
 --
@@ -30625,7 +30666,7 @@ ALTER TABLE public.audit_log ENABLE ROW LEVEL SECURITY;
 -- Name: audit_log audit_log_select_admin; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY audit_log_select_admin ON public.audit_log FOR SELECT TO authenticated USING (private.is_admin(( SELECT auth.uid() AS uid)));
+CREATE POLICY audit_log_select_admin ON public.audit_log FOR SELECT TO authenticated USING (( SELECT private.is_admin(( SELECT auth.uid() AS uid)) AS is_admin));
 
 
 --
@@ -30638,7 +30679,7 @@ ALTER TABLE public.companies ENABLE ROW LEVEL SECURITY;
 -- Name: companies companies_select_authenticated; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY companies_select_authenticated ON public.companies FOR SELECT TO authenticated USING (private.is_active(( SELECT auth.uid() AS uid)));
+CREATE POLICY companies_select_authenticated ON public.companies FOR SELECT TO authenticated USING (( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active));
 
 
 --
@@ -30651,14 +30692,14 @@ ALTER TABLE public.departments ENABLE ROW LEVEL SECURITY;
 -- Name: departments departments_delete_admin; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY departments_delete_admin ON public.departments FOR DELETE TO authenticated USING (private.is_admin(( SELECT auth.uid() AS uid)));
+CREATE POLICY departments_delete_admin ON public.departments FOR DELETE TO authenticated USING (( SELECT private.is_admin(( SELECT auth.uid() AS uid)) AS is_admin));
 
 
 --
 -- Name: departments departments_insert_editor; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY departments_insert_editor ON public.departments FOR INSERT TO authenticated WITH CHECK ((private.has_perm(( SELECT auth.uid() AS uid), 'departments'::text, 'edit'::text) AND (company_id = ( SELECT p.company_id
+CREATE POLICY departments_insert_editor ON public.departments FOR INSERT TO authenticated WITH CHECK ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'departments'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
   WHERE (p.id = ( SELECT auth.uid() AS uid))))));
 
@@ -30667,16 +30708,16 @@ CREATE POLICY departments_insert_editor ON public.departments FOR INSERT TO auth
 -- Name: departments departments_select_authenticated; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY departments_select_authenticated ON public.departments FOR SELECT TO authenticated USING (private.is_active(( SELECT auth.uid() AS uid)));
+CREATE POLICY departments_select_authenticated ON public.departments FOR SELECT TO authenticated USING (( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active));
 
 
 --
 -- Name: departments departments_update_editor; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY departments_update_editor ON public.departments FOR UPDATE TO authenticated USING ((private.has_perm(( SELECT auth.uid() AS uid), 'departments'::text, 'edit'::text) AND (company_id = ( SELECT p.company_id
+CREATE POLICY departments_update_editor ON public.departments FOR UPDATE TO authenticated USING ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'departments'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
-  WHERE (p.id = ( SELECT auth.uid() AS uid)))))) WITH CHECK ((private.has_perm(( SELECT auth.uid() AS uid), 'departments'::text, 'edit'::text) AND (company_id = ( SELECT p.company_id
+  WHERE (p.id = ( SELECT auth.uid() AS uid)))))) WITH CHECK ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'departments'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
   WHERE (p.id = ( SELECT auth.uid() AS uid))))));
 
@@ -30691,7 +30732,7 @@ ALTER TABLE public.employee_leave_policies ENABLE ROW LEVEL SECURITY;
 -- Name: employee_leave_policies employee_leave_policies_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY employee_leave_policies_select ON public.employee_leave_policies FOR SELECT TO authenticated USING ((private.is_active(( SELECT auth.uid() AS uid)) AND ((employee_id = ( SELECT auth.uid() AS uid)) OR private.is_direct_manager_of(( SELECT auth.uid() AS uid), employee_id) OR private.reads_balances(( SELECT auth.uid() AS uid)))));
+CREATE POLICY employee_leave_policies_select ON public.employee_leave_policies FOR SELECT TO authenticated USING ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (( SELECT private.reads_balances(( SELECT auth.uid() AS uid)) AS reads_balances) OR (employee_id = ( SELECT auth.uid() AS uid)) OR private.is_direct_manager_of(( SELECT auth.uid() AS uid), employee_id))));
 
 
 --
@@ -30704,7 +30745,7 @@ ALTER TABLE public.employee_personal_info ENABLE ROW LEVEL SECURITY;
 -- Name: employee_personal_info employee_personal_info_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY employee_personal_info_select ON public.employee_personal_info FOR SELECT TO authenticated USING ((private.is_active(( SELECT auth.uid() AS uid)) AND ((employee_id = ( SELECT auth.uid() AS uid)) OR (private.has_perm(( SELECT auth.uid() AS uid), 'personal_info'::text, 'read'::text) AND (company_id = ( SELECT p.company_id
+CREATE POLICY employee_personal_info_select ON public.employee_personal_info FOR SELECT TO authenticated USING ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND ((employee_id = ( SELECT auth.uid() AS uid)) OR (( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'personal_info'::text, 'read'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
   WHERE (p.id = ( SELECT auth.uid() AS uid))))))));
 
@@ -30713,9 +30754,9 @@ CREATE POLICY employee_personal_info_select ON public.employee_personal_info FOR
 -- Name: employee_personal_info employee_personal_info_update; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY employee_personal_info_update ON public.employee_personal_info FOR UPDATE TO authenticated USING ((private.is_active(( SELECT auth.uid() AS uid)) AND (((employee_id = ( SELECT auth.uid() AS uid)) AND private.has_perm(( SELECT auth.uid() AS uid), 'personal_info_own'::text, 'edit'::text)) OR ((employee_id <> ( SELECT auth.uid() AS uid)) AND private.has_perm(( SELECT auth.uid() AS uid), 'personal_info'::text, 'edit'::text) AND (company_id = ( SELECT p.company_id
+CREATE POLICY employee_personal_info_update ON public.employee_personal_info FOR UPDATE TO authenticated USING ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (((employee_id = ( SELECT auth.uid() AS uid)) AND ( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'personal_info_own'::text, 'edit'::text) AS has_perm)) OR ((employee_id <> ( SELECT auth.uid() AS uid)) AND ( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'personal_info'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
-  WHERE (p.id = ( SELECT auth.uid() AS uid)))) AND (private.is_admin(( SELECT auth.uid() AS uid)) OR private.can_act_on(( SELECT auth.uid() AS uid), employee_id)))))) WITH CHECK ((private.is_active(( SELECT auth.uid() AS uid)) AND (((employee_id = ( SELECT auth.uid() AS uid)) AND private.has_perm(( SELECT auth.uid() AS uid), 'personal_info_own'::text, 'edit'::text)) OR ((employee_id <> ( SELECT auth.uid() AS uid)) AND private.has_perm(( SELECT auth.uid() AS uid), 'personal_info'::text, 'edit'::text) AND (company_id = ( SELECT p.company_id
+  WHERE (p.id = ( SELECT auth.uid() AS uid)))) AND (( SELECT private.is_admin(( SELECT auth.uid() AS uid)) AS is_admin) OR private.can_act_on(( SELECT auth.uid() AS uid), employee_id)))))) WITH CHECK ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (((employee_id = ( SELECT auth.uid() AS uid)) AND ( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'personal_info_own'::text, 'edit'::text) AS has_perm)) OR ((employee_id <> ( SELECT auth.uid() AS uid)) AND ( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'personal_info'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
   WHERE (p.id = ( SELECT auth.uid() AS uid))))))));
 
@@ -30838,7 +30879,7 @@ ALTER TABLE public.holidays ENABLE ROW LEVEL SECURITY;
 -- Name: holidays holidays_delete_editor; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY holidays_delete_editor ON public.holidays FOR DELETE TO authenticated USING ((private.has_perm(( SELECT auth.uid() AS uid), 'holidays'::text, 'edit'::text) AND (company_id = ( SELECT p.company_id
+CREATE POLICY holidays_delete_editor ON public.holidays FOR DELETE TO authenticated USING ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'holidays'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
   WHERE (p.id = ( SELECT auth.uid() AS uid))))));
 
@@ -30847,7 +30888,7 @@ CREATE POLICY holidays_delete_editor ON public.holidays FOR DELETE TO authentica
 -- Name: holidays holidays_insert_editor; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY holidays_insert_editor ON public.holidays FOR INSERT TO authenticated WITH CHECK ((private.has_perm(( SELECT auth.uid() AS uid), 'holidays'::text, 'edit'::text) AND (company_id = ( SELECT p.company_id
+CREATE POLICY holidays_insert_editor ON public.holidays FOR INSERT TO authenticated WITH CHECK ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'holidays'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
   WHERE (p.id = ( SELECT auth.uid() AS uid))))));
 
@@ -30856,16 +30897,16 @@ CREATE POLICY holidays_insert_editor ON public.holidays FOR INSERT TO authentica
 -- Name: holidays holidays_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY holidays_select ON public.holidays FOR SELECT TO authenticated USING (private.is_active(( SELECT auth.uid() AS uid)));
+CREATE POLICY holidays_select ON public.holidays FOR SELECT TO authenticated USING (( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active));
 
 
 --
 -- Name: holidays holidays_update_editor; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY holidays_update_editor ON public.holidays FOR UPDATE TO authenticated USING ((private.has_perm(( SELECT auth.uid() AS uid), 'holidays'::text, 'edit'::text) AND (company_id = ( SELECT p.company_id
+CREATE POLICY holidays_update_editor ON public.holidays FOR UPDATE TO authenticated USING ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'holidays'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
-  WHERE (p.id = ( SELECT auth.uid() AS uid)))))) WITH CHECK ((private.has_perm(( SELECT auth.uid() AS uid), 'holidays'::text, 'edit'::text) AND (company_id = ( SELECT p.company_id
+  WHERE (p.id = ( SELECT auth.uid() AS uid)))))) WITH CHECK ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'holidays'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
   WHERE (p.id = ( SELECT auth.uid() AS uid))))));
 
@@ -30880,7 +30921,7 @@ ALTER TABLE public.home_dismissed_requests ENABLE ROW LEVEL SECURITY;
 -- Name: home_dismissed_requests home_dismissed_requests_own_read; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY home_dismissed_requests_own_read ON public.home_dismissed_requests FOR SELECT TO authenticated USING ((employee_id = auth.uid()));
+CREATE POLICY home_dismissed_requests_own_read ON public.home_dismissed_requests FOR SELECT TO authenticated USING ((employee_id = ( SELECT auth.uid() AS uid)));
 
 
 --
@@ -30899,7 +30940,7 @@ ALTER TABLE public.jalali_months ENABLE ROW LEVEL SECURITY;
 -- Name: jalali_months jalali_months_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY jalali_months_select ON public.jalali_months FOR SELECT TO authenticated USING (private.is_active(( SELECT auth.uid() AS uid)));
+CREATE POLICY jalali_months_select ON public.jalali_months FOR SELECT TO authenticated USING (( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active));
 
 
 --
@@ -30912,7 +30953,7 @@ ALTER TABLE public.leave_allocations ENABLE ROW LEVEL SECURITY;
 -- Name: leave_allocations leave_allocations_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY leave_allocations_select ON public.leave_allocations FOR SELECT TO authenticated USING ((private.is_active(( SELECT auth.uid() AS uid)) AND ((employee_id = ( SELECT auth.uid() AS uid)) OR private.is_direct_manager_of(( SELECT auth.uid() AS uid), employee_id) OR private.reads_balances(( SELECT auth.uid() AS uid)))));
+CREATE POLICY leave_allocations_select ON public.leave_allocations FOR SELECT TO authenticated USING ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (( SELECT private.reads_balances(( SELECT auth.uid() AS uid)) AS reads_balances) OR (employee_id = ( SELECT auth.uid() AS uid)) OR private.is_direct_manager_of(( SELECT auth.uid() AS uid), employee_id))));
 
 
 --
@@ -30925,7 +30966,7 @@ ALTER TABLE public.leave_ledger ENABLE ROW LEVEL SECURITY;
 -- Name: leave_ledger leave_ledger_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY leave_ledger_select ON public.leave_ledger FOR SELECT TO authenticated USING ((private.is_active(( SELECT auth.uid() AS uid)) AND ((employee_id = ( SELECT auth.uid() AS uid)) OR private.is_direct_manager_of(( SELECT auth.uid() AS uid), employee_id) OR private.is_department_manager_of(( SELECT auth.uid() AS uid), employee_id) OR private.reads_balances(( SELECT auth.uid() AS uid)))));
+CREATE POLICY leave_ledger_select ON public.leave_ledger FOR SELECT TO authenticated USING ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (( SELECT private.reads_balances(( SELECT auth.uid() AS uid)) AS reads_balances) OR (employee_id = ( SELECT auth.uid() AS uid)) OR private.is_direct_manager_of(( SELECT auth.uid() AS uid), employee_id) OR private.is_department_manager_of(( SELECT auth.uid() AS uid), employee_id))));
 
 
 --
@@ -30963,7 +31004,7 @@ ALTER TABLE public.leave_requests ENABLE ROW LEVEL SECURITY;
 -- Name: leave_requests leave_requests_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY leave_requests_select ON public.leave_requests FOR SELECT TO authenticated USING (public.app_can_read_approval_request(id));
+CREATE POLICY leave_requests_select ON public.leave_requests FOR SELECT TO authenticated USING (((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (employee_id = ( SELECT auth.uid() AS uid)) AND (company_id = ( SELECT private.caller_company_id(( SELECT auth.uid() AS uid)) AS caller_company_id))) OR (( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'leave_requests'::text, 'read'::text) AS has_perm) AND (company_id = ( SELECT private.caller_company_id(( SELECT auth.uid() AS uid)) AS caller_company_id))) OR public.app_can_read_approval_request(id)));
 
 
 --
@@ -30983,28 +31024,28 @@ ALTER TABLE public.leave_types ENABLE ROW LEVEL SECURITY;
 -- Name: leave_types leave_types_delete_admin; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY leave_types_delete_admin ON public.leave_types FOR DELETE TO authenticated USING (private.is_admin(( SELECT auth.uid() AS uid)));
+CREATE POLICY leave_types_delete_admin ON public.leave_types FOR DELETE TO authenticated USING (( SELECT private.is_admin(( SELECT auth.uid() AS uid)) AS is_admin));
 
 
 --
 -- Name: leave_types leave_types_insert_admin; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY leave_types_insert_admin ON public.leave_types FOR INSERT TO authenticated WITH CHECK (private.is_admin(( SELECT auth.uid() AS uid)));
+CREATE POLICY leave_types_insert_admin ON public.leave_types FOR INSERT TO authenticated WITH CHECK (( SELECT private.is_admin(( SELECT auth.uid() AS uid)) AS is_admin));
 
 
 --
 -- Name: leave_types leave_types_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY leave_types_select ON public.leave_types FOR SELECT TO authenticated USING (private.is_active(( SELECT auth.uid() AS uid)));
+CREATE POLICY leave_types_select ON public.leave_types FOR SELECT TO authenticated USING (( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active));
 
 
 --
 -- Name: leave_types leave_types_update_admin; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY leave_types_update_admin ON public.leave_types FOR UPDATE TO authenticated USING (private.is_admin(( SELECT auth.uid() AS uid))) WITH CHECK (private.is_admin(( SELECT auth.uid() AS uid)));
+CREATE POLICY leave_types_update_admin ON public.leave_types FOR UPDATE TO authenticated USING (( SELECT private.is_admin(( SELECT auth.uid() AS uid)) AS is_admin)) WITH CHECK (( SELECT private.is_admin(( SELECT auth.uid() AS uid)) AS is_admin));
 
 
 --
@@ -31017,7 +31058,7 @@ ALTER TABLE public.leave_unpaid_conversions ENABLE ROW LEVEL SECURITY;
 -- Name: leave_unpaid_conversions leave_unpaid_conversions_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY leave_unpaid_conversions_select ON public.leave_unpaid_conversions FOR SELECT TO authenticated USING (((company_id = ( SELECT private.caller_company() AS caller_company)) AND ((employee_id = ( SELECT auth.uid() AS uid)) OR private.is_admin(( SELECT auth.uid() AS uid)) OR private.has_perm(( SELECT auth.uid() AS uid), 'leave_balances'::text, 'read'::text) OR private.has_perm(( SELECT auth.uid() AS uid), 'reports'::text, 'read'::text))));
+CREATE POLICY leave_unpaid_conversions_select ON public.leave_unpaid_conversions FOR SELECT TO authenticated USING (((company_id = ( SELECT private.caller_company() AS caller_company)) AND ((employee_id = ( SELECT auth.uid() AS uid)) OR ( SELECT private.is_admin(( SELECT auth.uid() AS uid)) AS is_admin) OR ( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'leave_balances'::text, 'read'::text) AS has_perm) OR ( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'reports'::text, 'read'::text) AS has_perm))));
 
 
 --
@@ -31030,7 +31071,7 @@ ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 -- Name: profiles profiles_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY profiles_select ON public.profiles FOR SELECT TO authenticated USING (((id = ( SELECT auth.uid() AS uid)) OR (private.is_active(( SELECT auth.uid() AS uid)) AND (private.same_team(( SELECT auth.uid() AS uid), id) OR private.is_direct_manager_of(( SELECT auth.uid() AS uid), id) OR private.reads_people(( SELECT auth.uid() AS uid))))));
+CREATE POLICY profiles_select ON public.profiles FOR SELECT TO authenticated USING (((id = ( SELECT auth.uid() AS uid)) OR (( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (( SELECT private.reads_people(( SELECT auth.uid() AS uid)) AS reads_people) OR ((department_id IS NOT NULL) AND (company_id = ( SELECT private.caller_company_id(( SELECT auth.uid() AS uid)) AS caller_company_id)) AND (department_id = ( SELECT private.caller_department_id(( SELECT auth.uid() AS uid)) AS caller_department_id)) AND (NOT ( SELECT private.is_test_account(( SELECT auth.uid() AS uid)) AS is_test_account))) OR ((manager_id = ( SELECT auth.uid() AS uid)) AND (company_id = ( SELECT private.caller_company_id(( SELECT auth.uid() AS uid)) AS caller_company_id)))))));
 
 
 --
@@ -31051,7 +31092,7 @@ COMMENT ON POLICY profiles_select_auth_admin ON public.profiles IS 'Lets the GoT
 -- Name: profiles profiles_update; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY profiles_update ON public.profiles FOR UPDATE TO authenticated USING ((private.is_active(( SELECT auth.uid() AS uid)) AND (private.is_admin(( SELECT auth.uid() AS uid)) OR private.has_perm(( SELECT auth.uid() AS uid), 'people'::text, 'edit'::text) OR (id = ( SELECT auth.uid() AS uid))))) WITH CHECK ((private.is_active(( SELECT auth.uid() AS uid)) AND (private.is_admin(( SELECT auth.uid() AS uid)) OR private.has_perm(( SELECT auth.uid() AS uid), 'people'::text, 'edit'::text) OR (id = ( SELECT auth.uid() AS uid)))));
+CREATE POLICY profiles_update ON public.profiles FOR UPDATE TO authenticated USING ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (( SELECT private.is_admin(( SELECT auth.uid() AS uid)) AS is_admin) OR ( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'people'::text, 'edit'::text) AS has_perm) OR (id = ( SELECT auth.uid() AS uid))))) WITH CHECK ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (( SELECT private.is_admin(( SELECT auth.uid() AS uid)) AS is_admin) OR ( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'people'::text, 'edit'::text) AS has_perm) OR (id = ( SELECT auth.uid() AS uid)))));
 
 
 --
@@ -31064,7 +31105,7 @@ ALTER TABLE public.project_nodes ENABLE ROW LEVEL SECURITY;
 -- Name: leave_request_replacement_signoffs replacement_signoffs_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY replacement_signoffs_select ON public.leave_request_replacement_signoffs FOR SELECT TO authenticated USING ((((replacement_id = auth.uid()) AND private.is_active(auth.uid())) OR public.app_can_read_approval_request(request_id)));
+CREATE POLICY replacement_signoffs_select ON public.leave_request_replacement_signoffs FOR SELECT TO authenticated USING ((((replacement_id = ( SELECT auth.uid() AS uid)) AND ( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active)) OR public.app_can_read_approval_request(request_id)));
 
 
 --
@@ -31105,9 +31146,9 @@ ALTER TABLE public.roles ENABLE ROW LEVEL SECURITY;
 -- Name: roles roles_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY roles_select ON public.roles FOR SELECT TO authenticated USING ((private.is_active(( SELECT auth.uid() AS uid)) AND (company_id = ( SELECT profiles.company_id
-   FROM public.profiles
-  WHERE (profiles.id = ( SELECT auth.uid() AS uid))))));
+CREATE POLICY roles_select ON public.roles FOR SELECT TO authenticated USING ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (company_id = ( SELECT p.company_id
+   FROM public.profiles p
+  WHERE (p.id = ( SELECT auth.uid() AS uid))))));
 
 
 --
@@ -31296,7 +31337,7 @@ ALTER TABLE public.separation_units ENABLE ROW LEVEL SECURITY;
 -- Name: separation_units separation_units_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY separation_units_select ON public.separation_units FOR SELECT TO authenticated USING ((private.is_active(( SELECT auth.uid() AS uid)) AND (company_id = ( SELECT p.company_id
+CREATE POLICY separation_units_select ON public.separation_units FOR SELECT TO authenticated USING ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
   WHERE (p.id = ( SELECT auth.uid() AS uid))))));
 
@@ -31324,7 +31365,7 @@ ALTER TABLE public.sms_outbox ENABLE ROW LEVEL SECURITY;
 -- Name: sms_outbox sms_outbox_select_admin; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY sms_outbox_select_admin ON public.sms_outbox FOR SELECT TO authenticated USING (((event <> 'password_reset'::text) AND private.is_admin(( SELECT auth.uid() AS uid)) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
+CREATE POLICY sms_outbox_select_admin ON public.sms_outbox FOR SELECT TO authenticated USING (((event <> 'password_reset'::text) AND ( SELECT private.is_admin(( SELECT auth.uid() AS uid)) AS is_admin) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
 
 
 --
@@ -31337,7 +31378,7 @@ ALTER TABLE public.special_leave_grants ENABLE ROW LEVEL SECURITY;
 -- Name: special_leave_grants special_leave_grants_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY special_leave_grants_select ON public.special_leave_grants FOR SELECT TO authenticated USING ((private.is_active(( SELECT auth.uid() AS uid)) AND ((employee_id = ( SELECT auth.uid() AS uid)) OR (private.has_perm(( SELECT auth.uid() AS uid), 'special_leave'::text, 'edit'::text) AND (company_id = ( SELECT p.company_id
+CREATE POLICY special_leave_grants_select ON public.special_leave_grants FOR SELECT TO authenticated USING ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND ((employee_id = ( SELECT auth.uid() AS uid)) OR (( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'special_leave'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
   WHERE (p.id = ( SELECT auth.uid() AS uid))))))));
 
@@ -31358,7 +31399,7 @@ ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
 -- Name: user_roles user_roles_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY user_roles_select ON public.user_roles FOR SELECT TO authenticated USING ((private.is_active(( SELECT auth.uid() AS uid)) AND ((user_id = ( SELECT auth.uid() AS uid)) OR private.is_direct_manager_of(( SELECT auth.uid() AS uid), user_id) OR private.reads_people(( SELECT auth.uid() AS uid)))));
+CREATE POLICY user_roles_select ON public.user_roles FOR SELECT TO authenticated USING ((( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active) AND (( SELECT private.reads_people(( SELECT auth.uid() AS uid)) AS reads_people) OR (user_id = ( SELECT auth.uid() AS uid)) OR private.is_direct_manager_of(( SELECT auth.uid() AS uid), user_id))));
 
 
 --
@@ -31378,7 +31419,7 @@ ALTER TABLE public.user_signatures ENABLE ROW LEVEL SECURITY;
 -- Name: user_signatures user_signatures_owner; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY user_signatures_owner ON public.user_signatures TO authenticated USING (((user_id = ( SELECT auth.uid() AS uid)) AND private.is_active(( SELECT auth.uid() AS uid)))) WITH CHECK (((user_id = ( SELECT auth.uid() AS uid)) AND private.is_active(( SELECT auth.uid() AS uid))));
+CREATE POLICY user_signatures_owner ON public.user_signatures TO authenticated USING (((user_id = ( SELECT auth.uid() AS uid)) AND ( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active))) WITH CHECK (((user_id = ( SELECT auth.uid() AS uid)) AND ( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active)));
 
 
 --
@@ -31391,14 +31432,14 @@ ALTER TABLE public.work_settings ENABLE ROW LEVEL SECURITY;
 -- Name: work_settings work_settings_delete_admin; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY work_settings_delete_admin ON public.work_settings FOR DELETE TO authenticated USING ((private.is_admin(( SELECT auth.uid() AS uid)) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
+CREATE POLICY work_settings_delete_admin ON public.work_settings FOR DELETE TO authenticated USING ((( SELECT private.is_admin(( SELECT auth.uid() AS uid)) AS is_admin) AND (company_id = ( SELECT private.caller_company() AS caller_company))));
 
 
 --
 -- Name: work_settings work_settings_insert_editor; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY work_settings_insert_editor ON public.work_settings FOR INSERT TO authenticated WITH CHECK ((private.has_perm(( SELECT auth.uid() AS uid), 'work_settings'::text, 'edit'::text) AND (company_id = ( SELECT p.company_id
+CREATE POLICY work_settings_insert_editor ON public.work_settings FOR INSERT TO authenticated WITH CHECK ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'work_settings'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
   WHERE (p.id = ( SELECT auth.uid() AS uid))))));
 
@@ -31407,16 +31448,16 @@ CREATE POLICY work_settings_insert_editor ON public.work_settings FOR INSERT TO 
 -- Name: work_settings work_settings_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY work_settings_select ON public.work_settings FOR SELECT TO authenticated USING (private.is_active(( SELECT auth.uid() AS uid)));
+CREATE POLICY work_settings_select ON public.work_settings FOR SELECT TO authenticated USING (( SELECT private.is_active(( SELECT auth.uid() AS uid)) AS is_active));
 
 
 --
 -- Name: work_settings work_settings_update_editor; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY work_settings_update_editor ON public.work_settings FOR UPDATE TO authenticated USING ((private.has_perm(( SELECT auth.uid() AS uid), 'work_settings'::text, 'edit'::text) AND (company_id = ( SELECT p.company_id
+CREATE POLICY work_settings_update_editor ON public.work_settings FOR UPDATE TO authenticated USING ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'work_settings'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
-  WHERE (p.id = ( SELECT auth.uid() AS uid)))))) WITH CHECK ((private.has_perm(( SELECT auth.uid() AS uid), 'work_settings'::text, 'edit'::text) AND (company_id = ( SELECT p.company_id
+  WHERE (p.id = ( SELECT auth.uid() AS uid)))))) WITH CHECK ((( SELECT private.has_perm(( SELECT auth.uid() AS uid), 'work_settings'::text, 'edit'::text) AS has_perm) AND (company_id = ( SELECT p.company_id
    FROM public.profiles p
   WHERE (p.id = ( SELECT auth.uid() AS uid))))));
 
@@ -31596,6 +31637,22 @@ REVOKE ALL ON FUNCTION private.balance_rule(p_employee uuid, p_leave_type uuid) 
 
 REVOKE ALL ON FUNCTION private.caller_company() FROM PUBLIC;
 GRANT ALL ON FUNCTION private.caller_company() TO authenticated;
+
+
+--
+-- Name: FUNCTION caller_company_id(uid uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.caller_company_id(uid uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION private.caller_company_id(uid uuid) TO authenticated;
+
+
+--
+-- Name: FUNCTION caller_department_id(uid uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.caller_department_id(uid uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION private.caller_department_id(uid uuid) TO authenticated;
 
 
 --
