@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const { getPendingApprovals } = vi.hoisted(() => ({
-  getPendingApprovals: vi.fn(async (_review?: boolean) => ({ ok: true, requests: [] })),
+  getPendingApprovals: vi.fn(async (...args: [boolean?]) => ({ args, ok: true, requests: [] })),
 }));
 
 vi.mock('react', async (orig) => ({
