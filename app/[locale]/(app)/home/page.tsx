@@ -14,7 +14,7 @@ import { getCachedUser, getCachedRoles, getCachedProfile, getCachedPermissions, 
 import { getApprovalCapabilities } from '@/lib/auth/approval-capabilities';
 import { homeAbsencesBoard } from '@/lib/nav/tabs';
 import { canEditOwnPersonalInfo } from '@/lib/employees/editCapabilities';
-import { getPendingApprovals } from '@/lib/actions/leave/approvals';
+import { getPendingApprovalsCached } from '@/lib/leave/pendingApprovalsCache';
 import { getCalendarEntries } from '@/lib/actions/leave/calendar';
 import { getWorkSettings } from '@/lib/actions/leave/reference';
 import { getMyLeaveRequests, getMyCoverDuties, getMyHomeDismissals } from '@/lib/actions/leave/requests';
@@ -127,7 +127,7 @@ async function HomeBoardData({
     timeOff ? timed('home.balance-usage', () => getMyBalanceUsage()) : Promise.resolve(null),
     canApprove ? Promise.resolve(null) : timed('home.calendar', () => getCalendarEntries(today, rangeEnd)),
     canApprove ? Promise.resolve(null) : timed('home.directory', () => getMyTeamDirectory()),
-    canApprove ? timed('home.approvals', () => getPendingApprovals()) : Promise.resolve(null),
+    canApprove ? timed('home.approvals', () => getPendingApprovalsCached()) : Promise.resolve(null),
     // Balances and durations are stored in minutes; rendering them as days and
     // hours needs the company day length.
     timed('home.work-settings', () => getWorkSettings()),
