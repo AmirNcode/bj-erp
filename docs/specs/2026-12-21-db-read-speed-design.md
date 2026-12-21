@@ -36,6 +36,26 @@ Live `pg_stat_statements` (cumulative since 2026-10-01):
 
 Anonymous one-row read from inside the app container: 7–10 ms via `gateway:8080`, 3–4 ms direct.
 
+## 1b. Prototype on the live restore (2026-12-21, scratch `x_rlsperf`, rolled back)
+
+Medians of 3, ms, one statement at a time (`scripts/rls-perf/baseline.sql` callers):
+
+| Statement | admin | HR | manager | employee |
+|---|---|---|---|---|
+| `leave_requests` count, before → after D4 | 261 → 0.3 | 286 → 0.3 | 281 → 281 | 302 → 300 |
+| `leave_ledger` count, before → after D2 + D9 | 276 → 0.3 | 308 → 0.3 | 273 → 114 | 338 → 145 |
+| `team_leave_calendar` count, before → after D10 | 176 → 0.7 | 66 → 0.5 | 65 → 0.5 | 177 → 45 |
+| `profiles where active` count, before → after D2 | 25 → 0.2 | 30 → 0.2 | 27 → 11 | 31 → 12 |
+| own rows (`where employee_id = me`) | < 1 both | < 1 both | < 1 both | < 1 both |
+
+Concurrency (same HR `leave_ledger` count, 2-CPU Docker VM): alone 333 ms; 10 at once 1.5–1.7 s
+each; 20 at once 3.0–3.5 s each. The reads are CPU-bound, so on the 1-vCPU Liara VM, where a Home
+load sends ~20 reads at once, every CPU millisecond per query is multiplied. That explains why
+live `pg_stat_statements` means (§1) are 10–20× the single-statement times here, and why cutting
+per-row work is the lever. Manager / employee unfiltered counts stay slow after D4 (the per-row
+`can_read_approval_request` still runs for other people's rows); the app's own reads filter by
+`employee_id` and are already fast.
+
 ## 2. Causes
 
 **C1 — caller-only checks run per row.** 44 `authenticated` policies (Appendix A) call `private.is_active`,
@@ -77,7 +97,9 @@ per call, PostgREST pool waits. Needs measuring before any fix (§4, M0).
 | D5 | **C4 fix:** in the app, one `getPendingApprovals` result per server request, shared by the layout badge and the page (React `cache`, in a module without `'use server'`). In `app_approval_queue` hoist the caller-level `is_admin` / `has_perm` into scalar `( SELECT … )` InitPlans (migration, same output). A separate count-only RPC is **not** added now; revisit if the queue stays slow after D2–D4. |
 | D6 | **C5: measure first.** Turn on `PGRST_SERVER_TIMING_ENABLED` on the `:3501` stack (and, with the owner's OK, on Liara: it is reloadable and adds only a timing header). If the `jwt` phase is more than a few ms, set `PGRST_JWT_CACHE_MAX_LIFETIME=3600` (validation result cached until the token's own `exp`; no change to who may do what). Anything else found goes to a follow-up, not this change. |
 | D7 | **No function signature changes, no new permission keys, no new tables;** only two new `private` read helpers (M1b). Migrations: one for policies (D2–D4), one for `app_approval_queue` (D5). Both forward-only and compatible with the running old app (policies and a same-signature function body only). |
-| D8 | **Out of scope:** Home layout shift from `GreySignatureCard` (separate Small fix); `app_approval_history_v2` and `team_leave_calendar` bodies (they benefit from D2–D4 via their inner reads; rewrite only if §5 numbers still show them on top); Sales / ERP (function-only, no RLS reads). |
+| D9 | **InitPlan arms first.** Where a policy's OR list mixes caller-level arms with per-row helpers, the wrapped caller-level arm goes **first** (e.g. `leave_ledger_select`: `( SELECT reads_balances(me) ) OR employee_id = me OR is_direct_manager_of(…) OR …`). Postgres keeps OR order, so admin / HR stop paying the per-row helpers. Same truth value. |
+| D10 | **`team_leave_calendar` view in scope** (migration A): `create or replace view` with the same columns and joins; in both UNION arms `private.is_active(auth.uid())` and `private.reads_calendar(auth.uid())` become `( SELECT … )` InitPlans, the `reads_calendar` arm moves first (D9), bare `auth.uid()` → `( SELECT auth.uid() AS uid)`. The view's grants and options must survive (`create or replace` keeps them; check `reloptions`). |
+| D8 | **Out of scope:** Home layout shift from `GreySignatureCard` (separate Small fix); `app_approval_history_v2` body (benefits from D2–D4 via its inner reads; rewrite only if §5 numbers still show it on top); Sales / ERP (function-only, no RLS reads). |
 
 ## 4. Design
 
@@ -154,9 +176,11 @@ still streams (not awaited). Server actions that must re-read after a write keep
    `tests/sql/rls-initplan.sql` (every caller-only call wrapped, helper grants, comments kept).
 2. **SQL tests:** all `tests/sql/*` that pass on the same restore without the migrations still
    pass with them (eleven fail on live data before any migration — compare, CLAUDE.md).
-3. **Speed (scratch DB, `EXPLAIN (ANALYZE, BUFFERS)` as admin, an HR user, a manager, an
-   employee):** the `profiles where active` count < 60 ms for every role (from ~650 ms);
-   `app_approval_queue('pending')` < 120 ms for the approver with the most pending rows.
+3. **Speed (scratch DB, `scripts/rls-perf/baseline.sql`, single statement):** for admin and HR,
+   `leave_requests`, `leave_ledger`, `team_leave_calendar` and `profiles where active` counts
+   < 5 ms each (from 65–310 ms, §1b); for manager / employee, `leave_ledger` and
+   `team_leave_calendar` counts at least 50 % lower than before; `app_approval_queue('pending')`
+   not slower than before.
 4. **Live, after deploy (owner OK for each step):** `pg_stat_statements_reset()` right after the
    deploy, then after 2 working days: top-10 means re-read; `perf` log p50 of `app-layout` and
    `home-page-data` at least 30 % lower than §1; Umami `/home` p75 TTFB ≤ 1.6 s.

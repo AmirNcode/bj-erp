@@ -9,6 +9,30 @@
 > DB the previous one left). Tasks 5 and 6 touch no SQL and may run beside 1–4. Steps marked **L**
 > are lead / owner only (live server or owner decisions).
 
+## Amendments after the prototype (lead, 2026-12-21) — read before Task 3
+
+Spec §1b, D9, D10 are new. They change Task 3:
+1. **Before writing migration A**, add two negative self-tests to the equivalence tool and run
+   them with `EQ_SAMPLE=20`: (a) a write policy changed wrongly (e.g. `holidays_update_editor`
+   without its `has_perm` arm) must FAIL on `policy holidays.holidays_update_editor:using`;
+   (b) `app_approval_queue` changed to return `'[]'` must FAIL on the queue object. Commit the
+   tool change only.
+2. **D9 arm order** applies to every policy in the Task 3 list that has an OR list mixing a
+   caller-level call with per-row helpers: the wrapped caller-level arm goes first. Known:
+   `leave_ledger_select`, `leave_allocations_select`, `employee_leave_policies_select`,
+   `user_roles_select`, `profiles_select` (already first in step 4: `reads_people` before the row
+   arms). Check the rest one by one.
+3. **D10:** migration A also does `create or replace view public.team_leave_calendar` as spec
+   D10. Prototype text (works, rolled back): build it from the `CREATE VIEW` block in
+   `supabase/schema.sql`, replacing in both arms `private.is_active(auth.uid())` →
+   `( SELECT private.is_active(( SELECT auth.uid() AS uid)) )` and the OR list so
+   `( SELECT private.reads_calendar(( SELECT auth.uid() AS uid)) )` comes first, every remaining
+   bare `auth.uid()` → `( SELECT auth.uid() AS uid)`. The equivalence tool already snapshots this view.
+4. Use the numbers in spec §1b as the expected result; rerun `baseline.sql` after the migration
+   and report before / after per caller.
+5. `x_rlsperf` disk: check `select pg_size_pretty(pg_database_size('x_rlsperf'))` and the
+   container's free space before any template copy; drop copies as soon as they are used.
+
 ## Global Constraints
 
 - Migrations go in `supabase/migrations/` only; never edit one after any DB applied it.
