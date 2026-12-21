@@ -230,6 +230,9 @@ and remove superseded artifacts deliberately rather than pruning all volumes.
 Read server data timings with `docker logs --since 1h bj-erp-app-1 | grep '^perf '`.
 Only fixed labels and elapsed milliseconds (≥ 1 ms) are logged. Set `BJ_PERF_LOG=0` to disable.
 
+`PGRST_SERVER_TIMING_ENABLED=true` in the VM's `deploy/.env` adds a `Server-Timing` header (jwt / parse / plan / transaction / response phases) to PostgREST replies, for measuring; default off; recreate `rest` after changing it.
+`PGRST_JWT_CACHE_MAX_LIFETIME=3600` caches JWT validation until each token's own `exp`; default 0 (off); turn it on only after a `:3501` measurement shows the `jwt` phase costs more than a few ms.
+
 ### Usage statistics (Umami)
 
 bjeng.app forwards page views and replays from `/stats/api/*` to `https://stats.datafort.ca`
