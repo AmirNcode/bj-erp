@@ -21,7 +21,7 @@ SQL
 fail=0
 check() { # name file expected-object
   out="$(EQ_SAMPLE=20 "$here/equivalence.sh" "$db" "$2" 2>&1)"
-  if echo "$out" | grep -q 'EQUIVALENCE FAIL' && echo "$out" | grep -qF "$3"; then
+  if grep -q "EQUIVALENCE FAIL" <<<"$out" && grep -qF "$3" <<<"$out"; then
     echo "ok   $1 (failed on $3)"
   else
     echo "BAD  $1: tool did not flag $3"; fail=1

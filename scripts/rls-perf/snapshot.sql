@@ -70,7 +70,8 @@ begin
          pg_temp.pk_hash_sql(t.tablename) || format(' from public.%I', t.tablename)
   from (select distinct tablename from pg_policies
          where schemaname = 'public' and cmd in ('SELECT', 'ALL')
-           and ('authenticated' = any(roles) or 'public' = any(roles))) t
+           and ('authenticated' = any(roles) or 'public' = any(roles))
+         offset 0) t  -- offset 0: keep the planner from running has_table_privilege on toast tables
   where has_table_privilege('authenticated', format('public.%I', t.tablename), 'select');
   insert into robjs values
     ('view:team_leave_calendar',
