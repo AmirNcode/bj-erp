@@ -5,6 +5,14 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-21 — `perf/db-read-speed` on `:3501`; PostgREST phases measured (Claude, lead)
+
+**Deploy (owner: "deploy to 3501")** — `local-stack.sh use` + `deploy rls-perf`: pre-dump `pre-rls-perf-20261221-232628.dump`, migrations A + B applied (now frozen), production image built, health 200, SMS off, cron inactive. The script's rotation deleted two older pre-dumps. Going back to `main` needs that pre-dump restored.
+**Gotcha seen** — the deploy recreated the db container; GoTrue kept dead pooled connections and answered 500 (`57P01`) to the first two admin calls, then recovered by itself.
+**Server-Timing (spec D6 / C5)** — throwaway GoTrue user without a profile (deleted, 0 left), 25 reads of `profiles?manager_id=eq.<me>`, first 5 dropped, p50 ms: jwt 0.10, parse 0.10, transaction 0.30, total 2.6; with the JWT cache jwt 0.00, total 2.1. JWT validation is not the ~100 ms: **leave the JWT cache off**. The gap is probably queueing (CPU-bound reads sent together), not proven; re-read the live `perf` log after release. Both switches are back to their defaults on `:3501`.
+**Left** — owner test: Home, Calendar, Approvals, Employees as a manager and as HR, View as once. Then `/wrap-up`.
+**Actions on live server** — none.
+
 ## 2026-12-21 — Faster signed-in reads: build Tasks 1–6 on `perf/db-read-speed` (Claude, lead + 4 task-implementers)
 
 **Branch** `perf/db-read-speed` (worktree `../bj-db-read-speed`; app part built on `perf/db-read-speed-app`, merged in). Not pushed, no PR.
