@@ -5,6 +5,16 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-22 — PR #58 merged and deployed to Liara, query stats reset (Claude, lead)
+
+**Trigger** — owner: "Tested, merge", then "reset pg_stat_statements on Liara once the deploy finishes", later "Retry now". Owner rule for this release: no deploys between 22:00 and 14:00 Toronto.
+**Merge** — [PR #58](https://github.com/AmirNcode/bj-erp/pull/58) → `main` at `79c7eb0`.
+**Deploy** — run 51139504937, three attempts, one build. Attempts 1 and 2 failed on delivery only (`Apply release` skipped, live site unchanged): the VM's download ran at 46–157 KB/s for hours. Attempt 1 pulled 17 of 138 MB, then the push timed out after 12 min. Attempt 2 was started by a probe after a single 1,192 KB/s sample; the link slowed again, the pull reached 51 MB, the push started over and left 97 MB. Attempt 3 resumed from those 97 MB and finished the pull in 40 s; checksum matched, applied.
+**Lessons** — one fast sample does not mean the link stays fast. A push cut off by its timeout leaves a usable partial tar: the next `gh run rerun <id> --failed` resumes from it. A failed pull does not keep its bytes, because the push deletes them first.
+**Checked live (22:39 UTC)** — health 200, `/login` 200, app image `79c7eb0…`, migrations `20261221120000` and `20261221120001` in the ledger, PostgREST schema reloaded, `incoming/` empty, no errors in the app log. The DB log has only `FATAL: database "supabase_admin" does not exist` every ~5 s; it was there before the deploy, cause not looked into. Not checked: signed-in pages and a real signature being cleaned.
+**Actions on live server** — the deploy above; read-only checks and speed probes; `pg_stat_statements_reset()` (owner OK, counters only), `stats_reset` now 2026-12-22 22:39:26 UTC, was 2026-10-01. The old counters were first exported to `.bj-deploy/liara/pg-stat-statements-before-reset-20261222.csv` in the main checkout (untracked).
+**Left** — the before / after comparison from 2026-12-27 (TASKS). `:3501`, the worktrees and the branch are as they were.
+
 ## 2026-12-22 — PR #58 review (Claude, pr-reviewer)
 
 **Fixed** — (1) The automatic cleaning could destroy a good signature: strokes thicker than ~30 px in the 900 px box (a small signature scaled up, a marker pen) survive the closing, count as paper and were erased; in a synthetic probe a clean white one was flagged grey and stored with 2 % of its ink. Now only an upload last saved before PR #55 (`WHITE_ON_SAVE_SINCE`, 2026-12-15 00:25 UTC) is ever rewritten, and `hasGreyBackground` no longer flags a middle that is a fifth white. (2) Shared browser: sign-out and sign-in do not reload the page, so the module cache gave the next person the last person's signature in their boxes, and marked them clean. The login page clears it. (3) PERMISSIONS wrongly said the two new helpers check `active`.

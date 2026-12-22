@@ -1,6 +1,6 @@
 # Faster signed-in reads: access rules evaluated once, approval queue read once
 
-**Status:** built, owner-tested on `:3501` 2026-12-22 (D6 measured: JWT cost 0.1 ms, so its two Compose
+**Status:** deployed 2026-12-22 (PR #58, `79c7eb0`), owner-tested on `:3501` (D6 measured: JWT cost 0.1 ms, so its two Compose
 switches were removed again) · **Tier:** Large
 (RLS on every HR table → one tier up from Medium) · **Plan:** `docs/plans/2026-12-21-db-read-speed.md`
 **Requirement:** NFR-6 (performance). No FR changes, no visible change for anyone.

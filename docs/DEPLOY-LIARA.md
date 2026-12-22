@@ -106,6 +106,10 @@ The log says which path delivered: `pull: delivered … bytes in … s (n attemp
 `incoming/` at the start of each pull. Neither the signed URL nor the token is printed or put on
 a command line (curl reads them from stdin, `-K -`).
 
+If both ways time out, the live site is unchanged. A push that was cut off leaves a partial tar,
+and `gh run rerun <run id> --failed` resumes from it (2026-12-22: 97 of 138 MB kept, the rest came
+in 40 s). Do this before anything else lands on `main`, and while the run's artifacts still exist.
+
 CI uses a dedicated `bj-deploy` account. It can upload to
 `/var/lib/bj-deploy/incoming`, and sudo permits only the root-owned
 `/usr/local/sbin/bj-liara-apply` entrypoint with a validated commit SHA. That

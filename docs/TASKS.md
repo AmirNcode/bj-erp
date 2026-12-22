@@ -9,9 +9,9 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 - ☐ **Watch (owner, 2026-12-14):** HR cancel of a leave whose negative balance was already converted to unpaid is refused (spec D5). If HR ever hits it, design the fix then (undo the conversion vs keep it). Same gap exists for FR-91 edits that shorten such a leave.
 - ☐ `app_edit_request` does not refuse a `test-*` caller (`private.is_test_account`); FR-103's new functions do. Decide whether to add it there too.
 
-## Faster signed-in reads and automatic signature cleaning (branch `perf/db-read-speed`)
+## Faster signed-in reads and automatic signature cleaning (PR #58, deployed 2026-12-22)
 
-- ☐ After the Liara deploy, with the owner's OK: `select extensions.pg_stat_statements_reset()`. Two working days later compare the top statements, the `perf` log and Umami with the "before" numbers (spec `2026-12-21-db-read-speed-design.md` §1, AGENT-LOG 2026-12-21). `home.approvals` will read near 0: judge by `app-layout` and `home-page-data`.
+- ☐ From 2026-12-27 (two working days after the deploy; live query stats were reset 2026-12-22 22:39 UTC, old ones in `.bj-deploy/liara/pg-stat-statements-before-reset-20261222.csv` on the owner's Mac): compare the top statements, the `perf` log and Umami with the "before" numbers (spec `2026-12-21-db-read-speed-design.md` §1, AGENT-LOG 2026-12-21). `home.approvals` will read near 0: judge by `app-layout` and `home-page-data`.
 - ☐ In the same check, Home CLS p75 (0.142 since 12-15) should be back near 0.044 now that the grey-signature card is gone. If not, the cause is something else.
 - ☐ Optional: photo uploads still use `whitenBackground` (with a preview), which can leave dark patches where the photo has a shadow; the steps in `whitenSavedSignature` could replace it.
 

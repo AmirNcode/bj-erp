@@ -9,11 +9,11 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
-### Faster signed-in pages — branch `perf/db-read-speed`
+### Faster signed-in pages — deployed 2026-12-22 (PR #58, 79c7eb0)
 
 - Access rules check who is signed in once per query instead of once per row, and a page reads the approval queue once instead of twice. On a copy of the live data, HR and admin counts of requests and leave balances went from about 0.3 s to under 1 ms. Nobody sees more or less than before.
 
-### Saved signatures clean themselves — branch `perf/db-read-speed`
+### Saved signatures clean themselves — deployed 2026-12-22 (PR #58, 79c7eb0)
 
 - A saved signature with a grey background is made white automatically the next time its owner opens Home, Profile or a signature box. The Home reminder and the "Make background white" button are gone.
 - Shadows in the photo no longer turn into black patches, and lightly tinted paper is now cleaned too. Signatures on past requests are unchanged.
