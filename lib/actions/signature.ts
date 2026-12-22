@@ -55,6 +55,28 @@ export async function saveMySignature(input: {
   return { ok: true };
 }
 
+/**
+ * Stores the cleaned copy of a signature that was saved grey (runs by itself,
+ * `lib/signature/useSavedSignature.ts`). `updatedAt` is the version that was
+ * cleaned: a signature replaced or deleted meanwhile is left as it is.
+ */
+export async function saveWhitenedSignature(input: {
+  signatureData: string;
+  updatedAt: string;
+}): Promise<{ ok: true } | DbErrorResult> {
+  const c = await requireCaller();
+  if (!c.ok) return c;
+  if (!isValidSignatureData(input.signatureData)) return dbErr('signature image is invalid');
+
+  const { error } = await c.supabase
+    .from('user_signatures')
+    .update({ signature_data: input.signatureData })
+    .eq('user_id', c.user.id)
+    .eq('updated_at', input.updatedAt);
+  if (error) return dbErr(error.message);
+  return { ok: true };
+}
+
 export async function deleteMySignature(): Promise<{ ok: true } | DbErrorResult> {
   const c = await requireCaller();
   if (!c.ok) return c;

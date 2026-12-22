@@ -262,7 +262,8 @@ Validation/release status stays in `docs/TASKS.md`.
   Every signature box (four request forms, both approve dialogs) opens pre-filled with it; consent
   is still ticked per signing, and the box can be cleared to draw a one-off signature. Each request
   keeps its own copy, so changing the saved one never alters past evidence. Owner-only: no hr or
-  admin access. *(2026-10-07; spec `2026-10-07-saved-signature-and-personal-info-design.md`.)*
+  admin access. One saved with a grey background is cleaned automatically in its owner's browser
+  (2026-12-22). *(2026-10-07; spec `2026-10-07-saved-signature-and-personal-info-design.md`.)*
 
 - **FR-53** ☑ **Personal information.** Identity (national ID, birth-certificate number, father's
   name, birth date and place, gender, marital status), bank (bank, account, Sheba, card), contact

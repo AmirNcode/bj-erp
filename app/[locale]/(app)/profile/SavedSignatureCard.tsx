@@ -4,33 +4,26 @@
  * Profile › Saved signature (FR-52). Draw it or upload a photo; either way it is
  * cropped to the ink, fitted to a 3:1 box and compressed (lib/signature/process)
  * before it is saved, and the person sees that result before saving. The
- * background is made white; a signature saved grey before that (2026-12-14)
- * shows a warning and a one-tap fix that runs it through the same steps.
+ * background is made white. One saved grey before that (2026-12-14) is cleaned
+ * by itself (`useSavedSignature`), here as on Home and in signature boxes; the
+ * warning shows only for one the automatic fix left alone.
  */
 
-import { useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { deleteMySignature, saveMySignature, type SavedSignature } from '@/lib/actions/signature';
-import { loadImageFile, processSignature, type ProcessResult } from '@/lib/signature/process';
+import { loadDataUrl, loadImageFile, processSignature, type ProcessResult } from '@/lib/signature/process';
 import { useGreySignature } from '@/lib/signature/useGreySignature';
-import { clearSavedSignatureCache } from '@/lib/signature/useSavedSignature';
+import { clearSavedSignatureCache, whitenedSignature } from '@/lib/signature/useSavedSignature';
 import { SignatureCanvas } from '../request/_components/RequestSignature';
 import { Button } from '@/components/ui/button';
+import { useViewAs } from '../_components/ViewAsContext';
 
 type Mode =
   | { kind: 'view' }
   | { kind: 'draw'; drawing: string }
   | { kind: 'preview'; dataUrl: string; source: 'drawn' | 'upload' };
-
-function loadDataUrl(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('unsupported image'));
-    image.src = src;
-  });
-}
 
 export function SavedSignatureCard({ initial }: { initial: SavedSignature | null }) {
   const t = useTranslations('profile.signature');
@@ -40,18 +33,21 @@ export function SavedSignatureCard({ initial }: { initial: SavedSignature | null
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
-  const grey = useGreySignature(initial?.signatureData);
-
-  const whitenSaved = async () => {
+  const viewing = useViewAs() !== null;
+  // The stored signature, cleaned if it was grey; hidden until checked, so the grey one never flashes.
+  const [checked, setChecked] = useState({ from: '', data: '' });
+  useEffect(() => {
     if (!initial) return;
-    setError('');
-    try {
-      const image = await loadDataUrl(initial.signatureData);
-      showProcessed(processSignature(image, image.naturalWidth, image.naturalHeight), initial.source);
-    } catch {
-      setError(t('errorUnsupported'));
-    }
-  };
+    let live = true;
+    whitenedSignature(initial, !viewing).then(({ data }) => {
+      if (live && data) setChecked({ from: initial.signatureData, data });
+    });
+    return () => {
+      live = false;
+    };
+  }, [initial, viewing]);
+  const shown = initial && checked.from === initial.signatureData ? checked.data : null;
+  const grey = useGreySignature(shown);
 
   const problem = (res: Exclude<ProcessResult, { ok: true }>) =>
     res.reason === 'empty' ? t('errorEmpty') : res.reason === 'tooLarge' ? t('errorTooLarge') : t('errorUnsupported');
@@ -117,9 +113,9 @@ export function SavedSignatureCard({ initial }: { initial: SavedSignature | null
               {/* A private data URL; nothing for the image optimizer to do. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={initial.signatureData}
+                src={shown ?? initial.signatureData}
                 alt={t('title')}
-                className="mx-auto h-auto max-h-32 w-full object-contain"
+                className={`mx-auto h-auto max-h-32 w-full object-contain ${shown ? '' : 'invisible'}`}
                 data-testid="saved-signature-image"
               />
             </div>
@@ -135,9 +131,6 @@ export function SavedSignatureCard({ initial }: { initial: SavedSignature | null
               data-testid="saved-signature-grey"
             >
               <p>{t('greyWarning')}</p>
-              <Button type="button" size="sm" onClick={whitenSaved} data-testid="saved-signature-whiten">
-                {t('whiten')}
-              </Button>
             </div>
           )}
           <div className="flex flex-wrap gap-2">

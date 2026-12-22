@@ -5,6 +5,26 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-22 — Grey saved signatures clean themselves (Claude, lead)
+
+**Ask** — the owner: people ignore the Home reminder, so fix everyone's signature automatically, on `perf/db-read-speed` before its PR. Reverses "self-fix only" (2026-12-14).
+**Why in the browser** — `user_signatures` is owner-only by RLS and the image code needs a canvas, so the fix runs on each person's own device at the next Home visit or signature box. No migration, no server job.
+**Finding** — read-only run over the 119 saved signatures of the local live-data copy: the existing `processSignature` is unsafe on a saved image without a preview. It emptied one signature and turned shadows into black patches in others (it crops to the ink again, and dark paper counts as ink).
+**Built** — `whitenSavedSignature` (paper level = morphological closing inside the photo, keep strokes darker than it, drop specks, refuse a result that is nearly empty, mostly ink or still grey); `hasGreyBackground` now judges paper, not ink; `loadSavedSignature` cleans and stores; `saveWhitenedSignature` updates only the version it read (`updated_at`), keeps `source`; Home `SignatureAutoFix` (renders nothing) replaces `GreySignatureCard`; Profile's "Make background white" button is gone (see round 2). Removing the card also removes the suspected cause of the Home layout shift.
+**Result on the copies** — 41 grey found (old check: 38), all uploads; 0 refused, 0 grey on a second run, every result looked at. Small leftovers: camera date stamps in two, notebook holes in one.
+**`:3501`** — `deploy signature-autofix` (0 migrations, health 200, SMS off, cron 0; pre-dump kept, `pre-erp-ui-redesign-…` rotated out, `pre-rls-perf-…` still there). Throwaway user with a synthetic grey signature: the first Home visit stored a white one (`source` kept, no card), the second changed nothing, no warning on Profile; user deleted. Unit 2,416 passed, tsc and eslint clean. The scratch copies of the signatures were deleted.
+**Round 2 (owner: request box white, Profile still grey)** — one login had stored the white one (16:35:42 UTC) while Profile showed the copy it had loaded before; the other was View as, where the write is refused (25006), so the stored one stays grey. Profile now cleans and stores what it shows; under View as everything shows the clean one and no write is tried (it only made a DB error line). `:3501` redeployed (`signature-profile`, 0 migrations); unit 2,419 passed, tsc and eslint clean.
+**Not changed** — copies on past requests and approvals stay grey; new uploads still use `whitenBackground`, with a preview.
+**Wrap-up (owner: "looks right", "open the PR as it is", merge only after their OK)** — the branch's two PostgREST measuring switches in `deploy/docker-compose.yml` would have made the Liara deploy refuse the release (`apply-release.sh`: "Infrastructure changed"). Measuring is done and both stay off, so Compose, its test and `DEPLOY-LIARA.md` are back to `main`'s version. The owner declined keeping a copy of each original signature: after a fix the grey one exists only in database backups. Docs: PERMISSIONS, MEMORY, CHANGELOG, TASKS, CLAUDE.md.
+**Actions on live server** — none.
+
+## 2026-12-22 — Owner test of `perf/db-read-speed`: Home tile 0 vs 6 on Approvals is by design (Claude, lead)
+
+**Report** — HR manager on `:3501`: Home "Awaiting your approval" shows 0, Approvals lists 6. The owner found no other problem.
+**Finding** — not caused by this branch, and not a wrong count. Read-only SQL as that account: old and new queue queries return the same 6 requests. In all 6 the direct manager's step is unsigned and `approval_order_enforced` is on, so `can_approve` is false for the HR account's step (it may only reject). Home and the nav badge count requests the caller can approve now; the Approvals page lists every pending request for `leave_requests` readers (`getPendingApprovals(includeReview)`, since FR-87, 2026-11-09; `docs/PERMISSIONS.md`, `tests/unit/approval-queue-order.test.ts`).
+**State** — no code changed for this. The owner went on without changing the page.
+**Actions on live server** — none.
+
 ## 2026-12-21 — `perf/db-read-speed` on `:3501`; PostgREST phases measured (Claude, lead)
 
 **Deploy (owner: "deploy to 3501")** — `local-stack.sh use` + `deploy rls-perf`: pre-dump `pre-rls-perf-20261221-232628.dump`, migrations A + B applied (now frozen), production image built, health 200, SMS off, cron inactive. The script's rotation deleted two older pre-dumps. Going back to `main` needs that pre-dump restored.

@@ -8,6 +8,7 @@ import {
   quantize,
   toGray,
   whitenBackground,
+  whitenSavedSignature,
 } from '@/lib/signature/process';
 
 /** A w×h grey image filled with `paper`, with ink pixels set to `ink`. */
@@ -201,5 +202,62 @@ describe('hasGreyBackground', () => {
     stroke(gray, 300, 100, 30, 200, 70, 20);
     for (let y = 30; y <= 70; y += 3) for (let x = 100; x <= 200; x++) gray[y * 300 + x] = 255;
     expect(hasGreyBackground(gray, 300, 100)).toBe(false);
+  });
+});
+
+describe('whitenSavedSignature', () => {
+  const W = 900;
+  const H = 300;
+  /** A saved 3:1 image: a photo between white margins, a wavy stroke across it. */
+  function savedPhoto(paperAt: (x: number, y: number) => number, inkDrop: number) {
+    const gray = new Uint8ClampedArray(W * H).fill(255);
+    for (let y = 0; y < H; y++) for (let x = 300; x < 600; x++) gray[y * W + x] = paperAt(x, y);
+    const ink: number[] = [];
+    for (let x = 330; x < 570; x++) {
+      const mid = Math.round(150 + 60 * Math.sin(x / 25));
+      for (let y = mid - 3; y <= mid + 3; y++) {
+        ink.push(y * W + x);
+        gray[y * W + x] -= inkDrop;
+      }
+    }
+    return { gray, ink };
+  }
+  const expectClean = (gray: Uint8ClampedArray, ink: number[]) => {
+    expect(hasGreyBackground(gray, W, H)).toBe(true);
+    const out = whitenSavedSignature(gray, W, H)!;
+    expect(out).not.toBeNull();
+    // A few pixels where a stroke crosses a hard shadow edge may go.
+    expect(ink.filter((i) => out[i] < 60).length / ink.length).toBeGreaterThan(0.97);
+    const inkSet = new Set(ink);
+    // Stray marks: under 0.1% of the image, even along a hard shadow edge.
+    expect(out.filter((v, i) => !inkSet.has(i) && v < 255).length).toBeLessThan((W * H) / 1000);
+    expect(hasGreyBackground(out, W, H)).toBe(false);
+  };
+
+  it('keeps faint ink on evenly grey paper (the old steps emptied one)', () => {
+    const { gray, ink } = savedPhoto(() => 204, 85);
+    expectClean(gray, ink);
+  });
+
+  it('turns a dark shadow white, not black', () => {
+    const { gray, ink } = savedPhoto((x, y) => (x + y < 560 ? 85 : 187), 68);
+    expectClean(gray, ink);
+  });
+
+  it('finds and cleans lightly tinted paper', () => {
+    const { gray, ink } = savedPhoto(() => 238, 119);
+    expectClean(gray, ink);
+  });
+
+  it('does not call a dense drawing on white grey', () => {
+    const gray = new Uint8ClampedArray(W * H).fill(255);
+    for (let y = 0; y < H; y++) for (let x = 200; x < 700; x++) if ((x + y) % 24 < 11) gray[y * W + x] = 17;
+    expect(hasGreyBackground(gray, W, H)).toBe(false);
+  });
+
+  it('refuses paper without a signature', () => {
+    const { gray } = savedPhoto(() => 187, 0);
+    expect(whitenSavedSignature(gray, W, H)).toBeNull();
+    expect(whitenSavedSignature(new Uint8ClampedArray(W * H).fill(255), W, H)).toBeNull();
   });
 });

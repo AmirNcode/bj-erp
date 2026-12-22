@@ -10,6 +10,12 @@ import {
 import { getApproverSignature, getRequestSignature } from '@/lib/actions/leave/signatures';
 import { getMySavedSignature } from '@/lib/actions/signature';
 import { clearSavedSignatureCache } from '@/lib/signature/useSavedSignature';
+
+// jsdom does not decode images: the saved signature counts as already white.
+vi.mock('@/lib/signature/useGreySignature', () => ({
+  signatureIsGrey: async () => false,
+  useGreySignature: () => false,
+}));
 import {
   isValidSignatureData,
   MAX_SIGNATURE_DATA_LENGTH,

@@ -80,6 +80,18 @@ JWT claim via custom access token hook (with `user_roles` table fallback), route
 parallel home reads. Trade-off accepted: role edits propagate on token
 refresh (≤1h); RLS still enforces in real time.
 
+### RLS perf: a caller-only call inside a policy runs once per row
+`SECURITY DEFINER` helpers are never inlined, so `private.has_perm(auth.uid(), …)` in a policy ran for
+every row: HR counts of `leave_requests` / `leave_ledger` took 255–313 ms, and 0.3 ms once the call was
+wrapped in `( SELECT … )` and put first in its `OR` list (2026-12-21). A CTE does not help unless it is
+`materialized`. Helpers used in policies need `grant execute` to `authenticated`.
+
+### Test an image fix on every real image before it runs unattended
+The signature whitening was fine with a person checking the preview, but run over all 119 saved ones it
+erased one and blackened shadows in others (2026-12-22). Anything that rewrites people's data without a
+preview needs a run over real copies, a refusal rule for odd results and a check that a second run
+changes nothing.
+
 ### e2e: cold-dev hydration race wipes the first login fill
 On a cold `next dev`, Playwright's first fill on /login gets erased by hydration. Login helpers
 fill-and-verify inside `expect(...).toPass()`. Keep this in any new spec's login path.

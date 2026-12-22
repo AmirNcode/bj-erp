@@ -38,7 +38,7 @@ import { WORK_SETTINGS_FALLBACK } from '@/lib/leave/workSettings';
 import { alternatingDaysOff } from '@/lib/leave/weekend';
 import { HomeBoard, type PulseCards } from './HomeBoard';
 import { ProfileReminderCard } from './ProfileReminderCard';
-import { GreySignatureCard } from './GreySignatureCard';
+import { SignatureAutoFix } from './SignatureAutoFix';
 import { ClearanceAwaitingCard } from './ClearanceAwaitingCard';
 import { TravelBookingCard } from './TravelBookingCard';
 import { ErpWorkCard } from './ErpWorkCard';
@@ -367,12 +367,12 @@ async function ProfileReminder({ locale, userId }: { locale: string; userId: str
   // (personal_info_own) is asked to complete it; everyone else's is kept up to date by HR.
   const needsInfo = info && canEditOwnPersonalInfo(await getCachedPermissions(userId)) ? !info.complete : false;
   const needsSignature = count === 0;
-  // A saved signature may still have a grey background (checked in the browser).
-  if (!needsInfo && !needsSignature) return <GreySignatureCard userId={userId} />;
+  // A saved signature may still have a grey background (cleaned in the browser).
+  if (!needsInfo && !needsSignature) return <SignatureAutoFix userId={userId} />;
   return (
     <>
       <ProfileReminderCard locale={locale} needsInfo={needsInfo} needsSignature={needsSignature} />
-      {!needsSignature && <GreySignatureCard userId={userId} />}
+      {!needsSignature && <SignatureAutoFix userId={userId} />}
     </>
   );
 }
