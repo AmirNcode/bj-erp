@@ -2,12 +2,24 @@ import { renderHook, waitFor, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getMySavedSignature = vi.fn();
+const saveWhitenedSignature = vi.fn();
+const signatureIsGrey = vi.fn();
+const whitenSavedImage = vi.fn();
 vi.mock('@/lib/actions/signature', () => ({
   getMySavedSignature: (...args: unknown[]) => getMySavedSignature(...args),
+  saveWhitenedSignature: (...args: unknown[]) => saveWhitenedSignature(...args),
+}));
+// jsdom does not decode images: the grey check and the cleaning are stubbed.
+vi.mock('@/lib/signature/useGreySignature', () => ({ signatureIsGrey: () => signatureIsGrey() }));
+vi.mock('@/lib/signature/process', () => ({
+  loadDataUrl: async () => ({}),
+  whitenSavedImage: () => whitenSavedImage(),
 }));
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lwQG8QAAAABJRU5ErkJggg==';
-const saved = { ok: true, signature: { signatureData: PNG } };
+// Saved before backgrounds were made white on save.
+const OLD = '2026-12-01T08:00:00.123456+00:00';
+const saved = { ok: true, signature: { signatureData: PNG, source: 'upload', updatedAt: OLD } };
 
 // The cache is module-level: a fresh module per test.
 async function load() {
@@ -15,7 +27,12 @@ async function load() {
   return import('@/lib/signature/useSavedSignature');
 }
 
-beforeEach(() => getMySavedSignature.mockReset());
+beforeEach(() => {
+  getMySavedSignature.mockReset();
+  saveWhitenedSignature.mockReset().mockResolvedValue({ ok: true });
+  signatureIsGrey.mockReset().mockResolvedValue(false);
+  whitenSavedImage.mockReset().mockReturnValue('white');
+});
 afterEach(cleanup);
 
 describe('useSavedSignature cache', () => {
@@ -85,5 +102,51 @@ describe('useSavedSignature cache', () => {
     const a = renderHook(() => useSavedSignature(false));
     expect(a.result.current).toBeNull();
     expect(getMySavedSignature).not.toHaveBeenCalled();
+  });
+});
+
+describe('a signature saved grey is cleaned by itself', () => {
+  beforeEach(() => getMySavedSignature.mockResolvedValue(saved));
+
+  it('fills the box with the white one and stores it against the version it read', async () => {
+    signatureIsGrey.mockResolvedValue(true);
+    const { loadSavedSignature } = await load();
+    expect(await loadSavedSignature()).toEqual({ data: 'white', clean: false });
+    expect(saveWhitenedSignature).toHaveBeenCalledExactlyOnceWith({ signatureData: 'white', updatedAt: OLD });
+  });
+
+  it('still fills the box when storing fails', async () => {
+    signatureIsGrey.mockResolvedValue(true);
+    saveWhitenedSignature.mockRejectedValue(new Error('offline'));
+    const { loadSavedSignature } = await load();
+    expect(await loadSavedSignature()).toEqual({ data: 'white', clean: false });
+  });
+
+  it('leaves a signature it cannot clean safely alone', async () => {
+    signatureIsGrey.mockResolvedValue(true);
+    whitenSavedImage.mockReturnValue(null);
+    const { loadSavedSignature } = await load();
+    expect(await loadSavedSignature()).toEqual({ data: PNG, clean: false });
+    expect(saveWhitenedSignature).not.toHaveBeenCalled();
+  });
+
+  it('never stores a white one again, and an undecodable one is not called clean', async () => {
+    let mod = await load();
+    expect(await mod.loadSavedSignature()).toEqual({ data: PNG, clean: true });
+    signatureIsGrey.mockResolvedValue(null);
+    mod = await load();
+    expect(await mod.loadSavedSignature()).toEqual({ data: PNG, clean: false });
+    expect(saveWhitenedSignature).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a drawn one', { source: 'drawn', updatedAt: OLD }],
+    ['an upload saved since backgrounds are made white on save', { source: 'upload', updatedAt: '2026-12-15T00:25:00+00:00' }],
+  ])('never rewrites %s, even if it looks grey', async (_name, row) => {
+    getMySavedSignature.mockResolvedValue({ ok: true, signature: { signatureData: PNG, ...row } });
+    signatureIsGrey.mockResolvedValue(true);
+    const { loadSavedSignature } = await load();
+    expect(await loadSavedSignature()).toEqual({ data: PNG, clean: true });
+    expect(saveWhitenedSignature).not.toHaveBeenCalled();
   });
 });

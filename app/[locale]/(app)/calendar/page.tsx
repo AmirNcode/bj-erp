@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 import { Suspense } from 'react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getCachedUser, getCachedRoles } from '@/lib/auth/context';
-import { getPendingApprovals } from '@/lib/actions/leave/approvals';
+import { getPendingApprovalsCached } from '@/lib/leave/pendingApprovalsCache';
 import { bundleStepIds } from '@/lib/leave/approval-context';
 import { getCalendarEntries } from '@/lib/actions/leave/calendar';
 import { getWorkSettings } from '@/lib/actions/leave/reference';
@@ -54,7 +54,7 @@ async function CalendarData({ locale, month }: { locale: string; month?: string 
     // Pending requests the viewer may decide (admin: all; manager: own reports)
     // — powers the approve/reject buttons on calendar cards. The SQL fn
     // re-checks permission on write, so this is display scoping only.
-    canApprove ? getPendingApprovals() : Promise.resolve(null),
+    canApprove ? getPendingApprovalsCached() : Promise.resolve(null),
     canReviewSignatures
       ? getVisibleSignatureConsents(rangeStart, rangeEnd)
       : Promise.resolve(null),

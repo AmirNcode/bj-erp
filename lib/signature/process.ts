@@ -297,11 +297,42 @@ export function whitenBackground(gray: ArrayLike<number>, width: number, height:
   return out;
 }
 
+/** Brightest (or darkest) value within `r` pixels of each pixel, in a square window. */
+function slidingExtreme(src: ArrayLike<number>, width: number, height: number, r: number, brightest: boolean): Uint8ClampedArray {
+  const pass = (from: ArrayLike<number>, n: number, lines: number, step: number, lineStep: number) => {
+    const out = new Uint8ClampedArray(from.length);
+    for (let l = 0; l < lines; l++) {
+      for (let i = 0; i < n; i++) {
+        let v = from[l * lineStep + i * step];
+        for (let k = Math.max(0, i - r); k <= Math.min(n - 1, i + r); k++) {
+          const c = from[l * lineStep + k * step];
+          if (brightest ? c > v : c < v) v = c;
+        }
+        out[l * lineStep + i * step] = v;
+      }
+    }
+    return out;
+  };
+  return pass(pass(src, width, height, 1, width), height, width, width, 1);
+}
+
+/** The paper under the ink: strokes narrower than the window vanish, shadows and photo edges stay. */
+function paperUnderInk(gray: ArrayLike<number>, width: number, height: number, r: number): Uint8ClampedArray {
+  return slidingExtreme(slidingExtreme(gray, width, height, r, true), width, height, r, false);
+}
+
+/** Paper this bright or brighter counts as white (saved images have 16 grey levels: 238, then 255). */
+const WHITE = 250;
+/** Wider than any pen stroke in a saved signature, narrower than a shadow. */
+const inkWindow = (width: number) => Math.max(4, Math.round(width / 64));
+
 /**
  * True when a saved signature still has a grey background (saved before
  * 2026-12-14). The photo sits centred in the 3:1 box, with white margins
  * either side when the signature is narrow, so only the middle of the box is
- * read: its 90th percentile is the paper unless ink covers nearly all of it.
+ * read, and only its paper: however dense the ink, a white one is not grey.
+ * Strokes wider than `inkWindow` survive the closing and look like dark paper,
+ * so a middle that is a fifth white or more is not grey either (real grey ones: ≤ 14%).
  */
 export function hasGreyBackground(gray: ArrayLike<number>, width: number, height: number): boolean {
   if (!width || !height || gray.length < width * height) return false;
@@ -309,9 +340,97 @@ export function hasGreyBackground(gray: ArrayLike<number>, width: number, height
   const x1 = Math.max(x0 + 1, Math.ceil(width * 0.6));
   const y0 = Math.floor(height * 0.4);
   const y1 = Math.max(y0 + 1, Math.ceil(height * 0.6));
-  const middle: number[] = [];
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) middle.push(gray[y * width + x]);
-  return percentile(middle, 0.9) < 235;
+  const middle = new Uint8ClampedArray((x1 - x0) * (y1 - y0));
+  let n = 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) middle[n++] = gray[y * width + x];
+  if (percentile(middle, 0.8) >= WHITE) return false;
+  const paper = paperUnderInk(middle, x1 - x0, y1 - y0, inkWindow(width));
+  return paper.filter((v) => v < WHITE).length > paper.length * 0.4;
+}
+
+/**
+ * Cleans a signature that was saved grey, with nobody checking the result
+ * (owner, 2026-12-22). `processSignature` is wrong for this: it looks for the
+ * ink again in an image that already has white margins, which emptied one real
+ * signature and turned shadows into black patches in others.
+ *
+ * Works inside the photo only (its white margins are left out), takes the paper
+ * level around every pixel, and keeps what is darker than that paper by more
+ * than one grey level, stretched to black. Specks are dropped. Returns null when the
+ * result does not look like a signature on white; the caller then leaves the
+ * saved one alone.
+ */
+export function whitenSavedSignature(gray: ArrayLike<number>, width: number, height: number): Uint8ClampedArray | null {
+  // 1. The photo inside its white margins, minus the blended seam.
+  const blank = (from: number, count: number, step: number) => {
+    for (let i = 0; i < count; i++) if (gray[from + i * step] < WHITE) return false;
+    return true;
+  };
+  let x0 = 0;
+  let x1 = width;
+  let y0 = 0;
+  let y1 = height;
+  while (x0 < x1 && blank(x0, height, width)) x0++;
+  while (x1 > x0 && blank(x1 - 1, height, width)) x1--;
+  while (y0 < y1 && blank(y0 * width, width, 1)) y0++;
+  while (y1 > y0 && blank((y1 - 1) * width, width, 1)) y1--;
+  const SEAM = 2;
+  if (x0 > 0) x0 += SEAM;
+  if (x1 < width) x1 -= SEAM;
+  if (y0 > 0) y0 += SEAM;
+  if (y1 < height) y1 -= SEAM;
+  const w = x1 - x0;
+  const h = y1 - y0;
+  if (w < 1 || h < 1) return null;
+  const photo = new Uint8ClampedArray(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) photo[y * w + x] = gray[(y + y0) * width + x + x0];
+
+  // 2. How much darker than its paper each pixel is.
+  const paper = paperUnderInk(photo, w, h, inkWindow(width));
+  const depth = photo.map((v, i) => paper[i] - v);
+  const NOISE = 18; // one of the 16 grey levels
+  const strong = depth.filter((d) => d > 30);
+  if (!strong.length) return null;
+  const black = Math.max(40, percentile(strong, 0.5));
+
+  // 3. Keep connected strokes, drop specks and faint texture.
+  const out = new Uint8ClampedArray(width * height).fill(255);
+  const seen = new Uint8Array(w * h);
+  const minPixels = Math.max(6, Math.round((width * height) / 9000));
+  let ink = 0;
+  for (let start = 0; start < depth.length; start++) {
+    if (seen[start] || depth[start] <= NOISE) continue;
+    seen[start] = 1;
+    const stroke = [start];
+    let peak = 0;
+    for (let k = 0; k < stroke.length; k++) {
+      const i = stroke[k];
+      peak = Math.max(peak, depth[i]);
+      const cx = i % w;
+      const cy = (i - cx) / w;
+      for (let ny = Math.max(0, cy - 1); ny <= Math.min(h - 1, cy + 1); ny++) {
+        for (let nx = Math.max(0, cx - 1); nx <= Math.min(w - 1, cx + 1); nx++) {
+          const j = ny * w + nx;
+          if (seen[j] || depth[j] <= NOISE) continue;
+          seen[j] = 1;
+          stroke.push(j);
+        }
+      }
+    }
+    if (stroke.length < minPixels || peak < black * 0.6) continue;
+    for (const i of stroke) {
+      const x = i % w;
+      const v = 255 * (1 - Math.min(1, (depth[i] - NOISE) / (black - NOISE)));
+      out[((i - x) / w + y0) * width + x + x0] = v;
+      if (v < 128) ink++;
+    }
+  }
+
+  // 4. Nobody previews this: refuse anything nearly empty, mostly ink, or still grey.
+  const share = ink / (width * height);
+  if (share < 0.001 || share > 0.25) return null;
+  const result = quantize(out);
+  return hasGreyBackground(result, width, height) ? null : result;
 }
 
 export type ProcessResult =
@@ -382,17 +501,48 @@ export function processSignature(source: CanvasImageSource, width: number, heigh
   return { ok: false, reason: 'tooLarge' };
 }
 
-/** Whether a decoded saved signature still has a grey background (see `hasGreyBackground`). */
-export function imageHasGreyBackground(image: HTMLImageElement): boolean | null {
+function readImage(image: HTMLImageElement) {
   const w = image.naturalWidth;
   const h = image.naturalHeight;
   if (!w || !h) return null;
-  const { context } = canvas2d(w, h);
+  const { canvas, context } = canvas2d(w, h);
   if (!context) return null;
   context.fillStyle = '#ffffff';
   context.fillRect(0, 0, w, h);
   context.drawImage(image, 0, 0);
-  return hasGreyBackground(toGray(context.getImageData(0, 0, w, h).data, w * h), w, h);
+  const pixels = context.getImageData(0, 0, w, h);
+  return { canvas, context, pixels, gray: toGray(pixels.data, w * h), w, h };
+}
+
+/** Whether a decoded saved signature still has a grey background (see `hasGreyBackground`). */
+export function imageHasGreyBackground(image: HTMLImageElement): boolean | null {
+  const read = readImage(image);
+  return read && hasGreyBackground(read.gray, read.w, read.h);
+}
+
+/** `whitenSavedSignature` on a decoded image, as a PNG data URL; null = leave the saved one alone. */
+export function whitenSavedImage(image: HTMLImageElement): string | null {
+  const read = readImage(image);
+  const white = read && whitenSavedSignature(read.gray, read.w, read.h);
+  if (!read || !white) return null;
+  const { data } = read.pixels;
+  for (let i = 0; i < white.length; i++) {
+    data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = white[i];
+    data[i * 4 + 3] = 255;
+  }
+  read.context.putImageData(read.pixels, 0, 0);
+  const dataUrl = read.canvas.toDataURL('image/png');
+  return isValidSignatureData(dataUrl) ? dataUrl : null;
+}
+
+/** Decodes an image already held as a data URL. */
+export function loadDataUrl(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('unsupported image'));
+    image.src = src;
+  });
 }
 
 /** Decodes an uploaded image file (any format the browser can show). */

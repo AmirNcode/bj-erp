@@ -414,8 +414,7 @@
       "errorEmpty": "No signature found in the image. Sign on plain paper with a dark pen and try again.",
       "errorTooLarge": "This image cannot be made small enough. Try a closer, simpler photo of the signature.",
       "errorUnsupported": "This file could not be read as an image.",
-      "greyWarning": "Your signature has a grey background and is hard to read on forms. Make it white, or take a new photo on white paper.",
-      "whiten": "Make background white",
+      "greyWarning": "Your signature has a grey background and is hard to read on forms. Take a new photo on white paper, or draw it.",
       "greyFixLink": "Fix my signature"
     },
     "mobile": {

@@ -117,6 +117,14 @@ Helpers are `SECURITY DEFINER` functions (with `SET search_path = ''`) to avoid 
 they are not callable via `/rest/v1/rpc/*` by `anon`/`authenticated` (closes an info-disclosure
 surface); `EXECUTE` is granted to `authenticated` only. Policies reference them as `private.<fn>`.
 
+**Caller-only checks run once per query (2026-12-21, `20261221120000`).** In a policy, a call that
+depends only on the caller is written `( SELECT private.has_perm(( SELECT auth.uid()), …) )`, and in an
+`OR` list it comes before the per-row helpers. Postgres then evaluates it once instead of once per row.
+`private.caller_company_id(uid)` and `private.caller_department_id(uid)` give a profile's company and
+department for the same use. They do not check `active`: pair them with `is_active` or `has_perm`. A helper used in a policy needs `grant execute … to authenticated`,
+or every read of that table fails. After changing a policy, prove that nobody sees more or less with
+`scripts/rls-perf/equivalence.sh` on a scratch `x_*` database.
+
 ## Policy intent per table
 
 ### `profiles`

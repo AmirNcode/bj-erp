@@ -2,8 +2,9 @@
 
 /**
  * Warning shown wherever a saved signature with a grey background is used
- * (owner, 2026-12-14): Home, and beside every signature box that it fills.
- * The fix itself lives on Profile › Saved signature.
+ * (owner, 2026-12-14): beside every signature box that it fills. Since
+ * 2026-12-22 grey ones are cleaned by themselves, so this only shows for one
+ * the automatic fix left alone. Profile › Saved signature takes a new one.
  */
 
 import Link from 'next/link';

@@ -14,7 +14,7 @@ import { getCachedUser, getCachedRoles, getCachedProfile, getCachedPermissions, 
 import { getApprovalCapabilities } from '@/lib/auth/approval-capabilities';
 import { homeAbsencesBoard } from '@/lib/nav/tabs';
 import { canEditOwnPersonalInfo } from '@/lib/employees/editCapabilities';
-import { getPendingApprovals } from '@/lib/actions/leave/approvals';
+import { getPendingApprovalsCached } from '@/lib/leave/pendingApprovalsCache';
 import { getCalendarEntries } from '@/lib/actions/leave/calendar';
 import { getWorkSettings } from '@/lib/actions/leave/reference';
 import { getMyLeaveRequests, getMyCoverDuties, getMyHomeDismissals } from '@/lib/actions/leave/requests';
@@ -38,7 +38,7 @@ import { WORK_SETTINGS_FALLBACK } from '@/lib/leave/workSettings';
 import { alternatingDaysOff } from '@/lib/leave/weekend';
 import { HomeBoard, type PulseCards } from './HomeBoard';
 import { ProfileReminderCard } from './ProfileReminderCard';
-import { GreySignatureCard } from './GreySignatureCard';
+import { SignatureAutoFix } from './SignatureAutoFix';
 import { ClearanceAwaitingCard } from './ClearanceAwaitingCard';
 import { TravelBookingCard } from './TravelBookingCard';
 import { ErpWorkCard } from './ErpWorkCard';
@@ -127,7 +127,7 @@ async function HomeBoardData({
     timeOff ? timed('home.balance-usage', () => getMyBalanceUsage()) : Promise.resolve(null),
     canApprove ? Promise.resolve(null) : timed('home.calendar', () => getCalendarEntries(today, rangeEnd)),
     canApprove ? Promise.resolve(null) : timed('home.directory', () => getMyTeamDirectory()),
-    canApprove ? timed('home.approvals', () => getPendingApprovals()) : Promise.resolve(null),
+    canApprove ? timed('home.approvals', () => getPendingApprovalsCached()) : Promise.resolve(null),
     // Balances and durations are stored in minutes; rendering them as days and
     // hours needs the company day length.
     timed('home.work-settings', () => getWorkSettings()),
@@ -367,12 +367,12 @@ async function ProfileReminder({ locale, userId }: { locale: string; userId: str
   // (personal_info_own) is asked to complete it; everyone else's is kept up to date by HR.
   const needsInfo = info && canEditOwnPersonalInfo(await getCachedPermissions(userId)) ? !info.complete : false;
   const needsSignature = count === 0;
-  // A saved signature may still have a grey background (checked in the browser).
-  if (!needsInfo && !needsSignature) return <GreySignatureCard userId={userId} />;
+  // A saved signature may still have a grey background (cleaned in the browser).
+  if (!needsInfo && !needsSignature) return <SignatureAutoFix userId={userId} />;
   return (
     <>
       <ProfileReminderCard locale={locale} needsInfo={needsInfo} needsSignature={needsSignature} />
-      {!needsSignature && <GreySignatureCard userId={userId} />}
+      {!needsSignature && <SignatureAutoFix userId={userId} />}
     </>
   );
 }

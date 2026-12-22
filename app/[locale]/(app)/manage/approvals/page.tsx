@@ -16,7 +16,7 @@ import { parseRequestFilters, matchesRequest, type RequestFilters as Filters } f
 import { RequestFilters } from './RequestFilters';
 import { getCachedPermissions, getCachedUser } from '@/lib/auth/context';
 import { getApprovalCapabilities } from '@/lib/auth/approval-capabilities';
-import { getPendingApprovals } from '@/lib/actions/leave/approvals';
+import { getPendingApprovalsCached } from '@/lib/leave/pendingApprovalsCache';
 import { getWorkSettings } from '@/lib/actions/leave/reference';
 import { PageHeader } from '../../_components/PageHeader';
 import { ApprovalQueue } from './ApprovalQueue';
@@ -40,7 +40,7 @@ async function ApprovalsData({ locale, historyPage, filters, viewerId, canReview
   // Durations are stored in minutes; rendering them as days and hours needs the
   // company day length.
   const [result, workSettingsRes, extendableTrips, pendingExtensions, travelTicks, editKeys] = await Promise.all([
-    getPendingApprovals(canReview),
+    getPendingApprovalsCached(canReview),
     getWorkSettings(),
     listExtendableTrips(),
     listPendingExtensions(),

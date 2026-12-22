@@ -12,7 +12,7 @@ import { getApprovalCapabilities } from '@/lib/auth/approval-capabilities';
 import { ROLE_PRIORITY, subtitleRole } from '@/lib/auth/roleSubtitle';
 import { can, parsePermsClaim, type Perms } from '@/lib/permissions/catalog';
 import { createClient } from '@/lib/supabase/server';
-import { getPendingApprovals } from '@/lib/actions/leave/approvals';
+import { getPendingApprovalsCached } from '@/lib/leave/pendingApprovalsCache';
 import { getMyPendingRequests } from '@/lib/actions/leave/outcomes';
 import { erpWork } from '@/lib/actions/erp';
 import { getOwnFontStep } from '@/lib/prefs/fontStep.server';
@@ -95,7 +95,7 @@ export default async function AppLayout({ children, params }: Props) {
   // the shell paints without waiting on the queue read.
   const canApprove = capabilities.canApprove;
   const pendingCount = canApprove
-    ? getPendingApprovals()
+    ? getPendingApprovalsCached()
         .then((r) => (r.ok ? r.requests.length : 0))
         .catch(() => 0)
     : undefined;
