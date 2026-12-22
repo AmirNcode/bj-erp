@@ -5,7 +5,8 @@
  *
  * Fetched lazily, the first time a signature box renders, and kept for the life
  * of the page (module-level), so a page with several approve dialogs asks the
- * server once. Profile clears it after a save or delete.
+ * server once. Profile clears it after a save or delete, the login page for the
+ * next person (signing out and in does not reload the page).
  *
  * A signature saved grey (before 2026-12-14) is cleaned here and stored back
  * without asking (owner, 2026-12-22: people ignored the reminder), so every
@@ -23,9 +24,18 @@ type Loaded = { data: string | null; clean: boolean };
 
 let pending: Promise<Loaded> | null = null;
 
+/**
+ * Backgrounds are made white on save since PR #55 (merged at this moment), so only an upload last
+ * saved before it can be grey. Nothing newer is ever rewritten: strokes thicker than the cleaner's
+ * window look like dark paper to it and would be erased, with no preview and no copy kept.
+ */
+const WHITE_ON_SAVE_SINCE = Date.parse('2026-12-15T00:25:00Z');
+const mayBeGrey = (s: SavedSignature) => s.source === 'upload' && Date.parse(s.updatedAt) < WHITE_ON_SAVE_SINCE;
+
 /** The signature to show: cleaned if it was saved grey, and stored back when `store` (never under View as). */
 export async function whitenedSignature(signature: SavedSignature, store: boolean): Promise<Loaded> {
   const original = signature.signatureData;
+  if (!mayBeGrey(signature)) return { data: original, clean: true };
   try {
     const grey = await signatureIsGrey(original);
     if (!grey) return { data: original, clean: grey === false };

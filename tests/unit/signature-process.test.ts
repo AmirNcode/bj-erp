@@ -203,6 +203,12 @@ describe('hasGreyBackground', () => {
     for (let y = 30; y <= 70; y += 3) for (let x = 100; x <= 200; x++) gray[y * 300 + x] = 255;
     expect(hasGreyBackground(gray, 300, 100)).toBe(false);
   });
+
+  it('does not flag thick strokes on white (a small signature scaled up)', () => {
+    const gray = image(900, 300, 255, []);
+    for (const y of [60, 130, 200]) stroke(gray, 900, 330, y, 570, y + 40, 20);
+    expect(hasGreyBackground(gray, 900, 300)).toBe(false);
+  });
 });
 
 describe('whitenSavedSignature', () => {

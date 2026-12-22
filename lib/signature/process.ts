@@ -331,6 +331,8 @@ const inkWindow = (width: number) => Math.max(4, Math.round(width / 64));
  * 2026-12-14). The photo sits centred in the 3:1 box, with white margins
  * either side when the signature is narrow, so only the middle of the box is
  * read, and only its paper: however dense the ink, a white one is not grey.
+ * Strokes wider than `inkWindow` survive the closing and look like dark paper,
+ * so a middle that is a fifth white or more is not grey either (real grey ones: ≤ 14%).
  */
 export function hasGreyBackground(gray: ArrayLike<number>, width: number, height: number): boolean {
   if (!width || !height || gray.length < width * height) return false;
@@ -341,6 +343,7 @@ export function hasGreyBackground(gray: ArrayLike<number>, width: number, height
   const middle = new Uint8ClampedArray((x1 - x0) * (y1 - y0));
   let n = 0;
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) middle[n++] = gray[y * width + x];
+  if (percentile(middle, 0.8) >= WHITE) return false;
   const paper = paperUnderInk(middle, x1 - x0, y1 - y0, inkWindow(width));
   return paper.filter((v) => v < WHITE).length > paper.length * 0.4;
 }

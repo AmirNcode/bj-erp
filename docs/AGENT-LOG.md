@@ -5,6 +5,13 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-22 — PR #58 review (Claude, pr-reviewer)
+
+**Fixed** — (1) The automatic cleaning could destroy a good signature: strokes thicker than ~30 px in the 900 px box (a small signature scaled up, a marker pen) survive the closing, count as paper and were erased; in a synthetic probe a clean white one was flagged grey and stored with 2 % of its ink. Now only an upload last saved before PR #55 (`WHITE_ON_SAVE_SINCE`, 2026-12-15 00:25 UTC) is ever rewritten, and `hasGreyBackground` no longer flags a middle that is a fifth white. (2) Shared browser: sign-out and sign-in do not reload the page, so the module cache gave the next person the last person's signature in their boxes, and marked them clean. The login page clears it. (3) PERMISSIONS wrongly said the two new helpers check `active`.
+**Checks** — newest live backup in scratch `x_pr58`: 34 grey of 120, all uploads from before the cutoff, 0 refused, 0 grey again; the three with the most dark pixels removed were looked at (shadows, not strokes). Policy text before / after compared with the wrappers removed: 47 of 55 identical, the other 8 and the calendar view read by hand, no access change. Equivalence, SQL and unit results: see the PR review report.
+**Note** — a synthetic grey signature saved today is no longer cleaned; to test on a copy, the row's `updated_at` must be before the cutoff.
+**Actions on live server** — none. `:3501` not touched (it still runs the build before these fixes).
+
 ## 2026-12-22 — Grey saved signatures clean themselves (Claude, lead)
 
 **Ask** — the owner: people ignore the Home reminder, so fix everyone's signature automatically, on `perf/db-read-speed` before its PR. Reverses "self-fix only" (2026-12-14).

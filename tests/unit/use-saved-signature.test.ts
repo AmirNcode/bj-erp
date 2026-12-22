@@ -17,7 +17,9 @@ vi.mock('@/lib/signature/process', () => ({
 }));
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lwQG8QAAAABJRU5ErkJggg==';
-const saved = { ok: true, signature: { signatureData: PNG, source: 'upload', updatedAt: 'v1' } };
+// Saved before backgrounds were made white on save.
+const OLD = '2026-12-01T08:00:00.123456+00:00';
+const saved = { ok: true, signature: { signatureData: PNG, source: 'upload', updatedAt: OLD } };
 
 // The cache is module-level: a fresh module per test.
 async function load() {
@@ -110,7 +112,7 @@ describe('a signature saved grey is cleaned by itself', () => {
     signatureIsGrey.mockResolvedValue(true);
     const { loadSavedSignature } = await load();
     expect(await loadSavedSignature()).toEqual({ data: 'white', clean: false });
-    expect(saveWhitenedSignature).toHaveBeenCalledExactlyOnceWith({ signatureData: 'white', updatedAt: 'v1' });
+    expect(saveWhitenedSignature).toHaveBeenCalledExactlyOnceWith({ signatureData: 'white', updatedAt: OLD });
   });
 
   it('still fills the box when storing fails', async () => {
@@ -134,6 +136,17 @@ describe('a signature saved grey is cleaned by itself', () => {
     signatureIsGrey.mockResolvedValue(null);
     mod = await load();
     expect(await mod.loadSavedSignature()).toEqual({ data: PNG, clean: false });
+    expect(saveWhitenedSignature).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a drawn one', { source: 'drawn', updatedAt: OLD }],
+    ['an upload saved since backgrounds are made white on save', { source: 'upload', updatedAt: '2026-12-15T00:25:00+00:00' }],
+  ])('never rewrites %s, even if it looks grey', async (_name, row) => {
+    getMySavedSignature.mockResolvedValue({ ok: true, signature: { signatureData: PNG, ...row } });
+    signatureIsGrey.mockResolvedValue(true);
+    const { loadSavedSignature } = await load();
+    expect(await loadSavedSignature()).toEqual({ data: PNG, clean: true });
     expect(saveWhitenedSignature).not.toHaveBeenCalled();
   });
 });

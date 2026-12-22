@@ -23,7 +23,7 @@ vi.mock('@/lib/signature/process', () => ({
 
 import { SavedSignatureCard } from '@/app/[locale]/(app)/profile/SavedSignatureCard';
 
-const initial = { signatureData: 'grey', source: 'upload' as const, updatedAt: 'v1' };
+const initial = { signatureData: 'grey', source: 'upload' as const, updatedAt: '2026-12-01T08:00:00+00:00' };
 const image = () => screen.getByTestId('saved-signature-image');
 
 beforeEach(() => {
@@ -39,7 +39,7 @@ it('shows the cleaned signature without a warning and stores it', async () => {
   await waitFor(() => expect(image().getAttribute('src')).toBe('white'));
   expect(image().className).not.toContain('invisible');
   expect(screen.queryByTestId('saved-signature-grey')).toBeNull();
-  expect(saveWhitenedSignature).toHaveBeenCalledExactlyOnceWith({ signatureData: 'white', updatedAt: 'v1' });
+  expect(saveWhitenedSignature).toHaveBeenCalledExactlyOnceWith({ signatureData: 'white', updatedAt: '2026-12-01T08:00:00+00:00' });
 });
 
 it('View as: shows the cleaned signature and never writes', async () => {

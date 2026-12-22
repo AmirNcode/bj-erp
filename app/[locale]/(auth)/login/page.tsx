@@ -10,6 +10,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { signInWithCode } from '@/lib/auth/usernameEmail';
 import { toLatinPassword } from '@/lib/auth/passwordPolicy';
 import { toLatinCode } from '@/lib/employees/code';
+import { clearSavedSignatureCache } from '@/lib/signature/useSavedSignature';
 import {
   LOCALE_COOKIE,
   LOCALE_COOKIE_MAX_AGE,
@@ -45,6 +46,9 @@ export default function LoginPage() {
       } else if (inactive) {
         setError(t('inactiveAccount'));
       } else {
+        // Signing out and in does not reload the page: the last person's saved
+        // signature would otherwise fill this person's signature boxes.
+        clearSavedSignatureCache();
         // FR-34: land on the language this person chose, not the one the login
         // URL happened to carry. Signing in is the moment the preference is
         // knowable again after a new device, a cleared browser, or a reinstalled
