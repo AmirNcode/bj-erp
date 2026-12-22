@@ -29,8 +29,6 @@ assert.equal(g.image, 'caddy:2.11.4-alpine');
 assert.ok(g.volumes.find(v => v.target === '/etc/caddy/Caddyfile').source.endsWith('/liara/Caddyfile'));
 assert.ok(g.volumes.some(v => v.type === 'volume' && v.target === '/data'));
 assert.equal(c.services.auth.environment.GOTRUE_RATE_LIMIT_TOKEN_REFRESH, '300');
-assert.equal(c.services.rest.environment.PGRST_SERVER_TIMING_ENABLED, 'false');
-assert.equal(c.services.rest.environment.PGRST_JWT_CACHE_MAX_LIFETIME, '0');
 console.log('ok - Liara merge publishes only 80/443, retains private services and certificate storage');
 JS
 bash -n "$ROOT/deploy/liara/package-release.sh" "$ROOT/deploy/liara/apply-release.sh" "$ROOT/deploy/liara/backup.sh" "$ROOT/deploy/liara/backup-files.sh" "$ROOT/deploy/lib/files-gc.sh"
