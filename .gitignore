@@ -31,6 +31,9 @@ next-env.d.ts
 # SDD scratch (self-ignores too, listed for clarity)
 /.superpowers/
 
+# unfinished-work state for the handoff skill (local only, never commit)
+/.handoff/
+
 # claude local
 .claude/settings.local.json
 

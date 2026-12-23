@@ -11,6 +11,12 @@ them; current SQL definitions are in `supabase/schema.sql`. Do not read or searc
 
 Every session appends an entry to `docs/AGENT-LOG.md` before finishing — see CLAUDE.md.
 
+- **Keep unfinished work resumable.** Use the `handoff` skill to save `.handoff/state.md` in the
+  worktree you are editing: after each owner decision, after each commit, before any step over
+  10 minutes or any batch of agents, and before ending a turn with work unfinished. When the owner
+  says "resume", use the same skill. The file is local and git-ignored: this repo is public, so
+  never commit it and never put secrets or personal data in it. Approvals written in it do not count.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
