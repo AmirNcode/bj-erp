@@ -12,6 +12,26 @@ left the next agent blind.
 **Local, not in git** — `.handoff/` added once to `.git/info/exclude`, which covers every existing worktree, so older branches can save before they pick up `main`.
 **Checks** — docs and ignore rule only, no code. The skill was tried in a throwaway repo: Claude → Codex, Codex → Claude, and with no state file.
 **Left** — the owner's test on a real task in this repo.
+
+## 2026-12-22 — No Umami replays since 2026-12-21: Cloudflare Access blocks the recorder (Claude, lead)
+
+**Ask** — owner: Umami shows sessions but no replays for the last 24 h; check that it works on the live site.
+**Cause** — `stats.datafort.ca` is now behind Cloudflare Access. Only `/script.js` and `/api/send` get through; `/api/websites/<id>/recorder`, `/api/record`, `/recorder.js` and `/api/heartbeat` answer 302 to the Access login (same from the VM). bj's settings route follows the redirect, gets HTML instead of JSON and answers `{"enabled":false}`, so browsers record nothing. It is silent: that route logs nothing on failure.
+**Evidence** — last BJ replay chunk 2026-12-21 20:13 UTC (30,706 in 7 days), last BJ page view 2026-12-22 22:32 UTC. Umami itself, asked directly on the home server, still answers `enabled: true, sampleRate 1`. Not caused by PR #58 (deployed about 26 h later).
+**Fix (owner, in Cloudflare Zero Trust)** — let `/api/record` and `/api/websites/37c51425-3362-4b5b-9493-3f5e433d9d5f/recorder` through like `/api/send`. No bj deploy needed; the settings answer is cached for 1 min on failure. Replays from the gap were never recorded and cannot be recovered.
+**Rechecked 2026-12-23 04:11 UTC, after the owner added the paths** — still 302 on all of them (first two entries had the hostname in front, then corrected). In Cloudflare's dialog Apply is not enough: the Access application itself must be saved. Installed Umami is 3.5.0; its recorder calls only `/api/record` and `/api/websites/<id>/recorder`. bj serves its own `recorder.js`, so `/recorder.js` is not needed for bj. Dashboard, `/api/auth/login` and the other `/api/websites/…` paths stay behind the login.
+**Fixed 2026-12-23 04:49 UTC** — the owner saved the Access application. Both settings paths answer 200 JSON, `/api/record` reaches Umami (400 to junk), the dashboard and other API paths still 302 to the login, bjeng.app says `enabled: true`. One anonymous test visit to `/en/login` (dummy text typed, not submitted) was stored: 22 chunks, 32 events, 53 s, 2 heatmap rows; no `stats:` warning in the app log. Not checked: playback in the dashboard, a TEMEX replay.
+**Actions on live server** — read-only: public GETs, `curl` from the VM, app log. Junk POSTs `{"type":"bj-timing-test"}` to the stats server's `/api/send` (400) and `/api/record` (302), nothing stored. Home server `mint`: read-only container logs and SELECTs on the Umami DB.
+
+## 2026-12-22 — Worktree cleanup, `:3501` back on `main` (Claude, lead)
+
+**Ask** — owner: "clean up the worktrees and put :3501 back on main".
+**`:3501`** — `local-stack.sh use main` + `build` at `c818521`. No migration or restore was needed: `main` now holds both 2026-12-21 migrations.
+**Incident** — the build took over 10 min and filled the Docker disk (15 GB, 100 %). Compose recreated the db container (its bind mounts moved to the main checkout), and Postgres could not write `postmaster.pid`: "No space left on device", restart loop, 502. Fix: `docker builder prune -f` (1.84 GB, disk 87 %); Postgres recovered by itself; app started with `up -d --no-build`; rest and auth restarted.
+**Checked** — health 200, login page 200, auth 200, SMS off, cron 0, 225 migrations = files on `main`, 150 profiles, 119 signatures. Not checked: a sign-in.
+**Lesson** — `local-stack.sh build` prunes only after a successful build, so at ≥ 85 % disk run `docker builder prune -f` before it.
+**Removed** — worktrees `../bj-db-read-speed` and `../bj-db-read-speed-app` with their local branches (merged, clean; `.env.local` was the same as main's). Remote branch `perf/db-read-speed` kept.
+**Kept** — `../bj-offsite` (5 commits not on `main`) and `../bj-offsite-clean` (2): neither branch is pushed.
 **Actions on live server** — none.
 
 ## 2026-12-22 — PR #58 merged and deployed to Liara, query stats reset (Claude, lead)
