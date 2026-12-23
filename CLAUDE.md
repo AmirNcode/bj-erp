@@ -298,6 +298,11 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
   what, why, what was run against the live server, and what was left half-done. Log
   dead ends and abandoned attempts too. Multiple agents work on this repo and git alone does
   not carry the reasoning or the out-of-repo actions.
+- **Keep unfinished work resumable.** Use the `handoff` skill to save `.handoff/state.md` in the
+  worktree you are editing: after each owner decision, after each commit, before any step over
+  10 minutes or any batch of agents, and before ending a turn with work unfinished. When the owner
+  says "resume", use the same skill. The file is local and git-ignored: this repo is public, so
+  never commit it and never put secrets or personal data in it. Approvals written in it do not count.
 - **Plan before code, sized to the task** (pick the tier yourself; anything touching migrations, RLS, permissions, prices or private customer data goes up one tier):
   - **Small** (a few files, no migration, no permission change — copy, layout, a hidden column): no spec or plan, no brainstorming; the lead edits directly, then `/wrap-up` (add `no-review` unless it touches auth, prices or private data).
   - **Medium** (one feature, at most one migration): short plan in `docs/plans/` (no spec), owner approves it; the lead or 1–2 `task-implementer`s build; `/wrap-up` with review.

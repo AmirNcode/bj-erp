@@ -5,6 +5,15 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-22 — Rule: keep unfinished work resumable across tools (Claude, lead)
+
+**Ask** — the owner: stop in Claude Code when the usage limit hits and continue in Codex (or back) without writing a prompt.
+**Built** — a rule in `CLAUDE.md` and `AGENTS.md` (Codex loads only `AGENTS.md` by itself) to save `.handoff/state.md` in the worktree with the `handoff` skill; `/.handoff/` in `.gitignore`. The skill lives outside this repo and is installed on the owner's Mac for both tools.
+**Local, not in git** — `.handoff/` added once to `.git/info/exclude`, which covers every existing worktree, so older branches can save before they pick up `main`.
+**Checks** — docs and ignore rule only, no code. The skill was tried in a throwaway repo: Claude → Codex, Codex → Claude, and with no state file.
+**Left** — the owner's test on a real task in this repo.
+**Actions on live server** — none.
+
 ## 2026-12-22 — PR #58 merged and deployed to Liara, query stats reset (Claude, lead)
 
 **Trigger** — owner: "Tested, merge", then "reset pg_stat_statements on Liara once the deploy finishes", later "Retry now". Owner rule for this release: no deploys between 22:00 and 14:00 Toronto.
