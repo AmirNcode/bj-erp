@@ -16,6 +16,7 @@ left the next agent blind.
 **Not checked** — the outdated specs after the review fixes; whether `hr-leave-corrections` and `bulk-import` failures are app bugs.
 **PR review (#60)** — a stop signal during start-up was ignored by `--serve` (sandbox stayed up); fixed, with firmer cleanup (named containers, forced drop, own upload folder, port taken before the build). Stops during build, restore and at READY, a failing migration and a dead app all left nothing behind; ERP mode 8 of 8 again.
 **Actions on live server** — none. `:3501` app and data untouched; scratch databases `x_erp_e2e_*` were created in its db container and dropped.
+**Merge** — PR #60, on the owner's word "merge but don't deploy": the merge commit carries `[skip ci]`. No app change; it goes out with the next code push.
 
 ## 2026-12-22 — Rule: keep unfinished work resumable across tools (Claude, lead)
 
