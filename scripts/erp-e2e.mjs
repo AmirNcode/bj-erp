@@ -8,8 +8,10 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes, createHmac } from 'node:crypto';
 import { once } from 'node:events';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import http from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const args = process.argv.slice(2);
@@ -19,6 +21,12 @@ const specs = args.filter(a => !a.startsWith('--'));
 if (args.some(a => a.startsWith('--') && a !== '--demo' && a !== '--serve')
   || (demo ? serve === specs.length > 0 : args.length > 0)) {
   console.error('Usage: node scripts/erp-e2e.mjs [--demo (--serve | <spec>...)]');
+  process.exit(2);
+}
+// These specs query a database directly, and it is not the demo one.
+const unsupported = demo && specs.find(s => /(^|\/)(erp-|view-as)/.test(s));
+if (unsupported) {
+  console.error(unsupported + ': ERP specs run without --demo; view-as needs its own local stack.');
   process.exit(2);
 }
 
@@ -36,8 +44,9 @@ function sign(role) {
   return claims + '.' + createHmac('sha256', secret).update(claims).digest('base64url');
 }
 const anon = sign('anon');
+const files = mkdtempSync(join(tmpdir(), db + '-'));
 const appEnv = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: origin, SUPABASE_URL: origin,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: anon };
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: anon, FILES_DIR: files };
 const testEnv = demo
   // Named accounts win over a .env.test-accounts file, which holds local-roster logins.
   ? { ...appEnv, E2E_BASE_URL: origin, E2E_ADMIN_CODE: 'admin', E2E_ADMIN_PASSWORD: password,
@@ -110,7 +119,8 @@ function service(name, binding) {
   uri.pathname = '/' + db;
   env[key] = uri.href;
   if (name === 'auth') Object.assign(env, { GOTRUE_SITE_URL: origin, API_EXTERNAL_URL: origin, GOTRUE_URI_ALLOW_LIST: origin });
-  return docker(['run', '--rm', '-d', '--network', project + '_default', '-p', host + ':' + binding,
+  // Named after the scratch DB, so cleanup finds it even if this call is cut short.
+  docker(['run', '--rm', '-d', '--name', db + '-' + name, '--network', project + '_default', '-p', host + ':' + binding,
     ...Object.keys(env).flatMap(k => ['-e', k]), Config.Image], { env: { ...process.env, ...env } });
 }
 
@@ -127,21 +137,29 @@ const gateway = http.createServer((req, res) => {
   req.pipe(upstream);
 });
 
-const services = [];
+let build;
 let app;
 let tests;
-function interrupt() { tests?.kill('SIGINT'); app?.kill(); process.exitCode = serve ? 0 : 1; }
-process.on('SIGINT', interrupt);
-process.on('SIGTERM', interrupt);
-execFileSync('npm', ['run', 'build'], { env: appEnv, stdio: 'inherit' });
-docker(['exec', container, ...psql, 'postgres', '-c', 'create database ' + db]);
-console.log('Created', db);
+let ready = false;
+// Before READY a stop is a failure: the exit code is what the start-up checks look at.
+function interrupt() {
+  process.exitCode = serve && ready ? 0 : 1;
+  build?.kill();
+  tests?.kill('SIGINT');
+  app?.kill();
+}
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, interrupt);
 try {
-  seed();
-  services.push(service('auth', '3517:9999'));
-  services.push(service('rest', '3518:3000'));
+  // Take the port first: a second sandbox stops here, before it can overwrite the running one's build.
   gateway.listen(3515, host);
   await once(gateway, 'listening');
+  build = spawn('node', ['node_modules/next/dist/bin/next', 'build'], { env: appEnv, stdio: 'inherit' });
+  if ((await once(build, 'exit'))[0] !== 0 || process.exitCode) throw new Error('Build failed or stopped');
+  docker(['exec', container, ...psql, 'postgres', '-c', 'create database ' + db]);
+  console.log('Created', db);
+  seed();
+  service('auth', '3517:9999');
+  service('rest', '3518:3000');
   app = spawn('node', ['node_modules/next/dist/bin/next', 'start', '-H', 'localhost', '-p', '3516'],
     { env: appEnv, stdio: 'inherit' });
   for (let i = 0; i < 60; i++) {
@@ -152,12 +170,14 @@ try {
   if (demo) {
     const seeding = spawn('node', ['scripts/seed-demo.mjs'],
       { env: { ...appEnv, SUPABASE_SERVICE_ROLE_KEY: sign('service_role') }, stdio: 'inherit' });
-    if ((await once(seeding, 'exit'))[0] !== 0) throw new Error('Demo seed failed');
+    if ((await once(seeding, 'exit'))[0] !== 0 || process.exitCode) throw new Error('Demo seed failed or stopped');
     docker(['exec', '-i', container, ...psql, db, '-q', '--single-transaction', '-f', '-'], { input: demoChain });
   }
   if (serve) {
+    ready = true;
     console.log(`READY ${origin}/login  stop with: kill ${process.pid}`);
-    await once(app, 'exit');
+    if (app.exitCode === null && !app.signalCode) await once(app, 'exit');
+    if (process.exitCode === undefined) throw new Error('The app stopped by itself');
   } else {
     tests = spawn('node', ['node_modules/@playwright/test/cli.js', 'test',
       ...(demo ? specs : ['tests/e2e/erp-.*\\.spec\\.ts$']), '--workers=1', '--retries=0'],
@@ -173,9 +193,11 @@ try {
 } finally {
   app?.kill();
   gateway.close();
-  for (const id of services) {
-    if (spawnSync('docker', ['stop', id]).status !== 0) process.exitCode = 1;
+  for (const name of ['auth', 'rest']) {
+    if (spawnSync('docker', ['rm', '-f', db + '-' + name]).status !== 0) process.exitCode = 1;
   }
-  docker(['exec', container, ...psql, 'postgres', '-c', 'drop database ' + db]);
+  rmSync(files, { recursive: true, force: true });
+  // FORCE: an interrupted restore can still be connected.
+  docker(['exec', container, ...psql, 'postgres', '-c', `drop database if exists ${db} with (force)`]);
   console.log('Dropped', db);
 }

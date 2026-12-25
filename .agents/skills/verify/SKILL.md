@@ -37,6 +37,9 @@ node scripts/erp-e2e.mjs --demo --serve > "${TMPDIR:-/tmp}/bj-sandbox.log" 2>&1
 
 Open `http://127.0.0.1:3515/login`. It is a production build, so restart it after a code change. Stop it
 with the `kill` command it prints; that also drops its database. One sandbox at a time (ports 3515-3518).
+Never use `kill -9`: it leaves things behind. If that happened, find them with `docker ps -a --filter name=x_erp_e2e_`
+and `scripts/local-stack.sh status` (clones), then `docker rm -f <container>` and
+`scripts/local-stack.sh drop erp_e2e_<id>`. Remove only what your own run created.
 
 | Sign in as | Password | Who |
 |---|---|---|
@@ -61,11 +64,14 @@ Run specs against the running sandbox, one worker. `e2e cleanup skipped` at the 
 
 ```bash
 E2E_BASE_URL=http://127.0.0.1:3515 NEXT_PUBLIC_SUPABASE_ANON_KEY= \
+  E2E_MANAGER_CODE=1001 E2E_MANAGER_PASSWORD='Demo!2026' \
   npx playwright test tests/e2e/approval.spec.ts --workers=1 --trace off
 ```
 
 To run specs without keeping a sandbox open: `node scripts/erp-e2e.mjs --demo tests/e2e/approval.spec.ts`.
 Pick the specs that match the change, not the whole folder: some old specs hang for minutes each.
+`erp-*` specs run only through `node scripts/erp-e2e.mjs` without options. `view-as.spec` cannot run here
+(it reads another local database): walk that flow by hand.
 
 **A spec fails:** run it once more on a fresh sandbox, read `test-results/*/error-context.md`,
 and decide which it is: your change broke it, or the spec was already out of date (`docs/TASKS.md` ›
@@ -73,6 +79,9 @@ and decide which it is: your change broke it, or the spec was already out of dat
 second kind by name.
 
 ## 3. Migrations: SQL tests on a clone
+
+A clone is a full copy of the real employee data: never put its rows in a report, commit or PR. Always type the
+`x_` name: `psql` without a database name runs on the real `:3501` database.
 
 ```bash
 scripts/local-stack.sh clone myfix
