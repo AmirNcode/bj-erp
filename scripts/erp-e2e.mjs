@@ -1,26 +1,49 @@
-// Run with node scripts/erp-e2e.mjs. Only the schema and public reference lists
-// come from :3501. ERP history is append-only, so dispose of the entire test DB.
+// Disposable browser-test sandbox on http://127.0.0.1:3515. Only the schema and public
+// reference lists come from :3501, plus this worktree's migrations that :3501 lacks.
+// ERP history is append-only, so dispose of the entire test DB.
+//
+//   node scripts/erp-e2e.mjs                       ERP specs, synthetic builder only
+//   node scripts/erp-e2e.mjs --demo <spec>...      demo org (scripts/seed-demo.mjs), named specs
+//   node scripts/erp-e2e.mjs --demo --serve        demo org, stays up for a browser until stopped
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes, createHmac } from 'node:crypto';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import http from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
+
+const args = process.argv.slice(2);
+const demo = args.includes('--demo');
+const serve = args.includes('--serve');
+const specs = args.filter(a => !a.startsWith('--'));
+if (args.some(a => a.startsWith('--') && a !== '--demo' && a !== '--serve')
+  || (demo ? serve === specs.length > 0 : args.length > 0)) {
+  console.error('Usage: node scripts/erp-e2e.mjs [--demo (--serve | <spec>...)]');
+  process.exit(2);
+}
 
 const project = 'bj-approvals-finance';
 const db = 'x_erp_e2e_' + randomBytes(8).toString('hex');
 const host = '127.0.0.1';
 const origin = 'http://' + host + ':3515';
-const password = randomBytes(24).toString('hex');
+// The demo org's published passwords (scripts/seed-demo.mjs) exist only in this sandbox.
+const password = demo ? 'Admin!2026' : randomBytes(24).toString('hex');
 const secret = randomBytes(32).toString('hex');
 const encode = data => Buffer.from(JSON.stringify(data)).toString('base64url');
-const claims = encode({ alg: 'HS256', typ: 'JWT' }) + '.' +
-  encode({ role: 'anon', exp: Math.floor(Date.now() / 1000) + 3600 });
-const anon = claims + '.' + createHmac('sha256', secret).update(claims).digest('base64url');
+function sign(role) {
+  const claims = encode({ alg: 'HS256', typ: 'JWT' }) + '.' +
+    encode({ role, exp: Math.floor(Date.now() / 1000) + 4 * 3600 });
+  return claims + '.' + createHmac('sha256', secret).update(claims).digest('base64url');
+}
+const anon = sign('anon');
 const appEnv = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: origin, SUPABASE_URL: origin,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: anon };
-const testEnv = { ...appEnv, E2E_BASE_URL: origin, ERP_TEST_DB: db, ERP_TEST_ANON: anon,
-  E2E_ADMIN_CODE: 'erpfixture', E2E_ADMIN_PASSWORD: password };
+const testEnv = demo
+  // Named accounts win over a .env.test-accounts file, which holds local-roster logins.
+  ? { ...appEnv, E2E_BASE_URL: origin, E2E_ADMIN_CODE: 'admin', E2E_ADMIN_PASSWORD: password,
+    E2E_MANAGER_CODE: '1001', E2E_MANAGER_PASSWORD: 'Demo!2026' }
+  : { ...appEnv, E2E_BASE_URL: origin, ERP_TEST_DB: db, ERP_TEST_ANON: anon,
+    E2E_ADMIN_CODE: 'erpfixture', E2E_ADMIN_PASSWORD: password, NEXT_PUBLIC_SUPABASE_ANON_KEY: '' };
 
 function docker(args, options = {}) {
   return execFileSync('docker', args, { encoding: 'utf8', ...options }).trim();
@@ -36,10 +59,21 @@ function seed() {
   if (restore.status && (!errors.length || errors.some(l => !/cron|graphql|only create extension in database postgres/.test(l)))) {
     throw new Error('Unexpected ERP schema restore error: ' + errors.join('\n'));
   }
+  const applied = new Set(docker(['exec', container, ...psql, 'postgres', '-tAc',
+    'select filename from bj_deploy.schema_migrations']).split('\n'));
+  const migrations = readdirSync('supabase/migrations').filter(f => f.endsWith('.sql')).sort();
+  for (const file of migrations.filter(f => !applied.has(f))) {
+    docker(['exec', '-i', container, ...psql, db, '-q', '--single-transaction', '-f', '-'],
+      { input: readFileSync('supabase/migrations/' + file, 'utf8') });
+    console.log('Applied', file);
+  }
+  const ahead = [...applied].filter(f => f && !migrations.includes(f));
+  if (ahead.length) console.warn('WARNING: :3501 has migrations this worktree lacks:', ahead.join(' '));
   const reference = docker(['exec', container, 'pg_dump', '-U', 'supabase_admin', '-d', 'postgres',
     '-a', '-t', 'auth.schema_migrations', '-t', 'public.iran_provinces', '-t', 'public.jalali_months']);
   const read = file => readFileSync(file, 'utf8');
-  const builder = read('deploy/sql/bootstrap_admin.sql')
+  const admin = read('deploy/sql/bootstrap_admin.sql');
+  const builder = demo ? admin : admin
     .replace('admin@bj-app.internal', 'erpfixture@bj-app.internal')
     .replace('employee_code, full_name)', 'employee_code, full_name, must_change_password)')
     .replace("'admin', 'مدیر سیستم'", "'erpfixture', 'E2E Builder', false");
@@ -48,6 +82,18 @@ function seed() {
     input: [reference, read('supabase/seed.sql'), read('deploy/lib/sync-view-as-hook.sql'), builder].join('\n'),
   });
 }
+
+// Direct manager, department manager, then HR, in order. A migrated company has these steps, but
+// seed.sql creates none, and without them one signature approves everything.
+const demoChain = `
+select set_config('request.jwt.claims', json_build_object('sub', id, 'role', 'authenticated')::text, true)
+  from public.profiles where employee_code = 'admin';
+insert into public.approval_steps (company_id, role, manager_scope, step_order)
+select company_id, v.role::public.app_role, v.scope, v.step
+  from public.profiles, (values ('manager', 'direct', 1), ('manager', 'department', 2), ('hr', 'direct', 3)) v(role, scope, step)
+ where employee_code = 'admin';
+update public.work_settings set approval_order_enforced = true;
+`;
 
 // Reuse the pinned service images and their local DB connections. Pass credentials
 // by environment only. Both services use a new signing key and the scratch DB.
@@ -84,7 +130,7 @@ const gateway = http.createServer((req, res) => {
 const services = [];
 let app;
 let tests;
-function interrupt() { tests?.kill('SIGINT'); app?.kill(); process.exitCode = 1; }
+function interrupt() { tests?.kill('SIGINT'); app?.kill(); process.exitCode = serve ? 0 : 1; }
 process.on('SIGINT', interrupt);
 process.on('SIGTERM', interrupt);
 execFileSync('npm', ['run', 'build'], { env: appEnv, stdio: 'inherit' });
@@ -99,16 +145,31 @@ try {
   app = spawn('node', ['node_modules/next/dist/bin/next', 'start', '-H', 'localhost', '-p', '3516'],
     { env: appEnv, stdio: 'inherit' });
   for (let i = 0; i < 60; i++) {
-    if (app.exitCode !== null || process.exitCode || i === 59) throw new Error('Sandbox did not start');
+    if (app.exitCode !== null || app.signalCode || process.exitCode || i === 59) throw new Error('Sandbox did not start');
     if ((await fetch(origin + '/login')).ok && (await fetch(origin + '/auth/v1/health')).ok) break;
     await delay(500);
   }
-  tests = spawn('node', ['node_modules/@playwright/test/cli.js', 'test', 'tests/e2e/erp-.*\\.spec\\.ts$', '--workers=1', '--retries=0'],
-    { stdio: 'inherit', env: { ...testEnv, NEXT_PUBLIC_SUPABASE_ANON_KEY: '' } });
-  const [status] = await once(tests, 'exit');
-  if (status !== 0) process.exitCode = 1;
-  const cleanup = spawn('npm', ['run', 'cleanup:e2e'], { env: testEnv, stdio: 'inherit' });
-  if ((await once(cleanup, 'exit'))[0] !== 0) process.exitCode = 1;
+  if (demo) {
+    const seeding = spawn('node', ['scripts/seed-demo.mjs'],
+      { env: { ...appEnv, SUPABASE_SERVICE_ROLE_KEY: sign('service_role') }, stdio: 'inherit' });
+    if ((await once(seeding, 'exit'))[0] !== 0) throw new Error('Demo seed failed');
+    docker(['exec', '-i', container, ...psql, db, '-q', '--single-transaction', '-f', '-'], { input: demoChain });
+  }
+  if (serve) {
+    console.log(`READY ${origin}/login  stop with: kill ${process.pid}`);
+    await once(app, 'exit');
+  } else {
+    tests = spawn('node', ['node_modules/@playwright/test/cli.js', 'test',
+      ...(demo ? specs : ['tests/e2e/erp-.*\\.spec\\.ts$']), '--workers=1', '--retries=0'],
+    { stdio: 'inherit', env: testEnv });
+    const [status] = await once(tests, 'exit');
+    if (status !== 0) process.exitCode = 1;
+    if (!demo) {
+      const cleanup = spawn('npm', ['run', 'cleanup:e2e'],
+        { env: { ...testEnv, NEXT_PUBLIC_SUPABASE_ANON_KEY: anon }, stdio: 'inherit' });
+      if ((await once(cleanup, 'exit'))[0] !== 0) process.exitCode = 1;
+    }
+  }
 } finally {
   app?.kill();
   gateway.close();

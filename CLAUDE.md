@@ -261,6 +261,7 @@ finance: `4002`). `hr-101` needs `SUPABASE_SERVICE_ROLE_KEY` (local: `SERVICE_RO
 - **React bubbles events from portalled content (Radix menus, dialogs) to its React parents:** a handler on a `th`/row that wraps a `…` menu must check `e.currentTarget.contains(e.target)` first (ERP `Grid.tsx` header drag / double-click).
 - **No `crypto.randomUUID()` in browser code:** it exists only in secure contexts, and the LAN test stacks are plain HTTP. Use `newId()` (`lib/erp/uuid.ts`).
 - **Docker VM has ~2 GB RAM:** never run two `compose build` / `next build` at once; a cancelled client leaves the build running inside the VM and it swaps until killed.
+- **Proving a change works = the `verify` skill** (`.agents/skills/verify`, linked from `.claude/skills`): demo company on a throwaway DB at :3515 (`node scripts/erp-e2e.mjs --demo --serve`), signed in per role. Never verify on `:3501`.
 - **ERP browser tests** run with `node scripts/erp-e2e.mjs` against a synthetic sandbox on :3515 using the :3501 schema and public reference lists. Never use the restored admin or roster.
 - **A DB restored with `--no-owner` breaks GoTrue** (it must own the `auth` tables): copy the `auth` owners from db `postgres` (done for `erp`, 2026-12-02).
 - **Docker VM (2 GB) cannot build the app while both app stacks run:** the build swaps at "Running TypeScript", every container stalls and `:3501` restarts. Stop the running app containers first (`docker stop bj-erp-tables-eapp-1`, and `:3501`'s app if it is up), then build; never two builds at once.
