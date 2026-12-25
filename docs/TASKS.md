@@ -3,9 +3,21 @@
 Open work only. Finished work lives in `docs/CHANGELOG.md` and git history, so delete an item when
 it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ blocked.
 
+## Browser specs out of date (first full look, 2026-12-25, demo sandbox)
+
+The app was right wherever it was checked by hand; fix the specs, or the app where marked "check".
+
+- ☐ `leave.spec` step 10: expects an over-long leave to become unpaid; the app now refuses it with a limit message (FR-92).
+- ☐ `hr-role.spec` "needs both the manager and HR": test id `chain-<id>-manager` is gone (see "e2e testid contract broken" below).
+- ☐ `hr-role.spec` "manager cannot reach reports" and `department.spec` "manager cannot reach the new-department page": access is refused correctly, but the redirect goes to `/home` / `/organization` and aborts the spec's next `goto`.
+- ☐ `department.spec` "adds a department and hires into it": `code-preview` not found.
+- ☐ `hr-leave-corrections.spec`, both tests: no `edit-unpaid-warning`; `progress-toggle-<id>` never clickable (hangs 5 min). **Check the app too:** first time this spec ran.
+- ☐ `bulk-import.spec` "import modes": stuck at `import-ack-departments` (hangs 3 min). **Check the app too.**
+- ☐ `hr-role.spec` "prints its paper form": failed once of three (search box text lost), passes on a fresh sandbox.
+- ☐ Not run yet: the specs after `hr-leave-corrections` in the alphabet, except `hr-role`, `overlap-error`, `replacement`, `request-edit`, `nav`, `request-one-page` (the last one failed on a focus check; cause not looked into).
+
 ## FR-103 HR leave corrections (built, branch `feat/hr-leave-corrections`, owner-tested on :3501)
 
-- ☐ Run `tests/e2e/hr-leave-corrections.spec.ts` once with the admin password (never run by an agent).
 - ☐ **Watch (owner, 2026-12-14):** HR cancel of a leave whose negative balance was already converted to unpaid is refused (spec D5). If HR ever hits it, design the fix then (undo the conversion vs keep it). Same gap exists for FR-91 edits that shorten such a leave.
 - ☐ `app_edit_request` does not refuse a `test-*` caller (`private.is_test_account`); FR-103's new functions do. Decide whether to add it there too.
 
