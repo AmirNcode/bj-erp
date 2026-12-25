@@ -12,7 +12,8 @@ left the next agent blind.
 **Built** (branch `feat/verify-skill`, worktree `../bj-verify`) — `.agents/skills/verify/SKILL.md`, linked from `.claude/skills/verify`. `scripts/erp-e2e.mjs` gained `--demo <spec>…` and `--demo --serve`: demo org from `seed-demo.mjs`, steps direct manager → department manager → HR. Every mode now also applies the worktree's migrations that `:3501` lacks. Default ERP mode otherwise unchanged.
 **Checks** — tsc, lint, unit 2,423 pass. Signed-in walkthrough: `2001` files, `1002` sees nothing, `hr-101` cannot go first, `1001` then `hr-101` approve, balance 26 → 24, no console errors; English at 375 px viewed. Codex ran the skill for real (code checks + `overlap-error.spec`). `node scripts/erp-e2e.mjs` without options: 8 of 8 ERP specs pass. A throwaway migration file reached the sandbox and not `:3501`; the file is deleted.
 **Found** — several old specs are out of date; list in TASKS.
-**Not checked** — the clone steps in section 3 of the skill (taken from the existing `local-stack.sh` procedure).
+**Clone steps (section 3 of the skill)** — run once on `x_verifychk`: a test table reached only the clone, `sales.sql` 98 pass, clone dropped. `audit-gate` 0 advisories, `test:deploy` passes.
+**Not checked** — the outdated specs after the review fixes; whether `hr-leave-corrections` and `bulk-import` failures are app bugs.
 **PR review (#60)** — a stop signal during start-up was ignored by `--serve` (sandbox stayed up); fixed, with firmer cleanup (named containers, forced drop, own upload folder, port taken before the build). Stops during build, restore and at READY, a failing migration and a dead app all left nothing behind; ERP mode 8 of 8 again.
 **Actions on live server** — none. `:3501` app and data untouched; scratch databases `x_erp_e2e_*` were created in its db container and dropped.
 
