@@ -1,6 +1,6 @@
 # Live steps: keep PostgREST's database connections open (`PGRST_DB_POOL_MAX_IDLETIME`)
 
-**Status:** prepared, not run. Each step on Liara needs the owner's OK. Move to `docs/archive/` when done.
+**Status:** steps 1–4 done on 2026-12-27 (applied 23:21 UTC); 5 (measure) open. Each step on Liara needs the owner's OK. Move to `docs/archive/` when done.
 **Why by hand:** a release refuses a changed `docker-compose.yml` ("Infrastructure changed") until the
 server's copy is the same, and it recreates only the `app` container.
 **Effect:** `rest` is recreated once; data requests fail for a few seconds. The database, sign-in,
