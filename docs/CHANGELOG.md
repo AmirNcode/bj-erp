@@ -9,6 +9,10 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### Quicker first page after a quiet spell — live 2026-12-27 (PR #61, 609b18c)
+
+- The server keeps its database connections open for up to an hour without use instead of 30 seconds. Before, the first page after a pause waited about 0.4 s longer (median) while they reopened, which was more than half of page loads. The real gain will be measured after two working days. Nothing changes on screen.
+
 ### Faster signed-in pages — deployed 2026-12-22 (PR #58, 79c7eb0)
 
 - Access rules check who is signed in once per query instead of once per row, and a page reads the approval queue once instead of twice. On a copy of the live data, HR and admin counts of requests and leave balances went from about 0.3 s to under 1 ms. Nobody sees more or less than before.
