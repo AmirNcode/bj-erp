@@ -5,6 +5,49 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-27 — Review of the PR #58 speed release: data faster, page shell not (Claude, lead)
+
+**Ask** — owner: did the 2026-12-22 release make bjeng.app faster, and what next? Read-only; no fix, push or deploy.
+**Validity** — no deploy since `79c7eb0` (app container up since 2026-12-22 22:38 UTC), `stats_reset` still 2026-12-22 22:39:26 UTC. Window 12-22 22:45 → 12-27 17:58 UTC: Wed, Thu (the busiest, 537 shell loads), Fri (thin, 100), Sat, part of Sun; 36,569 `perf` lines.
+**Verdict** — server work for Home is clearly faster, above all the slow tail; the page shell's median is unchanged and only its p95 improved; what users see is about the same, apart from Home jumping less. By day, shell p50 was 295–383 (Fri 496), both sides of the old 372, and p95 809–870 every day against 1184; Home data p50 326–404 every day against 513. Spec §5.4 targets missed: `app-layout` p50 −12 % (within day-to-day noise) and `home-page-data` p50 −26 % (target −30 %), `/home` p75 TTFB 2.02 s (target 1.6).
+
+| | Before (n) | After (n) |
+|---|---|---|
+| `app-layout` ms p50 / p75 / p95 | 372 / 613 / 1184 (1720) | 329 / 580 / 844 (1785) |
+| `app-layout.capabilities` | 288 / 523 / 1075 | 248 / 503 / 744 (1753) |
+| `app-layout.profile` (one row) | ~115 / 355 / 615 | 134 / 351 / 581 (1753) |
+| `home-page-data` | 513 / 1136 / 2767 (946) | 378 / 641 / 1321 (1207) |
+| `home.approvals` | 819 / 1415 / 2446 | 602 / 933 / 1510 (599) |
+| `home.pulse` | 581 / 1155 / 2605 | 271 / 349 / 486 (599) |
+| `home.balance-usage` | 395 / 637 / 1920 | 282 / 394 / 638 (1153) |
+| `request-page-data` | 379 / 840 / 3849 | 260 / 569 / 960 (510) |
+| `profiles` active + count, calls × mean ms | 9,306 × 656 | 64 × 18 |
+| `profiles` ⨝ `employee_personal_info` | 4,313 × 1,299 | 30 × 21 |
+| `profiles` by company + active | 2,996 × 717 | 227 × 53 |
+| `team_leave_calendar` | 17,630 × 194 | 1,613 × 53 |
+| `profiles where manager_id = me` count | 34,511 × 25 | 2,588 × 18 |
+| `app_approval_queue('pending')` | 45,427 × 294 | 2,665 × 367 |
+| `app_approval_history_v2` | 6,221 × 833 | 417 × 1,763 |
+| `private.view_as_pre_request()` | 730,547 × 0.4 | 61,604 × 0.5 |
+| own `user_roles` row | 38,356 × 3.0 | 2,811 × 17.8 |
+| Umami p75 TTFB / FCP / LCP s | 1.95 / 2.58 / 3.32 (485) | 1.91 / 2.49 / 2.91 (668) |
+| `/home` p75 TTFB s | 2.13 (337) | 2.02 (515) |
+| `/home` p75 CLS | 0.142 (185) | 0.061 (191) |
+
+The "before" query figures are from the export at the reset and the Umami ones were re-read today, so both differ slightly from the 2026-12-21 entry. Query means before cover 82 days of older code and smaller tables (requests: 426 at the end of November, 780 on the local copy now), so the queue and history rows are not proof of a regression. The old export cuts query text at 600 characters: long statements were matched by prefix.
+**Main finding: reads after 30 s of quiet are slow** — measured live: the page shell takes 202 / 248 / 374 ms (p50 / p75 / p95, n 653) when the last activity was under 25 s ago and 585 / 705 / 915 (n 856) after 30 s or more, with the step exactly at 30 s. 856 of the 1,544 shell loads that start a burst are on the slow side. The sign-in check (GoTrue) shows no step. Cause: PostgREST drops pool connections idle for 30 s (`db-pool-max-idletime`, default 30; not set in our Compose file) and a new Postgres connection starts with empty caches. Confirmed on `:3501`, same PostgREST 12.2.3: after 20 s idle all 8 connections were kept, after 34 s 8 of 9 were replaced at the next use, and 8 parallel one-row reads went from ~15 to 70 ms. Not confirmed on Liara itself (`pg_stat_activity` was outside the OK). This explains two old leads: the "~110 ms extra per signed-in read" and "quiet hours are not faster".
+**Estimate** — all 1,785 shell loads replayed with an idle time of 1 h and the 30 min connection lifetime kept: p50 329 → ~210, p75 580 → ~270, p95 844 → ~540 ms. This is shell time. Whole Home loads (shell and data paired by time, server only), after quiet vs. not: people without approvals 603 / 699 ms p50 / p75 (n 245) vs. 266 / 353 (n 92), so ~340 ms to gain on 7 in 10 of their loads; approvers 809 / 1539 (n 112) vs. 1189 / 1288 (n 232), no clear gain, the queue decides. `request-page-data` shows the same step (~190 → ~640); `home-page-data` does not.
+**Other leads** — (1) The approval queue is the last to finish in 121 of the 134 Home loads over 1 s; Home for approvers 627 / 953 / 1543 ms, for others 266 / 356 / 517. It does not read near 0: the timer still waits for the shared read. (2) `app_approval_history_v2` checks `has_perm` once per decided request: 131 ms of ~141 locally, 1 ms when checked once; it grows with every request. (3) Stalls: none over 2.4 s in the `perf` log (the history call, which has no label, peaked at 5.2 s in the query stats) (before: 3.5–9.4 s and one of 35 s). (4) `sms_enqueue_request` unchanged, 456 × 308 ms. (5) Own-row reads of `user_roles`, `roles` and `leave_ledger` cost more (3 → 18, 4 → 16, 2 → 7 ms): the caller-level check now runs before the own-row check; ~0.05 → 0.25 ms locally. Small next to the gains. (6) The DB log's `supabase_admin` FATAL line was not looked into.
+**New** — `/manage/approvals` CLS p75 0.062 (n 98) → 0.265 (n 90), from 12-24 (0.27, 0.67, 0.15 by day; 0.06–0.11 before). Suspected: this release, the only deploy in the window, which changed that page and the saved-signature hook; not proven, and only 19 full loads of that page, so probably few people. `/home` CLS on 12-27 alone was 0.112 (n 47): keep an eye on it.
+**Umami p95** — `/request` TTFB p95 18 s (n 41) while the server's `request-page-data` never passed 1.4 s: that points to network or device, not the app.
+**Lesson** — a first test that only counted connections during the quiet period showed none closing; the pool replaces them at the next use, so compare process ids before and after.
+**Actions on live server** — read-only: `docker ps / stats / inspect` (start times), `uptime`, `free`, the `perf` log, `pg_stat_statements` (`default_transaction_read_only=on`, password from the container's env, not printed). Umami: GETs of `performance/{stats,metrics}` in the owner's signed-in tab with its own token. `:3501`: timing SELECTs and anonymous GETs only.
+**Trial on `:3501` (owner: "try the longer connection time")** — `PGRST_DB_POOL_MAX_IDLETIME: '3600'` added for `rest` in the stack's own untracked `compose.yml` (`.bj-deploy/approvals-finance`), only the `rest` container recreated. 8 parallel anonymous one-row reads after 34 s of quiet, median ms, two rounds: 52 / 49 before (8 of 9 connections replaced), 11 / 10 after (all kept); after 100 s of quiet 19, all kept. The 10 connections hold 34 MB of private memory in total. Health and login page 200. Not measured: signed-in pages, and the effect on the one-CPU Liara server. To undo: remove the three `rest` lines and recreate `rest`.
+**Prepared for live (owner: "prepare it for live"; the live site only after their OK)** — branch `perf/rest-pool-idle`, worktree `../bj-rest-pool`: the setting in `deploy/docker-compose.yml`, an assertion in `liara-config.test.sh`, and `docs/plans/2026-12-27-rest-pool-idle-live-steps.md` (copy, apply, check, merge, undo). The merged Liara Compose config differs from `main` by that one line. The steps' own scripts were rehearsed on `:3501`'s `rest`: an unexpected file is refused, apply and undo work, a `rest` that never answers gets the old file back; the restart cost 1 failed read out of 80 (5 a second). All nine deploy tests pass; also tsc, lint, unit (2,423) and `audit-gate`. `:3501` is back on its trial setting.
+**Applied on Liara (owner: "Run them now")** — 2026-12-27 23:20:52–23:21:03 UTC (02:50 in Iran, no traffic in the 10 min before): steps 1 and 2 of the live-steps doc, exactly as written. Changed on the server: `/opt/bj-erp/docker-compose.yml` (old file kept as `backups/compose-before-rest-pool.yml`) and the `rest` container, recreated once; app, database, sign-in and gateway kept running. Checked: health `ok`, `/login` 200, `rest` has the setting, schema cache loaded, no `rest` errors; all 9 database connections were the same ones after 40 s of quiet; 8 parallel anonymous reads take 32–61 ms warm and 77 / 57 ms after 34 s of quiet (no "before" reading of this exact test on Liara). One app log error in the window is an outside request with a fake server-action id. Not checked: signed-in pages; the real gain.
+**Merged (owner: "Commit and merge")** — PR 61 with `[skip ci]`, no deploy; `main` and the server have the same Compose file again, so releases work.
+**Left** — measure after two working days (step 5 of the live-steps doc).
+
 ## 2026-12-25 — `verify` skill for Claude and Codex, demo sandbox (Claude, lead)
 
 **Ask** — the owner: a skill that proves a change works, usable by Claude and Codex, on a new branch.

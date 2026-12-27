@@ -23,8 +23,12 @@ The app was right wherever it was checked by hand; fix the specs, or the app whe
 
 ## Faster signed-in reads and automatic signature cleaning (PR #58, deployed 2026-12-22)
 
-- ☐ From 2026-12-27 (two working days after the deploy; live query stats were reset 2026-12-22 22:39 UTC, old ones in `.bj-deploy/liara/pg-stat-statements-before-reset-20261222.csv` on the owner's Mac): compare the top statements, the `perf` log and Umami with the "before" numbers (spec `2026-12-21-db-read-speed-design.md` §1, AGENT-LOG 2026-12-21). `home.approvals` will read near 0: judge by `app-layout` and `home-page-data`.
-- ☐ In the same check, Home CLS p75 (0.142 since 12-15) should be back near 0.044 now that the grey-signature card is gone. If not, the cause is something else.
+- ☑ Before / after comparison done 2026-12-27 (AGENT-LOG): Home's data p50 −26 %, p95 −52 %; the page shell's median unchanged, its p95 −29 %; Umami TTFB about the same (p75 1.95 → 1.91 s). The −30 % and 1.6 s targets were not met.
+- ☑ Home CLS p75 is 0.061 (n 191), down from 0.142 since the grey-signature card went away, which fits it being the main cause. Not fully back to 0.044, and 0.112 on 12-27 alone (n 47): look once more in a week.
+- ◐ **Live on Liara since 2026-12-27 23:21 UTC:** PostgREST keeps idle database connections for an hour (`PGRST_DB_POOL_MAX_IDLETIME`; the default 30 s made more than half of page loads pay ~380 ms for new ones). Left: after two working days, compare the `perf` log with the numbers in `docs/plans/2026-12-27-rest-pool-idle-live-steps.md` §5 (undo steps are there too).
+- ☐ `app_approval_history_v2`: check `has_perm` once instead of per decided request (live mean 1.76 s, growing with every request; migration).
+- ☐ `app_approval_queue`: last to finish in 121 of 134 Home loads over 1 s; find what it spends per pending request.
+- ☐ `/manage/approvals` layout shift: CLS p75 0.062 → 0.265 since 2026-12-24 (n 90). Suspected: PR #58, which changed that page and the saved-signature hook; not proven.
 - ☐ Optional: photo uploads still use `whitenBackground` (with a preview), which can leave dark patches where the photo has a shadow; the steps in `whitenSavedSignature` could replace it.
 
 ## Request forms and page speed
