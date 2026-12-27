@@ -127,6 +127,8 @@ pre-deploy dump and a reviewed restore procedure for database recovery.
 Infrastructure changes (Compose, Caddy, Postgres init) require explicit operator
 application and verification before CI resumes. Application and migration changes
 can deploy automatically. No database reset is part of this workflow.
+Worked example with automatic rollback, for a one-line Compose change:
+`docs/plans/2026-12-27-rest-pool-idle-live-steps.md`.
 
 To build a reviewed committed release manually:
 
