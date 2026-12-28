@@ -1962,6 +1962,15 @@ export type Database = {
       app_admin_sign_ins: { Args: { p_limit?: number }; Returns: Json }
       app_revoke_sessions: { Args: { p_user: string }; Returns: number }
       app_revoke_all_sessions: { Args: Record<PropertyKey, never>; Returns: number }
+      // FR-106 user feedback. Sending is for any signed-in person, the rest for the admin only.
+      app_submit_feedback: {
+        Args: { p_id: string; p_body: string; p_meta: Json; p_images: string[] }
+        Returns: undefined
+      }
+      app_admin_feedback: { Args: { p_before?: string | null; p_limit?: number }; Returns: Json }
+      app_admin_feedback_image: { Args: { p_id: string; p_position: number }; Returns: string | null }
+      app_admin_feedback_save: { Args: { p_id: string; p_saved: boolean }; Returns: undefined }
+      app_admin_feedback_clear: { Args: { p_upto: string }; Returns: number }
       // FR-102 ERP tables engine. Function-only access; payloads are JSON (lib/erp/types.ts).
       app_erp_save_module: { Args: { p: Json }; Returns: Json }
       app_erp_retire_module: { Args: { p_id: string; p_retired: boolean }; Returns: undefined }
