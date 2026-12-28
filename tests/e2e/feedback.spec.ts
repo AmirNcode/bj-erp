@@ -153,3 +153,18 @@ test('the admin reads, saves and clears feedback; nobody else can', async ({ pag
   await page.screenshot({ path: test.info().outputPath('admin-phone.png'), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+test('nothing can be sent during View as', async ({ page }) => {
+  test.setTimeout(90_000);
+  await login(page, ADMIN_CODE, ADMIN_PASSWORD);
+  await expect(page.getByTestId('feedback-open')).toBeVisible();
+  await page.goto('/admin/view-as');
+  await page.getByTestId('view-as-person').fill('Ali Rezaei');
+  await page.getByTestId('view-as-person-option').filter({ hasText: 'Ali Rezaei' }).first().click();
+  await expect(page.getByTestId('view-as-bar')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('nav-help')).toBeVisible();
+  await expect(page.getByTestId('feedback-open')).toHaveCount(0);
+  await expect(page.getByTestId('feedback-open-bar')).toHaveCount(0);
+  await page.getByTestId('view-as-exit').click();
+  await expect(page.getByTestId('view-as-bar')).toHaveCount(0);
+});

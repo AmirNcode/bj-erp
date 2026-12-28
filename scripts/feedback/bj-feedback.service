@@ -1,0 +1,9 @@
+# Installed as ~/.config/systemd/user/bj-feedback.service on the home server (FR-106).
+[Unit]
+Description=Copy bj user feedback from the Liara VM
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/bj-feedback/pull.py pull --daily
+TimeoutStartSec=3h
+Nice=10
