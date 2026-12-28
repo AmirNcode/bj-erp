@@ -64,7 +64,8 @@ The owner saw A and B on 2026-12-28 and asked only for D7. A stays the pick beca
   size is reduced in steps. New module `lib/feedback/image.ts`, because the encoder in
   `lib/photo/process.ts` is tied to the 80,000 character photo limit.
 - The server action and the SQL function both accept **JPEG only**: `FF D8 FF` signature, ≤ 400 KB decoded,
-  ≤ 3 images. Total stays under the existing 4 MB action limit.
+  ≤ 3 images. Total stays under the existing 4 MB action limit. Images go as objects (`{ base64 }`): React refuses more than
+  1,000,000 characters held directly in a list.
 
 ### 4.2 Metadata
 

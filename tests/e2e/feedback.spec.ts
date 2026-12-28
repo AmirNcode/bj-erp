@@ -1,7 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN_CODE, ADMIN_PASSWORD, login, SEEDED_EMPLOYEE_CODE, SEEDED_PASSWORD } from './_helpers';
+import { ADMIN_CODE, ADMIN_PASSWORD, login, SEEDED_EMPLOYEE_CODE, SEEDED_MANAGER_CODE, SEEDED_MANAGER_PASSWORD, SEEDED_PASSWORD } from './_helpers';
 
 // FR-106: any signed-in person sends a short text with screenshots.
+// One after another: the clear test needs a list that nobody else is adding to. 2002 sends 2 reports a run,
+// so the limit of 10 in 24 hours stops the sixth run on one sandbox.
+test.describe.configure({ mode: 'serial' });
 
 /** A picture drawn in the browser: text lines on white, or noise, the hardest case for JPEG. */
 async function picture(page: Page, width: number, height: number, noise = false): Promise<Buffer> {
@@ -56,8 +59,9 @@ test('an employee sends a report with screenshots, in Farsi', async ({ page }) =
   await files.setInputFiles([
     { name: 'tall.png', mimeType: 'image/png', buffer: await picture(page, 1080, 8000) },
     { name: '12mp.jpg', mimeType: 'image/jpeg', buffer: await picture(page, 4000, 3000, true) },
+    { name: 'noise.jpg', mimeType: 'image/jpeg', buffer: await picture(page, 3000, 2000, true) },
   ]);
-  await expect(page.getByTestId('feedback-preview')).toHaveCount(2, { timeout: 60_000 });
+  await expect(page.getByTestId('feedback-preview')).toHaveCount(3, { timeout: 60_000 });
   const tall = await previewSize(page, 0);
   const photo = await previewSize(page, 1);
   for (const image of [tall, photo]) {
@@ -70,7 +74,9 @@ test('an employee sends a report with screenshots, in Farsi', async ({ page }) =
   await send.click();
   const sent = ((await request).postData() ?? '').match(/\/9j\/[A-Za-z0-9+/=]+/g) ?? [];
   const sizes = sent.map((s) => Buffer.from(s, 'base64').length);
-  expect(sizes).toHaveLength(2);
+  expect(sizes).toHaveLength(3);
+  // Over 1 MB: past Next's default limit for a server action and React's limit for text directly in a list.
+  expect(sent.join('').length).toBeGreaterThan(1_048_576);
   expect(Math.max(...sizes)).toBeLessThanOrEqual(409_600);
   test.info().annotations.push({ type: 'stored', description: JSON.stringify({ tall, photo, sizes }) });
   await expect(page.getByTestId('feedback-body')).toHaveCount(0, { timeout: 30_000 });
@@ -131,10 +137,19 @@ test('the admin reads, saves and clears feedback; nobody else can', async ({ pag
   await expect(row).toContainText('/home');
   await page.screenshot({ path: test.info().outputPath('admin.png'), fullPage: true });
 
-  // The sender cannot open the picture, not even their own, nor the tab.
-  expect((await sender.request.get(src)).status()).toBe(404);
-  await sender.goto('/admin/feedback');
-  await expect(sender).toHaveURL(/\/home$/);
+  // Neither the sender nor their manager can open the picture or the tab.
+  const manager = await (await browser.newContext()).newPage();
+  await login(manager, SEEDED_MANAGER_CODE, SEEDED_MANAGER_PASSWORD);
+  for (const other of [sender, manager]) {
+    expect((await other.request.get(src)).status()).toBe(404);
+    await other.goto('/admin/feedback');
+    await expect(other).toHaveURL(/\/home$/);
+  }
+  const opened = page.waitForEvent('popup');
+  await image.click();
+  const full = await opened;
+  await expect.poll(() => full.evaluate(() => document.images[0]?.naturalHeight)).toBe(900);
+  await full.close();
   const signedOut = await browser.newContext();
   expect((await signedOut.request.get(new URL(src, page.url()).href)).status()).toBe(401);
 
@@ -152,6 +167,24 @@ test('the admin reads, saves and clears feedback; nobody else can', async ({ pag
   await page.setViewportSize({ width: 375, height: 667 });
   await page.screenshot({ path: test.info().outputPath('admin-phone.png'), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test('phone: the section name stays whole beside the feedback button on ERP pages', async ({ page }) => {
+  await login(page, ADMIN_CODE, ADMIN_PASSWORD);
+  for (const locale of ['fa', 'en']) {
+    await page.context().addCookies([{ name: 'bj-locale', value: locale, url: page.url() }]);
+    for (const width of [360, 375, 412]) {
+      await page.setViewportSize({ width, height: 740 });
+      await page.goto('/erp');
+      const name = page.getByTestId('mobile-section-link').locator('span');
+      await expect(page.getByTestId('feedback-open-bar')).toBeVisible();
+      // The longest time, whatever the clock says now.
+      await page.getByTestId('mobile-top-bar').getByTestId('page-refresh-button').locator('span')
+        .evaluate((e) => { e.textContent = e.textContent!.replace(/[\d۰-۹]+:/, (h) => (/\d/.test(h) ? '10:' : '۱۰:')); });
+      expect(await name.evaluate((e) => e.scrollWidth - e.clientWidth), `${locale} ${width}`).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${locale} ${width}`).toBeLessThanOrEqual(0);
+    }
+  }
 });
 
 test('nothing can be sent during View as', async ({ page }) => {

@@ -25,7 +25,8 @@ function isJpeg(value: unknown): value is string {
 export async function submitFeedback(input: {
   id: string;
   body: string;
-  images: string[];
+  /** Objects on purpose: React counts the characters of strings held directly in a list and refuses the call past 1,000,000. */
+  images: { base64: string }[];
   client: FeedbackClientMeta;
 }): Promise<{ ok: true } | DbErrorResult> {
   // The database refuses too: a view makes every request read-only.
@@ -37,7 +38,7 @@ export async function submitFeedback(input: {
   const length = bodyLength(body);
   if (
     !UUID_RE.test(input.id) || length < 1 || length > MAX_BODY ||
-    !Array.isArray(input.images) || input.images.length > MAX_SCREENSHOTS || !input.images.every(isJpeg)
+    !Array.isArray(input.images) || input.images.length > MAX_SCREENSHOTS || !input.images.every((i) => isJpeg(i?.base64))
   ) {
     return dbErr('feedback: invalid input');
   }
@@ -51,7 +52,7 @@ export async function submitFeedback(input: {
       app_version: process.env.APP_VERSION || 'dev',
       user_agent: (await headers()).get('user-agent') ?? '',
     },
-    p_images: input.images,
+    p_images: input.images.map((i) => i.base64),
   });
   if (!error) return { ok: true };
   if (/^feedback: |^cannot execute .* read-only transaction$|^view-as refused$/.test(error.message)) return dbErr(error.message);

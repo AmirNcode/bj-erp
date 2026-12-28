@@ -64,7 +64,7 @@ describe('SendFeedback', () => {
     await pick(2);
     await press();
     const sent = send.mock.calls[0][0];
-    expect(sent).toMatchObject({ body: 'It broke', images: ['/9j/1', '/9j/2'] });
+    expect(sent).toMatchObject({ body: 'It broke', images: [{ base64: '/9j/1' }, { base64: '/9j/2' }] });
     expect(sent.client).toMatchObject({ page: '/sales/7?tab=files', locale: 'en', display: 'browser' });
     expect(sent.client.window).toMatch(/^\d+x\d+$/);
     expect(toast.success).toHaveBeenCalledWith(en.feedback.sent);

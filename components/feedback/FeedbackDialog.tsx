@@ -88,7 +88,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
       const result = await submitFeedback({
         id: id.current,
         body,
-        images: shots.map((s) => s.base64),
+        images: shots.map((s) => ({ base64: s.base64 })),
         client: {
           page,
           locale,

@@ -271,6 +271,7 @@ operations only. Never follow them as test instructions.
 - **Liara gateway mounts the single file `liara/Caddyfile`:** a deploy that replaces it isn't loaded until `restart gateway`; check the live headers (`curl -sI -H 'Accept-Encoding: zstd, gzip' https://bjeng.app/login`) after any Caddyfile change.
 - **Every `pg_dump` of the database passes `"${BJ_DUMP_SKIP[@]}"`** (`deploy/lib/common.sh`): user feedback (FR-106) must never reach a dump. A restore empties it.
 - **User feedback text and images never go into a log or an error:** the send action logs only the error code (`lib/actions/feedback.ts`), since `dbErr` prints messages it does not know.
+- **Long strings in a server action's arguments go inside objects, never directly in a list:** React counts the characters of strings in a list and refuses the call past 1,000,000 ("Maximum array nesting exceeded"), whatever `bodySizeLimit` says (`submitFeedback` sends `images: [{ base64 }]`).
 - More: `docs/MEMORY.md`.
 
 ## Working agreements

@@ -11,11 +11,15 @@ journal untouched. Include failed attempts, live actions and unfinished work. Ke
 clean-up, screenshot preparation and send action, dialog in the side panel and phone top bar, Admin › User Feedback with an image route,
 export script and SSH gate for Liara, pull script with timer for the home server, live-steps guide.
 **Checks** — SQL test 107 PASS and a two-session race test (fails without the lock, as it should); type check, lint, audit gate, deploy tests and
-2,481 unit tests passed, five skipped as before. Demo sandbox: `tests/e2e/feedback.spec.ts` 4 of 4 (Farsi with an 8,000 px tall screenshot and a 12-megapixel
-photo, both under 400 KB; 375 px in both languages; admin save and clear; sender gets 404, signed out 401; hidden during View as), `approval` and
+2,482 unit tests passed, five skipped as before. Demo sandbox: `tests/e2e/feedback.spec.ts` 5 of 5 (Farsi with three
+pictures, one 8,000 px tall and one of 12 megapixels, each stored under 400 KB; 375 px in both languages; admin save and clear; sender and manager
+get 404, signed out 401; hidden during View as), `approval` and
 `nav` specs passed. End to end on the sandbox database with a stand-in for SSH: export, pull, clear, pull; copy moved to `cleared/`, database empty.
 A real dump and restore gave both tables empty and working.
 **Found** — An unmapped database error is printed by `dbErr`, which could have put a report's text in the log; the action logs the code only.
+Three full screenshots could not be sent at all: React refuses more than 1,000,000 characters held directly in a list of an action's arguments
+("Maximum array nesting exceeded"), whatever `bodySizeLimit` allows. The first browser test sent two and passed; images now go as objects.
+The new phone button squeezed the ERP title to "E…"; the time pill gives up its icon on small phones.
 **Actions on live server** — None. All sandboxes and scratch databases of this session were dropped.
 **Left** — Owner's look at a real phone, independent review, PR, merge, live steps. Untested: real SSH, sudo and systemd, the encrypted home when nobody
 is signed in, a slow transfer.

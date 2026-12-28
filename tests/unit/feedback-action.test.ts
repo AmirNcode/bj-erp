@@ -14,7 +14,7 @@ import { dbErr } from '@/lib/errors/db-error';
 const ID = '1a2b3c4d-0000-4000-8000-000000000001';
 const jpeg = (n = 30) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(n - 3, 0x41)]).toString('base64');
 const client = { page: '/x', locale: 'fa', screen: '390x844', window: '390x700', display: 'browser' as const };
-const input = { id: ID, body: ' سلام\u0000 ', images: [jpeg()], client };
+const input = { id: ID, body: ' سلام\u0000 ', images: [{ base64: jpeg() }], client };
 let errors: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
@@ -52,12 +52,13 @@ describe('submitFeedback', () => {
   });
 
   it.each([
-    ['4 images', { images: [jpeg(), jpeg(), jpeg(), jpeg()] }],
-    ['a PNG', { images: [Buffer.from('\x89PNG\r\n\x1a\n0000', 'latin1').toString('base64')] }],
-    ['broken base64', { images: ['/9j/not base64!'] }],
-    ['a wrong length', { images: ['/9j/A'] }],
-    ['409,601 bytes', { images: [jpeg(409_601)] }],
-    ['no list', { images: 'x' as unknown as string[] }],
+    ['4 images', { images: Array.from({ length: 4 }, () => ({ base64: jpeg() })) }],
+    ['a PNG', { images: [{ base64: Buffer.from('\x89PNG\r\n\x1a\n0000', 'latin1').toString('base64') }] }],
+    ['broken base64', { images: [{ base64: '/9j/not base64!' }] }],
+    ['a wrong length', { images: [{ base64: '/9j/A' }] }],
+    ['409,601 bytes', { images: [{ base64: jpeg(409_601) }] }],
+    ['no list', { images: 'x' as unknown as { base64: string }[] }],
+    ['an empty entry', { images: [null] as unknown as { base64: string }[] }],
     ['a bad id', { id: 'x' }],
     ['no text', { body: ' \n' }],
     ['2,001 characters', { body: 'x'.repeat(2001) }],
@@ -68,7 +69,7 @@ describe('submitFeedback', () => {
   });
 
   it('accepts exactly 409,600 bytes and 2,000 emoji', async () => {
-    expect(await submitFeedback({ ...input, body: '😀'.repeat(2000), images: [jpeg(409_600)] })).toEqual({ ok: true });
+    expect(await submitFeedback({ ...input, body: '😀'.repeat(2000), images: [{ base64: jpeg(409_600) }] })).toEqual({ ok: true });
   });
 
   it('passes known refusals on', async () => {
