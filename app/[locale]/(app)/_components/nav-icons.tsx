@@ -6,6 +6,7 @@ import {
   CircleHelp,
   DoorOpen,
   Factory,
+  MessageSquareWarning,
   Network,
   Plane,
   Settings,
@@ -125,3 +126,6 @@ export const NAV_ITEM_ICONS: Record<NavItemKey, React.ReactNode> = {
 
 /** Side-panel footer link to Help & guides. */
 export const HELP_ICON = <CircleHelp {...itemIcon} />;
+
+/** Send feedback (FR-106): side panel and phone top bar. */
+export const FEEDBACK_ICON = <MessageSquareWarning {...itemIcon} />;

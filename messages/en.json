@@ -1217,6 +1217,22 @@
     "exit": "Exit",
     "notSaved": "Read-only while viewing. Nothing was saved."
   },
+  "feedback": {
+    "open": "Send feedback",
+    "body": "Describe the problem or your suggestion",
+    "add": "Add screenshots",
+    "hint": "Up to 3 images, PNG, JPEG or WebP, 10 MB each",
+    "notice": "Your name, this page's address and device details are sent too.",
+    "send": "Send",
+    "sent": "Feedback sent. Thank you!",
+    "offline": "Not sent. Check your connection and try again.",
+    "unsupported": "This file type isn't accepted.",
+    "tooBig": "This image is too large.",
+    "tooMany": "You can send up to 3 images.",
+    "count": "{n} of {max} characters",
+    "remove": "Remove image",
+    "close": "Close"
+  },
   "dbErrors": {
     "feedbackInvalid": "The feedback was not sent. Check the text and the screenshots.",
     "feedbackDailyLimit": "You have sent 10 reports in the last 24 hours. Please try again later.",

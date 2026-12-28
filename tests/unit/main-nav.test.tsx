@@ -15,6 +15,7 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 vi.mock('@/lib/actions/profile', () => ({ updateMyPrefs: vi.fn(async () => ({ ok: true })) }));
 vi.mock('@/lib/actions/refresh', () => ({ refreshRoute: vi.fn() }));
+vi.mock('@/lib/actions/feedback', () => ({ submitFeedback: vi.fn() }));
 
 afterEach(() => {
   mockPathname = '/fa/home';
@@ -28,6 +29,7 @@ const messages = {
   nav: { primary: 'ناوبری اصلی', home: 'خانه', request: 'درخواست', calendar: 'تقویم', organization: 'سازمان', profile: 'پروفایل', manage: 'مدیریت', employees: 'کارکنان', departments: 'واحدها', approvals: 'تأییدها', requests: 'بایگانی درخواست‌ها', approvalSteps: 'مراحل تأیید', reports: 'گزارش‌ها', absences: 'غایبین', finance: 'امور مالی', settings: 'تنظیمات', language: 'زبان' },
   profile: { language: 'زبان', langFa: 'فارسی', langEn: 'English' },
   refresh: { updated: 'به‌روزرسانی {time}', pending: '...' },
+  feedback: { open: 'ارسال بازخورد' },
 };
 
 function renderWithIntl(ui: React.ReactElement) {
@@ -45,6 +47,15 @@ describe('MainNav', () => {
     expect(link.getAttribute('href')).toBe('/fa/organization');
     expect(link.closest('li')?.className).toContain('hidden');
     expect(link.closest('li')?.className).toContain('md:block');
+  });
+
+  it('offers Send feedback above Help, with a title for the narrow rail', () => {
+    renderWithIntl(<MainNav roles={['employee']} perms={{}} locale="fa" />);
+    const button = screen.getByTestId('feedback-open');
+    expect(button.title).toBe('ارسال بازخورد');
+    expect(button.className).toContain('nav-link');
+    expect(button.querySelector('.nav-label')?.textContent).toBe('ارسال بازخورد');
+    expect(button.compareDocumentPosition(screen.getByTestId('nav-help')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('renders a link per role-visible tab with its testid', () => {
