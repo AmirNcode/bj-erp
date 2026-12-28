@@ -1,9 +1,33 @@
 # AGENT LOG — running journal of what agents changed
 
-**Every agent that touches this repository MUST append an entry here before finishing its
-session.** This is not optional and not conditional on the size of the change. An agent that
-edits code, config, deployment files, the database, or the live server and leaves no entry has
-left the next agent blind.
+**The lead must record every session here before finishing, including the work of all workers
+and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
+journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
+
+## 2026-12-27 — BJ agent setup approved for local merge (Codex)
+
+**Scope** — Owner approved local integration only. Checked the 17 files against the reviewed
+patch and confirmed it applies cleanly to local main. Archived the old private handoff before
+updating its format. The performance follow-up remains in TASKS.md.
+**Live actions** — None. No push or deployment authorized.
+
+## 2026-12-27 — Shared agent setup for review (Codex and Claude)
+
+**Ask** — Set up BJ on its own review branch and test real lead changes before merging.
+**Work** — Shared instructions for Claude, Codex and Gemini. Kept the design guide and separated old
+operator notes from routine verification. Claude Opus drafted the product guide, Codex picked up the
+plan and wrote the security guide, and a fresh Opus lead recovered the feedback and checked the sources.
+Parallel Claude and Codex reviews led to clearer worker limits and safer sandbox startup and cleanup.
+The lead corrected the older annual leave rule in the draft against FR-92.
+**Checks** — Lint, type checks, audit, local deployment-script tests and build passed. Unit tests
+passed 2,423 with five skipped for the absent private fixture. Six loopback tests initially failed
+under restricted permissions and passed on rerun. On synthetic data, the approval spec and all eight
+ERP specs passed twice. Checked employee access at phone and desktop sizes. Set the language cookie
+after login because sign-in restores the saved preference. Tested a second launch, graceful interruption
+and twelve failure and safety cases. Confirmed all four disposable databases and test services removed.
+**Actions on live server** — None. Local service configuration, schema and public reference data only.
+**Left** — Owner review. Gemini wiring checked without a model session. Unrelated browser specs and
+migration tests were outside this change. No push, merge or deployment.
 
 ## 2026-12-27 — Review of the PR #58 speed release: data faster, page shell not (Claude, lead)
 

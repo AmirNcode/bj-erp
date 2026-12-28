@@ -6,7 +6,7 @@ argument-hint: [what you want — fix X / how does X work / build X]
 Session start: bj (Iranian manufacturer ERP: Next.js + self-hosted Supabase, Farsi/RTL, Liara).
 
 Orient before acting. Keep it to a few quick checks:
-1. CLAUDE.md is loaded. Follow its read order: newest 3 entries of docs/AGENT-LOG.md, then
+1. Read AGENTS.md and PROJECT-RULES.md. Follow its read order: newest 3 entries of docs/AGENT-LOG.md, then
    docs/TASKS.md. Other docs only when the task touches them.
 2. Run `git status`, `git branch --show-current` and `git worktree list`. Tell me which
    branch/worktree you're in and whether that matches the work I'm asking about
@@ -24,13 +24,13 @@ Orient before acting. Keep it to a few quick checks:
 Then handle my request based on what kind it is:
 - "How does X work": read the code and answer with file:line refs. Change nothing.
 - "Fix X": find the root cause first (reproduce it or point to the exact line), then make
-  the smallest fix that follows the conventions in CLAUDE.md (RLS, Gregorian dates in the DB,
+  the smallest fix that follows the conventions in PROJECT-RULES.md (RLS, Gregorian dates in the DB,
   fa+en strings). Add or update a test and run the relevant Vitest/Playwright tests.
 - "Build X": check docs/specs/ for an existing spec, size it with the Small / Medium / Large
-  tiers in CLAUDE.md "Working agreements", tell me the tier, and confirm scope in a few
+  tiers in PROJECT-RULES.md "Working agreements", tell me the tier, and confirm scope in a few
   bullets before writing code.
 
-Before finishing any session that changed something, add the AGENT-LOG.md entry CLAUDE.md requires.
+Before finishing any session that changed something, add the AGENT-LOG.md entry PROJECT-RULES.md requires.
 
 Rules: check library APIs with Context7. Don't commit, push or deploy unless I ask.
 Don't touch .env* files or production (Liara/bjeng.app). Ask only when blocked. Otherwise

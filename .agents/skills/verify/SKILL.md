@@ -8,9 +8,13 @@ description: Use when a change in bj needs to be proven working - before a commi
 Prove the change in the running app, signed in, on throwaway data. Passing unit tests are not enough
 for anything a person can see or click.
 
-**`:3501` holds a copy of real employee data.** Verifying never changes it: no `local-stack.sh use`,
-`build`, `migrate` or `deploy`, no e2e against it, no sign-in. Putting a branch there is a separate step
-the owner asks for. Never verify on `bjeng.app`.
+Use a dedicated linked worktree with locked dependencies, local Docker Desktop and the BJ DB,
+auth and REST services running locally. Use a clean shell without inherited credentials or Docker
+overrides. No env files except .env.example. Never copy credentials, backups or a private roster.
+Do not sign in on :3501 or production. Never run the full browser folder or seed a shared database.
+The test helper reads local service configuration, schema, migration metadata and public reference
+lists. It creates a separate database in that local database container, temporary services and a
+fresh signing key. Never dump or print configuration. Stop if isolation is uncertain.
 
 ## 1. Pick the checks
 
@@ -18,28 +22,28 @@ List what changed: `git diff --name-only origin/main` plus `git status --short`.
 
 | Changed | Run |
 |---|---|
-| Docs or comments only | Nothing. Say so in the report. |
+| Docs or comments only | Review links. For agent rules also check kit doctor, handoffs and worker permissions. |
 | Any code | `npx tsc --noEmit`, `npm run lint`, `npm run test:unit` (side by side) |
 | Anything a user sees or does (`app/`, `components/`, `lib/`, `messages/`, a migration behind a screen) | Sandbox walkthrough (section 2) + the matching specs in `tests/e2e/` |
 | ERP tables (`lib/erp`, `app/**/erp`) | also `node scripts/erp-e2e.mjs` (all ERP specs, own data) |
-| `supabase/migrations/` | SQL tests on a clone (section 3) + the sandbox, which applies the new migrations itself |
+| `supabase/migrations/` | SQL tests on synthetic data (section 3) + the sandbox, which applies the new migrations itself |
 | `deploy/`, `scripts/local-stack.sh` | `npm run test:deploy` |
 
-A new worktree first needs `cp ../bj/.env.local .env.local` and `npm ci`.
+Before merge also run `node scripts/audit-gate.mjs` and `npm run test:deploy`.
 
 ## 2. Sandbox: the app with a demo company
 
-Start it in the background and wait for the `READY` line (about a minute: it builds the app first):
+Start one sandbox at a time (free ports 3515–3518). Keep its terminal private.
 
 ```bash
-node scripts/erp-e2e.mjs --demo --serve > "${TMPDIR:-/tmp}/bj-sandbox.log" 2>&1
+node scripts/erp-e2e.mjs --demo --serve
 ```
 
-Open `http://127.0.0.1:3515/login`. It is a production build, so restart it after a code change. Stop it
-with the `kill` command it prints; that also drops its database. One sandbox at a time (ports 3515-3518).
-Never use `kill -9`: it leaves things behind. If that happened, find them with `docker ps -a --filter name=x_erp_e2e_`
-and `scripts/local-stack.sh status` (clones), then `docker rm -f <container>` and
-`scripts/local-stack.sh drop erp_e2e_<id>`. Remove only what your own run created.
+Wait for READY from this run. Use only http://127.0.0.1:3515/login. A server already there is
+not yours. Restart after edits because the helper builds once. Stop with the printed command after
+confirming its PID. Check for Dropped with the same name as Created. Never force-kill or sweep
+other sessions. If interrupted without a confirmed cleanup, record the run ID privately and
+investigate before retrying. Never drop by prefix or reuse a database name.
 
 | Sign in as | Password | Who |
 |---|---|---|
@@ -57,10 +61,10 @@ Walk the changed flow like its users do:
    approved and the balance reduced.
 2. Try it once as a role that must be refused.
 3. Look at the changed screens in Farsi (right to left) and English, on desktop and at 375 px wide.
-   Set cookie `bj-locale` to `fa` or `en`; the URL prefix alone does not switch Farsi on.
+   After login set cookie `bj-locale` to `fa` or `en`; the URL prefix alone does not switch Farsi on.
 4. Check the browser console and the sandbox log for errors.
 
-Run specs against the running sandbox, one worker. `e2e cleanup skipped` at the end is expected.
+Run the reviewed approval spec against your own running sandbox, one worker. `e2e cleanup skipped` at the end is expected.
 
 ```bash
 E2E_BASE_URL=http://127.0.0.1:3515 NEXT_PUBLIC_SUPABASE_ANON_KEY= \
@@ -78,36 +82,17 @@ and decide which it is: your change broke it, or the spec was already out of dat
 "Browser specs out of date" lists the known ones). Fix the first kind. Report the
 second kind by name.
 
-## 3. Migrations: SQL tests on a clone
+## 3. Migrations
 
-A clone is a full copy of the real employee data: never put its rows in a report, commit or PR. Always type the
-`x_` name: `psql` without a database name runs on the real `:3501` database.
+Use only disposable synthetic fixtures. Check the schema and target identity before every SQL run.
+The helper applies pending migrations to its new database. A browser pass alone cannot prove SQL
+policies. Review the relevant tests/sql files for side effects. If a verified empty or synthetic
+target is unavailable, report the SQL checks blocked. Never run local-stack.sh clone for verification.
+It copies employee data and drops a database of the same name before creating it. Never default to
+postgres. Keep applied migrations frozen and compare failures with a synthetic baseline.
 
-```bash
-scripts/local-stack.sh clone myfix
-scripts/local-stack.sh psql x_myfix < supabase/migrations/<new file>.sql
-scripts/local-stack.sh sqltest x_myfix tests/sql/<touched area>.sql
-scripts/local-stack.sh drop myfix
-```
+## 4. Finish
 
-Some SQL tests fail on real data without your change. Before blaming the migration, run the same file on
-a clone that does not have it. Always drop the clones.
-
-## 4. If your tool blocks a step
-
-Some agents run in a sandbox that blocks Docker, local ports or starting a browser (Chromium then dies with
-`Permission denied (1100)`). Ask for permission if you can.
-If you cannot, list the step under "Not checked" with the exact command, so the lead agent or the owner
-can run it. A step that did not run is never reported as passed.
-
-## 5. Finish
-
-Stop the sandbox, drop clones, delete temporary specs and screenshots. Then report in this form:
-
-```
-Verified: <what works now, in the owner's words, per role>
-Checks: <command → result, one line each>
-Where: sandbox with demo data | clone | code only
-Broken or odd: <failures, including specs that were already out of date>
-Not checked: <each gap and why, or "nothing">
-```
+Stop your sandbox and confirm cleanup. Keep artifacts private. Report **Verified / Checks run /
+Where / Broken or odd / Not checked** with actual results by role. Include any blocked commands
+and reasons. Ask for needed local access. Never count a skipped step as a pass.

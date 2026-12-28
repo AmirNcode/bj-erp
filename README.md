@@ -137,7 +137,7 @@ docs/                PLAN · REQUIREMENTS · DATA_MODEL · PERMISSIONS · TASKS 
 
 ## 📚 Documentation
 
-Start with **[CLAUDE.md](CLAUDE.md)** (agent/human onboarding), then:
+Start with **[AGENTS.md](AGENTS.md)** (agent/human onboarding), then:
 
 | Doc | Purpose |
 |---|---|
