@@ -4,6 +4,28 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-28 — User feedback form: spec and plan (Claude, lead)
+
+**Ask** — One-field feedback form with optional screenshots, an admin tab to save and clear, and a copy on the
+home server for triage by an AI agent. Later: keep feedback out of the daily backups.
+**Work** — Asked the owner about delivery, private data, clearing and the entry point. Wrote
+`docs/specs/2026-12-28-user-feedback-design.md` (FR-106) on `feat/user-feedback`, worktree `../bj-feedback`, uncommitted.
+**Found** — `files-gc.sh` would delete screenshots kept in the Sales files volume at its usual depth. The Mac
+and home server backups are made from the `daily-*` dumps only; dumps taken before a deploy stay on the VM.
+**Checks** — Read code only. No code written, no tests run.
+**Actions on live server** — No sign-in. From the home server: connection tests to ports 22 and 32222, a host key scan and one
+login attempt without credentials to list the methods. Port 32222 answers, port 22 does not.
+**Review** — One read-only `spec-builder-check` agent, approved by the owner. Main findings, checked against the code and settled in the
+spec: a confirmation could remove a clear before the home server heard of it; dumps taken before a deploy are readable by the deploy
+account; `sudo` drops the SSH command, so a small gate is needed; the photo encoder cannot be reused.
+**Decisions** — Owner: leave feedback out of the dumps taken before a deploy too; delete every home server copy after 180 days.
+**Plan** — `docs/plans/2026-12-28-user-feedback.md`, eight tasks, approved by the owner. Codex (gpt-6.3-astra, high, read-only, asked for by the owner)
+reported 25 points; the lead checked them against the code. Fixed: a clear and a confirmation could cross and leave content behind, a stored item
+could miss its clear, batches larger than the confirmation limit, an endless pull loop, a hanging clean-up, missing company checks, private text in
+error logs, edits lost on a retry. Not taken: a separate record for the daily limit (a clear may free the count), excluding feedback from local
+test stack copies and the retired manual runbook, and filtering page addresses in SQL for hand-made calls.
+**Left** — Build, live steps. A transfer of a few MB from Liara and the unlocked home folder are untested.
+
 ## 2026-12-27 — BJ agent setup approved for local merge (Codex)
 
 **Scope** — Owner approved local integration only. Checked the 17 files against the reviewed
