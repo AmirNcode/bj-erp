@@ -18,6 +18,9 @@ test, a forwarding check that proves the refusal, an undo that stops a running p
 **Not fixed** — A hanging send holds back other saves in the same tab (Next.js queues server actions); in TASKS.
 **Checks** — Type check, lint, 2,488 unit tests, 30 pull tests, deploy tests, audit gate, feedback browser spec 5 of 5. SQL unchanged, not rerun.
 **Dead end** — The delegate review tool takes only uncommitted changes on a named branch; a temporary worktree with the PR staged on `main` solved it.
+**Local stack** — `:3501` updated to `3c4e676` with the migration, SMS off, healthy. Docker had 1.3 GB free and a normal build needs more, so the
+Dockerfile's build step ran in a temporary folder on the Mac (`docker buildx build --build-context builder=<folder>`). 26 old untagged app
+images still fill that disk (94 %); deleting them needs the owner's word.
 **Actions on live server** — None.
 **Left** — Owner's test on the local stack, merge, live steps.
 
