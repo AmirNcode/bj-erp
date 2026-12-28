@@ -14,6 +14,9 @@ import { MAX_SCREENSHOTS, prepareScreenshot, type Screenshot } from '@/lib/feedb
 import { bodyLength, cleanBody, feedbackPage, MAX_BODY } from '@/lib/feedback/meta';
 import { formatNumber } from '@/lib/i18n/format';
 
+/** A send over a bad connection can hang for minutes; after this the dialog can be left. */
+const SLOW_MS = 30_000;
+
 /** One text box and up to 3 screenshots (FR-106). A failed send keeps both. */
 export function FeedbackDialog({ onClose }: { onClose: () => void }) {
   const t = useTranslations('feedback');
@@ -22,6 +25,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
   const [shots, setShots] = useState<Screenshot[]>([]);
   const [preparing, setPreparing] = useState(false);
   const [sending, setSending] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   // The page the report is about, before anything else can change the address.
@@ -79,11 +83,17 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
     setShots((list) => list.filter((s) => s !== shot));
   }
 
+  function fail(message: string) {
+    if (open.current) setError(message);
+    else toast.error(message);
+  }
+
   async function send() {
     setSending(true);
     setError('');
     id.current ??= newId();
     tried.current = true;
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
     try {
       const result = await submitFeedback({
         id: id.current,
@@ -99,13 +109,16 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
       });
       if (result.ok) {
         toast.success(t('sent'));
-        onClose();
+        if (open.current) onClose(); // else a new report may be open by now
         return;
       }
-      setError(result.error);
+      fail(result.error);
     } catch {
-      setError(t('offline'));
+      fail(t('offline'));
+    } finally {
+      clearTimeout(timer);
     }
+    setSlow(false);
     setSending(false);
   }
 
@@ -113,7 +126,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
   const dirty = length > 0 || shots.length > 0;
 
   return (
-    <Dialog open onOpenChange={(next) => !next && !sending && onClose()}>
+    <Dialog open onOpenChange={(next) => !next && (!sending || slow) && onClose()}>
       <DialogContent
         closeLabel={t('close')}
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
@@ -201,6 +214,11 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
             )}
           </div>
 
+          {slow && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t('slow')}
+            </p>
+          )}
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}

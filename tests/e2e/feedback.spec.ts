@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { ADMIN_CODE, ADMIN_PASSWORD, login, SEEDED_EMPLOYEE_CODE, SEEDED_MANAGER_CODE, SEEDED_MANAGER_PASSWORD, SEEDED_PASSWORD } from './_helpers';
 
 // FR-106: any signed-in person sends a short text with screenshots.
-// One after another: the clear test needs a list that nobody else is adding to. 2002 sends 2 reports a run,
-// so the limit of 10 in 24 hours stops the sixth run on one sandbox.
+// One after another: the clear test needs a list that nobody else is adding to. 2002 sends 3 reports a run,
+// so the limit of 10 in 24 hours stops the fourth run on one sandbox.
 test.describe.configure({ mode: 'serial' });
 
 /** A picture drawn in the browser: text lines on white, or noise, the hardest case for JPEG. */
@@ -153,8 +153,22 @@ test('the admin reads, saves and clears feedback; nobody else can', async ({ pag
   const signedOut = await browser.newContext();
   expect((await signedOut.request.get(new URL(src, page.url()).href)).status()).toBe(401);
 
+  const unsaved = async () => Number((await page.getByTestId('feedback-clear').textContent())!.match(/\d+/)![0]);
+  const before = await unsaved();
   await row.getByTestId('feedback-save').click();
   await expect(row.getByTestId('feedback-save')).toHaveAttribute('aria-pressed', 'true');
+  await expect(row.getByTestId('feedback-save')).toBeEnabled();
+  expect(await unsaved()).toBe(before - 1);
+
+  // A report that arrives while the tab is open appears with the refresh button.
+  await sender.getByTestId('feedback-open').click();
+  await sender.getByTestId('feedback-body').fill(`${text} third`);
+  await sender.getByTestId('feedback-send').click();
+  await expect(sender.getByTestId('feedback-body')).toHaveCount(0);
+  await expect(page.getByText(`${text} third`)).toHaveCount(0);
+  await page.getByTestId('page-refresh-button').locator('visible=true').click();
+  await expect(page.getByText(`${text} third`)).toBeVisible();
+  expect(await unsaved()).toBe(before);
   await page.getByTestId('feedback-clear').click();
   await page.screenshot({ path: test.info().outputPath('admin-clear.png') });
   await page.getByTestId('feedback-clear-confirm').click();

@@ -26,12 +26,12 @@ const item = (n: number, change: Partial<FeedbackItem> = {}): FeedbackItem => ({
 const page = (items: FeedbackItem[], change: Partial<FeedbackPage> = {}): FeedbackPage => ({
   items, newest: NEWEST, next: null, unsaved: items.filter((i) => !i.saved).length, image_bytes: 0, ...change,
 });
-const show = (first: FeedbackPage) =>
-  render(
-    <NextIntlClientProvider locale="en" messages={en}>
-      <FeedbackList first={first} />
-    </NextIntlClientProvider>
-  );
+const list = (first: FeedbackPage) => (
+  <NextIntlClientProvider locale="en" messages={en}>
+    <FeedbackList first={first} />
+  </NextIntlClientProvider>
+);
+const show = (first: FeedbackPage) => render(list(first));
 const rows = () => screen.queryAllByTestId('feedback-row');
 const clearButton = () => screen.getByTestId('feedback-clear') as HTMLButtonElement;
 const press = async (el: HTMLElement) => { await act(async () => { fireEvent.click(el); }); };
@@ -99,6 +99,41 @@ describe('Admin › User Feedback', () => {
     expect(get).toHaveBeenLastCalledWith(null);
     expect(rows()).toHaveLength(1);
     expect(clearButton().disabled).toBe(true);
+  });
+
+  it('a page refresh shows new reports and keeps older ones already loaded', async () => {
+    const { rerender } = show(page([item(3), item(2)], { next: 'older', unsaved: 3 }));
+    get.mockResolvedValueOnce({ ok: true, page: page([item(1)], { unsaved: 3 }) });
+    await press(screen.getByTestId('feedback-more'));
+    const later = '2026-12-28T11:00:00.000001+00:00';
+    rerender(list(page([item(4), item(3)], { newest: later, next: 'older', unsaved: 4 })));
+    // Item 2 moved to the second page, which is already on the screen.
+    expect(rows().map((r) => r.textContent!.match(/Person \d/)![0])).toEqual(['Person 4', 'Person 3', 'Person 2', 'Person 1']);
+    expect(screen.queryByTestId('feedback-more')).toBeNull();
+    expect(clearButton().textContent).toContain('(4)');
+    get.mockResolvedValueOnce({ ok: true, page: page([]) });
+    fireEvent.click(clearButton());
+    await press(screen.getByTestId('feedback-clear-confirm'));
+    expect(clear).toHaveBeenCalledWith(later);
+  });
+
+  it('a refresh drops what was loaded when none of it is on the new page', () => {
+    const { rerender } = show(page([item(2), item(1)]));
+    rerender(list(page([item(5), item(4)], { next: 'older', unsaved: 4 })));
+    expect(rows()).toHaveLength(2);
+    expect(screen.getByTestId('feedback-more')).toBeTruthy();
+    rerender(list(page([], { newest: null })));
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('counts a save once when the refreshed page already contains it', async () => {
+    const { rerender } = show(page([item(1), item(2)]));
+    save.mockImplementationOnce(async () => {
+      rerender(list(page([item(1, { saved: true }), item(2)])));
+      return { ok: true };
+    });
+    await press(within(rows()[0]).getByTestId('feedback-save'));
+    expect(clearButton().textContent).toContain('(1)');
   });
 
   it('has nothing to clear when everything is saved, and says when there is nothing', () => {

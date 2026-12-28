@@ -153,8 +153,8 @@ passes the caller's text to a shell.
 - `ack`: lines of id and state on standard input. `stored` marks an item fetched, and empties it if it was cleared
   meanwhile; the marker then goes out in the next batch. `cleared` deletes the row, only if it is cleared. An unknown id is ignored.
 
-**Home server side.** `scripts/feedback/pull.py` (Python standard library), run once a day by a systemd user
-timer (it looks hourly and stops if the last full pull is under 20 hours old, so a locked home folder does not cost a day), and by hand as `bj-feedback pull` **(call)**.
+**Home server side.** `scripts/feedback/pull.py` (Python standard library), run once a day by a systemd system
+timer, with the script outside the encrypted home so that a restart cannot lose it (it looks hourly and stops if the last full pull is under 20 hours old, so a locked home folder does not cost a day), and by hand as `bj-feedback pull` **(call)**.
 
 - Loops export → write → ack until a round brings nothing new, valid or not. A bad item is logged and skipped, and the
   run ends with an error. SSH has timeouts, and a lock stops two runs at once. A stalled connection loses one batch at most and the next run

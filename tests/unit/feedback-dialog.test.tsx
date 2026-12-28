@@ -7,7 +7,7 @@ import { ViewAsProvider } from '@/app/[locale]/(app)/_components/ViewAsContext';
 import { submitFeedback } from '@/lib/actions/feedback';
 import { prepareScreenshot } from '@/lib/feedback/image';
 
-const toast = vi.hoisted(() => ({ success: vi.fn() }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
 vi.mock('@/lib/actions/feedback', () => ({ submitFeedback: vi.fn() }));
 vi.mock('@/lib/feedback/image', async (original) => ({ ...(await original<object>()), prepareScreenshot: vi.fn() }));
@@ -143,6 +143,39 @@ describe('SendFeedback', () => {
     expect(revoke.mock.calls.flat()).toEqual(['blob:1', 'blob:late']);
     open();
     expect(screen.queryAllByTestId('feedback-preview')).toHaveLength(0);
+  });
+
+  it('a send that takes over 30 seconds can be left, and says how it ended', async () => {
+    vi.useFakeTimers();
+    try {
+      let finish: (r: { ok: true }) => void = () => {};
+      let breakOff = () => {};
+      send.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+      show(); open(); type('Slow');
+      await press();
+      fireEvent.keyDown(box(), { key: 'Escape' });
+      expect(screen.queryByTestId('feedback-body')).toBeTruthy();
+      expect(screen.queryByRole('status')).toBeNull();
+      await act(async () => { vi.advanceTimersByTime(30_000); });
+      expect(screen.getByRole('status').textContent).toBe(en.feedback.slow);
+      await act(async () => { fireEvent.keyDown(box(), { key: 'Escape' }); });
+      expect(screen.queryByTestId('feedback-body')).toBeNull();
+
+      // A new report is being written when the old one arrives: it must stay open.
+      open(); type('Second');
+      await act(async () => finish({ ok: true }));
+      expect(toast.success).toHaveBeenCalledTimes(1);
+      expect(box().value).toBe('Second');
+
+      send.mockImplementationOnce(() => new Promise((_, reject) => { breakOff = () => reject(new Error('gone')); }));
+      await press();
+      await act(async () => { vi.advanceTimersByTime(30_000); });
+      await act(async () => { fireEvent.keyDown(box(), { key: 'Escape' }); });
+      await act(async () => breakOff());
+      expect(toast.error).toHaveBeenCalledWith(en.feedback.offline);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('is hidden during View as', () => {

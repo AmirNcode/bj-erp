@@ -110,6 +110,7 @@ class Store:
 
     def __init__(self, base):
         self.base = base
+        self.stuck = False  # something could not be deleted
         self.open = base / "open"
         self.cleared = base / "cleared"
         for folder in (self.open, self.cleared):
@@ -118,20 +119,33 @@ class Store:
             if not is_real_folder(folder):
                 raise OSError("%s/ is not a real folder" % folder.name)
         for leftover in base.glob(".tmp-*"):
-            if is_real_folder(leftover):
-                shutil.rmtree(leftover)
-            else:
-                leftover.unlink()
+            self._delete(leftover)
         self.items = {}
+        unknown = 0
         for folder in (self.open, self.cleared):
             for path in folder.iterdir():
                 meta = self._read_meta(path)
                 if meta:
                     self.items[meta["id"]] = (path, meta)
+                else:
+                    unknown += 1
+        if unknown:
+            log("%d folder(s) without a readable meta.json: never deleted by this script, look at them" % unknown)
         # A run may have stopped between recording a clear and moving the folder.
         for id_, (path, meta) in list(self.items.items()):
             if path.parent == self.open and meta["clear_heard_at"]:
                 self._move_to_cleared(id_)
+
+    def _delete(self, path):
+        """One thing that cannot be deleted must not stop the pull; the next run tries again."""
+        try:
+            if is_real_folder(path):
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+        except OSError as e:
+            self.stuck = True
+            log("could not delete %s: %s" % (path.name, e.strerror or e))
 
     @staticmethod
     def _read_meta(path):
@@ -203,9 +217,18 @@ class Store:
             heard = meta["clear_heard_at"]
             if (now() - parse_time(meta["sent_at"]) > KEEP_ALL
                     or (heard and now() - parse_time(heard) > KEEP_CLEARED)):
-                shutil.rmtree(path)
+                # Out of the way first: a delete that stops half way would lose meta.json and with it the
+                # date, so the rest would stay for good. Leftovers named .tmp- go at the next start.
+                gone = self.base / (".tmp-" + id_)
+                try:
+                    os.rename(path, gone)
+                except OSError as e:
+                    self.stuck = True
+                    log("could not delete %s: %s" % (id_, e.strerror or e))
+                    continue
                 del self.items[id_]
-                log("removed %s (kept long enough)" % id_)
+                log("removing %s (kept long enough)" % id_)
+                self._delete(gone)
 
 
 # ── Items ──
@@ -355,7 +378,7 @@ def main(argv=None):
                 replace_file(base / ".last-pull", now().isoformat(timespec="microseconds").encode())
             log("%d open, %d cleared" % tuple(
                 sum(path.parent == folder for path, _ in store.items.values()) for folder in (store.open, store.cleared)))
-            return 1 if pull.failed else 0
+            return 1 if pull.failed or store.stuck else 0
         finally:
             os.close(lock)
     except OSError as e:

@@ -20,8 +20,14 @@ A real dump and restore gave both tables empty and working.
 Three full screenshots could not be sent at all: React refuses more than 1,000,000 characters held directly in a list of an action's arguments
 ("Maximum array nesting exceeded"), whatever `bodySizeLimit` allows. The first browser test sent two and passed; images now go as objects.
 The new phone button squeezed the ERP title to "E…"; the time pill gives up its icon on small phones.
+**Review** — One read-only `pr-reviewer` agent (Opus), approved by the owner: no critical finding, no way in for a non-admin, no injection through SSH.
+Fixed test-first: the refresh button showed a new time but not new reports; a send over a dead connection could not be left (after 30 seconds it can);
+one folder that could not be deleted stopped every pull, and a half-finished delete could keep screenshots for good. Changed: the timer is a system unit
+with the script outside the encrypted home, because a user unit there would not start again after a restart. Corrected two claims in the docs (which
+dumps skip feedback, who owns the SSH user's folder). Smaller points are in TASKS. After the fixes: 2,486 unit tests, 26 pull tests, deploy tests,
+browser spec 5 of 5 with a check of the refresh button.
 **Actions on live server** — None. All sandboxes and scratch databases of this session were dropped.
-**Left** — Owner's look at a real phone, independent review, PR, merge, live steps. Untested: real SSH, sudo and systemd, the encrypted home when nobody
+**Left** — Owner's look at a real phone, PR, merge, live steps. Untested: real SSH, sudo and systemd, the encrypted home when nobody
 is signed in, a slow transfer.
 
 ## 2026-12-28 — User feedback form: spec and plan (Claude, lead)

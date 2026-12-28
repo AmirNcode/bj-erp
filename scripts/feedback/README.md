@@ -27,11 +27,14 @@ cleared/…                          cleared by the admin in the app; deleted 30
 
 ```
 bj-feedback pull                            copy now
-systemctl --user list-timers bj-feedback    when it runs next
-journalctl --user -u bj-feedback -n 20      what the last runs did
+cat ~/bj-feedback/.last-pull                time (UTC) of the last full pull
+systemctl list-timers 'bj-feedback@*'       when it runs next
+journalctl -u "bj-feedback@$USER" -n 20     what the last runs did
 ```
 
-It runs once a day by itself. Exit code 1: something failed and is tried again, or an item was refused.
+It runs once a day by itself. **If `.last-pull` is more than 3 days old, say so first:** the copies are out of date, and items
+cleared in the app that were never fetched are lost after 7 days.
+ Exit code 1: something failed and is tried again, or an item was refused.
 Exit code 3: `.ready` is missing, which means the encrypted home folder is locked or this was never set up.
 The log holds ids and counts, never what people wrote.
 

@@ -1,0 +1,14 @@
+# Installed as /etc/systemd/system/bj-feedback@.service on the home server (FR-106); the part after @ is the
+# account it runs as. A system unit with the script outside the home folder: that folder is encrypted, and after
+# a restart nothing inside it can be read or started until its owner signs in.
+[Unit]
+Description=Copy bj user feedback from the Liara VM
+
+[Service]
+Type=oneshot
+User=%i
+ExecStart=/usr/bin/python3 /usr/local/lib/bj-feedback/pull.py pull --daily
+# 3 = the home folder is locked: not a fault, the next hour tries again.
+SuccessExitStatus=3
+TimeoutStartSec=3h
+Nice=10

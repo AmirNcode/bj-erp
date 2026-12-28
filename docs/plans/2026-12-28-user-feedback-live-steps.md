@@ -10,7 +10,6 @@ Nobody but the owner types a password.
 ```
 mint$ python3 --version                                   # 3.8 or newer
 mint$ findmnt -T "$HOME" -o TARGET,SOURCE,FSTYPE          # an encrypted source, not the bare disk
-mint$ loginctl show-user "$USER" -p Linger                # yes = timers run when nobody is signed in
 VM#   sshd -T | grep -Ei '^(allowusers|allowgroups|denyusers|pubkeyauthentication|usepam|authorizedkeysfile|strictmodes)'
 VM#   command -v sudo bash; id bjfeedback                 # both under /usr/bin; "no such user"
 ```
@@ -67,6 +66,7 @@ Stop here if one does not. Otherwise:
 ```
 VM#   useradd --system --create-home --shell /bin/sh bjfeedback && usermod -p '*' bjfeedback
 VM#   install -o root -g root -m 755 /opt/bj-erp/liara/feedback-gate.sh /usr/local/bin/bj-feedback-gate
+VM#   chown -R root:root /home/bjfeedback && chmod 755 /home/bjfeedback     # else the user could swap the .ssh folder
 VM#   install -d -o root -g root -m 755 /home/bjfeedback/.ssh
 ```
 
@@ -98,35 +98,47 @@ mint$ ssh -N -L 9999:127.0.0.1:5432 bj-feedback           # then, in another ter
 ```
 
 **A release does not update the gate.** If `feedback-gate.sh` changes, install it again by hand.
-**Undo:** `rm /etc/sudoers.d/bj-feedback /usr/local/bin/bj-feedback-gate /root/bj-feedback.sudo; userdel -r bjfeedback`
+**Undo:** `rm /etc/sudoers.d/bj-feedback /usr/local/bin/bj-feedback-gate /root/bj-feedback.sudo; userdel bjfeedback; rm -r /home/bjfeedback`
 
 ## 4. Script on the home server
 
-With the home folder unlocked. The files come from `scripts/feedback/` of the merged version, copied from the Mac:
+The script is installed outside the home folder and owned by root, so the timer can start it while that folder is locked.
+The files come from `scripts/feedback/` of the merged version, copied from the Mac:
 
 ```
-mac$  scp scripts/feedback/{pull.py,README.md,bj-feedback.service,bj-feedback.timer} mint:/tmp/
-mint$ install -d -m 700 ~/bj-feedback ~/.local/bin ~/.config/systemd/user
-mint$ install -m 700 /tmp/pull.py ~/bj-feedback/ && install -m 600 /tmp/README.md ~/bj-feedback/
-mint$ ln -s ~/bj-feedback/pull.py ~/.local/bin/bj-feedback
-mint$ touch ~/bj-feedback/.ready                          # once, only while the home is unlocked
+mac$  scp scripts/feedback/{pull.py,README.md,bj-feedback@.service,bj-feedback@.timer} mint:/tmp/
+mint$ sudo install -D -o root -g root -m 755 /tmp/pull.py /usr/local/lib/bj-feedback/pull.py
+mint$ sudo ln -s /usr/local/lib/bj-feedback/pull.py /usr/local/bin/bj-feedback
+```
+
+Only while the home folder is unlocked:
+
+```
+mint$ install -d -m 700 ~/bj-feedback && install -m 600 /tmp/README.md ~/bj-feedback/
+mint$ touch ~/bj-feedback/.ready                          # once
 mint$ bj-feedback pull; echo $?                           # 0
 ```
 
 **Check:** the test item from step 1 is in `~/bj-feedback/open`, its screenshot opens, and `feedback.md` holds no name.
-Time a pull with a few MB. **Undo:** delete `~/bj-feedback` and the link. That deletes the copies.
+Time a pull with a few MB. **Undo:** `sudo rm /usr/local/bin/bj-feedback /usr/local/lib/bj-feedback/pull.py`; deleting
+`~/bj-feedback` deletes the copies.
 
 ## 5. Timer
 
+A system timer, not one of the user's own: those live in the home folder and are not found when the server starts with it locked.
+
 ```
-mint$ install -m 644 /tmp/bj-feedback.{service,timer} ~/.config/systemd/user/
-mint$ systemctl --user daemon-reload && systemctl --user enable --now bj-feedback.timer
-mint$ systemctl --user list-timers bj-feedback
+mint$ sudo install -o root -g root -m 644 /tmp/bj-feedback@.service /tmp/bj-feedback@.timer /etc/systemd/system/
+mint$ systemd-analyze verify "/etc/systemd/system/bj-feedback@.service"      # prints nothing about bj-feedback
+mint$ sudo systemctl daemon-reload && sudo systemctl enable --now "bj-feedback@$USER.timer"
+mint$ sudo systemctl start "bj-feedback@$USER.service"; journalctl -u "bj-feedback@$USER" -n 5
 ```
 
-If step 0 said `Linger=no`, the timer only runs while the owner is signed in. `sudo loginctl enable-linger "$USER"`
-changes that; the owner decides. **Check** a day later, after signing out: `cat ~/bj-feedback/.last-pull`.
-**Undo:** `systemctl --user disable --now bj-feedback.timer` and delete the two files.
+**Check a day later:** `cat ~/bj-feedback/.last-pull`.
+**Check a restart**, at a time that suits the other services on that server: restart it and do not sign in for over an
+hour. Then sign in: the journal shows "`.ready` is missing" for that hour, and within the next hour a normal run
+(to see a real pull and not the 20-hour pause, delete `.last-pull` first).
+**Undo:** `sudo systemctl disable --now "bj-feedback@$USER.timer"`, delete the two files, `sudo systemctl daemon-reload`.
 
 ## 6. The whole way once
 

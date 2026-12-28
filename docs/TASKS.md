@@ -5,8 +5,9 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 
 ## FR-106 user feedback (built 2026-12-28, branch `feat/user-feedback`, not pushed)
 
-- ☐ Owner: look at the form on a real phone and at Admin › User Feedback; then review, PR, merge (each on the owner's word).
+- ☐ Owner: look at the form on a real phone and at Admin › User Feedback; then PR, merge (each on the owner's word). Independent review done 2026-12-28, serious findings fixed.
 - ☐ Live steps, each with its own approval: `docs/plans/2026-12-28-user-feedback-live-steps.md`. Not known yet: whether the home folder is unlocked when the timer runs, Python on the home server, a transfer of a few MB, whether sshd on the VM limits users.
+- ☐ Review leftovers, minor: (a) after "Load more" the number on Clear can include reports that arrived since the page was opened; Clear still leaves those alone. (b) A hand-made call with half an emoji could put part of its own text in the database log. (c) A hand-made JPEG with huge dimensions could slow the admin tab; only signature and size are checked. (d) `liara/backup.sh` run by hand in a terminal may skip the feedback clean-up (needs `</dev/null`); the timer is fine. (e) The dump test misses a `pg_dump` split over several lines.
 
 ## Browser specs out of date (first full look, 2026-12-25, demo sandbox)
 

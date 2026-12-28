@@ -1,4 +1,4 @@
-# Installed as ~/.config/systemd/user/bj-feedback.timer on the home server (FR-106).
+# Installed as /etc/systemd/system/bj-feedback@.timer on the home server (FR-106).
 # Looks every hour; pull.py does nothing if the last full pull was under 20 hours ago, so this is one
 # pull a day, and a locked home or a dropped connection is retried within the hour.
 [Unit]

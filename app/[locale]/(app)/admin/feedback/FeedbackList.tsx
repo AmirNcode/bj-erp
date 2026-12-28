@@ -14,10 +14,24 @@ import { ClearFeedback } from './ClearFeedback';
 const DETAILS = ['page', 'locale', 'screen', 'window', 'display', 'user_agent', 'app_version'] as const;
 const MB = 1_048_576;
 
+/** A new first page, plus what was loaded below its last item before. */
+function withOlder(first: FeedbackPage, before: FeedbackPage): FeedbackPage {
+  const last = first.items.at(-1);
+  const older = before.items.slice(before.items.findIndex((i) => i.id === last?.id) + 1);
+  if (!last || older.length === 0 || older.length === before.items.length) return first;
+  return { ...first, items: [...first.items, ...older], next: before.next };
+}
+
 export function FeedbackList({ first }: { first: FeedbackPage }) {
   const t = useTranslations('admin.feedback');
-  // `newest` stays the first page's: Clear must never reach an item the admin has not been shown.
+  // `newest` comes from the first page only: Clear must never reach an item the admin has not been shown.
   const [page, setPage] = useState(first);
+  // The refresh button and every save bring a new first page: show it, and keep older pages already loaded.
+  const [shown, setShown] = useState(first);
+  if (first !== shown) {
+    setShown(first);
+    setPage(withOlder(first, page));
+  }
   const [error, setError] = useState('');
   const [busy, startTransition] = useTransition();
 
@@ -36,11 +50,15 @@ export function FeedbackList({ first }: { first: FeedbackPage }) {
     run(async () => {
       const result = await setFeedbackSaved(item.id, !item.saved);
       if (!result.ok) return result.error;
-      setPage((p) => ({
-        ...p,
-        items: p.items.map((i) => (i.id === item.id ? { ...i, saved: !item.saved } : i)),
-        unsaved: p.unsaved + (item.saved ? 1 : -1),
-      }));
+      setPage((p) => {
+        // The refreshed first page may already contain the change.
+        if (p.items.find((i) => i.id === item.id)?.saved !== item.saved) return p;
+        return {
+          ...p,
+          items: p.items.map((i) => (i.id === item.id ? { ...i, saved: !item.saved } : i)),
+          unsaved: p.unsaved + (item.saved ? 1 : -1),
+        };
+      });
       return null;
     });
 

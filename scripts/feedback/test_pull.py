@@ -244,6 +244,32 @@ class PullTest(unittest.TestCase):
         self.assertEqual(self.run_pull(), 0)
         self.assertEqual((self.names("open"), len(self.names("cleared"))), ([], 1))
 
+    def test_a_folder_that_cannot_be_deleted_does_not_stop_the_pull(self):
+        self.batches([item(created_at="2026-10-01T10:00:00+00:00")])
+        self.run_pull()
+        self.now = NOW + dt.timedelta(days=100)  # 188 days after it was sent
+        real = pull.shutil.rmtree
+
+        def stuck(path, *args, **kwargs):
+            # Like a delete that stops half way: the file that identifies the folder is already gone.
+            (pathlib.Path(path) / "meta.json").unlink(missing_ok=True)
+            raise PermissionError(13, "Permission denied")
+
+        self.batches([item(B, created_at="2027-04-01T10:00:00+00:00")])
+        with mock.patch.object(pull.shutil, "rmtree", stuck):
+            self.assertEqual(self.run_pull(), 1)
+        self.assertEqual([n[-8:] for n in self.names("open")], [B[:8]])
+        self.assertIn(B + " stored", self.acks())
+        self.assertIn("could not delete", self.log.getvalue())
+        self.assertTrue((self.dir / ".last-pull").exists())
+
+        self.batches()
+        with mock.patch.object(pull.shutil, "rmtree", stuck):
+            self.assertEqual(self.run_pull(), 1)
+        self.assertEqual(pull.shutil.rmtree, real)
+        self.assertEqual(self.run_pull(), 0)
+        self.assertEqual(list(self.dir.glob(".tmp-*")), [])
+
     # ── The folder ──
 
     def test_leftovers_of_a_killed_run_are_removed(self):
@@ -286,6 +312,7 @@ class PullTest(unittest.TestCase):
         self.batches()
         self.assertEqual(self.run_pull(), 0)
         self.assertEqual(self.names("open"), ["my notes"])
+        self.assertIn("1 folder(s) without a readable meta.json", self.log.getvalue())
 
     def test_without_the_ready_file_nothing_happens(self):
         (self.dir / ".ready").unlink()

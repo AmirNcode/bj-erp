@@ -1226,6 +1226,7 @@
     "send": "Send",
     "sent": "Feedback sent. Thank you!",
     "offline": "Not sent. Check your connection and try again.",
+    "slow": "Still sending. You can wait, or close this window; your report may then not arrive.",
     "unsupported": "This file type isn't accepted.",
     "tooBig": "This image is too large.",
     "tooMany": "You can send up to 3 images.",
