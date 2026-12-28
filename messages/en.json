@@ -1218,6 +1218,9 @@
     "notSaved": "Read-only while viewing. Nothing was saved."
   },
   "dbErrors": {
+    "feedbackInvalid": "The feedback was not sent. Check the text and the screenshots.",
+    "feedbackDailyLimit": "You have sent 10 reports in the last 24 hours. Please try again later.",
+    "feedbackStorageFull": "There is no room for more screenshots right now. Send it without them.",
     "viewAsReadOnly": "Read-only while viewing. Nothing was saved.",
     "viewAsEnded": "This view has ended. Reload the page.",
     "viewAsUnavailable": "View as is unavailable.",

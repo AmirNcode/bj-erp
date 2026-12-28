@@ -31,6 +31,12 @@ type Rule = {
 };
 
 const RULES: Rule[] = [
+  // FR-106 user feedback. 'failed' stands in for a database error whose text must not be logged.
+  { re: /^feedback: invalid input$/, key: 'feedbackInvalid' },
+  { re: /^feedback: daily limit$/, key: 'feedbackDailyLimit' },
+  { re: /^feedback: storage full$/, key: 'feedbackStorageFull' },
+  { re: /^feedback: not allowed$/, key: 'notAllowed' },
+  { re: /^feedback: failed$/, key: 'unexpected' },
   // FR-94 ERP › Sales: every app_sales_* / app_project_* function raises 'sales: …'.
   { re: /^sales: not allowed$/, key: 'notAllowed' },
   { re: /^sales: not found$/, key: 'salesNotFound' },
