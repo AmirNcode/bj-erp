@@ -192,6 +192,10 @@ fails with "file missing" (handled, not a crash).
 every new `pg_dump` in a deploy or backup script (`tests/deploy/feedback-backup.test.sh` checks). A restore therefore brings back two empty,
 working tables: all feedback on Liara is lost, saved items too. What the home server already fetched is still there. After the
 dump, `lib/feedback-gc.sh` empties items cleared more than 7 days ago; it can never fail or hold the backup.
+**Restoring a dump made before this feature over a database that has it** fails: the new tables depend on `profiles` and
+`companies`. First run `drop table if exists private.user_feedback_images, private.user_feedback;` as `supabase_admin`
+(rehearsed on synthetic data, 2026-12-28). The leftover `private` functions do no harm. The next deploy with the feature then needs
+them removed, or a fresh database.
 The home server's daily copy, its SSH user and how to undo each step: `docs/plans/2026-12-28-user-feedback-live-steps.md`.
 **A release does not update `/usr/local/bin/bj-feedback-gate`;** install it again by hand when `liara/feedback-gate.sh` changes.
 

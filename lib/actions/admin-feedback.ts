@@ -5,7 +5,6 @@
 import { ADMIN_LOCALE } from '@/lib/admin/locale';
 import type { FeedbackPage } from '@/lib/admin/types';
 import { requireCaller } from '@/lib/auth/context';
-import { invalidateAppCache } from '@/lib/cache/invalidate-app';
 import { dbErr, type DbErrorResult } from '@/lib/errors/db-error';
 
 const requireAdmin = () => requireCaller({ anyOf: ['admin'] });
@@ -26,7 +25,6 @@ export async function setFeedbackSaved(id: string, saved: boolean): Promise<{ ok
   const { error } = await c.supabase.rpc('app_admin_feedback_save', { p_id: id, p_saved: saved });
   // P0002: cleared meanwhile, in another tab.
   if (error) return adminErr(error.code === 'P0002' ? 'feedback: gone' : error.message);
-  invalidateAppCache();
   return { ok: true };
 }
 
@@ -36,6 +34,5 @@ export async function clearFeedback(upto: string): Promise<{ ok: true; count: nu
   if (!c.ok) return c;
   const { data, error } = await c.supabase.rpc('app_admin_feedback_clear', { p_upto: upto });
   if (error) return adminErr(error.message);
-  invalidateAppCache();
   return { ok: true, count: data ?? 0 };
 }

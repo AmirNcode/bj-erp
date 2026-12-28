@@ -76,6 +76,8 @@ run ack < <(printf '%s deleted\n' "$A");                         refused "unknow
 run ack < <(printf '%s stored\n\n%s stored\n' "$A" "$A");        refused "empty line"
 run ack < <(for _ in $(seq 201); do echo "$A stored"; done);     refused "201 lines"
 run ack < <(head -c 20000 /dev/zero | tr '\0' 'a');              refused "more than 16 KB"
+run ack < <(echo "$A stored"; head -c 20000 /dev/zero | tr '\0' '\n'); refused "more than 16 KB, padded with empty lines"
+run ack < <(printf '%s sto\0red\n' "$A");                           refused "a zero byte"
 run ack < <(yes | tr -d '\n');                                   refused "one endless line"
 run ack < /dev/null;                                             refused "empty input"
 SECONDS=0

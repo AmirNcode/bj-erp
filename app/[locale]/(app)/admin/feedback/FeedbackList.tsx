@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { Bookmark, BookmarkCheck, ChevronDown } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { EmptyState } from '@/components/EmptyState';
@@ -14,26 +14,28 @@ import { ClearFeedback } from './ClearFeedback';
 const DETAILS = ['page', 'locale', 'screen', 'window', 'display', 'user_agent', 'app_version'] as const;
 const MB = 1_048_576;
 
-/** A new first page, plus what was loaded below its last item before. */
-function withOlder(first: FeedbackPage, before: FeedbackPage): FeedbackPage {
-  const last = first.items.at(-1);
-  const older = before.items.slice(before.items.findIndex((i) => i.id === last?.id) + 1);
-  if (!last || older.length === 0 || older.length === before.items.length) return first;
-  return { ...first, items: [...first.items, ...older], next: before.next };
-}
-
-export function FeedbackList({ first }: { first: FeedbackPage }) {
+/**
+ * Loads its own data, so no report is kept in the browser's page cache. `stamp` changes with every page
+ * load and refresh, and the list then starts again from the first page.
+ */
+export function FeedbackList({ stamp }: { stamp: string }) {
   const t = useTranslations('admin.feedback');
   // `newest` comes from the first page only: Clear must never reach an item the admin has not been shown.
-  const [page, setPage] = useState(first);
-  // The refresh button and every save bring a new first page: show it, and keep older pages already loaded.
-  const [shown, setShown] = useState(first);
-  if (first !== shown) {
-    setShown(first);
-    setPage(withOlder(first, page));
-  }
+  const [page, setPage] = useState<FeedbackPage | null>(null);
   const [error, setError] = useState('');
   const [busy, startTransition] = useTransition();
+
+  useEffect(() => {
+    let current = true;
+    getFeedback(null)
+      .then((result) => {
+        if (!current) return;
+        if (result.ok) setPage(result.page);
+        setError(result.ok ? '' : result.error);
+      })
+      .catch(() => current && setError(t('failed')));
+    return () => { current = false; };
+  }, [stamp, t]);
 
   function run(action: () => Promise<string | null>) {
     setError('');
@@ -51,8 +53,8 @@ export function FeedbackList({ first }: { first: FeedbackPage }) {
       const result = await setFeedbackSaved(item.id, !item.saved);
       if (!result.ok) return result.error;
       setPage((p) => {
-        // The refreshed first page may already contain the change.
-        if (p.items.find((i) => i.id === item.id)?.saved !== item.saved) return p;
+        // A refresh meanwhile may already contain the change.
+        if (p?.items.find((i) => i.id === item.id)?.saved !== item.saved) return p;
         return {
           ...p,
           items: p.items.map((i) => (i.id === item.id ? { ...i, saved: !item.saved } : i)),
@@ -64,15 +66,17 @@ export function FeedbackList({ first }: { first: FeedbackPage }) {
 
   const more = () =>
     run(async () => {
+      if (!page) return null;
       const result = await getFeedback(page.next);
       if (!result.ok) return result.error;
-      setPage((p) => ({ ...result.page, items: [...p.items, ...result.page.items], newest: p.newest }));
+      // Not onto a list that a refresh has replaced meanwhile.
+      setPage((p) => (p?.next !== page.next ? p : { ...result.page, items: [...p.items, ...result.page.items], newest: p.newest }));
       return null;
     });
 
   const clear = () =>
     run(async () => {
-      if (!page.newest) return null;
+      if (!page?.newest) return null;
       const cleared = await clearFeedback(page.newest);
       if (!cleared.ok) return cleared.error;
       const result = await getFeedback(null);
@@ -81,8 +85,15 @@ export function FeedbackList({ first }: { first: FeedbackPage }) {
       return null;
     });
 
+  if (!page) {
+    return error
+      ? <p role="alert" className="text-sm text-destructive">{error}</p>
+      : <p role="status" className="text-sm text-muted-foreground">{t('loading')}</p>;
+  }
+
   return (
-    <div className="flex flex-col gap-3">
+    // rr-block: usage recordings must never contain a report.
+    <div className="rr-block flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">{t('space', { used: Math.ceil(page.image_bytes / MB) })}</p>
         <ClearFeedback count={page.unsaved} pending={busy} onConfirm={clear} />

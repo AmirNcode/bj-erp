@@ -55,7 +55,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
   }, []);
 
   async function addFiles(files: File[]) {
-    edited();
+    setError('');
     const room = MAX_SCREENSHOTS - shots.length;
     let problem = files.length > room ? t('tooMany') : '';
     setPreparing(true);
@@ -67,6 +67,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
       } else if (!open.current) {
         URL.revokeObjectURL(result.value.previewUrl);
       } else {
+        edited();
         previews.current.add(result.value.previewUrl);
         setShots((list) => [...list, result.value]);
       }

@@ -270,6 +270,40 @@ class PullTest(unittest.TestCase):
         self.assertEqual(self.run_pull(), 0)
         self.assertEqual(list(self.dir.glob(".tmp-*")), [])
 
+    def test_a_clear_that_could_not_be_written_is_not_confirmed(self):
+        self.batches([item()])
+        self.run_pull()
+        # The same marker comes twice, because the first one was not confirmed.
+        self.batches([marker()], [marker()])
+        full = mock.patch.object(pull, "replace_file", side_effect=OSError(28, "No space left on device"))
+        with full:
+            self.assertEqual(self.run_pull(), 1)
+        self.assertEqual(self.acks(), [])
+        self.assertEqual((len(self.names("open")), self.names("cleared")), (1, []))
+        self.batches([marker()])
+        self.assertEqual(self.run_pull(), 0)
+        self.assertEqual(self.meta("cleared", self.names("cleared")[0])["clear_heard_at"], NOW.isoformat())
+
+    def test_a_clear_for_an_unreadable_folder_is_not_confirmed(self):
+        self.batches([item()])
+        self.run_pull()
+        path = self.dir / "open" / self.names("open")[0] / "meta.json"
+        good = path.read_text()
+        path.write_text("")
+        self.batches([marker()])
+        self.assertEqual(self.run_pull(), 1)
+        self.assertEqual(self.acks(), [])
+        path.write_text(good)
+        self.batches([marker()])
+        self.assertEqual(self.run_pull(), 0)
+        self.assertEqual(len(self.names("cleared")), 1)
+
+    def test_an_item_older_than_180_days_is_confirmed_but_not_stored(self):
+        self.now = NOW + dt.timedelta(days=181)
+        self.batches([item()])
+        self.assertEqual(self.run_pull(), 0)
+        self.assertEqual((self.names("open"), self.acks()), ([], [A + " stored"]))
+
     # ── The folder ──
 
     def test_leftovers_of_a_killed_run_are_removed(self):
@@ -278,6 +312,12 @@ class PullTest(unittest.TestCase):
         self.batches()
         self.assertEqual(self.run_pull(), 0)
         self.assertFalse((self.dir / (".tmp-" + B)).exists())
+
+    def test_other_hidden_files_are_left_alone(self):
+        (self.dir / ".tmp-notes").mkdir()
+        self.batches()
+        self.assertEqual(self.run_pull(), 0)
+        self.assertTrue((self.dir / ".tmp-notes").exists())
 
     def test_links_are_never_followed(self):
         outside = self.root / "outside"

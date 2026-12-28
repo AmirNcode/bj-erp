@@ -119,18 +119,19 @@ class Store:
             if not is_real_folder(folder):
                 raise OSError("%s/ is not a real folder" % folder.name)
         for leftover in base.glob(".tmp-*"):
-            self._delete(leftover)
+            if UUID.fullmatch(leftover.name[5:]) or leftover.name == ".tmp-.last-pull":
+                self._delete(leftover)
         self.items = {}
-        unknown = 0
+        self.unknown = []
         for folder in (self.open, self.cleared):
             for path in folder.iterdir():
                 meta = self._read_meta(path)
                 if meta:
                     self.items[meta["id"]] = (path, meta)
                 else:
-                    unknown += 1
-        if unknown:
-            log("%d folder(s) without a readable meta.json: never deleted by this script, look at them" % unknown)
+                    self.unknown.append(path.name)
+        if self.unknown:
+            log("%d folder(s) without a readable meta.json: never deleted by this script, look at them" % len(self.unknown))
         # A run may have stopped between recording a clear and moving the folder.
         for id_, (path, meta) in list(self.items.items()):
             if path.parent == self.open and meta["clear_heard_at"]:
@@ -193,12 +194,18 @@ class Store:
         sync_folder(parent)
         self.items[id_] = (path, meta)
 
+    def may_be_unreadable(self, id_):
+        """A folder named after this id is here, but its meta.json cannot be read."""
+        return any(id_[:8] in name for name in self.unknown)
+
     def clear(self, id_):
         """Records when this server first heard of the clear; the 30 days start there."""
         path, meta = self.items[id_]
         if not meta["clear_heard_at"]:
-            meta["clear_heard_at"] = now().isoformat()
+            # Remembered only once it is on the disk: else the next marker would be confirmed without a date.
+            meta = {**meta, "clear_heard_at": now().isoformat()}
             replace_file(path / "meta.json", to_json(meta))
+            self.items[id_] = (path, meta)
         if path.parent == self.open:
             self._move_to_cleared(id_)
 
@@ -302,11 +309,15 @@ class Pull:
                 raise BadItem("bad id")
             key = (id_, "stored" if row["type"] == "item" else "cleared")
             known = id_ in self.store.items
+            if not known and self.store.may_be_unreadable(id_):
+                raise BadItem("%s has a folder whose meta.json cannot be read" % id_)
             if row["type"] == "cleared":
                 if known:
                     self.store.clear(id_)
             elif not known:
-                self.store.add(check_item(row))
+                item = check_item(row)
+                if now() - item["sent"] <= KEEP_ALL:  # else confirmed without a copy
+                    self.store.add(item)
             elif row.get("cleared_at") is not None:
                 self.store.clear(id_)
             return key, True

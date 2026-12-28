@@ -26,12 +26,18 @@ const item = (n: number, change: Partial<FeedbackItem> = {}): FeedbackItem => ({
 const page = (items: FeedbackItem[], change: Partial<FeedbackPage> = {}): FeedbackPage => ({
   items, newest: NEWEST, next: null, unsaved: items.filter((i) => !i.saved).length, image_bytes: 0, ...change,
 });
-const list = (first: FeedbackPage) => (
+const list = (stamp: string) => (
   <NextIntlClientProvider locale="en" messages={en}>
-    <FeedbackList first={first} />
+    <FeedbackList stamp={stamp} />
   </NextIntlClientProvider>
 );
-const show = (first: FeedbackPage) => render(list(first));
+const answer = (first: FeedbackPage) => get.mockResolvedValueOnce({ ok: true, page: first });
+const show = async (first: FeedbackPage) => {
+  answer(first);
+  const view = render(list('1'));
+  await act(async () => {});
+  return view;
+};
 const rows = () => screen.queryAllByTestId('feedback-row');
 const clearButton = () => screen.getByTestId('feedback-clear') as HTMLButtonElement;
 const press = async (el: HTMLElement) => { await act(async () => { fireEvent.click(el); }); };
@@ -44,8 +50,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Admin › User Feedback', () => {
-  it('shows text as text, the reference, the sender and links to the images', () => {
-    show(page([item(1, { body: '<b>x</b>\nline 2', images: [1, 2] }), item(2, { name: null, personnel_no: null })]));
+  it('shows text as text, the reference, the sender and links to the images', async () => {
+    await show(page([item(1, { body: '<b>x</b>\nline 2', images: [1, 2] }), item(2, { name: null, personnel_no: null })]));
     const [first, second] = rows();
     expect(within(first).getByText(/<b>x<\/b>/)).toBeTruthy();
     expect(first.querySelector('b')).toBeNull();
@@ -62,7 +68,7 @@ describe('Admin › User Feedback', () => {
   });
 
   it('saving and unsaving updates the row and the count', async () => {
-    show(page([item(1), item(2)]));
+    await show(page([item(1), item(2)]));
     expect(clearButton().textContent).toContain('(2)');
     const button = within(rows()[0]).getByTestId('feedback-save');
     await press(button);
@@ -76,14 +82,14 @@ describe('Admin › User Feedback', () => {
 
   it('a refused save changes nothing and says why', async () => {
     save.mockResolvedValue({ ok: false, error: 'Gone' });
-    show(page([item(1)]));
+    await show(page([item(1)]));
     await press(within(rows()[0]).getByTestId('feedback-save'));
     expect(screen.getByRole('alert').textContent).toBe('Gone');
     expect(clearButton().textContent).toContain('(1)');
   });
 
   it('clears up to the newest item of the first page, also after Load more', async () => {
-    show(page([item(3), item(2)], { next: '2026-12-28T10:20:32.000001+00:00', unsaved: 3 }));
+    await show(page([item(3), item(2)], { next: '2026-12-28T10:20:32.000001+00:00', unsaved: 3 }));
     get.mockResolvedValueOnce({ ok: true, page: page([item(1, { saved: true })], { newest: 'older', unsaved: 2 }) });
     await press(screen.getByTestId('feedback-more'));
     expect(get).toHaveBeenCalledWith('2026-12-28T10:20:32.000001+00:00');
@@ -101,46 +107,53 @@ describe('Admin › User Feedback', () => {
     expect(clearButton().disabled).toBe(true);
   });
 
-  it('a page refresh shows new reports and keeps older ones already loaded', async () => {
-    const { rerender } = show(page([item(3), item(2)], { next: 'older', unsaved: 3 }));
-    get.mockResolvedValueOnce({ ok: true, page: page([item(1)], { unsaved: 3 }) });
+  it('a page refresh loads the list again and keeps nothing old', async () => {
+    const { rerender } = await show(page([item(3), item(2)], { next: 'older', unsaved: 3 }));
+    answer(page([item(1)], { unsaved: 3 }));
     await press(screen.getByTestId('feedback-more'));
+    // Item 1 was cleared in another tab.
     const later = '2026-12-28T11:00:00.000001+00:00';
-    rerender(list(page([item(4), item(3)], { newest: later, next: 'older', unsaved: 4 })));
-    // Item 2 moved to the second page, which is already on the screen.
-    expect(rows().map((r) => r.textContent!.match(/Person \d/)![0])).toEqual(['Person 4', 'Person 3', 'Person 2', 'Person 1']);
-    expect(screen.queryByTestId('feedback-more')).toBeNull();
-    expect(clearButton().textContent).toContain('(4)');
-    get.mockResolvedValueOnce({ ok: true, page: page([]) });
+    answer(page([item(4), item(3), item(2)], { newest: later }));
+    rerender(list('2'));
+    await act(async () => {});
+    expect(rows().map((r) => r.textContent!.match(/Person \d/)![0])).toEqual(['Person 4', 'Person 3', 'Person 2']);
+    expect(clearButton().textContent).toContain('(3)');
+    answer(page([]));
     fireEvent.click(clearButton());
     await press(screen.getByTestId('feedback-clear-confirm'));
     expect(clear).toHaveBeenCalledWith(later);
   });
 
-  it('a refresh drops what was loaded when none of it is on the new page', () => {
-    const { rerender } = show(page([item(2), item(1)]));
-    rerender(list(page([item(5), item(4)], { next: 'older', unsaved: 4 })));
-    expect(rows()).toHaveLength(2);
-    expect(screen.getByTestId('feedback-more')).toBeTruthy();
-    rerender(list(page([], { newest: null })));
-    expect(rows()).toHaveLength(0);
+  it('an old answer never replaces a newer one', async () => {
+    let late: (r: { ok: true; page: FeedbackPage }) => void = () => {};
+    get.mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }));
+    const { rerender } = render(list('1'));
+    answer(page([item(2)]));
+    rerender(list('2'));
+    await act(async () => {});
+    await act(async () => late({ ok: true, page: page([item(1)]) }));
+    expect(rows().map((r) => r.textContent!.match(/Person \d/)![0])).toEqual(['Person 2']);
   });
 
-  it('counts a save once when the refreshed page already contains it', async () => {
-    const { rerender } = show(page([item(1), item(2)]));
-    save.mockImplementationOnce(async () => {
-      rerender(list(page([item(1, { saved: true }), item(2)])));
-      return { ok: true };
-    });
-    await press(within(rows()[0]).getByTestId('feedback-save'));
-    expect(clearButton().textContent).toContain('(1)');
+  it('says that it is loading, and why it could not', async () => {
+    get.mockResolvedValueOnce({ ok: false, error: 'Not allowed' });
+    render(list('1'));
+    expect(screen.getByRole('status').textContent).toBe(en.admin.feedback.loading);
+    await act(async () => {});
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe('Not allowed');
   });
 
-  it('has nothing to clear when everything is saved, and says when there is nothing', () => {
-    show(page([item(1, { saved: true })]));
+  it('stays out of usage recordings', async () => {
+    await show(page([item(1)]));
+    expect(rows()[0].closest('.rr-block')).toBeTruthy();
+  });
+
+  it('has nothing to clear when everything is saved, and says when there is nothing', async () => {
+    await show(page([item(1, { saved: true })]));
     expect(clearButton().disabled).toBe(true);
     cleanup();
-    show(page([], { newest: null, image_bytes: 52_428_800 }));
+    await show(page([], { newest: null, image_bytes: 52_428_800 }));
     expect(screen.getByText(en.admin.feedback.none)).toBeTruthy();
     expect(clearButton().disabled).toBe(true);
     expect(document.body.textContent).toContain('50 of 100 MB for screenshots');

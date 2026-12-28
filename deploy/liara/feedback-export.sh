@@ -16,15 +16,19 @@ refuse() { echo "feedback-export: $2" >&2; exit "$1"; }
 case "${1-}:$#" in
   export:1) sql='select private.feedback_export()' ;;
   ack:1 | ack:2) # $2: seconds to wait for the input (tests)
-    input=$(timeout "${2:-30}" head -c "$((MAX_BYTES + 1))" | tr -d '\0') || refuse 65 'input did not end in time'
-    [ -n "$input" ] && [ "${#input}" -le "$MAX_BYTES" ] || refuse 65 'empty or oversized input'
+    # Into a file, not a variable: bash would drop zero bytes and empty last lines before they are counted.
+    input=$(mktemp); trap 'rm -f "$input"' EXIT
+    timeout "${2:-30}" head -c "$((MAX_BYTES + 1))" > "$input" || refuse 65 'input did not end in time'
+    size=$(wc -c < "$input")
+    [ "$size" -gt 0 ] && [ "$size" -le "$MAX_BYTES" ] || refuse 65 'empty or oversized input'
+    [ "$(tr -d '\0' < "$input" | wc -c)" -eq "$size" ] || refuse 65 'malformed line'
     json='' lines=0
-    while IFS= read -r line; do
+    while IFS= read -r line || [ -n "$line" ]; do
       [[ $line =~ ^($UUID)\ (stored|cleared)$ ]] || refuse 65 'malformed line'
       lines=$((lines + 1))
       [ "$lines" -le "$MAX_LINES" ] || refuse 65 'too many lines'
       json+="${json:+,}{\"id\":\"${BASH_REMATCH[1]}\",\"state\":\"${BASH_REMATCH[2]}\"}"
-    done <<< "$input"
+    done < "$input"
     sql="select private.feedback_ack('[$json]'::jsonb)" ;;
   *) refuse 64 'usage: feedback-export.sh export|ack' ;;
 esac

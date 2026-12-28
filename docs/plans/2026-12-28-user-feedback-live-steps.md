@@ -94,7 +94,7 @@ mint$ ssh bj-feedback export | wc -c                      # works
 mint$ ssh bj-feedback id; echo $?                         # refused, 64
 mint$ ssh bj-feedback; echo $?                            # refused, 64
 mint$ scp bj-feedback:/etc/hostname /tmp/; echo $?        # refused
-mint$ ssh -N -L 9999:127.0.0.1:5432 bj-feedback           # then, in another terminal: nc 127.0.0.1 9999 gets nothing
+mint$ ssh -v -W 127.0.0.1:22 bj-feedback </dev/null 2>&1 | grep -i 'administratively prohibited'    # must print a line: the server refuses forwarding
 ```
 
 **A release does not update the gate.** If `feedback-gate.sh` changes, install it again by hand.
@@ -138,9 +138,12 @@ mint$ sudo systemctl start "bj-feedback@$USER.service"; journalctl -u "bj-feedba
 **Check a restart**, at a time that suits the other services on that server: restart it and do not sign in for over an
 hour. Then sign in: the journal shows "`.ready` is missing" for that hour, and within the next hour a normal run
 (to see a real pull and not the 20-hour pause, delete `.last-pull` first).
-**Undo:** `sudo systemctl disable --now "bj-feedback@$USER.timer"`, delete the two files, `sudo systemctl daemon-reload`.
+**Undo:** `sudo systemctl disable --now "bj-feedback@$USER.timer" && sudo systemctl stop "bj-feedback@$USER.service"` (a running pull would go on), delete the two files, `sudo systemctl daemon-reload`.
 
 ## 6. The whole way once
 
-1. In the app, clear the unsaved test item. 2. `bj-feedback pull`. 3. Its folder is now in `cleared/`.
+**Clear deletes every report that is not saved, not only the test item.** Save the real ones first; the button must say
+"Clear unsaved (1)".
+
+1. In the app, clear the test item. 2. `bj-feedback pull`. 3. Its folder is now in `cleared/`.
 4. The day after, the daily backup on the VM has no feedback data (step 1's check).

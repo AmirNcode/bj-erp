@@ -186,6 +186,7 @@ if ! bj_wait_for_stack "$HEALTH_RETRIES" || ! bj_verify_running_architecture amd
 !!   sudo docker compose -f docker-compose.yml -f ${BJ_COMPOSE_OVERLAY##*/} \\
 !!        exec -T db pg_restore -U supabase_admin -d postgres \\
 !!        --clean --if-exists < ${BACKUP_FILE}
+!!   (a dump from before user feedback, FR-106: drop its two tables first, see docs/DEPLOY-LIARA.md)
 !!   then re-point the View as hook (role settings are not in the dump):
 !!   sudo docker compose -f docker-compose.yml -f ${BJ_COMPOSE_OVERLAY##*/} \\
 !!        exec -T db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < lib/sync-view-as-hook.sql
@@ -218,6 +219,7 @@ if [ "$LOST" != 0 ]; then
 !!   sudo docker compose -f docker-compose.yml -f ${BJ_COMPOSE_OVERLAY##*/} \\
 !!        exec -T db pg_restore -U supabase_admin -d postgres \\
 !!        --clean --if-exists < ${BACKUP_FILE}
+!!   (a dump from before user feedback, FR-106: drop its two tables first, see docs/DEPLOY-LIARA.md)
 !!   then re-point the View as hook (role settings are not in the dump):
 !!   sudo docker compose -f docker-compose.yml -f ${BJ_COMPOSE_OVERLAY##*/} \\
 !!        exec -T db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < lib/sync-view-as-hook.sql

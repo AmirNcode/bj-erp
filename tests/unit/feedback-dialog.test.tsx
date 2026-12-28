@@ -125,6 +125,20 @@ describe('SendFeedback', () => {
     expect(screen.getByRole('alert').textContent).toBe(en.feedback.unsupported);
   });
 
+  it('a refused file keeps the id of an unsent report, an added one changes it', async () => {
+    send.mockResolvedValue({ ok: false, error: 'No' });
+    show(); open(); type('Same');
+    await press();
+    prepare.mockResolvedValueOnce({ ok: false, reason: 'unsupported' });
+    await pick(1);
+    await press();
+    await pick(1);
+    await press();
+    const ids = send.mock.calls.map((c) => c[0].id);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
   it('previews stay out of usage recordings', async () => {
     show(); open();
     await pick(1);

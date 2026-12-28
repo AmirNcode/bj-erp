@@ -2484,6 +2484,7 @@
       "title": "User feedback",
       "space": "{used} of 100 MB for screenshots",
       "none": "No feedback yet.",
+      "loading": "Loading…",
       "reference": "Reference: the folder name on the home server starts with it",
       "save": "Save",
       "saved": "Saved",

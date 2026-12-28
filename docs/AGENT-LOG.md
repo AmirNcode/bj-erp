@@ -4,6 +4,23 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-28 — User feedback form: pull request and Codex review (Claude, lead)
+
+**Ask** — Owner: push, open the PR, have Codex review it, fix what it finds, then update the local stack for testing.
+**Work** — PR #63 opened; the branch also carries the agent setup commit `6e2af6d`. Codex (read-only, high effort) found 9 important and
+5 minor points, nothing critical. Fixed, test-first where there is code: the pull script no longer confirms a clear it could not write down or
+whose folder it cannot read, does not store reports already older than 180 days, and removes only its own temporary files; the admin list loads
+its own data, so no report stays in the browser's page cache and a refresh never keeps cleared ones; the list is left out of usage recordings;
+a refused file no longer changes the id of an unsent report; the export script counts its input before cleaning it. Live steps: safer clear
+test, a forwarding check that proves the refusal, an undo that stops a running pull.
+**Found** — Restoring a dump from before the feature over a database that has it fails, because the new tables depend on `profiles` and
+`companies`. Rehearsed on synthetic data: drop the two tables first (`docs/DEPLOY-LIARA.md`, hint in `deploy/update.sh`).
+**Not fixed** — A hanging send holds back other saves in the same tab (Next.js queues server actions); in TASKS.
+**Checks** — Type check, lint, 2,488 unit tests, 30 pull tests, deploy tests, audit gate, feedback browser spec 5 of 5. SQL unchanged, not rerun.
+**Dead end** — The delegate review tool takes only uncommitted changes on a named branch; a temporary worktree with the PR staged on `main` solved it.
+**Actions on live server** — None.
+**Left** — Owner's test on the local stack, merge, live steps.
+
 ## 2026-12-28 — User feedback form: built on its branch (Claude, lead)
 
 **Ask** — Owner approved the plan: build all eight tasks, commit on `feat/user-feedback` only, no push.
