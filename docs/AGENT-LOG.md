@@ -4,6 +4,18 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-28 — User feedback live, upkeep PR reviewed (Claude, lead)
+
+**Ask** — Owner: PR the `upkeep/flaky-tests-2026-12-28` branch, have an Opus agent review and fix it, merge to Liara if good; then explain the
+home server steps.
+**Work** — PR #62 already existed; merged `main` into it (one CHANGELOG conflict). The agent found no code defect and changed nothing.
+**Checks** — Agent: type check, lint, 2,489 unit tests, deploy tests, audit gate; the new unit test fails on the old code. Lead: all ERP browser
+specs 8 of 8; `request-one-page` and `hr-role` 8 of 9, the ninth is the known out-of-date "needs both the manager and HR".
+**Actions on live server** — PR #64 merged, its deploy put `f7fd1d4` on Liara: migration `20261228120000` applied, no table lost rows, health and
+login 200, feedback image route 401 when signed out. Merging PR #62 starts one more deploy (no migration).
+**Dead end** — The browser sandbox refuses a worktree with an env file, as the upkeep worktree has; the specs ran in another worktree.
+**Left** — Live steps for the home server, by the owner.
+
 ## 2026-12-28 — User feedback form: merge, failed deploy and its fix (Claude, lead)
 
 **Ask** — Owner tested on the local stack: merge PR #63. Then: merge the fix.

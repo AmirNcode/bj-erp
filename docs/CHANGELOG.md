@@ -9,11 +9,11 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
-### ERP formula box keeps fast typing in order (upkeep 2026-12-28, not merged yet)
+### ERP formula box keeps fast typing in order — 2026-12-28 (PR #62)
 
 - After picking a field from the suggestions, the next few characters could land behind it, and the formula was refused (`{Qty}{Unit price} * `). The cursor is now placed at once.
 
-### Send feedback — FR-106, 2026-12-28, branch `feat/user-feedback`, not deployed
+### Send feedback — FR-106, live 2026-12-28 (PR #63, f7fd1d4)
 
 - **Send feedback** in the side panel (an icon in the phone top bar): write what is wrong or could be better and add up to 3 screenshots. The page and device details are attached.
 - Admin panel › **User Feedback**: read, save, and clear everything that is not saved.
