@@ -480,7 +480,9 @@ test('a manager cannot reach the HR reports screen', async ({ page }) => {
 
   await login(page, mgr.code, mgr.password);
   await page.goto('/manage/employees');
-  await expect(page).toHaveURL(/\/manage\/employees$/, { timeout: 20_000 });
+  // Without the `people` permission the list forwards them to Organization. It does so after the
+  // page has started loading, so wait for the last address: a goto during the forward gets aborted.
+  await expect(page).toHaveURL(/\/organization$/, { timeout: 20_000 });
   await expect(page.locator('[data-testid="nav-reports"]')).toHaveCount(0);
   await page.goto('/manage/reports');
   await expect(page).toHaveURL(/\/home$/, { timeout: 20_000 });

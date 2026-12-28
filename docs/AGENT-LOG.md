@@ -4,6 +4,18 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-28 — User feedback live, upkeep PR reviewed (Claude, lead)
+
+**Ask** — Owner: PR the `upkeep/flaky-tests-2026-12-28` branch, have an Opus agent review and fix it, merge to Liara if good; then explain the
+home server steps.
+**Work** — PR #62 already existed; merged `main` into it (one CHANGELOG conflict). The agent found no code defect and changed nothing.
+**Checks** — Agent: type check, lint, 2,489 unit tests, deploy tests, audit gate; the new unit test fails on the old code. Lead: all ERP browser
+specs 8 of 8; `request-one-page` and `hr-role` 8 of 9, the ninth is the known out-of-date "needs both the manager and HR".
+**Actions on live server** — PR #64 merged, its deploy put `f7fd1d4` on Liara: migration `20261228120000` applied, no table lost rows, health and
+login 200, feedback image route 401 when signed out. Merging PR #62 starts one more deploy (no migration).
+**Dead end** — The browser sandbox refuses a worktree with an env file, as the upkeep worktree has; the specs ran in another worktree.
+**Left** — Live steps for the home server, by the owner.
+
 ## 2026-12-28 — User feedback form: merge, failed deploy and its fix (Claude, lead)
 
 **Ask** — Owner tested on the local stack: merge PR #63. Then: merge the fix.
@@ -106,6 +118,18 @@ and twelve failure and safety cases. Confirmed all four disposable databases and
 **Actions on live server** — None. Local service configuration, schema and public reference data only.
 **Left** — Owner review. Gemini wiring checked without a model session. Unrelated browser specs and
 migration tests were outside this change. No push, merge or deployment.
+
+## 2026-12-28 — Weekly upkeep: flaky tests (Claude, lead + 2 Sonnet workers)
+
+**Ask** — scheduled task, first upkeep run: find tests that pass and fail on the same code, fix the cause, report.
+**Found and fixed** — `erp-formulas` (2 failures in 5 runs → 0 in 25): a real bug, fast typing after picking a field landed behind it; fixed in `FormulaConfig.tsx`, with a new unit test (fails on the old code, passes on the new).
+`hr-role`:468 (2 passes, then 3 failures): the spec did not wait for the forward to `/organization`. Result: now waits for that address, 5 of 5.
+`request-one-page`:55 (1 failure in 5 runs, a tab not focused after an arrow key): the key was sent while the streamed tabs were still hidden or not wired up yet, so it was lost. Spec only: it now waits until the page has loaded and the tab shows, then presses once. 10 of 10, and 8 of 8 page loads with every script delayed 0.3–1.2 s. No app bug found: at the failure the tab was not selected, so the key never arrived. (The first fix pressed again until it worked, 15 of 15; the PR review replaced it because it let a simulated "first press loses the focus" fault pass.) (The service worker bypasses `page.route`; delay probes need `serviceWorkers: 'block'`.).
+**Checks** — unit suite 5 of 5 full runs on the original code; other seven ERP specs 35 of 35. In the newest 92 deploy runs, the failed attempts were transfers, npm audit and one early deploy test; no unit test. `hr-role` "prints its paper form" was not reproduced (13 of 13). 49 other browser tests passed 5 or more times each. Final: `node scripts/erp-e2e.mjs` 8 of 8, unit 2,424 passed, tsc and lint clean.
+**Out-of-date specs** — they fail the same way every run, so they are not flaky: `sales-files`, `sales-remove`, `seed-roles` (manager, security), `team`, `weekend-frequency`, and `trip-correction` (seen once). `approval-step-person` and `replacement` fail only when repeated on one sandbox. Added to TASKS.
+**Not checked** — `leave`, `department`, `hr-leave-corrections`, `bulk-import`, `accrual`, `view-as`, `hr-role` "needs both the manager and HR", SQL and deploy tests; `trip-correction` ran once only.
+**Actions on live server** — none. `:3501`'s database container only hosted throwaway `x_erp_e2e_*` databases, all dropped; its table layout and public lists were read. A scratch copy of `scripts/erp-e2e.mjs` that also allows `--serve` in ERP mode was used; it is not in git.
+**Left** — the specs in TASKS ("Browser specs out of date") and the other upkeep jobs (`docs/agents/upkeep.md`).
 
 ## 2026-12-27 — Review of the PR #58 speed release: data faster, page shell not (Claude, lead)
 

@@ -51,6 +51,10 @@ test('one Request page clears drafts, switches locally and follows browser histo
   const tab = page.getByTestId('request-tab-dailyErrand');
   await expect(tab).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('daily-errand-submit')).toHaveText('ثبت ماموریت روزانه');
+  // The streamed tabs start hidden and React wires them up once its scripts are in; a key sent
+  // before that is lost. Wait for both, then press once: a retry would hide a lost first press.
+  await page.waitForLoadState('networkidle');
+  await expect(tab).toBeVisible();
   await tab.press('ArrowLeft');
   await expect(page.getByTestId('request-tab-errand')).toBeFocused();
   await expect(page.getByTestId('request-form-heading')).toHaveText('ماموریت ساعتی');
