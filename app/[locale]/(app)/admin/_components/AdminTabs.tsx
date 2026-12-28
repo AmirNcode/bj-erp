@@ -12,6 +12,7 @@ const TABS = [
   { key: 'system', href: '/system' },
   { key: 'audit', href: '/audit' },
   { key: 'signIns', href: '/sign-ins' },
+  { key: 'feedback', href: '/feedback' },
   { key: 'viewAs', href: '/view-as' },
 ] as const;
 

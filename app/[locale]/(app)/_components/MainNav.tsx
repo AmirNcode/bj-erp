@@ -19,6 +19,7 @@ import { HELP_ICON, NAV_ICONS, NAV_ITEM_ICONS } from './nav-icons';
 import { PageRefreshButton } from './PageRefreshButton';
 import { LanguageSwitch } from './LanguageSwitch';
 import { PersonAvatar } from '@/components/PersonAvatar';
+import { SendFeedback } from '@/components/feedback/SendFeedback';
 
 type Props = {
   roles: string[];
@@ -247,8 +248,11 @@ export function MainNav({
         </div>
       )}
 
-      {/* Help sits just above the footer; mobile reaches it from Profile. */}
+      {/* Feedback and Help sit just above the footer; mobile has them in the top bar and Profile. */}
       <ul className="mt-auto hidden pb-2 md:block">
+        <li>
+          <SendFeedback variant="side" className={cn(sideItem, inactiveItem)} />
+        </li>
         <li>
           <Link
             href={`/${locale}/help`}

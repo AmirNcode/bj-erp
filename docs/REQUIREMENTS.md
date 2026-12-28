@@ -507,6 +507,14 @@ Validation/release status stays in `docs/TASKS.md`.
   Settings › **Cities** (also rename / hide). Single choice, multiple choice and yes / no fields take a
   **default value** for new rows (forms and grid); existing rows are untouched and a cleared default
   stays cleared. Spec `docs/specs/2026-12-14-erp-places-phone-defaults-design.md`.
+- **FR-106** ◐ **User feedback.** Everyone signed in can press **Send feedback** (side panel above Help; an icon in
+  the phone top bar): one text field (2,000 characters) and up to 3 screenshots (PNG, JPEG or WebP, 10 MB each,
+  recognised by content, redrawn in the browser as JPEG of at most 400 KB). The page, language, screen, browser and app
+  version go with it. 10 per person in 24 hours, 100 MB of screenshots per company; not during View as. Admin ›
+  **User Feedback** lists, saves and clears: *Clear unsaved* deletes everything that is not saved, never an item that
+  arrived after the page was opened. Feedback is in no database dump. The home server fetches a copy once a day (text,
+  screenshots, details, personnel number, no name), deletes it 30 days after a clear and in any case after 180 days.
+  Spec `docs/specs/2026-12-28-user-feedback-design.md`; live steps `docs/plans/2026-12-28-user-feedback-live-steps.md`.
 - **FR-105** ◐ **ERP automations, assigned work and form access.** Builders choose what starts a
   rule (a list or yes/no field reaches a value, or any field people type into is filled in, changes or is
   cleared) to fill fields or create linked rows during a save. Creation asks by default. One

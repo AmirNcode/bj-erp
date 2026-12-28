@@ -187,3 +187,27 @@ export type SignedInPerson = {
 export type AdminSignIns = { logins: SignInEvent[]; sessions: SignedInPerson[] };
 
 export type AuditPerson = { id: string; name: string; personnelNo: string | null };
+
+// ── FR-106 user feedback ────────────────────────────────────────────────────
+
+/** `meta` is what the sender's browser claimed, except `app_version` and `user_agent` (read by the server). */
+export type FeedbackItem = {
+  id: string;
+  /** Raw database text: a JS Date would drop the microseconds the clear limit depends on. */
+  created_at: string;
+  name: string | null;
+  personnel_no: string | null;
+  body: string;
+  meta: Partial<Record<'page' | 'locale' | 'screen' | 'window' | 'display' | 'app_version' | 'user_agent', string>>;
+  /** Positions 1–3, fetched from /api/feedback/{id}/{position}. */
+  images: number[];
+  saved: boolean;
+};
+
+export type FeedbackPage = {
+  items: FeedbackItem[];
+  newest: string | null;
+  next: string | null;
+  unsaved: number;
+  image_bytes: number;
+};

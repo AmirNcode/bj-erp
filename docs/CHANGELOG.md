@@ -13,6 +13,12 @@ was deployed; semantic versioning starts at the first tag.
 
 - After picking a field from the suggestions, the next few characters could land behind it, and the formula was refused (`{Qty}{Unit price} * `). The cursor is now placed at once.
 
+### Send feedback — FR-106, 2026-12-28, branch `feat/user-feedback`, not deployed
+
+- **Send feedback** in the side panel (an icon in the phone top bar): write what is wrong or could be better and add up to 3 screenshots. The page and device details are attached.
+- Admin panel › **User Feedback**: read, save, and clear everything that is not saved.
+- Feedback is left out of the backups. A daily copy for the owner's home server is prepared, not switched on.
+
 ### Quicker first page after a quiet spell — live 2026-12-27 (PR #61, 609b18c)
 
 - The server keeps its database connections open for up to an hour without use instead of 30 seconds. Before, the first page after a pause waited about 0.4 s longer (median) while they reopened, which was more than half of page loads. The real gain will be measured after two working days. Nothing changes on screen.

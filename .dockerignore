@@ -18,3 +18,6 @@ docs
 .ds-sync
 ds-bundle
 build
+
+.handoff
+.agents

@@ -1,9 +1,111 @@
 # AGENT LOG — running journal of what agents changed
 
-**Every agent that touches this repository MUST append an entry here before finishing its
-session.** This is not optional and not conditional on the size of the change. An agent that
-edits code, config, deployment files, the database, or the live server and leaves no entry has
-left the next agent blind.
+**The lead must record every session here before finishing, including the work of all workers
+and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
+journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
+
+## 2026-12-28 — User feedback form: merge, failed deploy and its fix (Claude, lead)
+
+**Ask** — Owner tested on the local stack: merge PR #63. Then: merge the fix.
+**Work** — PR #63 merged (`74a59af`). Its deploy run stopped in "Build committed Linux release", before anything reached Liara: the pull script's
+test left `scripts/feedback/__pycache__`, and `package-release.sh` refuses an unclean checkout. The test now runs Python with `-B`, and
+`__pycache__/` is ignored.
+**Checks** — Reproduced in a fresh clone; after the fix all 12 deploy test files pass and leave nothing behind.
+**Dead end** — The lead's shell sets `PYTHONDONTWRITEBYTECODE=1`, so the local runs could not show it. Unset it when checking what CI will do.
+**Left** — The result of the deploy, then the live steps for the home server.
+
+## 2026-12-28 — User feedback form: pull request and Codex review (Claude, lead)
+
+**Ask** — Owner: push, open the PR, have Codex review it, fix what it finds, then update the local stack for testing.
+**Work** — PR #63 opened; the branch also carries the agent setup commit `6e2af6d`. Codex (read-only, high effort) found 9 important and
+5 minor points, nothing critical. Fixed, test-first where there is code: the pull script no longer confirms a clear it could not write down or
+whose folder it cannot read, does not store reports already older than 180 days, and removes only its own temporary files; the admin list loads
+its own data, so no report stays in the browser's page cache and a refresh never keeps cleared ones; the list is left out of usage recordings;
+a refused file no longer changes the id of an unsent report; the export script counts its input before cleaning it. Live steps: safer clear
+test, a forwarding check that proves the refusal, an undo that stops a running pull.
+**Found** — Restoring a dump from before the feature over a database that has it fails, because the new tables depend on `profiles` and
+`companies`. Rehearsed on synthetic data: drop the two tables first (`docs/DEPLOY-LIARA.md`, hint in `deploy/update.sh`).
+**Not fixed** — A hanging send holds back other saves in the same tab (Next.js queues server actions); in TASKS.
+**Checks** — Type check, lint, 2,488 unit tests, 30 pull tests, deploy tests, audit gate, feedback browser spec 5 of 5. SQL unchanged, not rerun.
+**Dead end** — The delegate review tool takes only uncommitted changes on a named branch; a temporary worktree with the PR staged on `main` solved it.
+**Local stack** — `:3501` updated to `3c4e676` with the migration, SMS off, healthy. Docker had 1.3 GB free and a normal build needs more, so the
+Dockerfile's build step ran in a temporary folder on the Mac (`docker buildx build --build-context builder=<folder>`). 26 old untagged app
+images still fill that disk (94 %); deleting them needs the owner's word.
+**Actions on live server** — None.
+**Left** — Owner's test on the local stack, merge, live steps.
+
+## 2026-12-28 — User feedback form: built on its branch (Claude, lead)
+
+**Ask** — Owner approved the plan: build all eight tasks, commit on `feat/user-feedback` only, no push.
+**Work** — Solo, test-first, worktree `../bj-feedback`. Database (`20261228120000_user_feedback.sql`), dumps without feedback and the 7-day
+clean-up, screenshot preparation and send action, dialog in the side panel and phone top bar, Admin › User Feedback with an image route,
+export script and SSH gate for Liara, pull script with timer for the home server, live-steps guide.
+**Checks** — SQL test 107 PASS and a two-session race test (fails without the lock, as it should); type check, lint, audit gate, deploy tests and
+2,482 unit tests passed, five skipped as before. Demo sandbox: `tests/e2e/feedback.spec.ts` 5 of 5 (Farsi with three
+pictures, one 8,000 px tall and one of 12 megapixels, each stored under 400 KB; 375 px in both languages; admin save and clear; sender and manager
+get 404, signed out 401; hidden during View as), `approval` and
+`nav` specs passed. End to end on the sandbox database with a stand-in for SSH: export, pull, clear, pull; copy moved to `cleared/`, database empty.
+A real dump and restore gave both tables empty and working.
+**Found** — An unmapped database error is printed by `dbErr`, which could have put a report's text in the log; the action logs the code only.
+Three full screenshots could not be sent at all: React refuses more than 1,000,000 characters held directly in a list of an action's arguments
+("Maximum array nesting exceeded"), whatever `bodySizeLimit` allows. The first browser test sent two and passed; images now go as objects.
+The new phone button squeezed the ERP title to "E…"; the time pill gives up its icon on small phones.
+**Review** — One read-only `pr-reviewer` agent (Opus), approved by the owner: no critical finding, no way in for a non-admin, no injection through SSH.
+Fixed test-first: the refresh button showed a new time but not new reports; a send over a dead connection could not be left (after 30 seconds it can);
+one folder that could not be deleted stopped every pull, and a half-finished delete could keep screenshots for good. Changed: the timer is a system unit
+with the script outside the encrypted home, because a user unit there would not start again after a restart. Corrected two claims in the docs (which
+dumps skip feedback, who owns the SSH user's folder). Smaller points are in TASKS. After the fixes: 2,486 unit tests, 26 pull tests, deploy tests,
+browser spec 5 of 5 with a check of the refresh button.
+**Actions on live server** — None. All sandboxes and scratch databases of this session were dropped.
+**Left** — Owner's look at a real phone, PR, merge, live steps. Untested: real SSH, sudo and systemd, the encrypted home when nobody
+is signed in, a slow transfer.
+
+## 2026-12-28 — User feedback form: spec and plan (Claude, lead)
+
+**Ask** — One-field feedback form with optional screenshots, an admin tab to save and clear, and a copy on the
+home server for triage by an AI agent. Later: keep feedback out of the daily backups.
+**Work** — Asked the owner about delivery, private data, clearing and the entry point. Wrote
+`docs/specs/2026-12-28-user-feedback-design.md` (FR-106) on `feat/user-feedback`, worktree `../bj-feedback`.
+**Found** — `files-gc.sh` would delete screenshots kept in the Sales files volume at its usual depth. The Mac
+and home server backups are made from the `daily-*` dumps only; dumps taken before a deploy stay on the VM.
+**Checks** — Read code only. No code written, no tests run.
+**Actions on live server** — No sign-in. From the home server: connection tests to ports 22 and 32222, a host key scan and one
+login attempt without credentials to list the methods. Port 32222 answers, port 22 does not.
+**Review** — One read-only `spec-builder-check` agent, approved by the owner. Main findings, checked against the code and settled in the
+spec: a confirmation could remove a clear before the home server heard of it; dumps taken before a deploy are readable by the deploy
+account; `sudo` drops the SSH command, so a small gate is needed; the photo encoder cannot be reused.
+**Decisions** — Owner: leave feedback out of the dumps taken before a deploy too; delete every home server copy after 180 days.
+**Plan** — `docs/plans/2026-12-28-user-feedback.md`, eight tasks, approved by the owner. Codex (gpt-6.3-astra, high, read-only, asked for by the owner)
+reported 25 points; the lead checked them against the code. Fixed: a clear and a confirmation could cross and leave content behind, a stored item
+could miss its clear, batches larger than the confirmation limit, an endless pull loop, a hanging clean-up, missing company checks, private text in
+error logs, edits lost on a retry. Not taken: a separate record for the daily limit (a clear may free the count), excluding feedback from local
+test stack copies and the retired manual runbook, and filtering page addresses in SQL for hand-made calls.
+**Left** — Build, live steps. A transfer of a few MB from Liara and the unlocked home folder are untested.
+
+## 2026-12-27 — BJ agent setup approved for local merge (Codex)
+
+**Scope** — Owner approved local integration only. Checked the 17 files against the reviewed
+patch and confirmed it applies cleanly to local main. Archived the old private handoff before
+updating its format. The performance follow-up remains in TASKS.md.
+**Live actions** — None. No push or deployment authorized.
+
+## 2026-12-27 — Shared agent setup for review (Codex and Claude)
+
+**Ask** — Set up BJ on its own review branch and test real lead changes before merging.
+**Work** — Shared instructions for Claude, Codex and Gemini. Kept the design guide and separated old
+operator notes from routine verification. Claude Opus drafted the product guide, Codex picked up the
+plan and wrote the security guide, and a fresh Opus lead recovered the feedback and checked the sources.
+Parallel Claude and Codex reviews led to clearer worker limits and safer sandbox startup and cleanup.
+The lead corrected the older annual leave rule in the draft against FR-92.
+**Checks** — Lint, type checks, audit, local deployment-script tests and build passed. Unit tests
+passed 2,423 with five skipped for the absent private fixture. Six loopback tests initially failed
+under restricted permissions and passed on rerun. On synthetic data, the approval spec and all eight
+ERP specs passed twice. Checked employee access at phone and desktop sizes. Set the language cookie
+after login because sign-in restores the saved preference. Tested a second launch, graceful interruption
+and twelve failure and safety cases. Confirmed all four disposable databases and test services removed.
+**Actions on live server** — None. Local service configuration, schema and public reference data only.
+**Left** — Owner review. Gemini wiring checked without a model session. Unrelated browser specs and
+migration tests were outside this change. No push, merge or deployment.
 
 ## 2026-12-28 — Weekly upkeep: flaky tests (Claude, lead + 2 Sonnet workers)
 

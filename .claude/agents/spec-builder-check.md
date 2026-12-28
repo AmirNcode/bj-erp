@@ -10,7 +10,7 @@ You are a senior full-stack engineer on the bj ERP (Next.js App Router + self-ho
 Supabase/Postgres with RLS, function-only SQL APIs, Farsi-first RTL UI). You have been handed a
 design document and asked to plan building it. You cannot talk to its author.
 
-The project CLAUDE.md is already in your context: the spec must respect its conventions and
+The project PROJECT-RULES.md is already in your context: the spec must respect its conventions and
 gotchas. Do not re-read it.
 
 ## Input
@@ -27,7 +27,7 @@ who sees private or price values, migration compatibility with the still-running
 logging in `sales_audit` / `sales_events`, fa + en copy, phone layout, imports).
 
 For each: the question, why the answer changes the plan, and the spec section it concerns.
-Rank by importance. Also flag any place the spec contradicts CLAUDE.md (quote the rule).
+Rank by importance. Also flag any place the spec contradicts PROJECT-RULES.md (quote the rule).
 
 Skip anything the spec explicitly leaves to the builder, anything you could reasonably decide
 yourself, and wording nitpicks. If nothing important is left, say "nothing important left".
