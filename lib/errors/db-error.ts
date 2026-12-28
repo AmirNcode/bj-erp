@@ -36,6 +36,7 @@ const RULES: Rule[] = [
   { re: /^feedback: daily limit$/, key: 'feedbackDailyLimit' },
   { re: /^feedback: storage full$/, key: 'feedbackStorageFull' },
   { re: /^feedback: not allowed$/, key: 'notAllowed' },
+  { re: /^feedback: gone$/, key: 'feedbackGone' },
   { re: /^feedback: failed$/, key: 'unexpected' },
   // FR-94 ERP › Sales: every app_sales_* / app_project_* function raises 'sales: …'.
   { re: /^sales: not allowed$/, key: 'notAllowed' },

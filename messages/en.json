@@ -1236,6 +1236,7 @@
   "dbErrors": {
     "feedbackInvalid": "The feedback was not sent. Check the text and the screenshots.",
     "feedbackDailyLimit": "You have sent 10 reports in the last 24 hours. Please try again later.",
+    "feedbackGone": "This feedback was already cleared. Refresh the page.",
     "feedbackStorageFull": "There is no room for more screenshots right now. Send it without them.",
     "viewAsReadOnly": "Read-only while viewing. Nothing was saved.",
     "viewAsEnded": "This view has ended. Reload the page.",
@@ -2475,7 +2476,34 @@
       "system": "System",
       "audit": "Audit log",
       "signIns": "Sign-ins",
+      "feedback": "User Feedback",
       "viewAs": "View as"
+    },
+    "feedback": {
+      "title": "User feedback",
+      "space": "{used} of 100 MB for screenshots",
+      "none": "No feedback yet.",
+      "reference": "Reference: the folder name on the home server starts with it",
+      "save": "Save",
+      "saved": "Saved",
+      "clear": "Clear unsaved ({count})",
+      "clearTitle": "Clear unsaved feedback",
+      "clearQuestion": "Clear {count, plural, one {# unsaved feedback item} other {# unsaved feedback items}}? Saved ones stay. This cannot be undone here. Home server copies are removed 30 days later.",
+      "clearConfirm": "Clear",
+      "cancel": "Cancel",
+      "failed": "That did not work. Check your connection and try again.",
+      "image": "Screenshot {n}",
+      "details": "Reported by the browser",
+      "meta": {
+        "page": "Page",
+        "locale": "Language",
+        "screen": "Screen",
+        "window": "Window",
+        "display": "Opened as",
+        "user_agent": "Browser",
+        "app_version": "App version"
+      },
+      "more": "Load more"
     },
     "viewAs": {
       "title": "See the app as someone else",

@@ -93,6 +93,7 @@ describe('feedback messages', () => {
     ['feedback: invalid input', 'feedbackInvalid'],
     ['feedback: daily limit', 'feedbackDailyLimit'],
     ['feedback: storage full', 'feedbackStorageFull'],
+    ['feedback: gone', 'feedbackGone'],
   ])('%s is mapped and not logged', async (raw, key) => {
     expect((await dbErr(raw)).error).toBe(key);
     expect(errors).not.toHaveBeenCalled();

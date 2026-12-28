@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { login, SEEDED_EMPLOYEE_CODE, SEEDED_PASSWORD } from './_helpers';
+import { ADMIN_CODE, ADMIN_PASSWORD, login, SEEDED_EMPLOYEE_CODE, SEEDED_PASSWORD } from './_helpers';
 
 // FR-106: any signed-in person sends a short text with screenshots.
 
@@ -103,4 +103,53 @@ test.describe('phone', () => {
       await expect(page.getByTestId('feedback-body')).toHaveCount(0);
     }
   });
+});
+
+test('the admin reads, saves and clears feedback; nobody else can', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const text = `Report ${Date.now()} <b>x</b>`;
+  const sender = await (await browser.newContext()).newPage();
+  await login(sender, '2002', SEEDED_PASSWORD);
+  for (const body of [text, `${text} second`]) {
+    await sender.getByTestId('feedback-open').click();
+    await sender.getByTestId('feedback-body').fill(body);
+    await sender.getByTestId('feedback-files').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: await picture(sender, 600, 900) });
+    await expect(sender.getByTestId('feedback-preview')).toHaveCount(1);
+    await sender.getByTestId('feedback-send').click();
+    await expect(sender.getByTestId('feedback-body')).toHaveCount(0);
+  }
+
+  await login(page, ADMIN_CODE, ADMIN_PASSWORD);
+  await page.goto('/admin/feedback');
+  const row = page.getByTestId('feedback-row').filter({ hasText: `${text}` }).last();
+  await expect(row).toContainText('2002');
+  const image = row.locator('img');
+  await image.scrollIntoViewIfNeeded();
+  await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalHeight)).toBe(900);
+  const src = (await image.getAttribute('src'))!;
+  await row.locator('summary').click();
+  await expect(row).toContainText('/home');
+  await page.screenshot({ path: test.info().outputPath('admin.png'), fullPage: true });
+
+  // The sender cannot open the picture, not even their own, nor the tab.
+  expect((await sender.request.get(src)).status()).toBe(404);
+  await sender.goto('/admin/feedback');
+  await expect(sender).toHaveURL(/\/home$/);
+  const signedOut = await browser.newContext();
+  expect((await signedOut.request.get(new URL(src, page.url()).href)).status()).toBe(401);
+
+  await row.getByTestId('feedback-save').click();
+  await expect(row.getByTestId('feedback-save')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('feedback-clear').click();
+  await page.screenshot({ path: test.info().outputPath('admin-clear.png') });
+  await page.getByTestId('feedback-clear-confirm').click();
+  await expect(page.getByTestId('feedback-clear')).toBeDisabled({ timeout: 15_000 });
+  await expect(page.getByText(`${text} second`)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('feedback-row').filter({ hasText: text })).toHaveCount(1);
+  expect((await page.request.get(src)).status()).toBe(200);
+
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.screenshot({ path: test.info().outputPath('admin-phone.png'), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
