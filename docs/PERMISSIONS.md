@@ -913,6 +913,16 @@ Not a catalog item; reuses `people` edit. `private.profile_photos` is unreachabl
 - Execute granted to `authenticated` only. Served by `app/api/photo/[id]` with the caller's session
   (404 for no row / other company / signed out).
 
+### User feedback (FR-106, 2026-12-28, unreleased)
+
+Not a catalog item. The tables are unreachable from PostgREST.
+- **Send** (`app_submit_feedback`): any active signed-in person, as themselves, including `test-*` accounts; refused during View as.
+- **Read, save, clear** (`app_admin_feedback*`): the admin only, own company. A sender cannot read back even their own.
+  Images come through `app/api/feedback/[id]/[n]` with the caller's session: 404 for anyone else, 401 signed out, never cached.
+- **Home server** (`private.feedback_export` / `feedback_ack`): no app role can run them. The SSH user `bjfeedback` can start
+  only `feedback-export.sh export` and `… ack` through a root-owned gate and an exact sudo rule. The export has the
+  personnel number, no name.
+
 ### Admin-only identity RPCs (2026-11-02)
 
 `app_create_employee(…, p_login_code)`: only the admin may pass a login code. `app_admin_set_personnel_no(uuid, text)`: admin only, same company; the login code follows the number. `app_approval_history(int, int)`: decided requests the caller approved or rejected a step of (`leave_request_approvals.approver_id`); the admin sees every decided request of the company.

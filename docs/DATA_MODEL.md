@@ -734,6 +734,20 @@ the retired `absences` permission item (migration `20261102150000`).
   `app_remove_profile_photo`. Audit rows `photo.saved` / `photo.deleted` / `photo.locked` /
   `photo.unlocked` (entity `profile_photos`) carry only `{locked, version}`.
 
+### `private.user_feedback`, `private.user_feedback_images` (2026-12-28, FR-106, unreleased)
+Migration `20261228120000_user_feedback.sql`. Schema `private`, no grants; only the functions below reach them.
+- `user_feedback`: `id` (chosen by the browser, so a retry cannot store twice) · `company_id` · `user_id` ·
+  `personnel_no` (as it was when sent) · `body` · `meta` jsonb (fixed keys; the browser's claims, except `app_version` and
+  `user_agent`) · `created_at` · `saved_at` · `cleared_at` · `exported_at` · `fetched_at`.
+- `user_feedback_images`: (`feedback_id`, `position` 1–3), `data` JPEG `bytea` of at most 409,600 bytes.
+- **Life of a cleared item:** already fetched by the home server → text and images are deleted at once and the row stays
+  as a marker (`body` null). Not fetched yet → hidden, kept until fetched or for 7 days (`private.feedback_gc`, after the daily
+  backup), then a marker. A marker goes away only when the home server confirms the **clear**, so no copy misses it.
+- Functions: `app_submit_feedback`, `app_admin_feedback`, `app_admin_feedback_image`, `app_admin_feedback_save`,
+  `app_admin_feedback_clear`; `private.feedback_export` / `feedback_ack` for `deploy/liara/feedback-export.sh`. Every write
+  takes one global lock (`private.feedback_lock`). A clear writes `audit_log` `feedback.clear` with a count only.
+- **Never in a dump** (`BJ_DUMP_SKIP`): a restore gives both tables empty.
+
 ### `private.view_as_sessions` (2026-11-08, FR-86, unreleased)
 Migration `20261108090000_view_as.sql`. `id` uuid PK · `admin_id` · `target_id` (no foreign keys, so a deleted
 person leaves an ended row) · `expires_at` (start + 30 minutes) · `ended_at`. Schema `private`, RLS on with no

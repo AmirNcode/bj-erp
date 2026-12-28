@@ -3,6 +3,11 @@
 Open work only. Finished work lives in `docs/CHANGELOG.md` and git history, so delete an item when
 it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ blocked.
 
+## FR-106 user feedback (built 2026-12-28, branch `feat/user-feedback`, not pushed)
+
+- ☐ Owner: look at the form on a real phone and at Admin › User Feedback; then review, PR, merge (each on the owner's word).
+- ☐ Live steps, each with its own approval: `docs/plans/2026-12-28-user-feedback-live-steps.md`. Not known yet: whether the home folder is unlocked when the timer runs, Python on the home server, a transfer of a few MB, whether sshd on the VM limits users.
+
 ## Browser specs out of date (first full look, 2026-12-25, demo sandbox)
 
 The app was right wherever it was checked by hand; fix the specs, or the app where marked "check".

@@ -187,6 +187,14 @@ plus its mirror hold every file twice. `pull-backups-to-mac.sh` copies the mirro
 then `chown -R 1000:1000` on it. A database restored without its files shows rows whose download
 fails with "file missing" (handled, not a crash).
 
+**User feedback (FR-106) is in no dump** (owner, 2026-12-28). `BJ_DUMP_SKIP` in `lib/common.sh` leaves out the rows of
+`private.user_feedback` and `private.user_feedback_images`, in the daily dump and in the one before each deploy; use it in
+every new `pg_dump` of the database (`tests/deploy/feedback-backup.test.sh` checks). A restore therefore brings back two empty,
+working tables: all feedback on Liara is lost, saved items too. What the home server already fetched is still there. After the
+dump, `lib/feedback-gc.sh` empties items cleared more than 7 days ago; it can never fail or hold the backup.
+The home server's daily copy, its SSH user and how to undo each step: `docs/plans/2026-12-28-user-feedback-live-steps.md`.
+**A release does not update `/usr/local/bin/bj-feedback-gate`;** install it again by hand when `liara/feedback-gate.sh` changes.
+
 After any restore (and after a restore rehearsal you intend to serve), run `deploy/lib/sync-view-as-hook.sql`
 as `supabase_admin` against `postgres`, e.g. `exec -T db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < lib/sync-view-as-hook.sql`
 from the release directory. The PostgREST setting `pgrst.db_pre_request` that switches on View as (FR-86) is a role

@@ -4,12 +4,28 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-28 — User feedback form: built on its branch (Claude, lead)
+
+**Ask** — Owner approved the plan: build all eight tasks, commit on `feat/user-feedback` only, no push.
+**Work** — Solo, test-first, worktree `../bj-feedback`. Database (`20261228120000_user_feedback.sql`), dumps without feedback and the 7-day
+clean-up, screenshot preparation and send action, dialog in the side panel and phone top bar, Admin › User Feedback with an image route,
+export script and SSH gate for Liara, pull script with timer for the home server, live-steps guide.
+**Checks** — SQL test 107 PASS and a two-session race test (fails without the lock, as it should); type check, lint, audit gate, deploy tests and
+2,481 unit tests passed, five skipped as before. Demo sandbox: `tests/e2e/feedback.spec.ts` 4 of 4 (Farsi with an 8,000 px tall screenshot and a 12-megapixel
+photo, both under 400 KB; 375 px in both languages; admin save and clear; sender gets 404, signed out 401; hidden during View as), `approval` and
+`nav` specs passed. End to end on the sandbox database with a stand-in for SSH: export, pull, clear, pull; copy moved to `cleared/`, database empty.
+A real dump and restore gave both tables empty and working.
+**Found** — An unmapped database error is printed by `dbErr`, which could have put a report's text in the log; the action logs the code only.
+**Actions on live server** — None. All sandboxes and scratch databases of this session were dropped.
+**Left** — Owner's look at a real phone, independent review, PR, merge, live steps. Untested: real SSH, sudo and systemd, the encrypted home when nobody
+is signed in, a slow transfer.
+
 ## 2026-12-28 — User feedback form: spec and plan (Claude, lead)
 
 **Ask** — One-field feedback form with optional screenshots, an admin tab to save and clear, and a copy on the
 home server for triage by an AI agent. Later: keep feedback out of the daily backups.
 **Work** — Asked the owner about delivery, private data, clearing and the entry point. Wrote
-`docs/specs/2026-12-28-user-feedback-design.md` (FR-106) on `feat/user-feedback`, worktree `../bj-feedback`, uncommitted.
+`docs/specs/2026-12-28-user-feedback-design.md` (FR-106) on `feat/user-feedback`, worktree `../bj-feedback`.
 **Found** — `files-gc.sh` would delete screenshots kept in the Sales files volume at its usual depth. The Mac
 and home server backups are made from the `daily-*` dumps only; dumps taken before a deploy stay on the VM.
 **Checks** — Read code only. No code written, no tests run.
