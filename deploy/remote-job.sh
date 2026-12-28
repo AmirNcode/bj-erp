@@ -97,7 +97,7 @@ perform_backup() {
   backup="$PWD/backups/pre-reset-${run_id}.dump"
   bj_say "Creating database backup"
   bj_compose_with_db_password db \
-    pg_dump -U supabase_admin -d postgres -Fc > "$backup"
+    pg_dump -U supabase_admin -d postgres -Fc "${BJ_DUMP_SKIP[@]}" > "$backup"
   [ -s "$backup" ] || { bj_fail "database backup is empty"; return 1; }
   bj_compose exec -T db pg_restore -l < "$backup" >/dev/null
   checksum=$(bj_hash_file "$backup")

@@ -4,6 +4,10 @@
 
 BJ_PROJECT_NAME="${BJ_PROJECT_NAME:-bj-erp}"
 
+# User feedback (FR-106) stays out of every database dump: owner's decision. The tables themselves
+# are dumped, so a restore gives working, empty ones. No error on a database without them.
+BJ_DUMP_SKIP=(--exclude-table-data=private.user_feedback --exclude-table-data=private.user_feedback_images)
+
 bj_say()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 bj_warn() { printf '\033[1;33m%s\033[0m\n' "$*" >&2; }
 bj_fail() { printf '\n\033[1;31mERROR: %s\033[0m\n' "$*" >&2; return 1; }

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
+import { SendFeedback } from '@/components/feedback/SendFeedback';
 import { sectionFor } from '@/lib/nav/sectionFor';
 import { PageRefreshButton } from './PageRefreshButton';
 
@@ -26,7 +27,7 @@ export function MobileTopBar({ locale, appName, initialUpdatedAt }: { locale: st
   return (
     <header
       data-testid="mobile-top-bar"
-      className="flex items-center justify-between gap-3 bg-sidebar px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] text-sidebar-foreground md:hidden print:hidden"
+      className="flex items-center justify-between gap-3 max-[400px]:gap-1.5 bg-sidebar px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] text-sidebar-foreground md:hidden print:hidden"
     >
       {section ? (
         <Link
@@ -41,17 +42,21 @@ export function MobileTopBar({ locale, appName, initialUpdatedAt }: { locale: st
       ) : (
         <span className="min-w-0 truncate text-lg font-semibold">{name}</span>
       )}
-      {erp && <PageRefreshButton initialUpdatedAt={initialUpdatedAt} onDark className="self-center border-0 px-1.5 text-xs" />}
-      <Link href={`/${locale}/home`} aria-label={t('home')} data-testid="mobile-logo-link" className="shrink-0">
-      <Image
-        src="/bj-logo.png"
-        alt={appName}
-        width={1181}
-        height={591}
-        sizes="72px"
-        className="h-9 w-auto shrink-0 bg-[linear-gradient(white,white)] bg-[length:calc(100%-4px)_calc(100%-4px)] bg-center bg-no-repeat"
-      />
-      </Link>
+      {/* Small phones: the pill gives up its icon, so the section name stays whole next to the feedback button. */}
+      {erp && <PageRefreshButton initialUpdatedAt={initialUpdatedAt} onDark className="self-center border-0 px-1.5 text-xs max-[400px]:px-0 max-[400px]:[&_svg]:hidden" />}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <SendFeedback variant="bar" />
+        <Link href={`/${locale}/home`} aria-label={t('home')} data-testid="mobile-logo-link" className="shrink-0">
+          <Image
+            src="/bj-logo.png"
+            alt={appName}
+            width={1181}
+            height={591}
+            sizes="72px"
+            className="h-9 w-auto shrink-0 bg-[linear-gradient(white,white)] bg-[length:calc(100%-4px)_calc(100%-4px)] bg-center bg-no-repeat"
+          />
+        </Link>
+      </div>
     </header>
   );
 }

@@ -8,7 +8,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes, createHmac } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, lstatSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,12 +24,21 @@ if (args.some(a => a.startsWith('--') && a !== '--demo' && a !== '--serve')
   process.exit(2);
 }
 // These specs query a database directly, and it is not the demo one.
-const unsupported = demo && specs.find(s => /(^|\/)(erp-|view-as)/.test(s));
-if (unsupported) {
-  console.error(unsupported + ': ERP specs run without --demo; view-as needs its own local stack.');
+const demoSpecs = specs.map(s => s.replace(/^tests\/e2e\//, ''));
+if (demo && demoSpecs.some(s =>
+  !/^(?!erp-|view-as)[a-z0-9-]+\.spec\.ts$/.test(s))) {
+  console.error('Use one or more exact demo spec filenames. ERP and view-as are excluded.');
   process.exit(2);
 }
 
+// Refuse shared checkouts, private settings and remote daemons before starting anything.
+if (!lstatSync('.git').isFile() || readdirSync('.').some(f => /^\.env($|\.)/i.test(f) && f !== '.env.example')) {
+  throw new Error('Use a dedicated linked worktree without environment files');
+}
+if (process.env.DOCKER_HOST || process.env.DOCKER_CONTEXT) throw new Error('Remove Docker overrides');
+const socket = docker(['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}']);
+if (!socket.startsWith('unix:///')) throw new Error('Local Docker required');
+process.env.DOCKER_HOST = socket;
 const project = 'bj-approvals-finance';
 const db = 'x_erp_e2e_' + randomBytes(8).toString('hex');
 const host = '127.0.0.1';
@@ -45,7 +54,8 @@ function sign(role) {
 }
 const anon = sign('anon');
 const files = mkdtempSync(join(tmpdir(), db + '-'));
-const appEnv = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: origin, SUPABASE_URL: origin,
+const appEnv = { HOME: process.env.HOME, PATH: process.env.PATH, TMPDIR: tmpdir(),
+  DOCKER_HOST: socket, NEXT_TELEMETRY_DISABLED: '1', PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH, NEXT_PUBLIC_SUPABASE_URL: origin, SUPABASE_URL: origin,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: anon, FILES_DIR: files };
 const testEnv = demo
   // Named accounts win over a .env.test-accounts file, which holds local-roster logins.
@@ -106,6 +116,8 @@ update public.work_settings set approval_order_enforced = true;
 
 // Reuse the pinned service images and their local DB connections. Pass credentials
 // by environment only. Both services use a new signing key and the scratch DB.
+const label = 'bj.verify=' + randomBytes(16).toString('hex');
+let serviceAttempted = false;
 function service(name, binding) {
   const { Config } = JSON.parse(docker(['inspect', project + '-' + name + '-1']))[0];
   const env = {};
@@ -115,13 +127,19 @@ function service(name, binding) {
   }
   const key = name === 'auth' ? 'GOTRUE_DB_DATABASE_URL' : 'PGRST_DB_URI';
   const uri = new URL(env[key]);
-  if (uri.hostname !== 'db' || uri.pathname !== '/postgres') throw new Error('Expected the local Docker DB');
+  if (!['postgres:', 'postgresql:'].includes(uri.protocol) || uri.hostname !== 'db' ||
+      (uri.port && uri.port !== '5432') || uri.pathname !== '/postgres' || uri.search || uri.hash) {
+    throw new Error('Expected a plain local Docker DB URL without overrides');
+  }
   uri.pathname = '/' + db;
   env[key] = uri.href;
   if (name === 'auth') Object.assign(env, { GOTRUE_SITE_URL: origin, API_EXTERNAL_URL: origin, GOTRUE_URI_ALLOW_LIST: origin });
   // Named after the scratch DB, so cleanup finds it even if this call is cut short.
-  docker(['run', '--rm', '-d', '--name', db + '-' + name, '--network', project + '_default', '-p', host + ':' + binding,
+  serviceAttempted = true;
+  const id = docker(['create', '--pull=never', '--label', label, '--name', db + '-' + name, '--network', project + '_default', '-p', host + ':' + binding,
     ...Object.keys(env).flatMap(k => ['-e', k]), Config.Image], { env: { ...process.env, ...env } });
+  if (!/^[0-9a-f]{64}$/.test(id)) throw new Error('Unexpected service ID');
+  docker(['start', id]);
 }
 
 // Same-origin routes as the local Caddy gateway. Never forward to the shared app.
@@ -140,6 +158,7 @@ const gateway = http.createServer((req, res) => {
 let build;
 let app;
 let tests;
+let created = false;
 let ready = false;
 // Before READY a stop is a failure: the exit code is what the start-up checks look at.
 function interrupt() {
@@ -155,7 +174,14 @@ try {
   await once(gateway, 'listening');
   build = spawn('node', ['node_modules/next/dist/bin/next', 'build'], { env: appEnv, stdio: 'inherit' });
   if ((await once(build, 'exit'))[0] !== 0 || process.exitCode) throw new Error('Build failed or stopped');
-  docker(['exec', container, ...psql, 'postgres', '-c', 'create database ' + db]);
+  console.log('Attempting', db);
+  try {
+    docker(['exec', container, ...psql, 'postgres', '-c', 'create database ' + db]);
+  } catch {
+    // A lost response is ambiguous. Never assume an existing database belongs to us.
+    throw new Error('Creation unconfirmed. Verify ownership manually before any cleanup of ' + db);
+  }
+  created = true;
   console.log('Created', db);
   seed();
   service('auth', '3517:9999');
@@ -180,7 +206,7 @@ try {
     if (process.exitCode === undefined) throw new Error('The app stopped by itself');
   } else {
     tests = spawn('node', ['node_modules/@playwright/test/cli.js', 'test',
-      ...(demo ? specs : ['tests/e2e/erp-.*\\.spec\\.ts$']), '--workers=1', '--retries=0'],
+      ...(demo ? demoSpecs.map(s => '/' + s.replaceAll('.', '\\.') + '$') : ['tests/e2e/erp-.*\\.spec\\.ts$']), '--workers=1', '--retries=0'],
     { stdio: 'inherit', env: testEnv });
     const [status] = await once(tests, 'exit');
     if (status !== 0) process.exitCode = 1;
@@ -193,11 +219,25 @@ try {
 } finally {
   app?.kill();
   gateway.close();
-  for (const name of ['auth', 'rest']) {
-    if (spawnSync('docker', ['rm', '-f', db + '-' + name]).status !== 0) process.exitCode = 1;
+  if (serviceAttempted) {
+    try {
+      // Find even a Created container whose ID was lost before the CLI returned.
+      const ids = docker(['ps', '-aq', '--no-trunc', '--filter', 'label=' + label,
+        '--filter', 'name=^/' + db + '-(auth|rest)$']);
+      for (const id of ids.split('\n').filter(Boolean)) {
+        if (!/^[0-9a-f]{64}$/.test(id) || spawnSync('docker', ['rm', '-fv', id]).status !== 0) {
+          throw new Error('Could not remove service');
+        }
+      }
+    } catch {
+      console.error('Check services for', db, label);
+      process.exitCode = 1;
+    }
   }
   rmSync(files, { recursive: true, force: true });
   // FORCE: an interrupted restore can still be connected.
-  docker(['exec', container, ...psql, 'postgres', '-c', `drop database if exists ${db} with (force)`]);
-  console.log('Dropped', db);
+  if (created) {
+    docker(['exec', container, ...psql, 'postgres', '-c', `drop database ${db} with (force)`]);
+    console.log('Dropped', db);
+  }
 }

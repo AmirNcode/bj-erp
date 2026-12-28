@@ -531,7 +531,7 @@ local_backup() {
   mkdir -p "$directory"; chmod 700 "$directory"
   file="$directory/postgres.dump"
   bj_compose_with_db_password db \
-    pg_dump -U supabase_admin -d postgres -Fc > "$file"
+    pg_dump -U supabase_admin -d postgres -Fc "${BJ_DUMP_SKIP[@]}" > "$file"
   [ -s "$file" ] || { bj_fail "local backup is empty"; return 1; }
   bj_compose exec -T db pg_restore -l < "$file" >/dev/null
   bj_hash_file "$file" > "$directory/postgres.dump.sha256"
