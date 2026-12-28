@@ -4,6 +4,16 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-28 — User feedback form: merge, failed deploy and its fix (Claude, lead)
+
+**Ask** — Owner tested on the local stack: merge PR #63. Then: merge the fix.
+**Work** — PR #63 merged (`74a59af`). Its deploy run stopped in "Build committed Linux release", before anything reached Liara: the pull script's
+test left `scripts/feedback/__pycache__`, and `package-release.sh` refuses an unclean checkout. The test now runs Python with `-B`, and
+`__pycache__/` is ignored.
+**Checks** — Reproduced in a fresh clone; after the fix all 12 deploy test files pass and leave nothing behind.
+**Dead end** — The lead's shell sets `PYTHONDONTWRITEBYTECODE=1`, so the local runs could not show it. Unset it when checking what CI will do.
+**Left** — The result of the deploy, then the live steps for the home server.
+
 ## 2026-12-28 — User feedback form: pull request and Codex review (Claude, lead)
 
 **Ask** — Owner: push, open the PR, have Codex review it, fix what it finds, then update the local stack for testing.
