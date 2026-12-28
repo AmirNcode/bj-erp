@@ -120,7 +120,7 @@ mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
 
 BACKUP_FILE="${BACKUP_DIR}/pre-${VERSION}-$(date +%F-%H%M%S).dump"
 bj_compose_with_db_password db \
-  pg_dump -U supabase_admin -d postgres -Fc > "$BACKUP_FILE" || fail "pg_dump failed"
+  pg_dump -U supabase_admin -d postgres -Fc "${BJ_DUMP_SKIP[@]}" > "$BACKUP_FILE" || fail "pg_dump failed"
 [ -s "$BACKUP_FILE" ] || fail "the backup is empty — refusing to deploy"
 bj_compose exec -T db pg_restore -l < "$BACKUP_FILE" >/dev/null 2>&1 \
   || fail "the backup is not a valid archive — refusing to deploy"

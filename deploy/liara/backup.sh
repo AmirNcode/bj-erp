@@ -9,7 +9,7 @@ set -a; . ./.env; set +a
 install -d -m 700 /var/backups/bj-erp
 BACKUP="/var/backups/bj-erp/daily-$(date -u +%Y%m%dT%H%M%SZ).dump"
 trap 'rm -f "$BACKUP.partial"' EXIT
-bj_compose_with_db_password db pg_dump -U supabase_admin -d postgres -Fc > "$BACKUP.partial"
+bj_compose_with_db_password db pg_dump -U supabase_admin -d postgres -Fc "${BJ_DUMP_SKIP[@]}" > "$BACKUP.partial"
 [ -s "$BACKUP.partial" ]
 bj_compose exec -T db pg_restore -l < "$BACKUP.partial" >/dev/null
 mv "$BACKUP.partial" "$BACKUP"
@@ -27,4 +27,7 @@ bash ./liara/backup-files.sh \
   "$(docker volume inspect -f '{{ .Mountpoint }}' "${BJ_PROJECT_NAME}_sales-files")" \
   /var/backups/bj-erp/files /var/backups/bj-erp/files-deleted \
   || echo "files backup failed (ignored)" >&2
+# Feedback (FR-106): empty items cleared 7 days ago that the home server never fetched. Best effort,
+# with a hard stop: a feedback problem must never fail or hold the backup.
+timeout -k 5 "${BJ_FEEDBACK_GC_SECONDS:-90}" bash ./lib/feedback-gc.sh || echo "feedback-gc failed (ignored)" >&2
 printf '%s\n' "$BACKUP"
