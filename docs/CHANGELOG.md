@@ -9,6 +9,10 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### ERP formula box keeps fast typing in order (upkeep 2026-12-28, not merged yet)
+
+- After picking a field from the suggestions, the next few characters could land behind it, and the formula was refused (`{Qty}{Unit price} * `). The cursor is now placed at once.
+
 ### Quicker first page after a quiet spell — live 2026-12-27 (PR #61, 609b18c)
 
 - The server keeps its database connections open for up to an hour without use instead of 30 seconds. Before, the first page after a pause waited about 0.4 s longer (median) while they reopened, which was more than half of page loads. The real gain will be measured after two working days. Nothing changes on screen.

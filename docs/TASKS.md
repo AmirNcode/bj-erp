@@ -9,12 +9,19 @@ The app was right wherever it was checked by hand; fix the specs, or the app whe
 
 - ☐ `leave.spec` step 10: expects an over-long leave to become unpaid; the app now refuses it with a limit message (FR-92).
 - ☐ `hr-role.spec` "needs both the manager and HR": test id `chain-<id>-manager` is gone (see "e2e testid contract broken" below).
-- ☐ `hr-role.spec` "manager cannot reach reports" and `department.spec` "manager cannot reach the new-department page": access is refused correctly, but the redirect goes to `/home` / `/organization` and aborts the spec's next `goto`.
+- ☐ `department.spec` "manager cannot reach the new-department page": access is refused correctly, but the redirect goes to `/home` / `/organization` and aborts the spec's next `goto`.
 - ☐ `department.spec` "adds a department and hires into it": `code-preview` not found.
 - ☐ `hr-leave-corrections.spec`, both tests: no `edit-unpaid-warning`; `progress-toggle-<id>` never clickable (hangs 5 min). **Check the app too:** first time this spec ran.
 - ☐ `bulk-import.spec` "import modes": stuck at `import-ack-departments` (hangs 3 min). **Check the app too.**
-- ☐ `hr-role.spec` "prints its paper form": failed once of three (search box text lost), passes on a fresh sandbox.
-- ☐ Not run yet: the specs after `hr-leave-corrections` in the alphabet, except `hr-role`, `overlap-error`, `replacement`, `request-edit`, `nav`, `request-one-page` (the last one failed on a focus check; cause not looked into).
+- ☐ `hr-role.spec` "prints its paper form": failed once of three (search box text lost), passes on a fresh sandbox. Not reproduced on 2026-12-28 (13 of 13).
+- ☐ `sales-files.spec`: the test sends a buffer over Playwright's 50 MB limit; not looked into further.
+- ☐ `sales-remove.spec`: matches a hidden phone link; not looked into further.
+- ☐ `seed-roles.spec`, manager and security: fail on `nav-manage`; not looked into further.
+- ☐ `team.spec`: the click on `role-manager` is blocked (hangs 2 min); not looked into further.
+- ☐ `weekend-frequency.spec`: no `h1` (hangs 3 min); not looked into further.
+- ☐ `trip-correction.spec` "goes back to procurement": no `travel-tick` (hangs 4 min); seen once only, not looked into further.
+- ☐ `approval-step-person.spec` and `replacement.spec`: fail when repeated on one sandbox, because they find people left by their own earlier run.
+- ☐ Not run on 2026-12-28: `leave`, `department`, `hr-leave-corrections`, `bulk-import`, `accrual`, `view-as`, `hr-role` "needs both the manager and HR". `trip-correction` ran once, not repeated.
 
 ## FR-103 HR leave corrections (built, branch `feat/hr-leave-corrections`, owner-tested on :3501)
 
@@ -71,7 +78,6 @@ The app was right wherever it was checked by hand; fix the specs, or the app whe
 - ◐ (h) **Field types, automatic columns, English names** built 2026-12-09 (spec `docs/specs/2026-12-09-erp-field-types-design.md`, plan `docs/plans/2026-12-09-erp-field-types.md`): owner tests on `:3502`.
 - ☐ Other field requests include Button, Barcode and a choice of watched fields for Last modified. See FR-105 above for the current order of projects.
 - ☐ Check whether `private.erp_prefs_clean` drops stale filter operators after a field type change.
-- ☐ (c) e2e flake: `erp-formulas.spec.ts` fails now and then ("Save enabled", once a `toContainText`); 2026-12-09: 7 of 9 runs passed. Not the cold app only — find the race in the spec (or the formula box's live check) and fix it.
 - ☐ (c) review leftovers (low): `erp_formula_expr` splices the operator unquoted (unreachable today; whitelist it next time the function is redefined).
 - ☐ (c) follow-ups: Farsi field names inside the LTR formula box render with mixed direction (text correct); `WORKDAYS` loops day by day (measure inside big rollups once real data exists); a read-only formula on a form can show values computed from fields the form omits — settle with field hiding before (h); History shows no formula text.
 - ☐ Future product specs templates store specs per product kind and share Parts across products.

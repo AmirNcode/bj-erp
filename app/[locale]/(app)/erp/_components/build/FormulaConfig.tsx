@@ -2,6 +2,7 @@
 
 import { erpLabel } from '@/lib/erp/format';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { Textarea } from '@/components/ui/textarea';
 import { erpNameKey } from '@/lib/erp/fieldForm';
@@ -80,13 +81,14 @@ export function FormulaConfig({ id, ctx, field, text, onText, decimals, onDecima
     const ins = `{${esc(name)}}`;
     const next = text.slice(0, open.at) + ins + rest;
     const pos = open.at + ins.length;
-    onText(next);
-    setCaret(pos);
-    setActive(0);
-    requestAnimationFrame(() => {
-      areaRef.current?.focus();
-      areaRef.current?.setSelectionRange(pos, pos);
+    // Now, not in a later frame: keys typed before that frame would end up behind the moved caret.
+    flushSync(() => {
+      onText(next);
+      setCaret(pos);
+      setActive(0);
     });
+    areaRef.current?.focus();
+    areaRef.current?.setSelectionRange(pos, pos);
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {

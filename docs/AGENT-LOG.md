@@ -5,6 +5,18 @@ session.** This is not optional and not conditional on the size of the change. A
 edits code, config, deployment files, the database, or the live server and leaves no entry has
 left the next agent blind.
 
+## 2026-12-28 — Weekly upkeep: flaky tests (Claude, lead + 2 Sonnet workers)
+
+**Ask** — scheduled task, first upkeep run: find tests that pass and fail on the same code, fix the cause, report.
+**Found and fixed** — `erp-formulas` (2 failures in 5 runs → 0 in 25): a real bug, fast typing after picking a field landed behind it; fixed in `FormulaConfig.tsx`, with a new unit test (fails on the old code, passes on the new).
+`hr-role`:468 (2 passes, then 3 failures): the spec did not wait for the forward to `/organization`. Result: now waits for that address, 5 of 5.
+`request-one-page`:55 (1 failure in 5 runs, a tab not focused after an arrow key): the key was sent while the streamed tabs were still hidden or not wired up yet, so it was lost. Spec only: press and focus check repeat together until the page reacts. 15 of 15, and 1 of 1 with scripts delayed 1 s. No app bug found. (The service worker bypasses `page.route`; delay probes need `serviceWorkers: 'block'`.).
+**Checks** — unit suite 5 of 5 full runs on the original code; other seven ERP specs 35 of 35. In the newest 92 deploy runs, the failed attempts were transfers, npm audit and one early deploy test; no unit test. `hr-role` "prints its paper form" was not reproduced (13 of 13). 49 other browser tests passed 5 or more times each. Final: `node scripts/erp-e2e.mjs` 8 of 8, unit 2,424 passed, tsc and lint clean.
+**Out-of-date specs** — they fail the same way every run, so they are not flaky: `sales-files`, `sales-remove`, `seed-roles` (manager, security), `team`, `weekend-frequency`, and `trip-correction` (seen once). `approval-step-person` and `replacement` fail only when repeated on one sandbox. Added to TASKS.
+**Not checked** — `leave`, `department`, `hr-leave-corrections`, `bulk-import`, `accrual`, `view-as`, `hr-role` "needs both the manager and HR", SQL and deploy tests; `trip-correction` ran once only.
+**Actions on live server** — none. `:3501`'s database container only hosted throwaway `x_erp_e2e_*` databases, all dropped; its table layout and public lists were read. A scratch copy of `scripts/erp-e2e.mjs` that also allows `--serve` in ERP mode was used; it is not in git.
+**Left** — the specs in TASKS ("Browser specs out of date") and the other upkeep jobs (`docs/agents/upkeep.md`).
+
 ## 2026-12-27 — Review of the PR #58 speed release: data faster, page shell not (Claude, lead)
 
 **Ask** — owner: did the 2026-12-22 release make bjeng.app faster, and what next? Read-only; no fix, push or deploy.
