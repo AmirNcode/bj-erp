@@ -9,7 +9,7 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
-### User guide brought up to date — version 2.0
+### User guide brought up to date — version 2.0 (PR #66)
 
 - The Farsi guide under Help, and its PDF, now match the app: all screenshots are new and every section was checked.
 - New sections: forgotten password by text message, signing as a colleague's replacement, what happens when the balance is not enough, sending feedback, and past decisions and trip extensions for managers.
@@ -24,7 +24,7 @@ was deployed; semantic versioning starts at the first tag.
 
 - **Send feedback** in the side panel (an icon in the phone top bar): write what is wrong or could be better and add up to 3 screenshots. The page and device details are attached.
 - Admin panel › **User Feedback**: read, save, and clear everything that is not saved.
-- Feedback is left out of the backups. A daily copy for the owner's home server is prepared, not switched on.
+- Feedback is left out of the backups. The owner's home server fetches a copy once a day (on since 2026-12-28).
 
 ### Quicker first page after a quiet spell — live 2026-12-27 (PR #61, 609b18c)
 
