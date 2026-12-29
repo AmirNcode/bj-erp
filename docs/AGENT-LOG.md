@@ -4,6 +4,16 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-28 — Home server copy of user feedback switched on (Claude, lead; commands run by the owner)
+
+**Ask** — Owner: walk me through the home server steps.
+**Actions on live server** — PR #65 deployed (`d7626f4`): no lost rows, health 200. Owner, on the Liara VM: about 15,000 files of old releases handed from uid 1001 to root;
+user `bjfeedback`, gate, sudo rule and restricted key installed. Owner, on the home server: key, script, system timer.
+**Checks** — The VM part was rehearsed in a throwaway Debian container with a real SSH server. Live: export works; another command is refused (64); a
+tunnel is "administratively prohibited"; first pull in 10 s with a 380 KB screenshot; the service runs as the owner's account; after a clear the next pull
+moved the copies to `cleared/`.
+**Left** — See TASKS: first automatic pull, a daily backup without feedback data, a restart with the home folder locked.
+
 ## 2026-12-28 — Release files belong to root (Claude, lead)
 
 **Ask** — Owner started the home server steps; the ownership check of step 3 showed uid 1001 on the release files. Owner: fix and deploy.
