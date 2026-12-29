@@ -14,6 +14,13 @@ was deployed; semantic versioning starts at the first tag.
 - Approvals on phones: the text of "View signature" no longer spills over its border, also at larger text sizes. An opened signature shows under both buttons.
 - Home › My team shows role names ("Manager, Employee") instead of the stored keys ("manager, employee").
 
+### User guide brought up to date — version 2.0 (PR #66)
+
+- The Farsi guide under Help, and its PDF, now match the app: all screenshots are new and every section was checked.
+- New sections: forgotten password by text message, signing as a colleague's replacement, what happens when the balance is not enough, sending feedback, and past decisions and trip extensions for managers.
+- Updated: password rule, half days and the lunch break, month calendar, profile tabs (photo, mobile for texts, text size), approval filters and summary.
+- Removed: the Employees page for managers, which they no longer have, and the trial-period note.
+
 ### ERP formula box keeps fast typing in order — 2026-12-28 (PR #62)
 
 - After picking a field from the suggestions, the next few characters could land behind it, and the formula was refused (`{Qty}{Unit price} * `). The cursor is now placed at once.
