@@ -4,6 +4,23 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-28 — User guide brought up to date (Claude, lead)
+
+**Ask** — Owner: review the Farsi user guide, update and complete it, have one subagent review it, open a PR, wait for approval before the merge.
+**Work** — `lib/help/userGuideFa.ts` rewritten against the current code; 33 screenshots retaken with demo people; four old images removed. The PDF is now
+printed from the same markup as the in-app page, so the two cannot differ. Its tools stay in the git-ignored `sop/` folder: capture scripts,
+`demo-names.sql`, `check-guide.mjs` (images, contents, legend numbers against drawn markers, quoted labels against `fa.json`), `build-pdf.mjs`.
+**Scope** — Employees and managers only. HR, admin, finance and procurement screens, clearance forms, absence watchers, Sales and ERP are left out.
+**Review** — One read-only `pr-reviewer` agent: seven must-fix points, all confirmed in the code and fixed (the calendar also shows pending requests;
+a negative balance needs its own grant, not the Manager role; where the new-request banner shows; what History leaves out; the home card;
+replacements get no text message; arrow order in the iPhone steps). Most optional points were taken too.
+**Checks** — Type check, lint, 2,489 unit tests, deploy tests, audit gate. Demo sandbox: Help and the guide in Farsi and English at 390 and 1280 px,
+all images and the PDF load, no sideways scroll. All 24 PDF pages looked at. Not checked: real text messages, a real phone.
+**Found, not fixed** — «مشاهده امضا» spills out of its button on approval cards on phones; the «تیم من» card shows raw English role names
+in Farsi; the phone recovery page needs a `private.recovery_secret` row, which the demo sandbox does not create.
+**Actions on live server** — None.
+**Left** — Owner's approval to merge, then the deploy check and removing the worktree and branch.
+
 ## 2026-12-28 — Home server copy of user feedback switched on (Claude, lead; commands run by the owner)
 
 **Ask** — Owner: walk me through the home server steps.
