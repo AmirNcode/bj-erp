@@ -4,6 +4,14 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-29 — User feedback: the two next-day checks passed (Claude, lead; commands run by the owner)
+
+**Ask** — Owner ran both checks and sent the output.
+**Checks** — The home server timer pulled by itself at 21:08 UTC (1 open, 2 cleared, exit clean). The Liara daily backup of 02:00 UTC, taken while a
+saved report existed, lists the two feedback tables but no `TABLE DATA` for them.
+**Also** — 2026-12-28, on the owner's word: 26 old untagged app images and the unused build cache removed from Docker on the Mac (disk 60% to 44%).
+**Left** — Optional: restart the home server without signing in and see that pulls wait, then resume.
+
 ## 2026-12-28 — PR #68 live, merged branches removed (Claude, lead)
 
 **Ask** — Owner: merge and deploy PR #68, list the branches and worktrees, delete the safe ones, update local `main`, record the deploy.
