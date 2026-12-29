@@ -4,6 +4,15 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-28 — Release files belong to root (Claude, lead)
+
+**Ask** — Owner started the home server steps; the ownership check of step 3 showed uid 1001 on the release files. Owner: fix and deploy.
+**Found** — The tar carried the build machine's user, and the VM's Python (no `data` filter) keeps it. No account has that number there, but a
+later one could have got it, and root runs those scripts (daily backup, feedback export).
+**Work** — `package-release.sh` writes root as the owner. New `tests/deploy/liara-package.test.sh` runs the real script with a stand-in for docker;
+it fails on the old one. PR #62's deploy (`0dbaca4`) finished earlier: no lost rows, health 200.
+**Left** — After the deploy: repeat the ownership check, hand over older files still owned by 1001 once, then live steps 3 to 6.
+
 ## 2026-12-28 — User feedback live, upkeep PR reviewed (Claude, lead)
 
 **Ask** — Owner: PR the `upkeep/flaky-tests-2026-12-28` branch, have an Opus agent review and fix it, merge to Liara if good; then explain the

@@ -21,6 +21,7 @@ cp deploy/sql/bootstrap_admin.sql "$STAGE/stack/sql/"
 cp supabase/seed.sql "$STAGE/stack/sql/seed.sql"
 cp supabase/migrations/*.sql "$STAGE/stack/migrations/"
 printf '%s\n' "$VERSION" > "$STAGE/stack/RELEASE"
-COPYFILE_DISABLE=1 tar -cf "$OUT/release.tar" -C "$STAGE" .
+# Root owns the files on the VM, not the build machine's user: root runs these scripts there.
+COPYFILE_DISABLE=1 tar --owner=root:0 --group=root:0 -cf "$OUT/release.tar" -C "$STAGE" .
 (cd "$OUT"; shasum -a 256 release.tar > release.sha256)
 printf 'Release artifact: %s\n' "$OUT"
