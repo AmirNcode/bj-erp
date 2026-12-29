@@ -399,7 +399,9 @@ function TeamMemberRow({
   labels: Labels;
   locale: string;
 }) {
-  const roleText = member.roles.length > 0 ? member.roles.join(', ') : '—';
+  // Role names are English in both languages (FR-55 D11).
+  const tRoles = useTranslations('roles');
+  const roleText = member.roles.map((r) => (tRoles.has(r) ? tRoles(r) : r)).join(', ') || '—';
 
   return (
     <div className="py-3 first:pt-2 last:pb-0" data-testid={`team-member-${member.id}`}>
@@ -408,7 +410,7 @@ function TeamMemberRow({
           <div className="text-sm font-semibold text-foreground">{member.fullName}</div>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span>
-              {labels.rolesLabel}: {roleText}
+              {labels.rolesLabel}: <bdi data-testid={`team-member-roles-${member.id}`}>{roleText}</bdi>
             </span>
             <span>
               {labels.titleLabel}: {title}

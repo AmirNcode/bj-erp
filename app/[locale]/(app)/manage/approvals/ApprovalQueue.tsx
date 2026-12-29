@@ -81,7 +81,9 @@ type Props = {
   hoursPerDay: number;
 };
 
-const ACTION = 'h-11 w-[calc(50%-0.25rem)] md:h-9 md:w-auto';
+/** Phones: half the row each; text too wide for half (large text size) takes a full line. */
+const ACTION =
+  'h-11 min-w-fit grow basis-[calc(50%-0.25rem)] px-2 has-[>svg]:px-2 md:h-9 md:grow-0 md:basis-auto md:px-3 md:has-[>svg]:px-2.5';
 
 export function ApprovalQueue({ requests, locale, hoursPerDay }: Props) {
   const labels = useLabels();
@@ -249,7 +251,7 @@ export function ApprovalQueue({ requests, locale, hoursPerDay }: Props) {
                         labels={labels.requesterSignature}
                         locale={locale}
                         hideTitle
-                        buttonClassName={ACTION}
+                        buttonClassName={`mt-3 ${ACTION}`}
                       />
                       <Button variant="outline" size="sm" className={`mt-3 ${ACTION}`} asChild>
                         <Link href={`/${locale}/print/request/${req.id}`} target="_blank" rel="noopener">

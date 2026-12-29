@@ -9,6 +9,11 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### Signature button and role names — 2026-12-28
+
+- Approvals on phones: the text of "View signature" no longer spills over its border, also at larger text sizes. An opened signature shows under both buttons.
+- Home › My team shows role names ("Manager, Employee") instead of the stored keys ("manager, employee").
+
 ### User guide brought up to date — version 2.0 (PR #66)
 
 - The Farsi guide under Help, and its PDF, now match the app: all screenshots are new and every section was checked.

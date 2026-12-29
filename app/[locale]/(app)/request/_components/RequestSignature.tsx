@@ -7,6 +7,7 @@ import type { SignatureLabels } from '@/lib/leave/signature';
 import { formatPersianConsentTimestamp } from '@/lib/i18n/format';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 import { useSavedSignature } from '@/lib/signature/useSavedSignature';
 import { useGreySignature } from '@/lib/signature/useGreySignature';
 import { GreySignatureNotice } from '@/components/GreySignatureNotice';
@@ -288,7 +289,10 @@ type SignatureViewerProps = {
   labels: SignatureLabels;
   locale: string;
   kind?: 'requester' | 'approver';
-  /** The button text alone names it (approval cards). */
+  /**
+   * The button text alone names it (approval cards). The button is then an item of the
+   * caller's wrapping flex row, and the image opens on its own line under the row.
+   */
   hideTitle?: boolean;
   buttonClassName?: string;
 };
@@ -351,15 +355,15 @@ export function RequestSignatureViewer({
   const testIdPrefix = kind === 'approver' ? 'approver-signature' : 'signature';
 
   return (
-    <div className={hideTitle ? 'mt-3' : 'mt-2'} data-testid={`${testIdPrefix}-viewer-${requestId}`}>
+    <div className={hideTitle ? 'contents' : 'mt-2'} data-testid={`${testIdPrefix}-viewer-${requestId}`}>
       {!hideTitle && <p className="mb-1 text-xs font-medium text-muted-foreground">{labels.title}</p>}
       <Button type="button" variant="outline" size="sm" className={buttonClassName} onClick={toggle} disabled={isPending} aria-label={hideTitle ? `${labels.title}: ${open ? labels.hide : labels.view}` : undefined}>
         {isPending ? labels.loading : open ? labels.hide : labels.view}
       </Button>
-      {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
+      {error && <p className={cn('mt-1 text-xs text-destructive', hideTitle && 'order-last basis-full')}>{error}</p>}
       {open && signatureData && (
         <div
-          className="mx-auto mt-2 max-w-md rounded-lg border border-border bg-white p-2 md:mx-0"
+          className={cn('mx-auto mt-2 max-w-md rounded-lg border border-border bg-white p-2 md:mx-0', hideTitle && 'order-last basis-full')}
           data-testid={`${testIdPrefix}-preview-${requestId}`}
         >
           {/* A private data URL is already encoded and should not pass through the image optimizer. */}
