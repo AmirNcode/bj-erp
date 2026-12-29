@@ -4,6 +4,18 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-28 — PR #68 live, merged branches removed (Claude, lead)
+
+**Ask** — Owner: merge and deploy PR #68, list the branches and worktrees, delete the safe ones, update local `main`, record the deploy.
+**Actions on live server** — PR #68 merged, its deploy put `b6b8d6e` on Liara: no migration, no table lost rows, health and login 200. Not signed
+in to the live site.
+**Work** — Deleted after checking that each was fully in `main` with nothing uncommitted: 20 GitHub branches (only `main` is left), 7 local branches
+and the worktrees `bj-handoff`, `bj-agent-qa`, `bj-agents`, `bj-upkeep-2026-12-28`. Local `main` in the main checkout moved up to `b6b8d6e`.
+**Kept** — `feat/offsite-backup` and `codex/offsite-backup`: unmerged and only on the owner's Mac; the first matches the installed backup scripts.
+`bj-feedback`: until the two backup checks in TASKS are done.
+**Found** — Free space on the Mac did not grow after the deletion; two local Time Machine snapshots probably still hold the files.
+**Left** — Remove `bj-feedback` after its checks. Decide what to do with the two backup branches.
+
 ## 2026-12-28 — Signature button on approval cards and role names on Home (Claude, lead)
 
 **Ask** — From the user guide session: the "View signature" button spills over its border on phones, and the team card on Home shows raw role
