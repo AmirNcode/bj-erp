@@ -5,7 +5,7 @@ it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ bloc
 
 ## FR-106 user feedback (live 2026-12-28, [PR #63](https://github.com/AmirNcode/bj-erp/pull/63))
 
-- ◐ Live steps (`docs/plans/2026-12-28-user-feedback-live-steps.md`): done by the owner 2026-12-28. Left: the timer pulls by itself after a day, the daily backup holds no feedback data, and, when it suits, a restart of the home server without signing in.
+- ◐ Live steps (`docs/plans/2026-12-28-user-feedback-live-steps.md`): done by the owner 2026-12-28. Checked 2026-12-29: the timer pulled by itself, the daily backup holds no feedback data. Left, when it suits: a restart of the home server without signing in.
 - ☐ Review leftovers, minor: (a) after "Load more" the number on Clear can include reports that arrived since the page was opened; Clear still leaves those alone. (b) A hand-made call with half an emoji could put part of its own text in the database log. (c) A hand-made JPEG with huge dimensions could slow the admin tab; only signature and size are checked. (d) `liara/backup.sh` run by hand in a terminal may skip the feedback clean-up (needs `</dev/null`); the timer is fine. (e) The dump test misses a `pg_dump` split over several lines. (f) After a send that hangs is closed, other saves in that browser tab, a second report too, wait until it ends: Next.js runs server actions one after another. The cure is an upload route that can be cancelled.
 
 ## Small display follow-ups (2026-12-28)
