@@ -9,6 +9,11 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### Signature button and role names — 2026-12-28
+
+- Approvals on phones: the text of "View signature" no longer spills over its border, also at larger text sizes. An opened signature shows under both buttons.
+- Home › My team shows role names ("Manager, Employee") instead of the stored keys ("manager, employee").
+
 ### ERP formula box keeps fast typing in order — 2026-12-28 (PR #62)
 
 - After picking a field from the suggestions, the next few characters could land behind it, and the formula was refused (`{Qty}{Unit price} * `). The cursor is now placed at once.

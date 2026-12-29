@@ -30,7 +30,7 @@ test.describe('Seeded demo roles', () => {
     await expect(page.locator('[data-testid="home-my-team"]')).toBeVisible();
     await expect(page.locator('[data-testid="home-my-team"]')).toContainText('Reza Karimi');
     await expect(page.locator('[data-testid="home-my-team"]')).toContainText('Hossein Ahmadi');
-    await expect(page.locator('[data-testid="home-my-team"]')).toContainText('employee');
+    await expect(page.locator('[data-testid="home-my-team"]')).toContainText('Employee');
     await expect(page.locator('[data-testid="nav-manage"]')).toHaveCount(0);
   });
 

@@ -4,6 +4,25 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-28 — Signature button on approval cards and role names on Home (Claude, lead)
+
+**Ask** — From the user guide session: the "View signature" button spills over its border on phones, and the team card on Home shows raw role
+names ("manager, employee") in Farsi.
+**Work** — `ApprovalQueue`, `RequestSignature`: the button was half as wide as a wrapper that shrank to the button, not half the row. It is now
+an item of the row; when the text is too wide for half (larger text sizes) both buttons take a full line. An opened signature shows under the row.
+`HomeBoard`: the team card shows the names from the `roles` labels ("Manager, Employee") in both languages. New `home-team-roles.test.tsx`
+fails on the old code.
+**Checks** — Demo sandbox, `1001` with a request of `2001`: Farsi and English at 320, 375, 390 and 1280 px, text steps 0, 2 and 4: no overflow
+(the old layout, measured on the same page, spilled 18 to 35 px); no console errors. `approval.spec` passed. Type check, lint, 2,497 unit tests, deploy tests, audit gate.
+Team card as `2001` and `4002`, Farsi and English, 375 and 1280 px: names shown, no sideways scroll, no console errors. All sandboxes were dropped.
+`hr-role.spec` 7 of 8 (the eighth is the known out-of-date "needs both the manager and HR"); `seed-roles.spec` expected the raw "employee", updated.
+**Found** — The `roles` labels are English in `fa.json` on purpose: FR-55 decision D11, "Role names are English only, everywhere".
+`get_my_team_directory()` drops custom roles, so someone with only a custom role shows "—"; showing them needs a migration.
+**Actions on live server** — None.
+**Decision** — Owner: keep the English role names (D11). Owner also asked for the commit, PR, merge and deploy.
+**Left** — In TASKS: History cards on Approvals at larger text sizes, custom roles on the team card. Guide screenshots of approval cards and the
+team card could be retaken.
+
 ## 2026-12-28 — Home server copy of user feedback switched on (Claude, lead; commands run by the owner)
 
 **Ask** — Owner: walk me through the home server steps.
