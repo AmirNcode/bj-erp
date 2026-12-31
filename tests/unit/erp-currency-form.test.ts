@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parsePercent, percentPreview, toCurrencyInput, validateCurrencyForm, type CurrencyForm } from '@/lib/erp/currencyForm';
 
@@ -43,6 +45,14 @@ describe('percentPreview', () => {
     ['1', '0.005', '1.0001'], ['1234567', '12.5', '1388888'], ['1000000.5000', '0', '1000001'],
     ['99.99999', '0', '100'], ['999999999999999', '-50', '500000000000000'],
   ])('%s at %s gives %s', (base, pct, out) => expect(percentPreview(base, pct)).toBe(out));
+  it('gives what the database gives, on every case of tests/sql/erp-rates.sql', () => {
+    const sql = readFileSync(join(process.cwd(), 'tests/sql/erp-rates.sql'), 'utf8');
+    const list = /private\.erp_rate_from\(b,p\).*\n(.*)\) t\(b,p,w\);/.exec(sql)?.[1] ?? '';
+    const cases = [...list.matchAll(/\((null|[\d.]+),(-?[\d.]+),(?:null|'([\d.]+)')\)/g)];
+    expect(cases.length).toBeGreaterThanOrEqual(9);
+    expect(cases).toHaveLength(list.split('),(').length);
+    for (const [, b, p, w] of cases) expect([b, p, percentPreview(b === 'null' ? null : b, p)]).toEqual([b, p, w ?? null]);
+  });
   it('gives nothing without a base rate or a usable percent', () => {
     expect(percentPreview(null, '5')).toBeNull();
     expect(percentPreview('100', '-100')).toBeNull();

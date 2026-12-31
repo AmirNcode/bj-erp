@@ -244,6 +244,8 @@ One definition of "shown" lives in SQL (`private.erp_form_shown(items, fields, c
   them and takes the fresh values. Submit then asks the same question again if a field that this submit hides holds a
   value. So a Yes for 100 never clears the 500 someone else entered since. The person's own edits to a field that the
   fresh row hides are dropped too, and the page names those fields; sending them would only be refused again.
+  A field that another list option shows again counts as answered: its empty box is the person's own edit. Text that
+  does not parse gives way to a newer value and is named too. "Use mine" submits only once no other conflict is open.
 - If the controller ends where the stored record has it, hidden fields go back to their stored values and nothing is
   sent for them. So ticking and unticking in one sitting changes nothing. For what the person typed meanwhile, the
   question is still asked.

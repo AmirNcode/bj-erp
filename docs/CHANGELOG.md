@@ -16,6 +16,7 @@ was deployed; semantic versioning starts at the first tag.
 - **Forms, "Show only when":** a field can appear only when a box is ticked or a list has a chosen option. Unticking asks before it clears the hidden fields.
 - **Views** no longer need a name; without one they are called by their type (Grouped, Grouped 2).
 - Two people editing one form at the same time no longer overwrite each other: the second is told and can reload.
+- When two fields clash, "Use mine" on one no longer saves over the other before you have decided about it too.
 
 ### Signature button and role names — 2026-12-28
 

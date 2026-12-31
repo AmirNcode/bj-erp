@@ -46,7 +46,7 @@ begin
       else '{"{t_title}":"Q","{bond}":true,"{days}":2,"{tag}":null}' end);
   end loop;
   -- the created row and its currencies get their ids here
-  insert into sl_fx select k,gen_random_uuid() from unnest(array['q5','usd','eur','op']) k;
+  insert into sl_fx select k,gen_random_uuid() from unnest(array['q5','q6','usd','eur','op','op6']) k;
   insert into race107.ids select * from sl_fx s where not exists (select 1 from race107.ids i where i.k=s.k);
 end $$;
 create or replace function private.erp_fx_job() returns boolean language sql stable security definer set search_path to '' as $$ select true $$;
@@ -98,6 +98,11 @@ pg -c "update public.erp_fields set config=config-'default' where id=(select id 
 race 'a default given while a create sends no null for it' \
   "select race107.call('admin','public.app_erp_save_field(''{\"id\":\"{tag}\",\"table_id\":\"{T}\",\"type\":\"single_select\",\"name_en\":\"tag\",\"config\":{\"options\":[{\"id\":\"x\",\"name_en\":\"X\",\"name_fa\":\"X\"},{\"id\":\"y\",\"name_en\":\"Y\",\"name_fa\":\"Y\"}],\"default\":\"x\"}}'')')" \
   "select race107.submit('person','fn','q5','{\"{t_title}\":\"Q5\"}')" visibility
+
+# The answer to the first Submit was lost and the page sends it again (same row id, same operation) while it still runs.
+retry="select race107.call('person',format('public.app_erp_submit_form(%L,%s,%s,%L::jsonb,%L,null,%L)','{fn}',f.version,t.schema_version,'{\"{t_title}\":\"Q6\",\"{tag}\":null}','{q6}','{op6}')) from public.erp_forms f join public.erp_tables t on t.id=f.table_id where f.id=(select id from race107.ids where k='fn')"
+race 'one Submit sent twice at once' "$retry" "$retry" "ok $(pg -c "select id from race107.ids where k='q6'")"
+is 'one Submit, one history line' "select count(*) from public.erp_changes where row_id=(select id from race107.ids where k='q6') and op='create'" 1
 
 create="select race107.call('admin','public.app_erp_save_currency(''{\"id\":\"{eur}\",\"client_op\":\"{op}\",\"iso_code\":\"EUR\",\"name_fa\":\"Euro\",\"decimals\":2,\"general_rate\":\"5\"}'')')"
 race 'one currency created twice at once' "$create" "$create" "ok $(pg -c "select id from race107.ids where k='eur'")"

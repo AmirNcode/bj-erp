@@ -184,7 +184,7 @@ describe('answers about what the page hides', () => {
     mocks.load.mockResolvedValue({ ok: true, data: makeForm({ version: 2 }) });
     mocks.row.mockResolvedValue(detail({ Title: 'Pump' }, 2));
     press('Reload');
-    expect(await screen.findByText(/Your entries for Bond amount were dropped/)).toBeTruthy();
+    expect(await screen.findByText(/Your entries for Bond amount were not kept/)).toBeTruthy();
     save();
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(2));
     expect(sent(1)).toEqual({ Title: 'Mine' });
@@ -206,6 +206,24 @@ describe('answers about what the page hides', () => {
     press('Yes');
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(2));
     expect(sent(1)).toMatchObject({ Title: 'Mine', Amount: null });
+  });
+
+  it('"Use mine" on one of two conflicts waits for the answer about the other', async () => {
+    await open();
+    type('Title', 'Mine');
+    type('Bond amount', '101');
+    const clash = (field_id: string, value: CellValue) => ({ field_id, value, at: '2026-01-01T00:00:00Z', by: null, name: 'A' });
+    refuse({ code: 'conflict', reason: 'cell', conflicts: [clash('Title', 'Theirs'), clash('Amount', 500)] as never });
+    save();
+    mocks.row.mockResolvedValue(detail({ ...stored, Title: 'Theirs', Amount: 500 }, 2));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Use mine' }))[0]);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Use mine' })).toHaveLength(1));
+    expect(mocks.submit).toHaveBeenCalledTimes(1);
+    press('Keep theirs');
+    await waitFor(() => expect(amount()!.value).toContain('500'));
+    save();
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(2));
+    expect(sent(1)).toEqual({ Title: 'Mine' });
   });
 });
 

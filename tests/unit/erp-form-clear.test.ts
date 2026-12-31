@@ -95,6 +95,23 @@ describe('a fresh row', () => {
     expect(sent(state)).toEqual({ title: 'mine', amount: null });
     expect(state.values.days).toBe(31);
   });
+  it('hidden, then shown empty by another option: the empty box is the person\'s own answer', () => {
+    const s = go(upd, startFill(upd, stored, true), ['kind', 'c'], ['kind', 'b']);
+    for (const note of ['n', 'theirs']) {
+      const { state, dropped } = rebase(upd, s, { ...stored, title: 'theirs', note }, true);
+      expect(dropped).toEqual([]);
+      expect(sent(state)).toEqual({ kind: 'b', note: null });
+    }
+  });
+  it('names a visible field whose unreadable text gives way to a newer value', () => {
+    const s = markInvalid(go(upd, startFill(upd, stored, true), ['title', 'mine']), 'amount');
+    const newer = rebase(upd, s, { ...stored, amount: 7 }, true);
+    expect(newer.dropped).toEqual(['amount']);
+    expect(newer.state.values.amount).toBe(7);
+    const same = rebase(upd, s, { ...stored, days: 31 }, true);
+    expect(same.dropped).toEqual([]);
+    expect([...same.state.invalid]).toEqual(['amount']);
+  });
   it('drops and names own edits of a field the row now hides', () => {
     const s = markInvalid(go(upd, startFill(upd, stored, true), ['amount', 101], ['title', 'mine']), 'days');
     const { state, dropped } = rebase(upd, s, { ...stored, bond: false, amount: null, days: null }, true);

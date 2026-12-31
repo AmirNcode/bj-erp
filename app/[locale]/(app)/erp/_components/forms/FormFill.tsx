@@ -358,7 +358,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     fail(r, vals);
   };
 
-  /** The person's state on the row as it is now; entries of fields it hides are dropped and named. */
+  /** The person's state on the row as it is now; entries it cannot keep are dropped and named. */
   const takeRow = (d: RowDetail, f: ErpForm, state: FillState): { state: FillState; dropped: string[] } => {
     const next = rebase(f, state, rowValues(f, d.row), mayAssign(f));
     applyRow(d, next.state);
@@ -371,7 +371,9 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     const d = await reloadRow();
     if (!d) return;
     // Their value replaces this one; the person's other edits survive the reload.
-    const { state } = takeRow(d, form, { ...fill, values: { ...values, [fid]: fill.before[fid] ?? null } });
+    const { state } = takeRow(d, form, {
+      ...fill, values: { ...values, [fid]: fill.before[fid] ?? null }, invalid: new Set([...fill.invalid].filter((x) => x !== fid)),
+    });
     // New rows typed into this link field are gone with the person's value.
     const kept = dropUnlinkedDrafts(drafts, fid, Array.isArray(state.values[fid]) ? (state.values[fid] as string[]) : []);
     setDrafts(kept);
@@ -383,9 +385,11 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     const d = await reloadRow();
     if (!d) return;
     const next = takeRow(d, form, fill);
-    setConflicts((c) => without(c, [fid, ...hiddenIds(form, next.state.values)]));
-    // Entries were dropped: the person reads which before anything is saved.
-    if (next.dropped.length === 0) await submit(d, next.state);
+    const open = without(conflicts, [fid, ...hiddenIds(form, next.state.values)]);
+    setConflicts(open);
+    // Entries were dropped: the person reads which before anything is saved. Another conflict is still open: that
+    // value is the other person's until this person decides about it too.
+    if (next.dropped.length === 0 && Object.keys(open).length === 0) await submit(d, next.state);
   };
 
   const reloadForm = async () => {

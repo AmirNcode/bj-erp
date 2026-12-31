@@ -4660,7 +4660,7 @@
       "clearList": "Changing “{field}” will clear {names}. Continue?",
       "clearSubmit": "Saving will clear {names}, because the form now hides it. Continue?",
       "recordChanged": "This record changed while you were filling the form. Reload it; your own entries are kept.",
-      "droppedEdits": "Your entries for {names} were dropped, because the form no longer shows them for this record.",
+      "droppedEdits": "Your entries for {names} were not kept: the form now hides them, or the record has a newer value. Check the form before you save.",
       "todayRate": "Today's rate: {rate} Rial",
       "noRateYet": "No rate yet. It can be entered later in Settings or on the record.",
       "recordRate": "Rate on this record: {rate} Rial"

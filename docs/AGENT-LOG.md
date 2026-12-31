@@ -14,10 +14,15 @@ lead wrote the SQL, the form pages and the builder; the helpers wrote the Curren
 the locks); all 9 ERP browser specs; a walk in Farsi and English at 1280 and 375 px as admin, finance (form access) and an employee (404).
 **Found** — Saving "Market" failed in the browser although every SQL test passed: the API's sessions load `safeupdate`, which refuses an UPDATE
 without WHERE. Fixed; the new SQL tests load it too (line in PROJECT-RULES).
+**PR review** — Codex stopped at its usage limit, so the owner chose Claude Opus 5.6 (high) instead. One major and two minor findings, all fixed:
+"Use mine" could save the other person's value over a box shown empty after hiding and showing it; unreadable text could vanish unnamed; test gaps
+(one Submit sent twice at once, percent cases shared between SQL and TypeScript). Also fixed an older fault it named: with two conflicts, "Use mine"
+on one saved over the other as well.
+**Job run for real** — In a throwaway Postgres of the production image with pg_cron and pg_net, synthetic data: the migration scheduled `bj-erp-fx`,
+the job read both exchanges within a minute, set the dollar and moved a percent row; "Update now" worked and a second press was refused as busy.
 **Dead ends** — The review worker needs uncommitted changes on a named branch: for a PR, a second worktree with `git reset --soft origin/main`.
 The first PR review stopped at Codex's usage limit and gave no findings.
-**Not verified** — The job `bj-erp-fx` with real answers: scratch databases have no pg_cron. It uses the same pg_cron and pg_net calls as the
-text message job. Whether the Liara server reaches Nobitex and Wallex shows only once a currency is set to Market.
+**Not verified** — Whether the Liara server reaches Nobitex and Wallex: that shows only once a currency is set to Market.
 **Actions on live server** — None by hand; merging deploys.
 **Left** — See FR-107 in TASKS.
 

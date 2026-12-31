@@ -12,7 +12,7 @@ export type FillState = {
   invalid: ReadonlySet<string>;
   /** Fields the person changed, even back to the default. */
   touched: ReadonlySet<string>;
-  /** Fields emptied because the form hid them, not by the person. */
+  /** Hidden fields whose `null` came from the form hiding them, not from the person. */
   cleared: ReadonlySet<string>;
 };
 
@@ -75,9 +75,9 @@ export function applyChange(form: ErpForm, s: FillState, id: string, value: Cell
   for (const x of was) {
     if (now.has(x) || !cleared.has(x)) continue;
     if (isNew(form)) values[x] = defaults[x] ?? null;
-    // Back where the record has it: as if nothing happened. Another option that shows it: an empty field.
+    // Back where the record has it: as if nothing happened. Another option that shows it: an empty field, which from
+    // here on is the person's own answer (they see it empty), so a fresh row must not fill it.
     else if (sameValue(value, s.before[id])) values[x] = s.before[x] ?? null;
-    else continue;
     cleared = minus(cleared, [x]);
   }
   return { before: s.before, values, invalid, touched, cleared };
@@ -89,7 +89,8 @@ export const markInvalid = (s: FillState, id: string): FillState => ({ ...s, inv
 /**
  * The state on a fresh row (`fresh` null: a new record, after the form itself was reloaded). The person's own edits
  * stay; nulls that came from hiding do not, so agreeing to clear 100 never clears the 500 entered since. Edits of a
- * field that is hidden now are dropped and returned: the server would refuse them.
+ * field that is hidden now are dropped and returned: the server would refuse them. So is text that does not parse
+ * where the row has a newer value.
  */
 export function rebase(form: ErpForm, s: FillState, fresh: FormValues | null, canAssign: boolean): { state: FillState; dropped: string[] } {
   const base: FormValues = fresh ? { ...fresh } : defaultValues(form, canAssign);
@@ -111,11 +112,12 @@ export function rebase(form: ErpForm, s: FillState, fresh: FormValues | null, ca
     if (!fresh) cleared.add(x);
   }
   const here = (x: string) => !hidden.has(x) && onForm.has(x);
+  // A field that took another value is drawn again, without the text that did not parse.
+  const invalid = new Set([...s.invalid].filter((x) => here(x) && sameValue(values[x], s.values[x])));
+  for (const x of s.invalid) if (here(x) && !invalid.has(x)) dropped.push(x);
   return {
     state: {
-      before: fresh ?? {}, values, cleared,
-      // A field that took another value is drawn again, without the text that did not parse.
-      invalid: new Set([...s.invalid].filter((x) => here(x) && sameValue(values[x], s.values[x]))), touched: new Set([...s.touched].filter(here)),
+      before: fresh ?? {}, values, cleared, invalid, touched: new Set([...s.touched].filter(here)),
     },
     dropped,
   };
