@@ -362,7 +362,8 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
   const takeRow = (d: RowDetail, f: ErpForm, state: FillState): { state: FillState; dropped: string[] } => {
     const next = rebase(f, state, rowValues(f, d.row), mayAssign(f));
     applyRow(d, next.state);
-    setErrors((e) => without(e, hiddenIds(f, next.state.values)));
+    const read = [...fill.invalid].filter((x) => !next.state.invalid.has(x));
+    setErrors((e) => without(e, [...hiddenIds(f, next.state.values), ...read]));
     setDropped(next.dropped.length > 0 ? t('forms.droppedEdits', { names: namesOf(f, next.dropped) }) : null);
     return next;
   };
@@ -564,7 +565,12 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
       <form
         ref={root}
         noValidate
-        onSubmit={(e) => { e.preventDefault(); void submit(); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          // The page may hold the newer row already (one conflict answered): saving now would settle the open one unasked.
+          const open = root.current?.querySelector<HTMLElement>('[data-conflict] button');
+          if (open) open.focus(); else void submit();
+        }}
         className="grid gap-5"
       >
         {viewAs && <p className="text-sm text-muted-foreground">{t('forms.viewAs')}</p>}

@@ -218,9 +218,14 @@ describe('answers about what the page hides', () => {
     mocks.row.mockResolvedValue(detail({ ...stored, Title: 'Theirs', Amount: 500 }, 2));
     fireEvent.click((await screen.findAllByRole('button', { name: 'Use mine' }))[0]);
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Use mine' })).toHaveLength(1));
+    save();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep theirs' }));
     expect(mocks.submit).toHaveBeenCalledTimes(1);
+    type('Bond amount', 'abc');
+    expect(amount()!.getAttribute('aria-invalid')).toBe('true');
     press('Keep theirs');
     await waitFor(() => expect(amount()!.value).toContain('500'));
+    expect(amount()!.getAttribute('aria-invalid')).toBeNull();
     save();
     await waitFor(() => expect(mocks.submit).toHaveBeenCalledTimes(2));
     expect(sent(1)).toEqual({ Title: 'Mine' });
