@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(), row: vi.fn(), seen: vi.fn(), access: vi.fn(), setAccess: vi.fn(), saveForm: vi.fn(),
 }));
 vi.mock('@/lib/actions/erp', () => ({
+  erpRates: vi.fn(async () => ({ ok: true, data: {} })),
   submitForm: mocks.submit, erpRow: mocks.row, erpSeen: mocks.seen, loadForm: vi.fn(), erpLinkOptions: vi.fn(),
   erpFormRows: vi.fn(), erpPeople: vi.fn(), erpAccess: mocks.access, setFormAccess: mocks.setAccess, saveForm: mocks.saveForm,
 }));

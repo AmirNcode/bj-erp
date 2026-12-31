@@ -23,7 +23,7 @@ export function ConflictNote({ item, field, ctx, onKeepTheirs, onUseMine }: {
       value: displayCell(field, item.value ?? undefined, { locale: ctx.locale, people: ctx.people, currencies: ctx.currencies, places }) || '—',
     });
   return (
-    <div role="alert" className="mt-1 grid gap-1 whitespace-normal text-xs" aria-label={erpLabel(field, ctx.locale)}>
+    <div role="alert" data-conflict className="mt-1 grid gap-1 whitespace-normal text-xs" aria-label={erpLabel(field, ctx.locale)}>
       <p className="text-destructive">{message}</p>
       <div className="flex flex-wrap gap-1.5">
         <Button type="button" variant="outline" size="sm" onClick={onKeepTheirs}>{t('keepTheirs')}</Button>

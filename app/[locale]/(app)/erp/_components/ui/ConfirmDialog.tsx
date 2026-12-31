@@ -10,7 +10,7 @@ import { ModalContent } from '../ErpModal';
  * Confirm dialog (ERP-UI §3): centred, 520px, the title is a question with the count, what will
  * happen as a list, warnings in an amber note, a "can't undo" line, Cancel + the verb button.
  */
-export function ConfirmDialog({ open, onOpenChange, title, intro, items, warnings = [], cantUndo, confirmLabel, onConfirm, pending = false, destructive = false, error, children }: {
+export function ConfirmDialog({ open, onOpenChange, title, intro, items, warnings = [], cantUndo, confirmLabel, cancelLabel, onConfirm, pending = false, destructive = false, error, children }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   title: string;
@@ -19,6 +19,8 @@ export function ConfirmDialog({ open, onOpenChange, title, intro, items, warning
   warnings?: React.ReactNode[];
   cantUndo?: React.ReactNode;
   confirmLabel: string;
+  /** Default "Cancel"; "No" when the title is a yes / no question. */
+  cancelLabel?: string;
   onConfirm: () => void;
   pending?: boolean;
   destructive?: boolean;
@@ -48,7 +50,7 @@ export function ConfirmDialog({ open, onOpenChange, title, intro, items, warning
         {cantUndo && <p className="text-13 text-muted-foreground">{cantUndo}</p>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter>
-          <Button type="button" variant="outline" className="max-md:h-11" onClick={() => onOpenChange(false)}>{t('cancel')}</Button>
+          <Button type="button" variant="outline" className="max-md:h-11" onClick={() => onOpenChange(false)}>{cancelLabel ?? t('cancel')}</Button>
           <Button type="button" variant={destructive ? 'destructive' : 'default'} className="max-md:h-11" pending={pending} onClick={onConfirm}>
             {confirmLabel}
           </Button>

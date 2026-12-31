@@ -1,5 +1,6 @@
 // Pure helpers for sub-forms inside a link field (FR-102 g2). No Next.js imports.
 import { createCells, defaultValues, isEmptyValue, missingRequired, type FormValues } from '@/lib/erp/forms';
+import type { FillState } from '@/lib/erp/formClear';
 import type { ErpError, ErpField, ErpForm, NewRowInput } from '@/lib/erp/types';
 
 /** A new row typed into a link field's inline sub-form; `id` is a client id that also sits in the parent link value. */
@@ -7,7 +8,9 @@ export type NewRowDraft = { id: string; fieldId: string; formId: string; values:
   /** Finished with Done once; until then the open sub-form shows no chip. */
   done?: boolean;
   /** Single link: the picked row ids this new row took the place of; they come back when it is removed or ignored. */
-  replaced?: string[] };
+  replaced?: string[];
+  /** FillState of the row (lib/erp/formClear.ts): fields the person changed, whose text does not parse, emptied by hiding. */
+  touched?: string[]; invalid?: string[]; cleared?: string[] };
 
 /** Key of a message about the whole sub-form in its `field id -> message` errors. */
 export const DRAFT_ERROR = '_form';
@@ -17,10 +20,10 @@ export const MAX_NEW_ROWS = 20;
 const ids = (v: FormValues[string] | undefined): string[] => (Array.isArray(v) ? (v as string[]) : []);
 
 export function addDraft(
-  values: FormValues, drafts: NewRowDraft[], field: ErpField, formId: string, newId: string, initial: FormValues = {},
+  values: FormValues, drafts: NewRowDraft[], field: ErpField, formId: string, newId: string, initial: FormValues = {}, cleared: string[] = [],
 ): { values: FormValues; drafts: NewRowDraft[] } {
   if (drafts.length >= MAX_NEW_ROWS) return { values, drafts };
-  const draft: NewRowDraft = { id: newId, fieldId: field.id, formId, values: { ...initial } };
+  const draft: NewRowDraft = { id: newId, fieldId: field.id, formId, values: { ...initial }, ...(cleared.length ? { cleared } : {}) };
   if (field.config?.multiple !== true) {
     const earlier = drafts.filter((d) => d.fieldId === field.id);
     const replaced = ids(values[field.id]).flatMap((x) => {
@@ -64,10 +67,21 @@ export function withoutDrafts(values: FormValues, dropped: NewRowDraft[]): FormV
   return out;
 }
 
-/** Entries = values the person added or cleared; values equal to the child form's defaults do not count. */
+/** A draft as the state the clearing rules work on, and back. */
+export const draftFill = (d: NewRowDraft): FillState =>
+  ({ before: {}, values: d.values, invalid: new Set(d.invalid), touched: new Set(d.touched), cleared: new Set(d.cleared) });
+export const fillDraft = (d: NewRowDraft, s: FillState): NewRowDraft =>
+  ({ ...d, values: s.values, invalid: [...s.invalid], touched: [...s.touched], cleared: [...s.cleared] });
+
+/**
+ * Entries = values the person added or cleared; values equal to the child form's defaults do not count, nor do
+ * fields the form itself emptied by hiding them. Text that does not parse counts.
+ */
 export function draftHasEntries(d: NewRowDraft, sub?: ErpForm): boolean {
   const defaults = sub ? defaultValues(sub, sub.table.access === 'edit') : {};
+  if (d.invalid?.length) return true;
   return Object.entries(d.values).some(([k, v]) => {
+    if (d.cleared?.includes(k)) return false;
     if (k in defaults) return JSON.stringify(v ?? null) !== JSON.stringify(defaults[k]);
     return !isEmptyValue(v);
   });

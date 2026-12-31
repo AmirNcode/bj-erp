@@ -8,6 +8,7 @@ import type { ErpBootstrap, ErpField, ErpForm } from '@/lib/erp/types';
 
 const mocks = vi.hoisted(() => ({ submit: vi.fn(), row: vi.fn() }));
 vi.mock('@/lib/actions/erp', () => ({
+  erpRates: vi.fn(async () => ({ ok: true, data: {} })),
   submitForm: mocks.submit, erpRow: mocks.row, loadForm: vi.fn(), erpLinkOptions: vi.fn(), erpFormRows: vi.fn(), erpPeople: vi.fn(),
   erpSeen: vi.fn(async () => ({ ok: true })),
 }));

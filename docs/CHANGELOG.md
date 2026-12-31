@@ -9,6 +9,15 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
+### Dollar rate from the market, form fields only when needed — FR-107
+
+- **Settings › Currencies:** a rate can be typed, taken from the market (US dollar: the price of Nobitex and Wallex, every evening at 21:00 and on "Update now"), or follow another currency by a percent, for example −30 %. Every currency stays as it is until someone changes its source.
+- **Forms** no longer ask for a deal rate. Amounts follow the rate in Settings; a rate already on a record is kept.
+- **Forms, "Show only when":** a field can appear only when a box is ticked or a list has a chosen option. Unticking asks before it clears the hidden fields.
+- **Views** no longer need a name; without one they are called by their type (Grouped, Grouped 2).
+- Two people editing one form at the same time no longer overwrite each other: the second is told and can reload.
+- When two fields clash, the form no longer saves over one of them before you have decided about both.
+
 ### Signature button and role names — 2026-12-28
 
 - Approvals on phones: the text of "View signature" no longer spills over its border, also at larger text sizes. An opened signature shows under both buttons.

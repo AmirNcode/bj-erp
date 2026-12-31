@@ -100,7 +100,7 @@ Top to bottom:
 3. **Toolbar** 48px: views-panel toggle · current view ▾ · Filter · Sort · **Manage fields** (order by drag +
    show / hide, one Apply; *n* hidden as its count) · Group · search · primary **+ New {row}**
    (opens the create form in the side panel). Active tools use the `secondary` fill with a count.
-4. **Views panel** 248px at the start: "Find a view" search at the top; **Shared views** (admin makes
+4. **Views panel** 248px at the start (a view without a name is called by its type: "Grouped", "Grouped 2"): "Find a view" search at the top; **Shared views** (admin makes
    them; lock icon for staff); **My views** (staff, personal). The create button sits **under its own
    list**: "+ Create view" under Shared (admin), "+ Create personal view" under My views (anyone with
    ERP access to the table). It is a dashed outline button with primary text, so it never looks like a view.
@@ -139,11 +139,14 @@ Automations and Access on the phone, built from the same list patterns.
   table tag, "Unsaved changes", Open the form, Save. Two columns: settings (Form · Who can use this
   form · Fields) and a sticky live **Preview** with an English/فارسی switch. Fields are a reorderable
   list (grip, type icon, label, Heading/Required tag, ↑ ↓ ✕; Alt+↑/↓ from the keyboard); one item
-  open at a time shows Label fa/en, Help fa/en, Required, and for links "Create new rows from this form".
+  open at a time shows Label fa/en, Help fa/en, Required, **Show only when**, and for links "Create new rows from this form".
+  A field with a rule carries a tag ("When Bond is ticked") in the list and in the preview, which always shows every field.
+  Removing a field that others depend on asks first. A form saved elsewhere meanwhile shows a banner with Reload.
   Phone: Edit / Preview tabs; Farsi name, intro and roles behind one row; each field opens its settings.
 - **Filling** (staff): full side panel shell; one centred 720px column: breadcrumb, a kind tag
   ("Adds a row to Inquiries"), title 24px, intro, fields under blue section headings, help text under
-  each field, sticky Cancel / Submit. Links show the chosen row as a chip + Choose + "+ New {row}".
+  each field, sticky Cancel / Submit. Fields with a rule appear and disappear as their field changes; when values would be
+  lost a Yes / No question names them first. Money fields show today's rate (or the rate on the record) as text, never a rate box. Links show the chosen row as a chip + Choose + "+ New {row}".
   **Update forms** are two steps: 1) pick a row (search + list tagged Assigned / Added by you), 2) a card
   "Updating · 11637 …" with Change, then the fields; button "Save changes".
   **Saved:** green confirmation, "What changed" (old → new), "Also done by automations" (created rows
@@ -166,8 +169,10 @@ Automations and Access on the phone, built from the same list patterns.
 ## 8. Settings and table tools
 
 - **ERP settings** (admin): tabs Currencies · Modules · Cities.
-  Currencies table: name en + fa under it, ISO, symbol, decimals, Rials per unit, rate updated
-  (date, person), status, Edit. Currency editing opens a dialog. ISO locks after first use.
+  Currencies table: name en + fa under it, ISO, symbol, decimals, Rials per unit with a tag for its source
+  ("Market", "US Dollar −30 %"), rate updated (date, person or market), status, Edit. Currency editing opens a dialog: the source is
+  a choice (by hand · market, US dollar only · percent of another currency, with the result shown while typing). ISO locks after first use.
+  With a Market row, a line above the table shows the last reading and **Update now** (builders).
   Retire in the footer. Modules: order ↑↓, name en/fa, tables, status, Rename, Retire/Restore.
   Cities: province list with search at the start; the chosen province's cities with Hide/Show and
   "+ Add city"; the note that Old Sales shares the list.

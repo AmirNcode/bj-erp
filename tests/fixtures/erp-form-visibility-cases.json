@@ -1,0 +1,1391 @@
+[
+ {
+  "name": "no rules",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "bond",
+   "amount"
+  ]
+ },
+ {
+  "name": "box ticked",
+  "items": [
+   {
+    "t": "heading",
+    "id": "h1",
+    "text_fa": "ضمانت"
+   },
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   },
+   {
+    "t": "field",
+    "field_id": "note",
+    "required": false
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {
+   "bond": true
+  },
+  "shown": [
+   "bond",
+   "amount",
+   "note"
+  ]
+ },
+ {
+  "name": "box off",
+  "items": [
+   {
+    "t": "heading",
+    "id": "h1",
+    "text_fa": "ضمانت"
+   },
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   },
+   {
+    "t": "field",
+    "field_id": "note",
+    "required": false
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {
+   "bond": false,
+   "amount": {
+    "a": "5",
+    "c": "x"
+   }
+  },
+  "shown": [
+   "bond",
+   "note"
+  ]
+ },
+ {
+  "name": "box empty",
+  "items": [
+   {
+    "t": "heading",
+    "id": "h1",
+    "text_fa": "ضمانت"
+   },
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   },
+   {
+    "t": "field",
+    "field_id": "note",
+    "required": false
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "bond",
+   "note"
+  ]
+ },
+ {
+  "name": "box null",
+  "items": [
+   {
+    "t": "heading",
+    "id": "h1",
+    "text_fa": "ضمانت"
+   },
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   },
+   {
+    "t": "field",
+    "field_id": "note",
+    "required": false
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {
+   "bond": null
+  },
+  "shown": [
+   "bond",
+   "note"
+  ]
+ },
+ {
+  "name": "option chosen",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "status",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "status",
+     "values": [
+      "won",
+      "old-"
+     ]
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "status",
+    "type": "single_select",
+    "active": true,
+    "config": {
+     "options": [
+      {
+       "id": "won",
+       "label_fa": "won",
+       "active": true
+      },
+      {
+       "id": "lost",
+       "label_fa": "lost",
+       "active": true
+      },
+      {
+       "id": "old-",
+       "label_fa": "old-",
+       "active": false
+      }
+     ]
+    }
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {
+   "status": "won"
+  },
+  "shown": [
+   "status",
+   "amount"
+  ]
+ },
+ {
+  "name": "another option",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "status",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "status",
+     "values": [
+      "won",
+      "old-"
+     ]
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "status",
+    "type": "single_select",
+    "active": true,
+    "config": {
+     "options": [
+      {
+       "id": "won",
+       "label_fa": "won",
+       "active": true
+      },
+      {
+       "id": "lost",
+       "label_fa": "lost",
+       "active": true
+      },
+      {
+       "id": "old-",
+       "label_fa": "old-",
+       "active": false
+      }
+     ]
+    }
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {
+   "status": "lost"
+  },
+  "shown": [
+   "status"
+  ]
+ },
+ {
+  "name": "no option",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "status",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "status",
+     "values": [
+      "won",
+      "old-"
+     ]
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "status",
+    "type": "single_select",
+    "active": true,
+    "config": {
+     "options": [
+      {
+       "id": "won",
+       "label_fa": "won",
+       "active": true
+      },
+      {
+       "id": "lost",
+       "label_fa": "lost",
+       "active": true
+      },
+      {
+       "id": "old-",
+       "label_fa": "old-",
+       "active": false
+      }
+     ]
+    }
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "status"
+  ]
+ },
+ {
+  "name": "a retired option still on an old record",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "status",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "status",
+     "values": [
+      "won",
+      "old-"
+     ]
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "status",
+    "type": "single_select",
+    "active": true,
+    "config": {
+     "options": [
+      {
+       "id": "won",
+       "label_fa": "won",
+       "active": true
+      },
+      {
+       "id": "lost",
+       "label_fa": "lost",
+       "active": true
+      },
+      {
+       "id": "old-",
+       "label_fa": "old-",
+       "active": false
+      }
+     ]
+    }
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {
+   "status": "old-"
+  },
+  "shown": [
+   "status",
+   "amount"
+  ]
+ },
+ {
+  "name": "retired item field is never shown",
+  "items": [
+   {
+    "t": "heading",
+    "id": "h1",
+    "text_fa": "ضمانت"
+   },
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   },
+   {
+    "t": "field",
+    "field_id": "note",
+    "required": false
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": false,
+    "config": {}
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {
+   "bond": true
+  },
+  "shown": [
+   "bond",
+   "note"
+  ]
+ },
+ {
+  "name": "broken: controller retired",
+  "items": [
+   {
+    "t": "heading",
+    "id": "h1",
+    "text_fa": "ضمانت"
+   },
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   },
+   {
+    "t": "field",
+    "field_id": "note",
+    "required": false
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": false,
+    "config": {}
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "amount",
+   "note"
+  ]
+ },
+ {
+  "name": "broken: controller gone",
+  "items": [
+   {
+    "t": "heading",
+    "id": "h1",
+    "text_fa": "ضمانت"
+   },
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   },
+   {
+    "t": "field",
+    "field_id": "note",
+    "required": false
+   }
+  ],
+  "fields": [
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "amount",
+   "note"
+  ]
+ },
+ {
+  "name": "broken: box became a list",
+  "items": [
+   {
+    "t": "heading",
+    "id": "h1",
+    "text_fa": "ضمانت"
+   },
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   },
+   {
+    "t": "field",
+    "field_id": "note",
+    "required": false
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "single_select",
+    "active": true,
+    "config": {
+     "options": [
+      {
+       "id": "won",
+       "label_fa": "won",
+       "active": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "bond",
+   "amount",
+   "note"
+  ]
+ },
+ {
+  "name": "broken: list became a box",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "status",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "status",
+     "values": [
+      "won",
+      "old-"
+     ]
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "status",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "status",
+   "amount"
+  ]
+ },
+ {
+  "name": "broken: controller became text",
+  "items": [
+   {
+    "t": "heading",
+    "id": "h1",
+    "text_fa": "ضمانت"
+   },
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   },
+   {
+    "t": "field",
+    "field_id": "note",
+    "required": false
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "text",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "bond",
+   "amount",
+   "note"
+  ]
+ },
+ {
+  "name": "broken: controller not on the form",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   },
+   {
+    "t": "field",
+    "field_id": "note",
+    "required": false
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "amount",
+   "note"
+  ]
+ },
+ {
+  "name": "broken: controller has a rule itself",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "status",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false,
+    "show_when": {
+     "field_id": "status",
+     "values": [
+      "won"
+     ]
+    }
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "status",
+    "type": "single_select",
+    "active": true,
+    "config": {
+     "options": [
+      {
+       "id": "won",
+       "label_fa": "won",
+       "active": true
+      },
+      {
+       "id": "lost",
+       "label_fa": "lost",
+       "active": true
+      },
+      {
+       "id": "old-",
+       "label_fa": "old-",
+       "active": false
+      }
+     ]
+    }
+   },
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {
+   "status": "won"
+  },
+  "shown": [
+   "status",
+   "bond",
+   "amount"
+  ]
+ },
+ {
+  "name": "broken: every chosen option retired",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "status",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "status",
+     "values": [
+      "old-"
+     ]
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "status",
+    "type": "single_select",
+    "active": true,
+    "config": {
+     "options": [
+      {
+       "id": "won",
+       "label_fa": "won",
+       "active": true
+      },
+      {
+       "id": "lost",
+       "label_fa": "lost",
+       "active": true
+      },
+      {
+       "id": "old-",
+       "label_fa": "old-",
+       "active": false
+      }
+     ]
+    }
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {
+   "status": "won"
+  },
+  "shown": [
+   "status",
+   "amount"
+  ]
+ },
+ {
+  "name": "broken: no chosen option left in the list",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "status",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "amount",
+    "required": false,
+    "show_when": {
+     "field_id": "status",
+     "values": [
+      "gone"
+     ]
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "status",
+    "type": "single_select",
+    "active": true,
+    "config": {
+     "options": [
+      {
+       "id": "won",
+       "label_fa": "won",
+       "active": true
+      },
+      {
+       "id": "lost",
+       "label_fa": "lost",
+       "active": true
+      },
+      {
+       "id": "old-",
+       "label_fa": "old-",
+       "active": false
+      }
+     ]
+    }
+   },
+   {
+    "id": "amount",
+    "type": "currency",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "status",
+   "amount"
+  ]
+ },
+ {
+  "name": "broken: points at itself",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "bond"
+  ]
+ },
+ {
+  "name": "broken: field became an assignment",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "x",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "x",
+    "type": "person",
+    "active": true,
+    "config": {
+     "assign": true
+    }
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "bond",
+   "x"
+  ]
+ },
+ {
+  "name": "broken: field became link",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "x",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "x",
+    "type": "link",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "bond",
+   "x"
+  ]
+ },
+ {
+  "name": "broken: field became names",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "x",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "x",
+    "type": "names",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "bond",
+   "x"
+  ]
+ },
+ {
+  "name": "broken: field became province",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "x",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "x",
+    "type": "province",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "bond",
+   "x"
+  ]
+ },
+ {
+  "name": "broken: field became city",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "x",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "x",
+    "type": "city",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "bond",
+   "x"
+  ]
+ },
+ {
+  "name": "broken: field became auto_number",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "x",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "x",
+    "type": "auto_number",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "bond",
+   "x"
+  ]
+ },
+ {
+  "name": "broken: field became formula",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "x",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "x",
+    "type": "formula",
+    "active": true,
+    "config": {}
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "bond",
+   "x"
+  ]
+ },
+ {
+  "name": "an ordinary person field may hide",
+  "items": [
+   {
+    "t": "field",
+    "field_id": "bond",
+    "required": false
+   },
+   {
+    "t": "field",
+    "field_id": "x",
+    "required": false,
+    "show_when": {
+     "field_id": "bond",
+     "values": true
+    }
+   }
+  ],
+  "fields": [
+   {
+    "id": "bond",
+    "type": "checkbox",
+    "active": true,
+    "config": {}
+   },
+   {
+    "id": "x",
+    "type": "person",
+    "active": true,
+    "config": {
+     "assign": false
+    }
+   }
+  ],
+  "cells": {},
+  "shown": [
+   "bond"
+  ]
+ }
+]

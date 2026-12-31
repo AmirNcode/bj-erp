@@ -66,6 +66,13 @@ export function formatErpTime(iso: string, locale: Locale): string {
   return `${day} ${loc(`${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}`, locale)}`;
 }
 
+/** A time for reading, not for a table: `10 Dey 1405, 21:00`, fa `۱۰ دی ۱۴۰۵، ۲۱:۰۰`; Jalali, fixed +03:30. */
+export function formatErpMoment(iso: string, locale: Locale): string {
+  const d = shifted(iso);
+  const day = d && gregorianToPersianDateObject(erpDay(iso), locale)?.format('D MMMM YYYY');
+  return d && day ? `${day}${locale === 'fa' ? '،' : ','} ${loc(`${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`, locale)}` : iso;
+}
+
 /** A stored fraction as a shown percent: `12.5%`, fa `۱۲٫۵٪`. */
 export function formatPercent(fraction: number, decimals: number, locale: Locale): string {
   const shown = Math.round((fraction * 100 + Math.sign(fraction) * Number.EPSILON) * 10 ** decimals) / 10 ** decimals;

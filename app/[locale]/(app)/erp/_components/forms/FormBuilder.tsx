@@ -11,20 +11,22 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { LinkPending } from '@/components/LinkPending';
-import { erpAccess, saveForm, setFormAccess } from '@/lib/actions/erp';
+import { erpAccess, loadForm, saveForm, setFormAccess } from '@/lib/actions/erp';
 import { erpErrorText } from '@/lib/erp/fieldForm';
-import { defaultValues, itemLabel, moveItem } from '@/lib/erp/forms';
+import { canBeController, canHaveRule, defaultValues, itemLabel, moveItem, workingRule } from '@/lib/erp/forms';
 import { TYPE_ICONS } from '@/lib/erp/fieldTypes';
 import { nativeSelectClass } from '@/lib/native-select';
 import { erpLabel } from '@/lib/erp/format';
-import type { AccessRow, ErpField, ErpForm, ErpFormDef, FormItem, FormKind, Person } from '@/lib/erp/types';
+import type { AccessRow, ErpField, ErpForm, ErpFormDef, FormItem, FormKind, Person, ShowWhen } from '@/lib/erp/types';
 import { newId } from '@/lib/erp/uuid';
 import { FIELD_W } from '@/lib/ui/fieldWidths';
 import { cn } from '@/lib/utils';
 import { useViewAs } from '../../../_components/ViewAsContext';
 import { useErpBoot } from '../ErpBootContext';
 import { ModalContent } from '../ErpModal';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { FormFields } from './FormFields';
+import { useRuleText } from './ruleText';
 import { Seg } from '../ui/Seg';
 import { Tag } from '../ui/Tag';
 import { menuItem } from '../ui/menu';
@@ -48,6 +50,12 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
   const boot = useErpBoot();
   const uid = useId();
   const [def, setDef] = useState<ErpFormDef>(initial);
+  // After "changed somewhere else" + Reload: the newer form with its fields, in place of the page's own.
+  const [reloaded, setReloaded] = useState<ErpForm | null>(null);
+  const [stale, setStale] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  /** Item index of a field other rules look at, while its removal is being confirmed. */
+  const [removing, setRemoving] = useState<number | null>(null);
   const [nameFa, setNameFa] = useState(initial.name_fa ?? '');
   const [nameEn, setNameEn] = useState(initial.name_en);
   const [kind, setKind] = useState<FormKind>(initial.kind);
@@ -79,7 +87,8 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
     return () => { live = false; };
   }, [initial.table_id]);
 
-  const fields = initial.fields;
+  const fields = (reloaded ?? initial).fields;
+  const ruleText = useRuleText({ items, fields }, locale);
   const fieldOf = (id: string) => fields.find((f) => f.id === id);
   const used = new Set(items.flatMap((it) => (it.t === 'field' ? [it.field_id] : [])));
   const addable = fields.filter((f) => f.active && !used.has(f.id)).sort((a, b) => a.position - b.position);
@@ -89,20 +98,59 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
   const patch = (i: number, p: Partial<FieldItem> | { text_fa?: string; text_en?: string }) =>
     setItems((cur) => cur.map((it, k) => (k === i ? ({ ...it, ...p } as FormItem) : it)));
   const move = (from: number, to: number) => setItems((cur) => moveItem(cur, from, to));
+  /** Fields shown only while this one is set. */
+  const dependants = (id: string) => items.filter((it): it is FieldItem => it.t === 'field' && it.show_when?.field_id === id);
+  const remove = (i: number) => {
+    const it = items[i];
+    setItems((cur) => cur.filter((_, k) => k !== i).map((x) =>
+      (it.t === 'field' && x.t === 'field' && x.show_when?.field_id === it.field_id ? { ...x, show_when: undefined } : x)));
+  };
+  const askRemove = (i: number) => {
+    const it = items[i];
+    if (it.t === 'field' && dependants(it.field_id).length > 0) setRemoving(i); else remove(i);
+  };
+  const nameOf = (it: FieldItem) => { const f = fieldOf(it.field_id); return f ? itemLabel(it, f, locale) : '—'; };
   const addField = (f: ErpField) => setItems((cur) => [...cur, { t: 'field', field_id: f.id, required: false }]);
   // Every input field not on the form yet, in table order; automatic / computed fields stay out.
   const addAll = () => setItems((cur) => [...cur, ...inputs.map((f): FormItem => ({ t: 'field', field_id: f.id, required: false }))]);
 
   // The preview shows what is being edited, not what was last saved.
   const preview: ErpForm = useMemo(
-    () => ({ ...initial, ...def, kind, items, name_fa: nameFa.trim() || null, name_en: nameEn }),
-    [initial, def, kind, items, nameFa, nameEn],
+    () => ({ ...(reloaded ?? initial), ...def, kind, items, name_fa: nameFa.trim() || null, name_en: nameEn }),
+    [reloaded, initial, def, kind, items, nameFa, nameEn],
   );
 
   // Roles with ERP and Form level, plus any already chosen (marked when they lost Form access).
   const candidates = (roleRows ?? []).filter((r) => (r.erp && r.level === 'form') || roleIds.includes(r.role_id));
 
   const previewValues = useMemo(() => defaultValues(preview, true), [preview]);
+
+  const show = (d: ErpFormDef) => {
+    setDef(d);
+    setNameFa(d.name_fa ?? '');
+    setNameEn(d.name_en);
+    setKind(d.kind);
+    setIntroFa(d.intro_fa ?? '');
+    setIntroEn(d.intro_en ?? '');
+    setItems(d.items);
+  };
+
+  async function reload() {
+    setReloading(true);
+    const r = await loadForm(def.id);
+    setReloading(false);
+    if (!r.ok) { setAlert(erpErrorText(t, r, fields, locale)); return; }
+    setReloaded(r.data);
+    show(r.data);
+    const access = r.data.access ?? { restricted: false, roles: [] };
+    setAccessBase(access);
+    setRestricted(access.restricted);
+    setRoleIds(access.roles);
+    setNameError(null);
+    setItemErrors({});
+    setAlert(null);
+    setStale(false);
+  }
 
   async function save() {
     setAlert(null);
@@ -123,7 +171,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
       const f = fieldOf(it.field_id);
       if ([it.label_fa, it.label_en].some((x) => (x ?? '').length > 80) || [it.help_fa, it.help_en].some((x) => (x ?? '').length > 500)) {
         errs[it.field_id] = long;
-      }
+      } else if (Array.isArray(it.show_when?.values) && it.show_when.values.length === 0) errs[it.field_id] = tf('showPickOption');
       return {
         t: 'field', field_id: it.field_id, required: !!it.required && !(f && cannotRequire(f)),
         ...(it.label_fa?.trim() ? { label_fa: it.label_fa.trim() } : {}),
@@ -131,13 +179,15 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
         ...(it.help_fa?.trim() ? { help_fa: it.help_fa.trim() } : {}),
         ...(it.help_en?.trim() ? { help_en: it.help_en.trim() } : {}),
         ...(it.new_form ? { new_form: it.new_form } : {}),
+        // A field that may no longer be hidden always shows: its old rule goes with this save.
+        ...(it.show_when && !(f && !canHaveRule(f)) ? { show_when: it.show_when } : {}),
       };
     });
     if (Object.keys(errs).length) { setItemErrors(errs); return; }
     setPending(true);
     const r = await saveForm({
       id: def.id, name_fa: nameF, name_en: nameE, intro_fa: introFa.trim() || null,
-      intro_en: introEn.trim() || null, kind, items: clean,
+      intro_en: introEn.trim() || null, kind, items: clean, base_version: def.version,
     });
     let accessSaved = true;
     if (r.ok && (restricted !== accessBase.restricted || !sameIds(roleIds, accessBase.roles))) {
@@ -147,19 +197,14 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
     }
     setPending(false);
     if (r.ok) {
-      setDef(r.data);
-      setNameFa(r.data.name_fa ?? '');
-      setNameEn(r.data.name_en);
-      setKind(r.data.kind);
-      setIntroFa(r.data.intro_fa ?? '');
-      setIntroEn(r.data.intro_en ?? '');
-      setItems(r.data.items);
+      show(r.data);
       router.refresh();
       // The role limit did not save: the alert stays in view, not behind "Form saved".
       if (accessSaved) setSavedOpen(true);
       return;
     }
-    if (r.reason === 'name_taken') setNameError(t('forms.nameTaken'));
+    if (r.code === 'conflict' && r.reason === 'form') setStale(true);
+    else if (r.reason === 'name_taken') setNameError(t('forms.nameTaken'));
     else if (r.reason === 'bad_item' && r.field_id) setItemErrors({ [r.field_id]: t('errors.bad_item') });
     else setAlert(erpErrorText(t, r, preview.fields, locale));
   }
@@ -323,6 +368,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
                     {target && <span className="shrink-0 text-xs text-muted-foreground">→ {erpLabel(target, locale)}</span>}
                     {it.t === 'heading' && <Tag>{tf('heading')}</Tag>}
                     {it.t === 'field' && it.required && !(f && cannotRequire(f)) && <Tag tone="open">{t('forms.required')}</Tag>}
+                    {ruleText(it) && <Tag tone={workingRule({ items, fields }, it) ? undefined : 'warn'}>{ruleText(it)}</Tag>}
                     {f && !f.active && <Tag>{t('common.retired')}</Tag>}
                   </button>
                   {!viewAs && (
@@ -332,7 +378,7 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
                       <Button type="button" variant="ghost" size="icon-sm" disabled={i === items.length - 1} className="max-md:size-11"
                         aria-label={`${t('build.moveDown')}: ${title}`} onClick={() => move(i, i + 1)}><ArrowDown aria-hidden="true" /></Button>
                       <Button type="button" variant="ghost" size="icon-sm" className="max-md:size-11" aria-label={`${t('forms.remove')}: ${title}`}
-                        onClick={() => setItems((cur) => cur.filter((_, k) => k !== i))}><X aria-hidden="true" /></Button>
+                        onClick={() => askRemove(i)}><X aria-hidden="true" /></Button>
                     </>
                   )}
                 </div>
@@ -376,6 +422,17 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
                           {t('forms.required')}
                         </label>
                         {f && cannotRequire(f) && <p id={`${id}-req-no`} className="text-xs text-muted-foreground">{t('forms.requiredNo')}</p>}
+                        {f && canHaveRule(f) && (
+                          <RulePicker
+                            id={`${id}-show`} rule={it.show_when} locale={locale} disabled={!!viewAs}
+                            isController={dependants(it.field_id).length > 0}
+                            controllers={items.flatMap((x) => {
+                              const c = x.t === 'field' && x.field_id !== it.field_id && !x.show_when ? fieldOf(x.field_id) : undefined;
+                              return x.t === 'field' && c && canBeController(c) ? [{ field: c, name: itemLabel(x, c, locale) }] : [];
+                            })}
+                            onChange={(show_when) => patch(i, { show_when })}
+                          />
+                        )}
                         {f?.type === 'link' && (() => {
                           const formName = (x: { name_fa: string | null; name_en: string }) => erpLabel(x, locale);
                           const options = boot.forms.filter((x) => x.kind === 'create' && x.active && x.table_id === f.config?.target_table_id);
@@ -428,6 +485,12 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
         {dirty && !viewAs && <Tag tone="warn">{tf('unsaved')}</Tag>}
         <span className="ms-auto" />
         {alert && <p role="alert" className="w-full text-sm text-destructive md:order-last">{alert}</p>}
+        {stale && (
+          <div role="alert" className="flex w-full flex-wrap items-center gap-2 text-sm text-destructive md:order-last">
+            <p>{tf('changedElsewhere')}</p>
+            <Button type="button" variant="outline" size="sm" pending={reloading} onClick={() => void reload()} className="max-md:h-11">{t('forms.reload')}</Button>
+          </div>
+        )}
         <Button asChild variant="outline" size="sm" className="max-md:h-11">
           <Link href={`/${rawLocale}/erp/f/${def.id}`} className="relative">{t('forms.openForm')}<LinkPending /></Link>
         </Button>
@@ -449,11 +512,26 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
             <h2 className="text-lg font-semibold">{previewName}</h2>
             {previewIntro && <p className="mb-4 mt-1 max-w-prose whitespace-pre-wrap text-sm text-muted-foreground">{previewIntro}</p>}
             <FormFields locale={previewLocale} form={preview} values={previewValues} onChange={() => {}} errors={{}} canAssign people={people}
-              onPeople={(p) => setPeople((x) => ({ ...x, ...p }))} preview />
+              onPeople={(p) => setPeople((x) => ({ ...x, ...p }))} preview rateBox={false} />
           </div>
         </aside>
       </div>
 
+      {removing !== null && items[removing]?.t === 'field' && (() => {
+        const it = items[removing] as FieldItem;
+        return (
+          <ConfirmDialog
+            open
+            onOpenChange={(o) => { if (!o) setRemoving(null); }}
+            title={tf('removeControllerTitle', { field: nameOf(it) })}
+            intro={tf('removeControllerBody', {
+              field: nameOf(it), names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(dependants(it.field_id).map(nameOf)),
+            })}
+            confirmLabel={t('forms.remove')}
+            onConfirm={() => { remove(removing); setRemoving(null); }}
+          />
+        );
+      })()}
       <Dialog open={savedOpen} onOpenChange={setSavedOpen}>
         <ModalContent className="sm:max-w-md">
           <DialogHeader>
@@ -473,6 +551,63 @@ export function FormBuilder({ initial }: { initial: ErpForm }) {
           </DialogFooter>
         </ModalContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** "Show only when": always, or while a yes/no field is ticked, or while a list holds one of the chosen options. */
+function RulePicker({ id, rule, controllers, isController, locale, disabled, onChange }: {
+  id: string; rule: ShowWhen | undefined; controllers: { field: ErpField; name: string }[];
+  /** Other rules look at this field, so it cannot have one itself. */
+  isController: boolean;
+  locale: 'fa' | 'en'; disabled: boolean; onChange: (rule: ShowWhen | undefined) => void;
+}) {
+  const t = useTranslations('erp');
+  const tf = useTranslations('erp.formsUi');
+  if (!rule && isController) return <p className="text-xs text-muted-foreground">{tf('showIsController')}</p>;
+  if (!rule && controllers.length === 0) return <p className="text-xs text-muted-foreground">{tf('showNoControllers')}</p>;
+  const on = controllers.find((c) => c.field.id === rule?.field_id && (c.field.type === 'checkbox') === (rule.values === true));
+  const chosen = Array.isArray(rule?.values) ? rule.values : [];
+  const options = on?.field.type === 'single_select' ? (on.field.config.options ?? []).filter((o) => o.active || chosen.includes(o.id)) : [];
+  const broken = !!rule && !on;
+  const pick = (fieldId: string) => {
+    const c = controllers.find((x) => x.field.id === fieldId);
+    onChange(c ? { field_id: fieldId, values: c.field.type === 'checkbox' ? true : [] } : undefined);
+  };
+  return (
+    <div className="grid gap-2 text-sm">
+      <label className="grid gap-1.5" htmlFor={id}>
+        <span className="font-medium">{tf('showWhen')}</span>
+        <select id={id} value={broken ? 'broken' : rule?.field_id ?? ''} disabled={disabled} onChange={(e) => pick(e.target.value)}
+          aria-describedby={broken ? `${id}-broken` : undefined}
+          className={cn(nativeSelectClass, 'max-md:h-11', FIELD_W.shortSelect)}>
+          <option value="">{tf('showAlways')}</option>
+          {broken && <option value="broken" disabled>{tf('tagBroken')}</option>}
+          {controllers.map((c) => (
+            <option key={c.field.id} value={c.field.id}>{tf(c.field.type === 'checkbox' ? 'showTicked' : 'showList', { field: c.name })}</option>
+          ))}
+        </select>
+      </label>
+      {broken && <p id={`${id}-broken`} className="text-xs text-warning-tag-foreground">{tf('brokenHint')}</p>}
+      {on?.field.type === 'single_select' && (
+        <fieldset disabled={disabled} className="grid gap-1.5">
+          <legend className="mb-1.5 text-xs text-muted-foreground">{tf('showOptions')}</legend>
+          <div className="flex flex-wrap gap-2">
+            {options.map((o) => {
+              const ticked = chosen.includes(o.id);
+              return (
+                <label key={o.id} className={cn('inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-sm border px-2.5 max-md:min-h-11',
+                  ticked ? 'border-primary bg-secondary text-primary' : 'border-input')}>
+                  <input type="checkbox" className="size-4 accent-primary" checked={ticked}
+                    onChange={() => onChange({ field_id: on.field.id, values: ticked ? chosen.filter((x) => x !== o.id) : [...chosen, o.id] })} />
+                  {(locale === 'en' && o.name_en) || o.name_fa}
+                  {!o.active && <Tag>{t('common.retired')}</Tag>}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
     </div>
   );
 }

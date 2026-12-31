@@ -16,6 +16,11 @@ The names below point to the [current schema](../supabase/schema.sql).
 | User feedback and its screenshots | The administrator; a copy without names on the owner's home server | Tables in `private` without grants. `app_admin_feedback` and its image, save and clear functions call `private.require_admin`. Any active user can send through `app_submit_feedback` but cannot read anything back. The home server's SSH key can only run the [export script](../deploy/liara/feedback-export.sh) through the [gate](../deploy/liara/feedback-gate.sh). Feedback is excluded from database dumps. |
 | View as sessions | Administrators acting as another user | `private.view_as_pre_request` checks that the caller is still an administrator and the session belongs to the administrator, remains open and unexpired, and targets an active account. |
 
+The database itself calls two outside addresses, both with a plain read and nothing about BJ, its users or its data
+in the request: `apiv2.nobitex.ir` and `api.wallex.ir`, for the dollar rate (`private.erp_fx_send`). It does so only while a
+currency is set to Market. Answers are treated as untrusted: anything unreadable or far from the last rate is dropped.
+(Text messages go out separately, see the SMS settings.)
+
 The [deployment hook script](../deploy/lib/sync-view-as-hook.sql) configures PostgREST
 to run the View as check before requests when the function exists.
 

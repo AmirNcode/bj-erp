@@ -4,6 +4,43 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-31 — FR-107 built: market rates, "show only when", optional view names (Claude, lead; two Sonnet builders; Codex reviewer)
+
+**Ask** — Owner approved the spec and asked for: plan, Codex review of the plan (GPT-6.3 Astra, high), build (Sonnet 5.6 helpers where useful),
+PR, Codex review of the PR, fixes, then merge and deploy to Liara.
+**Work** — Plan `docs/plans/2026-12-31-erp-rates-form-rules-view-names.md` (two Codex rounds). Three migrations `20261231120000`–`120002`. The
+lead wrote the SQL, the form pages and the builder; the helpers wrote the Currencies settings and the view names, both reviewed by the lead.
+**Checks** — Type check, lint, unit tests, audit gate, deploy tests; 44 SQL suites on scratch databases; a two-session race test (fails without
+the locks); all 9 ERP browser specs; a walk in Farsi and English at 1280 and 375 px as admin, finance (form access) and an employee (404).
+**Found** — Saving "Market" failed in the browser although every SQL test passed: the API's sessions load `safeupdate`, which refuses an UPDATE
+without WHERE. Fixed; the new SQL tests load it too (line in PROJECT-RULES).
+**PR review** — Codex stopped at its usage limit, so the owner chose Claude Opus 5.6 (high) instead. One major and two minor findings, all fixed:
+"Use mine" could save the other person's value over a box shown empty after hiding and showing it; unreadable text could vanish unnamed; test gaps
+(one Submit sent twice at once, percent cases shared between SQL and TypeScript). Also fixed an older fault it named: with two conflicts, "Use mine"
+on one saved over the other as well.
+**Job run for real** — In a throwaway Postgres of the production image with pg_cron and pg_net, synthetic data: the migration scheduled `bj-erp-fx`,
+the job read both exchanges within a minute, set the dollar and moved a percent row; "Update now" worked and a second press was refused as busy.
+**Dead ends** — The review worker needs uncommitted changes on a named branch: for a PR, a second worktree with `git reset --soft origin/main`.
+The first PR review stopped at Codex's usage limit and gave no findings.
+**Not verified** — Whether the Liara server reaches Nobitex and Wallex: that shows only once a currency is set to Market.
+**Actions on live server** — None by hand; merging deploys.
+**Left** — See FR-107 in TASKS.
+
+## 2026-12-31 — FR-107 spec: market rates, "show only when", optional view names (Claude, lead; Codex reviewer)
+
+**Ask** — Owner brought five ERP items from a CEO meeting, answered the questions, then asked for a spec, a Codex review at high effort and a
+brief summary. No code.
+**Work** — `docs/specs/2026-12-31-erp-rates-form-rules-view-names-design.md`, in worktree `bj-erp-rates` (`feat/erp-rates-form-rules`).
+**Review** — Two read-only rounds by Codex (gpt-6.3-astra, high). Round 1: 4 blockers; round 2: 3 blockers in the revised form rules. All were
+checked against the code and settled in the spec. The last edits were not reviewed again. Main change: the server never clears a hidden field
+itself, it refuses, with the table locks taken first.
+**Not taken** — A "confirmed" marker on clears (a sent `null` is already deliberate); hiding a currency's source from ERP readers; refusing deal
+rates sent through a form (screen change only); a special fallback for old tabs that show an unnamed view as blank.
+**Dead end** — The review worker refuses a brief inside the reviewed worktree; it has to sit in the main checkout's `.handoff/`.
+**Checks** — Both exchange feeds answered from the Mac to pg_net's client name. Not known: whether the Liara server reaches them.
+**Actions on live server** — None.
+**Left** — Owner's approval, then the plan. Separate later specs: a sub-form inside a sub-form; a locked-in rate after the owner's CEO call.
+
 ## 2026-12-29 — User feedback: the two next-day checks passed (Claude, lead; commands run by the owner)
 
 **Ask** — Owner ran both checks and sent the output.

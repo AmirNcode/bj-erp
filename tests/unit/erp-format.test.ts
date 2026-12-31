@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  displayCell, erpLabel, fieldName, formatJalali, formatMoney, formatNumber, formatRial, optionDotClass,
+  displayCell, erpLabel, fieldName, formatErpMoment, formatJalali, formatMoney, formatNumber, formatRial, optionDotClass,
 } from '@/lib/erp/format';
 import type { ErpCurrency, ErpField, Person } from '@/lib/erp/types';
 
 const usd: ErpCurrency = {
   id: 'c1', iso_code: 'USD', name_fa: 'دلار', name_en: 'Dollar', symbol: '$', decimals: 2, general_rate: '600000',
   rate_updated_at: null, rate_updated_by_name: null, active: true, position: 0, used: true,
+  rate_source: 'manual', rate_base_id: null, rate_percent: null, rate_waiting: false,
 };
 const field = (over: Partial<ErpField>): ErpField => ({
   id: 'f', table_id: 't', type: 'text', name_fa: 'نام', name_en: 'Name', config: {}, position: 0, active: true, ...over,
@@ -113,4 +114,13 @@ describe('erpLabel', () => {
     expect(erpLabel({ name_fa: '', name_en: 'Name' }, 'fa')).toBe('Name');
   });
   it('en never reads the Farsi name', () => expect(erpLabel({ name_fa: null, name_en: 'Name' }, 'en')).toBe('Name'));
+});
+
+describe('formatErpMoment', () => {
+  it('names the month, in Tehran time', () => {
+    expect(formatErpMoment('2026-12-31T17:30:00Z', 'en')).toBe('10 Dey 1405, 21:00');
+    expect(formatErpMoment('2026-12-31T17:30:00Z', 'fa')).toBe('۱۰ دی ۱۴۰۵، ۲۱:۰۰');
+    expect(formatErpMoment('2026-12-31T20:31:00Z', 'en')).toBe('11 Dey 1405, 00:01');
+    expect(formatErpMoment('x', 'en')).toBe('x');
+  });
 });

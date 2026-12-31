@@ -163,7 +163,7 @@ export function useRowSave({ schemaVersion, fields, onRow, onSchemaChanged, peop
       else setErrors((e) => ({ ...e, [key]: 'unknown' }));
       return { outcome: 'conflict' };
     }
-    const reason = r.code === 'invalid' && r.reason && r.reason !== 'cell' && r.reason !== 'schema' && r.reason !== 'busy' && r.reason !== 'form' ? r.reason : 'unknown';
+    const reason = r.code === 'invalid' && r.reason && r.reason !== 'cell' && r.reason !== 'schema' && r.reason !== 'busy' && r.reason !== 'form' && r.reason !== 'visibility' ? r.reason : 'unknown';
     setErrors((e) => ({ ...e, [key]: reason }));
     if (r.code === 'invalid' && reason !== 'unknown') {
       const text = erpErrorText(t, r, opts.current.fields, locale);

@@ -3,6 +3,14 @@
 Open work only. Finished work lives in `docs/CHANGELOG.md` and git history, so delete an item when
 it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ blocked.
 
+## FR-107 ERP exchange rates, form rules, view names
+
+- ☐ **Owner:** set US Dollar to **Market** in ERP Settings › Currencies and read the line above the table. Not known before that: whether the Liara server reaches Nobitex and Wallex.
+- ☐ **Owner:** in the forms with Bond, set "Show only when Bond is ticked" on the amount and the expiration.
+- ☐ Decide after the owner's CEO call: a locked-in rate beside an up-to-date value (spec §8).
+- ☐ Own spec: a sub-form inside a sub-form (inquiry → customer → person), agreed 2026-12-31.
+- ☐ Euro stays by hand until there is a source for it.
+
 ## FR-106 user feedback (live 2026-12-28, [PR #63](https://github.com/AmirNcode/bj-erp/pull/63))
 
 - ◐ Live steps (`docs/plans/2026-12-28-user-feedback-live-steps.md`): done by the owner 2026-12-28. Checked 2026-12-29: the timer pulled by itself, the daily backup holds no feedback data. Left, when it suits: a restart of the home server without signing in.

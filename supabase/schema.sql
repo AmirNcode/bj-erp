@@ -4041,9 +4041,26 @@ CREATE FUNCTION private.erp_currency_json(p_id uuid) RETURNS jsonb
   select jsonb_build_object('id', c.id, 'iso_code', c.iso_code, 'name_fa', c.name_fa, 'name_en', c.name_en,
     'symbol', c.symbol, 'decimals', c.decimals, 'general_rate', trim_scale(c.general_rate)::text,
     'rate_updated_at', c.rate_updated_at, 'rate_updated_by_name', pr.full_name, 'active', c.active,
-    'position', c.position, 'used', private.erp_currency_used(c.id))
+    'position', c.position, 'used', private.erp_currency_used(c.id),
+    'rate_source', c.rate_source, 'rate_base_id', c.rate_base_id, 'rate_percent', trim_scale(c.rate_percent)::text,
+    -- Market, but not showing the last accepted reading: the switch came when none was fresh enough.
+    'rate_waiting', c.rate_source = 'market' and c.active
+      and (c.general_rate is null or c.general_rate is distinct from (select x.rial from private.erp_fx x)))
     from public.erp_currencies c left join public.profiles pr on pr.id = c.rate_updated_by
    where c.id = p_id;
+$$;
+
+
+--
+-- Name: erp_currency_log(uuid, uuid, uuid, jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_currency_log(p_company uuid, p_actor uuid, p_id uuid, p_old jsonb) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  insert into public.erp_changes (id, company_id, actor, entity, entity_id, op, old, new)
+  values (gen_random_uuid(), p_company, p_actor, 'currency', p_id, 'update', p_old, private.erp_currency_json(p_id));
 $$;
 
 
@@ -4426,6 +4443,20 @@ $$;
 
 
 --
+-- Name: erp_form_can_hide(text, jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_form_can_hide(p_type text, p_config jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select p_type not in ('link', 'names', 'province', 'city', 'lookup', 'rollup', 'formula', 'auto_number',
+           'created_at', 'created_by', 'updated_at', 'updated_by')
+     and coalesce(p_config ->> 'assign', '') <> 'true';
+$$;
+
+
+--
 -- Name: erp_forms; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4484,6 +4515,85 @@ end; $$;
 
 
 --
+-- Name: erp_form_check_shown(public.erp_forms, uuid, integer, integer, jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_form_check_shown(p_form public.erp_forms, p_row uuid, p_base_version integer, p_schema_version integer, p_cells jsonb) RETURNS void
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  v_defs jsonb := private.erp_form_defs(p_form.table_id); v_before jsonb := '{}'; v_after jsonb; v_was text[]; v_now text[];
+  v_ctl text[]; v_fid text; v_empty constant jsonb := '[null, false, "", []]';
+begin
+  if not private.erp_form_has_rules(p_form.items) then return; end if;
+  if p_row is not null then
+    -- A ruled field that became, or stopped being, an assignment after the page loaded: a clearing agreed to for an
+    -- ordinary person field must not remove an assignment. Editors may write those, so nothing else would stop it.
+    if exists (select 1 from jsonb_array_elements(p_form.items) i
+                 join public.erp_changes c on c.entity = 'field' and c.table_id = p_form.table_id and c.field_id::text = i ->> 'field_id'
+                where i ? 'show_when' and p_cells ? (i ->> 'field_id') and c.row_version > p_schema_version
+                  and c.old -> 'config' -> 'assign' is distinct from c.new -> 'config' -> 'assign') then
+      raise exception 'erp: conflict' using errcode = 'PT409', detail = '{"reason":"schema","conflicts":[]}'; end if;
+    -- controllers that someone changed after the page loaded
+    select array_agg(distinct r.controller) into v_ctl from private.erp_form_rules(p_form.items, v_defs) r
+     where exists (select 1 from public.erp_changes c where c.entity = 'row' and c.row_id = p_row
+                      and c.field_id::text = r.controller and c.row_version > p_base_version);
+    if exists (select 1 from unnest(v_ctl) as c(id) where p_cells ? c.id) then return; end if;  -- erp_row_save: a cell conflict
+    if v_ctl is not null then
+      raise exception 'erp: conflict' using errcode = 'PT409', detail = '{"reason":"visibility","conflicts":[]}'; end if;
+    select r.cells into v_before from public.erp_rows r where r.id = p_row;
+    v_was := private.erp_form_shown(p_form.items, v_defs, v_before);
+  else
+    -- what erp_row_create fills in when the key is absent
+    select coalesce(jsonb_object_agg(f.id, f.config -> 'default'), '{}') into v_before from public.erp_fields f
+     where f.table_id = p_form.table_id and f.active and f.type in ('single_select', 'multi_select', 'checkbox')
+       and not v_empty @> jsonb_build_array(f.config -> 'default')
+       and (f.type = 'checkbox' or exists (select 1 from jsonb_array_elements(coalesce(f.config -> 'options', '[]'::jsonb)) o
+             where (o ->> 'active')::boolean and (f.config -> 'default' = o -> 'id'
+                or (jsonb_typeof(f.config -> 'default') = 'array' and f.config -> 'default' @> jsonb_build_array(o -> 'id')))));
+  end if;
+  v_after := jsonb_strip_nulls(v_before || p_cells);
+  v_now := private.erp_form_shown(p_form.items, v_defs, v_after);
+  -- hidden by this submit (or from the start, on a new row) and left holding a value
+  if exists (select 1 from private.erp_form_rules(p_form.items, v_defs) r
+              where r.field_id <> all(v_now) and (v_was is null or r.field_id = any(v_was))
+                and v_before ? r.field_id and not p_cells ? r.field_id) then
+    raise exception 'erp: conflict' using errcode = 'PT409', detail = '{"reason":"visibility","conflicts":[]}'; end if;
+  -- hidden before and after, yet sent; or hidden and sent with a value
+  select r.field_id into v_fid from private.erp_form_rules(p_form.items, v_defs) r
+   where r.field_id <> all(v_now) and p_cells ? r.field_id
+     and (r.field_id <> all(v_was) or not v_empty @> jsonb_build_array(p_cells -> r.field_id)) limit 1;
+  if found then perform private.erp_invalid('bad_value', v_fid::uuid); end if;
+end $$;
+
+
+--
+-- Name: erp_form_defs(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_form_defs(p_table uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'type', f.type, 'active', f.active, 'config', f.config)), '[]'::jsonb)
+    from public.erp_fields f where f.table_id = p_table;
+$$;
+
+
+--
+-- Name: erp_form_has_rules(jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_form_has_rules(p_items jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select exists (select 1 from jsonb_array_elements(p_items) i where i ? 'show_when');
+$$;
+
+
+--
 -- Name: erp_form_items(uuid, jsonb); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -4493,7 +4603,7 @@ CREATE FUNCTION private.erp_form_items(p_table uuid, p_items jsonb) RETURNS json
     AS $_$
 declare
   it jsonb; v_out jsonb := '[]'::jsonb; v_n jsonb; v_fid uuid; v_f public.erp_fields; v_seen uuid[] := '{}';
-  v_hseen text[] := '{}'; v_k text; v_s text; v_t text; v_id text;
+  v_hseen text[] := '{}'; v_k text; v_s text; v_t text; v_id text; v_w jsonb; v_c public.erp_fields;
 begin
   if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) > 200 then
     perform private.erp_invalid('bad_item'); end if;
@@ -4536,6 +4646,24 @@ begin
           perform private.erp_invalid('bad_item', v_fid); end if;
         v_n := v_n || jsonb_build_object('new_form', (it ->> 'new_form')::uuid);
       end if;
+      -- "show only when" (FR-107): shape and options here; the controller's own item after the loop
+      if it ? 'show_when' and jsonb_typeof(it -> 'show_when') <> 'null' then
+        v_w := it -> 'show_when';
+        if jsonb_typeof(v_w) <> 'object' or jsonb_typeof(v_w -> 'field_id') is distinct from 'string'
+           or not private.erp_form_can_hide(v_f.type, v_f.config) then perform private.erp_invalid('bad_item', v_fid); end if;
+        select * into v_c from public.erp_fields f where f.id::text = lower(v_w ->> 'field_id') and f.table_id = p_table;
+        if not found or not v_c.active or v_c.id = v_fid then perform private.erp_invalid('bad_item', v_fid); end if;
+        if v_c.type = 'checkbox' then
+          if v_w -> 'values' is distinct from 'true'::jsonb then perform private.erp_invalid('bad_item', v_fid); end if;
+        elsif v_c.type = 'single_select' then
+          if jsonb_typeof(v_w -> 'values') is distinct from 'array' or jsonb_array_length(v_w -> 'values') not between 1 and 50
+             or exists (select 1 from jsonb_array_elements(v_w -> 'values') o
+                         where jsonb_typeof(o) <> 'string' or not exists (
+                           select 1 from jsonb_array_elements(coalesce(v_c.config -> 'options', '[]'::jsonb)) c where c -> 'id' = o)) then
+            perform private.erp_invalid('bad_item', v_fid); end if;
+        else perform private.erp_invalid('bad_item', v_fid); end if;
+        v_n := v_n || jsonb_build_object('show_when', jsonb_build_object('field_id', v_c.id, 'values', v_w -> 'values'));
+      end if;
     elsif v_t = 'heading' then
       if jsonb_typeof(it -> 'id') is distinct from 'string' or (it ->> 'id') !~ '^[A-Za-z0-9_-]{1,40}$'
          or (it ->> 'id') = any(v_hseen) then perform private.erp_invalid('bad_item'); end if;
@@ -4556,6 +4684,11 @@ begin
     end if;
     v_out := v_out || jsonb_build_array(v_n);
   end loop;
+  -- the controller is on this form and is always shown itself
+  select (i ->> 'field_id')::uuid into v_fid from jsonb_array_elements(v_out) i
+   where i ? 'show_when' and not exists (select 1 from jsonb_array_elements(v_out) c
+           where c ->> 'field_id' = i -> 'show_when' ->> 'field_id' and not c ? 'show_when') limit 1;
+  if found then perform private.erp_invalid('bad_item', v_fid); end if;
   return v_out;
 end; $_$;
 
@@ -4594,6 +4727,7 @@ CREATE FUNCTION private.erp_form_missing(p_form public.erp_forms, p_row uuid) RE
    where t.e ->> 't' = 'field'
      and coalesce((t.e ->> 'required')::boolean, false)
      and f.active
+     and f.id::text = any(private.erp_form_shown(p_form.items, private.erp_form_defs(p_form.table_id), r.cells))
      and f.type not in ('lookup', 'rollup', 'auto_number', 'formula', 'created_at', 'created_by', 'updated_at', 'updated_by')
      and coalesce(f.config ->> 'assign', '') <> 'true'
      and case when f.type = 'link' then cardinality(private.erp_link_side(f, p_row)) = 0
@@ -4643,6 +4777,51 @@ begin
     'linked', coalesce((select jsonb_object_agg(k.key, k.value) from jsonb_each(private.erp_linked_defs(v_t.id)) k
                          where v_admin or k.key::uuid = any(v_tt)), '{}'::jsonb));
 end; $$;
+
+
+--
+-- Name: erp_form_rules(jsonb, jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_form_rules(p_items jsonb, p_fields jsonb) RETURNS TABLE(field_id text, controller text, vals jsonb)
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select i ->> 'field_id', c ->> 'id', i -> 'show_when' -> 'values'
+    from jsonb_array_elements(p_items) i
+    join jsonb_array_elements(p_fields) f on f ->> 'id' = i ->> 'field_id'
+    join jsonb_array_elements(p_fields) c on c ->> 'id' = i -> 'show_when' ->> 'field_id'
+   where i ->> 't' = 'field' and i ? 'show_when'
+     and (f ->> 'active')::boolean and private.erp_form_can_hide(f ->> 'type', f -> 'config')
+     and (c ->> 'active')::boolean and c ->> 'id' <> f ->> 'id'
+     and exists (select 1 from jsonb_array_elements(p_items) ci
+                  where ci ->> 't' = 'field' and ci ->> 'field_id' = c ->> 'id' and not ci ? 'show_when')
+     and case c ->> 'type'
+           when 'checkbox' then i -> 'show_when' -> 'values' = 'true'::jsonb
+           when 'single_select' then jsonb_typeof(i -> 'show_when' -> 'values') = 'array' and exists (
+             select 1 from jsonb_array_elements(coalesce(c -> 'config' -> 'options', '[]'::jsonb)) o
+              where (o ->> 'active')::boolean and (i -> 'show_when' -> 'values') @> jsonb_build_array(o -> 'id'))
+           else false end;
+$$;
+
+
+--
+-- Name: erp_form_shown(jsonb, jsonb, jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_form_shown(p_items jsonb, p_fields jsonb, p_cells jsonb) RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select coalesce(array_agg(i ->> 'field_id' order by o), '{}')
+    from jsonb_array_elements(p_items) with ordinality t(i, o)
+    join jsonb_array_elements(p_fields) f on f ->> 'id' = i ->> 'field_id'
+   where i ->> 't' = 'field' and (f ->> 'active')::boolean
+     and not exists (select 1 from private.erp_form_rules(p_items, p_fields) r
+                      where r.field_id = i ->> 'field_id'
+                        and case when r.vals = 'true'::jsonb then p_cells -> r.controller is distinct from 'true'::jsonb
+                                 else not coalesce(r.vals @> jsonb_build_array(p_cells -> r.controller), false) end);
+$$;
 
 
 --
@@ -5055,6 +5234,203 @@ begin
     perform private.erp_invalid('bad_formula', p_field, null, array['too_long', 'expanded']); end if;
   return v_out;
 end; $_$;
+
+
+--
+-- Name: erp_fx_combine(numeric, numeric, numeric); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_fx_combine(p_nobitex numeric, p_wallex numeric, p_previous numeric) RETURNS jsonb
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+declare v numeric; v_limit numeric := 10;
+begin
+  if p_nobitex is null and p_wallex is null then return '{"reason":"no_source"}'; end if;
+  if p_nobitex is not null and p_wallex is not null then
+    if abs(p_nobitex - p_wallex) * 100 <= 2 * least(p_nobitex, p_wallex) then
+      v := round((p_nobitex + p_wallex) / 2); v_limit := 25;
+    elsif p_previous is null then return '{"reason":"disagree"}';
+    else v := case when abs(p_wallex - p_previous) < abs(p_nobitex - p_previous) then p_wallex else p_nobitex end;
+    end if;
+  elsif p_previous is null then return '{"reason":"needs_both"}';
+  else v := coalesce(p_nobitex, p_wallex);
+  end if;
+  if p_previous is not null and abs(v - p_previous) * 100 > v_limit * p_previous then return '{"reason":"jump"}'; end if;
+  return jsonb_build_object('rial', v);
+end $$;
+
+
+--
+-- Name: erp_fx_job(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_fx_job() RETURNS boolean
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $_$
+declare v boolean;
+begin
+  if to_regclass('cron.job') is null then return false; end if;
+  execute $q$select exists (select 1 from cron.job where jobname = 'bj-erp-fx' and active)$q$ into v;
+  return v;
+end $_$;
+
+
+--
+-- Name: erp_fx_lock(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_fx_lock() RETURNS void
+    LANGUAGE sql
+    SET search_path TO ''
+    AS $$
+  select pg_advisory_xact_lock(hashtextextended('bj-erp-fx', 0));
+$$;
+
+
+--
+-- Name: erp_fx_nobitex(text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_fx_nobitex(p_body text) RETURNS numeric
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+declare v jsonb; r numeric;
+begin
+  v := p_body::jsonb #> '{stats,usdt-rls}';
+  if v ->> 'isClosed' = 'true' then return null; end if;
+  r := round((v ->> 'latest')::numeric);
+  return case when r > 0 and r < 1e15 then r end;
+exception when others then return null;
+end $$;
+
+
+--
+-- Name: erp_fx_publish(numeric); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_fx_publish(p_rial numeric) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare r public.erp_currencies; v_oldj jsonb;
+begin
+  for r in select * from public.erp_currencies c where c.rate_source = 'market' and c.active order by c.id for update loop
+    v_oldj := private.erp_currency_json(r.id);
+    update public.erp_currencies set general_rate = p_rial, rate_updated_at = now(), rate_updated_by = null where id = r.id;
+    if r.general_rate is distinct from p_rial then
+      perform private.erp_currency_log(r.company_id, null, r.id, v_oldj);
+      perform private.erp_rates_follow(r.id, null);
+    end if;
+  end loop;
+end $$;
+
+
+--
+-- Name: erp_fx_send(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_fx_send() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare a bigint; b bigint;
+begin
+  update private.erp_fx set due = false where id;
+  begin
+    a := net.http_get('https://apiv2.nobitex.ir/market/stats?srcCurrency=usdt&dstCurrency=rls', timeout_milliseconds := 15000);
+    b := net.http_get('https://api.wallex.ir/v1/trades?symbol=USDTTMN', timeout_milliseconds := 15000);
+    update private.erp_fx set req_nobitex = a, req_wallex = b, req_at = now() where id;
+  exception when others then
+    -- Undoes the queued request too. The next try is 30 minutes later.
+    update private.erp_fx set req_nobitex = null, req_wallex = null, req_at = null,
+      nobitex = null, wallex = null, tried_at = now(), reason = 'error' where id;
+  end;
+end $$;
+
+
+--
+-- Name: erp_fx_store(text, text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_fx_store(p_nobitex text, p_wallex text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  x private.erp_fx; v jsonb;
+  v_n numeric := private.erp_fx_nobitex(p_nobitex); v_w numeric := private.erp_fx_wallex(p_wallex);
+begin
+  select * into x from private.erp_fx for update;
+  v := private.erp_fx_combine(v_n, v_w, case when x.ok_at >= now() - interval '7 days' then x.rial end);
+  update private.erp_fx set nobitex = v_n, wallex = v_w, tried_at = now(), reason = v ->> 'reason' where id;
+  if v ? 'rial' then
+    update private.erp_fx set rial = (v ->> 'rial')::numeric, ok_at = now(), due = false where id;
+    perform private.erp_fx_publish((v ->> 'rial')::numeric);
+  end if;
+end $$;
+
+
+--
+-- Name: erp_fx_tick(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_fx_tick() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare x private.erp_fx; a record; b record; v_slot timestamptz;
+begin
+  if not pg_try_advisory_xact_lock(hashtextextended('bj-erp-fx', 0)) then return; end if;
+  select * into x from private.erp_fx;
+  if x.req_at is not null then
+    select r.id, case when r.status_code between 200 and 299 and not coalesce(r.timed_out, false) then r.content end as body
+      into a from net._http_response r where r.id = x.req_nobitex;
+    select r.id, case when r.status_code between 200 and 299 and not coalesce(r.timed_out, false) then r.content end as body
+      into b from net._http_response r where r.id = x.req_wallex;
+    if (a.id is null or b.id is null) and x.req_at > now() - interval '2 minutes' then return; end if;
+    -- Outside the block below, so a reading that fails is over: it can neither repeat nor stay in flight.
+    update private.erp_fx set req_nobitex = null, req_wallex = null, req_at = null, tried_at = now() where id;
+    begin
+      perform private.erp_fx_store(a.body, b.body);
+    exception when others then
+      update private.erp_fx set nobitex = null, wallex = null, reason = 'error' where id;
+    end;
+    select * into x from private.erp_fx;
+  end if;
+  if not exists (select 1 from public.erp_currencies c where c.rate_source = 'market' and c.active) then return; end if;
+  -- 17:30 UTC = 21:00 Tehran (Iran has no summer time).
+  v_slot := (date_trunc('day', now() at time zone 'utc') + interval '17 hours 30 minutes') at time zone 'utc';
+  if v_slot > now() then v_slot := v_slot - interval '1 day'; end if;
+  if x.due or ((x.ok_at is null or x.ok_at < v_slot)
+               and (x.tried_at is null or x.tried_at <= now() - interval '30 minutes')) then
+    perform private.erp_fx_send();
+  end if;
+end $$;
+
+
+--
+-- Name: erp_fx_wallex(text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_fx_wallex(p_body text) RETURNS numeric
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO ''
+    AS $_$
+declare a numeric[]; n int; r numeric;
+begin
+  select array_agg(x.price order by x.price) into a from (
+    select case when t ->> 'price' ~ '^[0-9]{1,15}(\.[0-9]{1,20})?$' then (t ->> 'price')::numeric end as price
+      from jsonb_array_elements(p_body::jsonb #> '{result,latestTrades}') t
+     where t ->> 'symbol' = 'USDTTMN') x where x.price > 0;
+  n := cardinality(a);
+  if coalesce(n, 0) = 0 then return null; end if;
+  r := round((a[(n + 1) / 2] + a[n / 2 + 1]) / 2 * 10);
+  return case when r > 0 and r < 1e15 then r end;
+exception when others then return null;
+end $_$;
 
 
 --
@@ -6070,6 +6446,88 @@ end; $_$;
 
 
 --
+-- Name: erp_rate_base_check(uuid, uuid, uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_rate_base_check(p_company uuid, p_id uuid, p_base uuid) RETURNS void
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if p_base = p_id or not exists (select 1 from public.erp_currencies b
+      where b.id = p_base and b.company_id = p_company and b.active and b.rate_source <> 'percent') then
+    perform private.erp_invalid('rate_base'); end if;
+end $$;
+
+
+--
+-- Name: erp_rate_fits(numeric); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_rate_fits(p_rate numeric) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select p_rate is null or (p_rate > 0 and p_rate < 1e15);
+$$;
+
+
+--
+-- Name: erp_rate_followed_check(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_rate_followed_check(p_id uuid) RETURNS void
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v text[];
+begin
+  select array_agg(c.name_fa order by c.position, c.id) into v from public.erp_currencies c
+   where c.rate_base_id = p_id and c.rate_source = 'percent' and c.active;
+  if v is not null then perform private.erp_invalid('rate_followed', null, cardinality(v), v); end if;
+end $$;
+
+
+--
+-- Name: erp_rate_from(numeric, numeric); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_rate_from(p_base numeric, p_percent numeric) RETURNS numeric
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select case when x.r >= 100 then round(x.r) else round(x.r, 4) end
+    from (select p_base * (100 + p_percent) / 100 as r) x;
+$$;
+
+
+--
+-- Name: erp_rates_follow(uuid, uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.erp_rates_follow(p_base uuid, p_actor uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_base numeric; v_rate numeric; v_oldj jsonb; r public.erp_currencies;
+begin
+  select c.general_rate into v_base from public.erp_currencies c where c.id = p_base;
+  for r in select * from public.erp_currencies c
+            where c.rate_base_id = p_base and c.rate_source = 'percent' and c.active order by c.id for update loop
+    v_rate := private.erp_rate_from(v_base, r.rate_percent);
+    if not private.erp_rate_fits(v_rate) then
+      if p_actor is not null then perform private.erp_invalid('rate_range', null, 1, array[r.name_fa]); end if;
+      v_rate := null;
+    end if;
+    continue when v_rate is not distinct from r.general_rate;
+    v_oldj := private.erp_currency_json(r.id);
+    update public.erp_currencies set general_rate = v_rate, rate_updated_at = now(), rate_updated_by = null where id = r.id;
+    perform private.erp_currency_log(r.company_id, p_actor, r.id, v_oldj);
+  end loop;
+end $$;
+
+
+--
 -- Name: erp_reader(); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -6477,7 +6935,7 @@ CREATE TABLE public.erp_views (
     company_id uuid NOT NULL,
     table_id uuid NOT NULL,
     owner uuid,
-    name_en text NOT NULL,
+    name_en text,
     name_fa text,
     config jsonb DEFAULT '{}'::jsonb NOT NULL,
     "position" integer DEFAULT 0 NOT NULL,
@@ -6485,7 +6943,7 @@ CREATE TABLE public.erp_views (
     created_by uuid,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT erp_views_config_check CHECK ((jsonb_typeof(config) = 'object'::text)),
-    CONSTRAINT erp_views_name_en_check CHECK (((char_length(btrim(name_en)) >= 1) AND (char_length(btrim(name_en)) <= 80))),
+    CONSTRAINT erp_views_name_en_check CHECK (((name_en IS NULL) OR ((char_length(btrim(name_en)) >= 1) AND (char_length(btrim(name_en)) <= 80)))),
     CONSTRAINT erp_views_name_fa_check CHECK (((name_fa IS NULL) OR (char_length(name_fa) <= 80)))
 );
 
@@ -6498,7 +6956,7 @@ CREATE FUNCTION private.erp_view_json(v public.erp_views) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select jsonb_build_object('id', v.id, 'table_id', v.table_id, 'shared', v.owner is null, 'name_en', v.name_en,
+  select jsonb_build_object('id', v.id, 'table_id', v.table_id, 'shared', v.owner is null, 'name_en', coalesce(v.name_en, ''),
     'name_fa', v.name_fa, 'config', private.erp_prefs_clean(v.table_id, v.config), 'position', v.position,
     'updated_at', v.updated_at);
 $$;
@@ -15006,6 +15464,49 @@ end; $$;
 
 
 --
+-- Name: app_erp_fx_refresh(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_fx_refresh() RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare v_co uuid := private.erp_company(); x private.erp_fx;
+begin
+  if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  perform private.erp_fx_lock();
+  -- Without the job nothing would collect the replies.
+  if not private.erp_fx_job() or not exists (select 1 from public.erp_currencies c
+      where c.company_id = v_co and c.rate_source = 'market' and c.active) then
+    perform private.erp_invalid('fx_no_job'); end if;
+  select * into x from private.erp_fx;
+  if x.req_at is not null or x.tried_at > now() - interval '30 seconds' then perform private.erp_invalid('fx_busy'); end if;
+  perform private.erp_fx_send();
+  return public.app_erp_fx_status();
+end $$;
+
+
+--
+-- Name: app_erp_fx_status(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_fx_status() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  return (select jsonb_build_object(
+      'market', exists (select 1 from public.erp_currencies c
+                         where c.company_id = private.erp_company() and c.rate_source = 'market' and c.active),
+      'job', private.erp_fx_job(), 'busy', x.req_at is not null or x.due,
+      'rial', trim_scale(x.rial)::text, 'ok_at', x.ok_at, 'tried_at', x.tried_at,
+      'nobitex', trim_scale(x.nobitex)::text, 'wallex', trim_scale(x.wallex)::text, 'reason', x.reason)
+    from private.erp_fx x);
+end $$;
+
+
+--
 -- Name: app_erp_link_options(uuid, text, integer, integer, uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -15172,6 +15673,21 @@ end $$;
 
 
 --
+-- Name: app_erp_rates(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.app_erp_rates() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not private.erp_reader() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  return (select coalesce(jsonb_object_agg(c.id, trim_scale(c.general_rate)::text), '{}'::jsonb)
+            from public.erp_currencies c where c.company_id = private.erp_company());
+end $$;
+
+
+--
 -- Name: app_erp_retire_automation(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -15222,15 +15738,33 @@ CREATE FUNCTION public.app_erp_retire_currency(p_id uuid, p_active boolean) RETU
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
-declare v_co uuid := private.erp_company(); v_c public.erp_currencies; v_oldj jsonb;
+declare
+  v_co uuid := private.erp_company(); v_c public.erp_currencies; v_oldj jsonb; v_on boolean := coalesce(p_active, false);
+  v_rate numeric; v_at timestamptz; v_by uuid; v_fx private.erp_fx;
 begin
   if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  perform private.erp_fx_lock();
   select * into v_c from public.erp_currencies where id = p_id and company_id = v_co for update;
   if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
-  if v_c.active = coalesce(p_active, false) then return; end if;
+  if v_c.active = v_on then return; end if;
+  v_rate := v_c.general_rate; v_at := v_c.rate_updated_at; v_by := v_c.rate_updated_by;
+  if not v_on then perform private.erp_rate_followed_check(p_id);
+  elsif v_c.rate_source = 'percent' then
+    perform private.erp_rate_base_check(v_co, p_id, v_c.rate_base_id);
+    v_rate := private.erp_rate_from((select b.general_rate from public.erp_currencies b where b.id = v_c.rate_base_id), v_c.rate_percent);
+    if not private.erp_rate_fits(v_rate) then perform private.erp_invalid('rate_range', null, 1, array[v_c.name_fa]); end if;
+    if v_rate is distinct from v_c.general_rate then v_at := now(); end if;
+    v_by := null;
+  elsif v_c.rate_source = 'market' then
+    select * into v_fx from private.erp_fx;
+    if v_fx.ok_at >= now() - interval '36 hours' then v_rate := v_fx.rial; v_at := now(); v_by := null;
+    else update private.erp_fx set due = true where id;
+    end if;
+  end if;
   v_oldj := private.erp_currency_json(p_id);
-  update public.erp_currencies set active = p_active, updated_at = now(), updated_by = auth.uid() where id = p_id;
-  perform private.erp_log('currency', p_id, null, null, null, case when p_active then 'restore' else 'retire' end,
+  update public.erp_currencies set active = v_on, general_rate = v_rate, rate_updated_at = v_at, rate_updated_by = v_by,
+    updated_at = now(), updated_by = auth.uid() where id = p_id;
+  perform private.erp_log('currency', p_id, null, null, null, case when v_on then 'restore' else 'retire' end,
     null, v_oldj, private.erp_currency_json(p_id), null);
 end; $$;
 
@@ -15850,9 +16384,10 @@ CREATE FUNCTION public.app_erp_save_currency(p jsonb) RETURNS jsonb
 declare
   v_co uuid := private.erp_company(); v_op uuid; v_res jsonb; v_id uuid; v_old public.erp_currencies; v_exists boolean;
   v_iso text; v_fa text; v_en text; v_sym text; v_dec int; v_rate numeric; v_pos int; v_oldj jsonb; v_new jsonb;
-  v_rate_changed boolean;
+  v_src text; v_base uuid; v_pct numeric; v_active boolean; v_at timestamptz; v_by uuid; v_fx private.erp_fx;
 begin
   if v_co is null or not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+  perform private.erp_fx_lock();
   if jsonb_typeof(p) is distinct from 'object' then perform private.erp_invalid('bad_value'); end if;
   begin
     v_op := nullif(p->>'client_op', '')::uuid;
@@ -15862,6 +16397,7 @@ begin
     select * into v_old from public.erp_currencies where id = v_id for update;
     v_exists := found;
     if v_exists and v_old.company_id <> v_co then raise exception 'erp: forbidden' using errcode = '42501'; end if;
+    v_active := not v_exists or v_old.active;
     v_iso := case when p ? 'iso_code' then p->>'iso_code' else v_old.iso_code end;
     if v_iso is null or v_iso !~ '^[A-Z]{3}$' then perform private.erp_invalid('bad_value'); end if;
     if v_exists and v_iso <> v_old.iso_code and private.erp_currency_used(v_id) then
@@ -15879,26 +16415,58 @@ begin
       v_dec := (p->>'decimals')::int;
     else v_dec := v_old.decimals; end if;
     if v_dec not between 0 and 4 then perform private.erp_invalid('bad_value'); end if;
-    if p ? 'general_rate' then
-      v_rate := nullif(btrim(coalesce(p->>'general_rate', '')), '')::numeric;
-    else v_rate := v_old.general_rate; end if;
-    if v_rate is not null and not (v_rate > 0 and v_rate < 1e15) then perform private.erp_invalid('bad_value'); end if;
+
+    -- Where the rate comes from. Absent keys keep their value, so the previous app version cannot change it.
+    v_src := case when p ? 'rate_source' then p->>'rate_source' else coalesce(v_old.rate_source, 'manual') end;
+    if v_src is null or v_src not in ('manual', 'market', 'percent') then perform private.erp_invalid('bad_value'); end if;
+    if v_src = 'market' and v_iso <> 'USD' then perform private.erp_invalid('rate_market_usd'); end if;
+    if v_src = 'percent' then
+      v_base := case when p ? 'rate_base_id' then nullif(p->>'rate_base_id', '')::uuid else v_old.rate_base_id end;
+      v_pct := case when p ? 'rate_percent' then nullif(btrim(coalesce(p->>'rate_percent', '')), '')::numeric else v_old.rate_percent end;
+      if v_base is null then perform private.erp_invalid('rate_base'); end if;
+      if v_pct is null or not (v_pct > -100 and v_pct <= 1000) or v_pct <> round(v_pct, 4) then
+        perform private.erp_invalid('bad_value'); end if;
+      if not v_exists or v_old.rate_source <> 'percent' or v_base <> v_old.rate_base_id or v_pct <> v_old.rate_percent then
+        perform private.erp_rate_base_check(v_co, v_id, v_base); end if;
+      if v_exists and v_old.rate_source <> 'percent' then perform private.erp_rate_followed_check(v_id); end if;
+    end if;
+
+    -- The rate, its time and its author. A typed rate counts only for a Manual row.
+    v_rate := v_old.general_rate; v_at := v_old.rate_updated_at; v_by := v_old.rate_updated_by;
+    if v_src = 'manual' then
+      if p ? 'general_rate' then v_rate := nullif(btrim(coalesce(p->>'general_rate', '')), '')::numeric; end if;
+      if v_rate is not null and not (v_rate > 0 and v_rate < 1e15) then perform private.erp_invalid('bad_value'); end if;
+      if v_rate is distinct from v_old.general_rate then v_at := now(); v_by := auth.uid(); end if;
+    elsif v_src = 'percent' and v_active then
+      v_rate := private.erp_rate_from((select b.general_rate from public.erp_currencies b where b.id = v_base), v_pct);
+      if not private.erp_rate_fits(v_rate) then perform private.erp_invalid('rate_range', null, 1, array[v_fa]); end if;
+      if v_rate is distinct from v_old.general_rate then v_at := now(); end if;
+      v_by := null;
+    elsif v_src = 'market' and v_active and v_old.rate_source is distinct from 'market' then
+      select * into v_fx from private.erp_fx;
+      if v_fx.ok_at >= now() - interval '36 hours' then
+        v_rate := v_fx.rial; v_at := now(); v_by := null;
+      else
+        -- Keep the old rate and its author; the row shows that it waits. Ask on the next run.
+        update private.erp_fx set due = true where id;
+      end if;
+    end if;
+
     v_pos := case when nullif(p->>'position', '') is not null then (p->>'position')::int
                   when v_exists then v_old.position
                   else (select coalesce(max(position), -1) + 1 from public.erp_currencies where company_id = v_co) end;
-    v_rate_changed := v_rate is distinct from v_old.general_rate;
     if v_exists then
       v_oldj := private.erp_currency_json(v_id);
       update public.erp_currencies set iso_code = v_iso, name_fa = v_fa, name_en = v_en, symbol = v_sym,
         decimals = v_dec, general_rate = v_rate, position = v_pos,
-        rate_updated_at = case when v_rate_changed then now() else rate_updated_at end,
-        rate_updated_by = case when v_rate_changed then auth.uid() else rate_updated_by end,
+        rate_source = v_src, rate_base_id = v_base, rate_percent = v_pct,
+        rate_updated_at = v_at, rate_updated_by = v_by,
         updated_at = now(), updated_by = auth.uid() where id = v_id;
+      if v_rate is distinct from v_old.general_rate then perform private.erp_rates_follow(v_id, auth.uid()); end if;
     else
       insert into public.erp_currencies(id, company_id, iso_code, name_fa, name_en, symbol, decimals, general_rate,
-          rate_updated_at, rate_updated_by, position, created_by, updated_by)
-        values (v_id, v_co, v_iso, v_fa, v_en, v_sym, v_dec, v_rate,
-          case when v_rate is not null then now() end, case when v_rate is not null then auth.uid() end,
+          rate_source, rate_base_id, rate_percent, rate_updated_at, rate_updated_by, position, created_by, updated_by)
+        values (v_id, v_co, v_iso, v_fa, v_en, v_sym, v_dec, v_rate, v_src, v_base, v_pct, v_at, v_by,
           v_pos, auth.uid(), auth.uid());
     end if;
     v_new := private.erp_currency_json(v_id);
@@ -16220,6 +16788,10 @@ begin
       if p ? 'table_id' and nullif(p->>'table_id', '')::uuid is distinct from v_old.table_id then
         perform private.erp_invalid('bad_value'); end if;
       v_tid := v_old.table_id;
+      -- FR-107: a builder that loaded another version, or one too old to know "show only when", would drop rules
+      if (case when p ? 'base_version' then (p ->> 'base_version')::int is distinct from v_old.version
+               else p ? 'items' and private.erp_form_has_rules(v_old.items) end) then
+        raise exception 'erp: conflict' using errcode = 'PT409', detail = '{"reason":"form","conflicts":[]}'; end if;
     else
       v_tid := nullif(p->>'table_id', '')::uuid;
     end if;
@@ -16580,7 +17152,8 @@ declare v_co uuid := private.erp_company(); v_old public.erp_views; v_new public
 begin
   if v_co is null or jsonb_typeof(p) is distinct from 'object' then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   if p ? 'id' and jsonb_typeof(p->'id') <> 'null' then
-    select * into v_old from public.erp_views v where v.id::text = p->>'id' and v.company_id = v_co;
+    select * into v_old from public.erp_views v where v.id::text = p->>'id' and v.company_id = v_co
+     for update;  -- a layout save must not write back a name another tab has just cleared
     if not found then raise exception 'erp: not found' using errcode = 'P0002'; end if;
     v_table := v_old.table_id; v_shared := v_old.owner is null;
     if (v_shared and not private.erp_can_build()) or (not v_shared and v_old.owner is distinct from auth.uid()) then
@@ -16592,10 +17165,9 @@ begin
     if v_shared and not private.erp_can_build() then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   end if;
   if not private.erp_can(v_table, 'view') then raise exception 'erp: forbidden' using errcode = '42501'; end if;
-  v_en := btrim(coalesce(p->>'name_en', v_old.name_en, ''));
+  v_en := nullif(btrim(case when p ? 'name_en' then p->>'name_en' else v_old.name_en end), '');
   v_fa := nullif(btrim(coalesce(p->>'name_fa', case when p ? 'name_fa' then '' else v_old.name_fa end, '')), '');
-  if char_length(v_en) = 0 then perform private.erp_invalid('name_required'); end if;
-  if char_length(v_en) > 80 or char_length(coalesce(v_fa, '')) > 80 then perform private.erp_invalid('too_long'); end if;
+  if char_length(coalesce(v_en, '')) > 80 or char_length(coalesce(v_fa, '')) > 80 then perform private.erp_invalid('too_long'); end if;
   v_cfg := case when p ? 'config' then private.erp_grid_config(v_table, p->'config', false) else v_old.config end;
   v_pos := coalesce((p->>'position')::int, v_old.position,
     (select coalesce(max(v.position) + 1, 0) from public.erp_views v where v.table_id = v_table
@@ -16749,7 +17321,7 @@ declare
   v_cf public.erp_forms; v_ct public.erp_tables; v_pf public.erp_fields; v_c jsonb; v_cid uuid; v_cfld public.erp_fields;
   v_key text; v_state text; v_msg text; v_det text; v_upd uuid[]; v_shr uuid[]; v_tid uuid;
   v_saves jsonb; v_ctx jsonb; v_created jsonb; v_generated boolean := p_row is null;
-  v_cnt int; v_ckey text; v_cpart text; v_rows jsonb := '[]'::jsonb; v_r public.erp_rows;
+  v_cnt int; v_ckey text; v_cpart text; v_rows jsonb := '[]'::jsonb; v_r public.erp_rows; v_ruled boolean;
 begin
   if v_co is null then raise exception 'erp: forbidden' using errcode = '42501'; end if;
   select * into v_f from public.erp_forms f where f.id = p_form and f.company_id = v_co for share;
@@ -16765,6 +17337,7 @@ begin
     raise exception 'erp: conflict' using errcode = 'PT409', detail = '{"reason":"form","conflicts":[]}'; end if;
   v_edit := private.erp_can(v_f.table_id, 'edit');
   v_cells := private.erp_form_cells(v_f, p_cells, v_edit);
+  v_ruled := private.erp_form_has_rules(v_f.items);
 
   -- 2. parse p_new
   v_new := coalesce(p_new, '[]'::jsonb);
@@ -16811,8 +17384,8 @@ begin
       if (v_e ->> 'form_version')::numeric is distinct from v_cf.version::numeric then
         raise exception 'erp: conflict' using errcode = 'PT409',
           detail = jsonb_build_object('reason', 'form', 'conflicts', '[]'::jsonb, 'form_id', v_cf.id)::text; end if;
-      if exists (select 1 from public.erp_rows r where r.id = v_nid[v_i]) then
-        perform private.erp_invalid('bad_value'); end if;
+      -- a used id is refused by erp_row_create, after the replay lookup: a retry must get its first result
+      v_ruled := v_ruled or private.erp_form_has_rules(v_cf.items);
       v_c := private.erp_form_cells(v_cf, v_e -> 'cells', private.erp_can(v_cf.table_id, 'edit'));
       if v_pf.config ->> 'reverse_field_id' is not null and v_c ? (v_pf.config ->> 'reverse_field_id') then
         perform private.erp_invalid('bad_value', (v_pf.config ->> 'reverse_field_id')::uuid); end if;
@@ -16857,8 +17430,9 @@ begin
       perform private.erp_invalid_row('bad_value', v_nfield[v_i], v_nid[v_i]); end if;
   end loop;
 
-  -- 5. locks: parent + new rows' tables for no key update, link targets for share, one uuid order
-  if v_n > 0 then
+  -- 5. locks: parent + new rows' tables for no key update, link targets for share, one uuid order.
+  -- A form with "show only when" (FR-107) always takes them: its checks below need a row and fields that hold still.
+  if v_n > 0 or v_ruled then
     v_upd := array[v_f.table_id] || v_ntab;
     v_shr := '{}'::uuid[];
     for v_key in select c.key from jsonb_each(v_cells) c loop
@@ -16881,7 +17455,7 @@ begin
       'new',true,'cells',v_ncells[v_i]);
   end loop;
   v_ctx := private.erp_auto_begin(v_saves, v_upd, v_shr);
-  if v_ctx is null and v_n > 0 then
+  if v_ctx is null and (v_n > 0 or v_ruled) then
     for v_tid in select s.x from (select unnest(v_upd) as x union select unnest(v_shr)) s where s.x is not null order by s.x loop
       if v_tid = any(v_upd) then
         perform 1 from public.erp_tables t where t.id = v_tid and t.company_id = v_co for no key update;
@@ -16893,6 +17467,34 @@ begin
   -- a retry of a call that committed while this one waited for the locks gets that call's result
   v_out := private.erp_op_get(p_client_op);
   if v_out is not null then return v_out; end if;
+
+  -- 5b. "show only when": everything again on what the locks now hold still. It only refuses, it never clears.
+  if v_ruled then
+    if v_f.kind = 'update' then
+      -- who may touch the row comes first, so a refusal says nothing about a record the caller may not see
+      if not exists (select 1 from public.erp_rows r where r.id = p_row and r.company_id = v_co
+                        and r.table_id = v_f.table_id and r.deleted_at is null) then
+        raise exception 'erp: not found' using errcode = 'P0002'; end if;
+      if not v_edit and not private.erp_row_mine(p_row, auth.uid()) then
+        raise exception 'erp: forbidden' using errcode = '42501'; end if;
+    end if;
+    if private.erp_form_cells(v_f, p_cells, v_edit) is distinct from v_cells then
+      raise exception 'erp: conflict' using errcode = 'PT409', detail = '{"reason":"schema","conflicts":[]}'; end if;
+    perform private.erp_form_check_shown(v_f, case when v_f.kind = 'update' then p_row end, p_base_version, p_schema_version, v_cells);
+    for v_i in 1..v_n loop
+      begin
+        if exists (select 1 from public.erp_rows r where r.id = v_nid[v_i]) then perform private.erp_invalid('bad_value'); end if;
+        select * into v_cf from public.erp_forms g where g.id = v_nform[v_i];
+        if private.erp_form_cells(v_cf, v_new -> (v_i - 1) -> 'cells', private.erp_can(v_cf.table_id, 'edit')) is distinct from v_ncells[v_i] then
+          raise exception 'erp: conflict' using errcode = 'PT409', detail = '{"reason":"schema","conflicts":[]}'; end if;
+        perform private.erp_form_check_shown(v_cf, null, null, null, v_ncells[v_i]);
+      exception when others then
+        get stacked diagnostics v_state = returned_sqlstate, v_msg = message_text, v_det = pg_exception_detail;
+        raise exception using errcode = v_state, message = v_msg,
+          detail = private.erp_detail_add(v_det, jsonb_build_object('new_row', v_nid[v_i]));
+      end;
+    end loop;
+  end if;
 
   -- 6. create the new rows, in order, under their child forms
   for v_i in 1..v_n loop
@@ -25028,6 +25630,27 @@ ALTER TABLE private.backup_runs ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY
 
 
 --
+-- Name: erp_fx; Type: TABLE; Schema: private; Owner: -
+--
+
+CREATE TABLE private.erp_fx (
+    id boolean DEFAULT true NOT NULL,
+    rial numeric,
+    ok_at timestamp with time zone,
+    nobitex numeric,
+    wallex numeric,
+    tried_at timestamp with time zone,
+    reason text,
+    req_nobitex bigint,
+    req_wallex bigint,
+    req_at timestamp with time zone,
+    due boolean DEFAULT false NOT NULL,
+    CONSTRAINT erp_fx_id_check CHECK (id),
+    CONSTRAINT erp_fx_reason_check CHECK ((reason = ANY (ARRAY['no_source'::text, 'needs_both'::text, 'disagree'::text, 'jump'::text, 'error'::text])))
+);
+
+
+--
 -- Name: offsite_copies; Type: TABLE; Schema: private; Owner: -
 --
 
@@ -25655,11 +26278,21 @@ CREATE TABLE public.erp_currencies (
     created_by uuid,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by uuid,
+    rate_source text DEFAULT 'manual'::text NOT NULL,
+    rate_base_id uuid,
+    rate_percent numeric,
     CONSTRAINT erp_currencies_decimals_check CHECK (((decimals >= 0) AND (decimals <= 4))),
     CONSTRAINT erp_currencies_general_rate_check CHECK (((general_rate IS NULL) OR ((general_rate > (0)::numeric) AND (general_rate < '1000000000000000'::numeric)))),
     CONSTRAINT erp_currencies_iso_code_check CHECK ((iso_code ~ '^[A-Z]{3}$'::text)),
     CONSTRAINT erp_currencies_name_en_check CHECK (((name_en IS NULL) OR ((char_length(name_en) >= 1) AND (char_length(name_en) <= 80)))),
     CONSTRAINT erp_currencies_name_fa_check CHECK (((char_length(name_fa) >= 1) AND (char_length(name_fa) <= 80))),
+    CONSTRAINT erp_currencies_rate_source_check CHECK (
+CASE rate_source
+    WHEN 'manual'::text THEN ((rate_base_id IS NULL) AND (rate_percent IS NULL))
+    WHEN 'market'::text THEN ((rate_base_id IS NULL) AND (rate_percent IS NULL) AND (iso_code = 'USD'::text))
+    WHEN 'percent'::text THEN ((rate_base_id IS NOT NULL) AND (rate_base_id <> id) AND (rate_percent IS NOT NULL) AND (rate_percent > ('-100'::integer)::numeric) AND (rate_percent <= (1000)::numeric) AND (rate_percent = round(rate_percent, 4)))
+    ELSE false
+END),
     CONSTRAINT erp_currencies_symbol_check CHECK (((symbol IS NULL) OR ((char_length(symbol) >= 1) AND (char_length(symbol) <= 10))))
 );
 
@@ -27132,6 +27765,14 @@ ALTER TABLE ONLY private.backup_runs
 
 
 --
+-- Name: erp_fx erp_fx_pkey; Type: CONSTRAINT; Schema: private; Owner: -
+--
+
+ALTER TABLE ONLY private.erp_fx
+    ADD CONSTRAINT erp_fx_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: offsite_copies offsite_copies_pkey; Type: CONSTRAINT; Schema: private; Owner: -
 --
 
@@ -28187,6 +28828,13 @@ CREATE INDEX erp_changes_row_field_idx ON public.erp_changes USING btree (row_id
 --
 
 CREATE INDEX erp_changes_table_entity_idx ON public.erp_changes USING btree (table_id, entity, field_id, seq);
+
+
+--
+-- Name: erp_currencies_rate_base_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX erp_currencies_rate_base_idx ON public.erp_currencies USING btree (rate_base_id) WHERE (rate_base_id IS NOT NULL);
 
 
 --
@@ -29647,6 +30295,14 @@ ALTER TABLE ONLY public.erp_currencies
 
 
 --
+-- Name: erp_currencies erp_currencies_rate_base_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.erp_currencies
+    ADD CONSTRAINT erp_currencies_rate_base_id_fkey FOREIGN KEY (rate_base_id) REFERENCES public.erp_currencies(id);
+
+
+--
 -- Name: erp_fields erp_fields_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -30925,6 +31581,12 @@ ALTER TABLE ONLY public.work_settings
 ALTER TABLE ONLY public.work_settings
     ADD CONSTRAINT work_settings_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.profiles(id) ON DELETE SET NULL;
 
+
+--
+-- Name: erp_fx; Type: ROW SECURITY; Schema: private; Owner: -
+--
+
+ALTER TABLE private.erp_fx ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: recovery_credentials; Type: ROW SECURITY; Schema: private; Owner: -
@@ -32587,6 +33249,13 @@ REVOKE ALL ON FUNCTION private.erp_currency_json(p_id uuid) FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION erp_currency_log(p_company uuid, p_actor uuid, p_id uuid, p_old jsonb); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_currency_log(p_company uuid, p_actor uuid, p_id uuid, p_old jsonb) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION erp_currency_used(p_id uuid); Type: ACL; Schema: private; Owner: -
 --
 
@@ -32636,6 +33305,13 @@ REVOKE ALL ON FUNCTION private.erp_field_users(p_ids uuid[]) FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION erp_form_can_hide(p_type text, p_config jsonb); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_form_can_hide(p_type text, p_config jsonb) FROM PUBLIC;
+
+
+--
 -- Name: TABLE erp_forms; Type: ACL; Schema: public; Owner: -
 --
 
@@ -32648,6 +33324,27 @@ GRANT ALL ON TABLE public.erp_forms TO service_role;
 --
 
 REVOKE ALL ON FUNCTION private.erp_form_cells(p_form public.erp_forms, p_cells jsonb, p_edit boolean) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_form_check_shown(p_form public.erp_forms, p_row uuid, p_base_version integer, p_schema_version integer, p_cells jsonb); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_form_check_shown(p_form public.erp_forms, p_row uuid, p_base_version integer, p_schema_version integer, p_cells jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_form_defs(p_table uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_form_defs(p_table uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_form_has_rules(p_items jsonb); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_form_has_rules(p_items jsonb) FROM PUBLIC;
 
 
 --
@@ -32676,6 +33373,20 @@ REVOKE ALL ON FUNCTION private.erp_form_missing(p_form public.erp_forms, p_row u
 --
 
 REVOKE ALL ON FUNCTION private.erp_form_read(p_form uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_form_rules(p_items jsonb, p_fields jsonb); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_form_rules(p_items jsonb, p_fields jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_form_shown(p_items jsonb, p_fields jsonb, p_cells jsonb); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_form_shown(p_items jsonb, p_fields jsonb, p_cells jsonb) FROM PUBLIC;
 
 
 --
@@ -32725,6 +33436,69 @@ REVOKE ALL ON FUNCTION private.erp_formula_shape(p_node jsonb, p_self uuid, p_de
 --
 
 REVOKE ALL ON FUNCTION private.erp_formula_sql(p_field uuid, p_alias text, p_depth integer) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_fx_combine(p_nobitex numeric, p_wallex numeric, p_previous numeric); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_fx_combine(p_nobitex numeric, p_wallex numeric, p_previous numeric) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_fx_job(); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_fx_job() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_fx_lock(); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_fx_lock() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_fx_nobitex(p_body text); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_fx_nobitex(p_body text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_fx_publish(p_rial numeric); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_fx_publish(p_rial numeric) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_fx_send(); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_fx_send() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_fx_store(p_nobitex text, p_wallex text); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_fx_store(p_nobitex text, p_wallex text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_fx_tick(); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_fx_tick() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_fx_wallex(p_body text); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_fx_wallex(p_body text) FROM PUBLIC;
 
 
 --
@@ -32928,6 +33702,41 @@ REVOKE ALL ON FUNCTION private.erp_query_search(p_table uuid, p_search text) FRO
 --
 
 REVOKE ALL ON FUNCTION private.erp_query_where(p_table uuid, p_filter jsonb) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_rate_base_check(p_company uuid, p_id uuid, p_base uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_rate_base_check(p_company uuid, p_id uuid, p_base uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_rate_fits(p_rate numeric); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_rate_fits(p_rate numeric) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_rate_followed_check(p_id uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_rate_followed_check(p_id uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_rate_from(p_base numeric, p_percent numeric); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_rate_from(p_base numeric, p_percent numeric) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION erp_rates_follow(p_base uuid, p_actor uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.erp_rates_follow(p_base uuid, p_actor uuid) FROM PUBLIC;
 
 
 --
@@ -34821,6 +35630,26 @@ GRANT ALL ON FUNCTION public.app_erp_forms(p_table uuid) TO service_role;
 
 
 --
+-- Name: FUNCTION app_erp_fx_refresh(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_fx_refresh() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_fx_refresh() TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_fx_refresh() TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_fx_refresh() TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_fx_status(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_fx_status() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_fx_status() TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_fx_status() TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_fx_status() TO service_role;
+
+
+--
 -- Name: FUNCTION app_erp_link_options(p_field uuid, p_search text, p_offset integer, p_limit integer, p_row uuid, p_linked_only boolean); Type: ACL; Schema: public; Owner: -
 --
 
@@ -34868,6 +35697,16 @@ REVOKE ALL ON FUNCTION public.app_erp_places() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.app_erp_places() TO postgres;
 GRANT ALL ON FUNCTION public.app_erp_places() TO authenticated;
 GRANT ALL ON FUNCTION public.app_erp_places() TO service_role;
+
+
+--
+-- Name: FUNCTION app_erp_rates(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.app_erp_rates() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_erp_rates() TO postgres;
+GRANT ALL ON FUNCTION public.app_erp_rates() TO authenticated;
+GRANT ALL ON FUNCTION public.app_erp_rates() TO service_role;
 
 
 --

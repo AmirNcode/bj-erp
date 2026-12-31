@@ -981,6 +981,13 @@ Finance's `finance_forms` is read-only, shown as Yes/No and dependent on `financ
 - Staff see unfinished work on accessible, active tables. Assigned to me uses assignment fields. Created by me excludes generated rows. Opening a row or update form marks only the caller’s assignment seen. Test accounts cannot read either list. View as stays read-only.
 - Any table reader can save a personal view. Only its owner can change it. Builders manage shared views. Adjustments by staff stay personal and grant no extra access. `erp_views` and `erp_ui_prefs` use RLS and have no client grants.
 
+### FR-107 exchange rates and form rules
+
+- No new permission key. Builders set a currency's source, read the market status and press Update now. Every ERP reader gets the rates
+  (`app_erp_rates`) and sees a currency's source. `private.erp_fx` and the functions of the job have no client grants.
+- "Show only when" is a convenience on the page, not a secret: a form's definition and the record's cells still reach everyone who can open the
+  form. To hide values from people, use form or table access.
+
 ## ERP › Sales (FR-94, 2026-11-16, not deployed)
 
 Seven catalog items in a new section **ERP · Sales**; **no preset role holds any** (the admin

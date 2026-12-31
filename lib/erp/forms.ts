@@ -1,6 +1,6 @@
 // Pure helpers for ERP forms (FR-102 forms spec). No Next.js imports.
 import { linkIdsFromValue, linkSaveValue } from '@/lib/erp/links';
-import type { CellValue, ErpField, ErpForm, ErpRow, FormItem, LinkDelta, LinkValue } from '@/lib/erp/types';
+import type { CellValue, ErpField, ErpForm, ErpRow, FormItem, LinkDelta, LinkValue, ShowWhen } from '@/lib/erp/types';
 
 /** A link item's value is the `string[]` of chosen row ids (owner or reverse side alike). */
 export type FormValues = Record<string, CellValue | null>;
@@ -17,6 +17,48 @@ export function visibleItems(form: ErpForm): FormItem[] {
   });
 }
 
+/** Types a "show only when" rule may not hide; same list as SQL `erp_form_can_hide`. Assignment persons neither. */
+const NEVER_HIDDEN: ErpField['type'][] = ['link', 'names', 'province', 'city', ...READ_ONLY];
+export const canHaveRule = (f: ErpField): boolean => !NEVER_HIDDEN.includes(f.type) && !f.config?.assign;
+/** Fields a rule may look at. */
+export const canBeController = (f: ErpField): boolean => f.active && (f.type === 'checkbox' || f.type === 'single_select');
+
+/**
+ * The item's rule while it works, else null. A broken one (controller retired, retyped, off the form or ruled
+ * itself; no chosen option left; the field may no longer be hidden) counts as no rule: the item always shows.
+ * Same rule as SQL `erp_form_rules`; both run tests/fixtures/erp-form-visibility-cases.json.
+ */
+export function workingRule(form: Pick<ErpForm, 'items' | 'fields'>, it: FormItem): ShowWhen | null {
+  if (it.t !== 'field' || !it.show_when) return null;
+  const w = it.show_when;
+  const f = form.fields.find((x) => x.id === it.field_id);
+  const c = form.fields.find((x) => x.id === w.field_id);
+  if (!f || !c || !f.active || !c.active || c.id === f.id || !canHaveRule(f)) return null;
+  if (!form.items.some((x) => x.t === 'field' && x.field_id === c.id && !x.show_when)) return null;
+  if (c.type === 'checkbox') return w.values === true ? w : null;
+  if (c.type !== 'single_select' || !Array.isArray(w.values)) return null;
+  const chosen = w.values;
+  return (c.config?.options ?? []).some((o) => o.active && chosen.includes(o.id)) ? w : null;
+}
+
+/** Fields on the form that these values hide. */
+export function hiddenIds(form: ErpForm, values: FormValues): Set<string> {
+  const out = new Set<string>();
+  for (const it of form.items) {
+    const w = workingRule(form, it);
+    if (!w || it.t !== 'field') continue;
+    const v = values[w.field_id];
+    if (w.values === true ? v !== true : !(typeof v === 'string' && w.values.includes(v))) out.add(it.field_id);
+  }
+  return out;
+}
+
+/** `visibleItems` without the ones these values hide. */
+export function shownItems(form: ErpForm, values: FormValues): FormItem[] {
+  const hidden = hiddenIds(form, values);
+  return visibleItems(form).filter((it) => it.t !== 'field' || !hidden.has(it.field_id));
+}
+
 export function isInputItem(field: ErpField, canAssign: boolean): boolean {
   if (READ_ONLY.includes(field.type)) return false;
   if (field.config?.assign && !canAssign) return false;
@@ -27,10 +69,10 @@ export function isEmptyValue(v: CellValue | null | undefined): boolean {
   return v === undefined || v === null || v === '' || v === false || (Array.isArray(v) && v.length === 0);
 }
 
-/** Field ids (form order) of required visible items still empty; same rules as SQL `erp_form_missing`. */
+/** Field ids (form order) of required items on screen still empty; same rules as SQL `erp_form_missing`. */
 export function missingRequired(form: ErpForm, values: FormValues): string[] {
   const out: string[] = [];
-  for (const it of visibleItems(form)) {
+  for (const it of shownItems(form, values)) {
     if (it.t !== 'field' || !it.required) continue;
     const f = form.fields.find((x) => x.id === it.field_id);
     if (!f || READ_ONLY.includes(f.type) || f.config?.assign) continue;
@@ -52,22 +94,7 @@ export function rowValues(form: ErpForm, row: ErpRow): FormValues {
   return out;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-
-/**
- * Values after the row was reloaded: the fresh row's values plus only what the person edited
- * (fields where `values` differs from the old `before`). Untouched fields take the new row's value,
- * so a later save never sends a stale copy of someone else's change.
- */
-export function rebaseValues(oldBefore: FormValues, values: FormValues, newBefore: FormValues): FormValues {
-  const out: FormValues = { ...newBefore };
-  for (const k of new Set([...Object.keys(oldBefore), ...Object.keys(values)])) {
-    if (same(values[k], oldBefore[k])) continue;
-    if (values[k] === undefined) delete out[k];
-    else out[k] = values[k];
-  }
-  return out;
-}
+export const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** Only input items whose value changed. Cleared = `null`. For a create form pass `before = {}`. */
 export function changedCells(
@@ -82,11 +109,11 @@ export function changedCells(
       const b = (before[f.id] as string[] | null | undefined) ?? [];
       const a = (after[f.id] as string[] | null | undefined) ?? [];
       const v = linkSaveValue(f, b, a);
-      if (Array.isArray(v) ? same(v, b) : v.added.length === 0 && v.removed.length === 0) continue;
+      if (Array.isArray(v) ? sameValue(v, b) : v.added.length === 0 && v.removed.length === 0) continue;
       out[f.id] = v;
       continue;
     }
-    if (same(before[f.id], after[f.id])) continue;
+    if (sameValue(before[f.id], after[f.id]) || (isEmptyValue(before[f.id]) && isEmptyValue(after[f.id]))) continue;
     out[f.id] = isEmptyValue(after[f.id]) ? null : (after[f.id] as CellValue);
   }
   return out;
