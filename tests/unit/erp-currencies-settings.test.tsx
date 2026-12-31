@@ -53,7 +53,7 @@ async function show(locale: 'en' | 'fa' = 'en') {
   return r;
 }
 /** Visible text without the bidi isolation marks and with plain spaces. */
-const text = (el: Element) => (el.textContent ?? '').replace(/[\u2066\u2069]/g, '').replace(/\u00a0/g, ' ');
+const text = (el: Element) => (el.textContent ?? '').replace(/[\u2066\u2068\u2069]/g, '').replace(/\u00a0/g, ' ');
 const row = (name: string) => screen.getAllByText(name, { selector: 'td' })[0].closest('tr') as HTMLElement;
 const open = async (name: string) => { fireEvent.click(screen.getAllByRole('button', { name: `Edit ${name}` })[0]); await flush(); };
 const press = async (name: string) => { fireEvent.click(screen.getByRole('button', { name })); await flush(); };
@@ -116,7 +116,7 @@ describe('market line', () => {
 
   it('shows the reading with its Jalali date and Tehran time', async () => {
     await show();
-    expect(text(screen.getByText(/Market dollar/))).toBe('Market dollar: 3,023,000 Rial · 1405-10-10 11:30');
+    expect(text(screen.getByText(/Market dollar/))).toBe('Market dollar: 3,023,000 Rial · 10 Dey 1405, 11:30');
     expect(screen.queryByRole('note')).toBeNull();
     expect(updateNow().disabled).toBe(false);
   });

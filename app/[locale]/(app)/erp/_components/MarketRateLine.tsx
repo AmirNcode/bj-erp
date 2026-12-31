@@ -6,7 +6,7 @@ import { TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { fxRefresh, fxStatus } from '@/lib/actions/erp';
 import { showRate } from '@/lib/erp/currencyForm';
-import { formatErpTime } from '@/lib/erp/format';
+import { formatErpMoment } from '@/lib/erp/format';
 import type { ErpError, FxStatus } from '@/lib/erp/types';
 
 const POLL_MS = 5_000;
@@ -88,9 +88,9 @@ export function MarketRateLine({ canEdit, onDone }: { canEdit: boolean; onDone: 
   if (!state) return message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null;
 
   const { status, at } = state;
-  // Isolated left to right, so Farsi text around them cannot reorder a date or a number.
+  // Isolated, so the Farsi text around them cannot reorder a number or a date.
   const ltr = (s: string) => `\u2066${s}\u2069`;
-  const when = (iso: string | null) => (iso ? ltr(formatErpTime(iso, locale).slice(0, -3)) : '');
+  const when = (iso: string | null) => (iso ? `\u2068${formatErpMoment(iso, locale)}\u2069` : '');
   const stale = !!status.ok_at && at - Date.parse(status.ok_at) > STALE_MS;
   const failed = status.reason
     // The stale note already says the last good rate is still in use.

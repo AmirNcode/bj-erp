@@ -4,6 +4,23 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-31 — FR-107 built: market rates, "show only when", optional view names (Claude, lead; two Sonnet builders; Codex reviewer)
+
+**Ask** — Owner approved the spec and asked for: plan, Codex review of the plan (GPT-6.3 Astra, high), build (Sonnet 5.6 helpers where useful),
+PR, Codex review of the PR, fixes, then merge and deploy to Liara.
+**Work** — Plan `docs/plans/2026-12-31-erp-rates-form-rules-view-names.md` (two Codex rounds). Three migrations `20261231120000`–`120002`. The
+lead wrote the SQL, the form pages and the builder; the helpers wrote the Currencies settings and the view names, both reviewed by the lead.
+**Checks** — Type check, lint, unit tests, audit gate, deploy tests; 44 SQL suites on scratch databases; a two-session race test (fails without
+the locks); all 9 ERP browser specs; a walk in Farsi and English at 1280 and 375 px as admin, finance (form access) and an employee (404).
+**Found** — Saving "Market" failed in the browser although every SQL test passed: the API's sessions load `safeupdate`, which refuses an UPDATE
+without WHERE. Fixed; the new SQL tests load it too (line in PROJECT-RULES).
+**Dead ends** — The review worker needs uncommitted changes on a named branch: for a PR, a second worktree with `git reset --soft origin/main`.
+The first PR review stopped at Codex's usage limit and gave no findings.
+**Not verified** — The job `bj-erp-fx` with real answers: scratch databases have no pg_cron. It uses the same pg_cron and pg_net calls as the
+text message job. Whether the Liara server reaches Nobitex and Wallex shows only once a currency is set to Market.
+**Actions on live server** — None by hand; merging deploys.
+**Left** — See FR-107 in TASKS.
+
 ## 2026-12-31 — FR-107 spec: market rates, "show only when", optional view names (Claude, lead; Codex reviewer)
 
 **Ask** — Owner brought five ERP items from a CEO meeting, answered the questions, then asked for a spec, a Codex review at high effort and a

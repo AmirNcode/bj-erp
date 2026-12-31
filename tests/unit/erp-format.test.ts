@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  displayCell, erpLabel, fieldName, formatJalali, formatMoney, formatNumber, formatRial, optionDotClass,
+  displayCell, erpLabel, fieldName, formatErpMoment, formatJalali, formatMoney, formatNumber, formatRial, optionDotClass,
 } from '@/lib/erp/format';
 import type { ErpCurrency, ErpField, Person } from '@/lib/erp/types';
 
@@ -114,4 +114,13 @@ describe('erpLabel', () => {
     expect(erpLabel({ name_fa: '', name_en: 'Name' }, 'fa')).toBe('Name');
   });
   it('en never reads the Farsi name', () => expect(erpLabel({ name_fa: null, name_en: 'Name' }, 'en')).toBe('Name'));
+});
+
+describe('formatErpMoment', () => {
+  it('names the month, in Tehran time', () => {
+    expect(formatErpMoment('2026-12-31T17:30:00Z', 'en')).toBe('10 Dey 1405, 21:00');
+    expect(formatErpMoment('2026-12-31T17:30:00Z', 'fa')).toBe('۱۰ دی ۱۴۰۵، ۲۱:۰۰');
+    expect(formatErpMoment('2026-12-31T20:31:00Z', 'en')).toBe('11 Dey 1405, 00:01');
+    expect(formatErpMoment('x', 'en')).toBe('x');
+  });
 });
