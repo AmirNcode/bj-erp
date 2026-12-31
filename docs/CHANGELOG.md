@@ -9,7 +9,7 @@ was deployed; semantic versioning starts at the first tag.
 
 ## [Unreleased]
 
-### Dollar rate from the market, form fields only when needed — FR-107
+### Dollar rate from the market, form fields only when needed — FR-107, live 2026-12-31 (PR #70, 73f61c9)
 
 - **Settings › Currencies:** a rate can be typed, taken from the market (US dollar: the price of Nobitex and Wallex, every evening at 21:00 and on "Update now"), or follow another currency by a percent, for example −30 %. Every currency stays as it is until someone changes its source.
 - **Forms** no longer ask for a deal rate. Amounts follow the rate in Settings; a rate already on a record is kept.

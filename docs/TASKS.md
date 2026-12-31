@@ -3,7 +3,7 @@
 Open work only. Finished work lives in `docs/CHANGELOG.md` and git history, so delete an item when
 it closes instead of ticking it. Status: ☐ todo · ◐ in progress · ⊘ blocked.
 
-## FR-107 ERP exchange rates, form rules, view names
+## FR-107 ERP exchange rates, form rules, view names (live 2026-12-31, [PR #70](https://github.com/AmirNcode/bj-erp/pull/70))
 
 - ☐ **Owner:** set US Dollar to **Market** in ERP Settings › Currencies and read the line above the table. Not known before that: whether the Liara server reaches Nobitex and Wallex.
 - ☐ **Owner:** in the forms with Bond, set "Show only when Bond is ticked" on the amount and the expiration.

@@ -4,7 +4,7 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
-## 2026-12-31 — FR-107 built: market rates, "show only when", optional view names (Claude, lead; two Sonnet builders; Codex reviewer)
+## 2026-12-31 — FR-107 built: market rates, "show only when", optional view names (Claude, lead; two Sonnet builders; Codex and Opus 5.6 reviewers)
 
 **Ask** — Owner approved the spec and asked for: plan, Codex review of the plan (GPT-6.3 Astra, high), build (Sonnet 5.6 helpers where useful),
 PR, Codex review of the PR, fixes, then merge and deploy to Liara.
@@ -17,13 +17,15 @@ without WHERE. Fixed; the new SQL tests load it too (line in PROJECT-RULES).
 **PR review** — Codex stopped at its usage limit, so the owner chose Claude Opus 5.6 (high) instead. One major and two minor findings, all fixed:
 "Use mine" could save the other person's value over a box shown empty after hiding and showing it; unreadable text could vanish unnamed; test gaps
 (one Submit sent twice at once, percent cases shared between SQL and TypeScript). Also fixed an older fault it named: with two conflicts, "Use mine"
-on one saved over the other as well.
+on one saved over the other as well. A second look called it ready; its two small leftovers (Save with an open conflict, a stale error text) are
+fixed too.
 **Job run for real** — In a throwaway Postgres of the production image with pg_cron and pg_net, synthetic data: the migration scheduled `bj-erp-fx`,
 the job read both exchanges within a minute, set the dollar and moved a percent row; "Update now" worked and a second press was refused as busy.
 **Dead ends** — The review worker needs uncommitted changes on a named branch: for a PR, a second worktree with `git reset --soft origin/main`.
 The first PR review stopped at Codex's usage limit and gave no findings.
 **Not verified** — Whether the Liara server reaches Nobitex and Wallex: that shows only once a currency is set to Market.
-**Actions on live server** — None by hand; merging deploys.
+**Actions on live server** — PR #70 merged as `73f61c9`; CI deployed it to Liara and applied the three migrations. Afterwards, signed out: health
+ok, login page 200, ERP settings redirect to login. Nothing done by hand, no sign-in.
 **Left** — See FR-107 in TASKS.
 
 ## 2026-12-31 — FR-107 spec: market rates, "show only when", optional view names (Claude, lead; Codex reviewer)

@@ -11,7 +11,7 @@ database** spanning every department (HR, quality control, finance, procurement,
 manual, paper-based time-off process. Other client companies, if any, get **separate deploys on
 separate servers** (not one shared DB); focus now is this one company.
 
-**Status (2026-12-28)** Liara runs `f7fd1d4` or newer: PR #63 (FR-106, user feedback) since 2026-12-28, PR #58 (faster signed-in reads, saved signatures clean themselves) since 2026-12-22, PR #61 (database connections stay open through quiet spells) since 2026-12-27; PR #57 (FR-105, ERP UI phases 1–6) since 2026-12-18. HR is in daily use. The owner is testing ERP in production ahead of staff rollout. See `docs/CHANGELOG.md` and `docs/TASKS.md`.
+**Status (2026-12-31)** Liara runs `73f61c9` or newer: PR #70 (FR-107, market rates and form rules) since 2026-12-31, PR #63 (FR-106, user feedback) since 2026-12-28, PR #58 (faster signed-in reads, saved signatures clean themselves) since 2026-12-22, PR #61 (database connections stay open through quiet spells) since 2026-12-27; PR #57 (FR-105, ERP UI phases 1–6) since 2026-12-18. HR is in daily use. The owner is testing ERP in production ahead of staff rollout. See `docs/CHANGELOG.md` and `docs/TASKS.md`.
 
 ## Stack (decided)
 
