@@ -2,6 +2,8 @@
 -- As supabase_admin. These fixtures use their own company.
 -- Starts and rolls back its own transaction; fails on the first incorrect assertion.
 \set ON_ERROR_STOP on
+-- As in the API's sessions: an UPDATE or DELETE without WHERE is refused.
+load 'safeupdate';
 begin;
 drop index public.user_roles_one_admin;
 create temp table sl_fx(k text primary key,id uuid not null);
@@ -125,7 +127,18 @@ select pg_temp.expect('a cannot change shared',pg_temp.view('a','{"id":"{shared}
 select pg_temp.expect('group on a number is refused',pg_temp.view('admin','{"table_id":"{S}","shared":true,"name_en":"Bad","config":{"group":"{qty}"}}')->>'error','22023 erp: invalid input');
 select pg_temp.expect('calendar on a text field is refused',pg_temp.view('a','{"table_id":"{S}","name_en":"Bad","config":{"date":"{name}"}}')->>'error','22023 erp: invalid input');
 select pg_temp.expect('unknown kind refused',pg_temp.view('a','{"table_id":"{S}","name_en":"Bad","config":{"kind":"map"}}')->>'error','22023 erp: invalid input');
-select pg_temp.expect('empty name refused',pg_temp.view('a','{"table_id":"{S}","name_en":"  ","config":{}}')->>'error','22023 erp: invalid input');
+-- names are optional (FR-107): null in the table, '' on the wire for the app before this change
+insert into sl_fx select 'unnamed',(pg_temp.view('a','{"table_id":"{S}","name_en":"  ","config":{"kind":"grid"}}')->>'id')::uuid;
+select pg_temp.expect('a view without a name is saved as null',(select coalesce(name_en,'null')||'/'||coalesce(name_fa,'null') from public.erp_views where id=pg_temp.fx('unnamed')),'null/null');
+select pg_temp.expect('its English name is empty text on the wire',(select v->>'name_en' from jsonb_array_elements(pg_temp.rd('a',pg_temp.sub('select public.app_erp_table(''{S}'')'))->'views') v where v->>'id'=pg_temp.fx('unnamed')::text),'');
+select pg_temp.expect('a view with neither key sent',pg_temp.view('a','{"id":"{unnamed}","config":{"kind":"grid"}}')->>'name_en','');
+select pg_temp.expect('only a Farsi name',pg_temp.view('a','{"id":"{unnamed}","name_en":"","name_fa":"نما"}')->>'name_fa','نما');
+select pg_temp.expect('a name can be given later',pg_temp.view('a','{"id":"{unnamed}","name_en":"Later"}')->>'name_en','Later');
+select pg_temp.expect('a layout save keeps the names',(select (v->>'name_en')||'/'||(v->>'name_fa') from pg_temp.view('a','{"id":"{unnamed}","config":{"kind":"group","group":"{stage}"}}') v),'Later/نما');
+select pg_temp.expect('an emptied name goes, the other stays',(select (v->>'name_en')||'/'||(v->>'name_fa') from pg_temp.view('a','{"id":"{unnamed}","name_en":" "}') v),'/نما');
+select pg_temp.expect('null clears a name too',pg_temp.view('a','{"id":"{unnamed}","name_fa":null}')->>'name_fa',null);
+select pg_temp.expect('a long name is still refused',pg_temp.view('a',format('{"id":"{unnamed}","name_en":"%s"}',repeat('x',81)))->>'error','22023 erp: invalid input');
+select pg_temp.expect('delete the unnamed view',pg_temp.run('a',pg_temp.sub('select public.app_erp_delete_view(''{unnamed}'')')),'ok');
 select pg_temp.expect('rename own view',pg_temp.view('a','{"id":"{mine}","name_en":"Mine 2","name_fa":"من"}')->>'name_fa','من');
 select pg_temp.expect('config kept on rename',pg_temp.view('a','{"id":"{mine}","name_en":"Mine 3"}')#>>'{config,kind}','calendar');
 

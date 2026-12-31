@@ -4,8 +4,9 @@ import gregorian from 'react-date-object/calendars/gregorian';
 import persian from 'react-date-object/calendars/persian';
 import persian_en from 'react-date-object/locales/persian_en';
 import persian_fa from 'react-date-object/locales/persian_fa';
+import { formatNumber } from './format';
 import { emptyPrefs } from './query';
-import type { ErpField, ErpTable, ErpView, GridPrefs } from './types';
+import type { ErpField, ErpTable, ErpView, GridPrefs, ViewKind } from './types';
 
 /**
  * - `default`: no view picked; the person's own settings (as before views).
@@ -58,10 +59,50 @@ export const canGroupBy = (f: ErpField): boolean =>
 /** Fields a calendar may place rows by (date fields; automatic dates are not filterable by range). */
 export const canDateBy = (f: ErpField): boolean => f.active && f.type === 'date';
 
-/** Shared views first, then own; each by position, then name. */
+/** Shared views first, then own; each by position, then id. */
 export function sortViews(views: ErpView[]): { shared: ErpView[]; mine: ErpView[] } {
-  const by = (a: ErpView, b: ErpView) => a.position - b.position || a.name_en.localeCompare(b.name_en);
+  const by = (a: ErpView, b: ErpView) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   return { shared: views.filter((v) => v.shared).sort(by), mine: views.filter((v) => !v.shared).sort(by) };
+}
+
+/** A view's stored name as this language shows it: its own, else the other one, else none. */
+function storedName(v: ErpView, locale: 'fa' | 'en'): string {
+  const fa = v.name_fa?.trim() ?? '';
+  const en = v.name_en.trim();
+  return locale === 'fa' ? fa || en : en || fa;
+}
+
+/**
+ * The only place that names a view (id -> label). An unnamed view is called by its type, numbered from the second on and
+ * skipping any name already taken. Shared views go first and look only at shared names, so everyone sees the same ones.
+ * Pass the whole list, never a searched one.
+ */
+export function viewLabels(views: ErpView[], locale: 'fa' | 'en', kindText: Record<ViewKind, string>): Map<string, string> {
+  const labels = new Map<string, string>();
+  const taken = new Set<string>();
+  const last: Partial<Record<ViewKind, number>> = {};
+  const { shared, mine } = sortViews(views);
+  for (const list of [shared, mine]) {
+    for (const v of list) {
+      const name = storedName(v, locale);
+      if (name) taken.add(name);
+    }
+    for (const v of list) {
+      let label = storedName(v, locale);
+      if (!label) {
+        const kind = v.config.kind ?? 'grid';
+        let n = last[kind] ?? 0;
+        do {
+          n += 1;
+          label = n === 1 ? kindText[kind] : `${kindText[kind]} ${formatNumber(n, 0, locale)}`;
+        } while (taken.has(label));
+        last[kind] = n;
+        taken.add(label);
+      }
+      labels.set(v.id, label);
+    }
+  }
+  return labels;
 }
 
 // ---------------------------------------------------------------- Jalali month (calendar view)

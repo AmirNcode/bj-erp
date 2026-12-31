@@ -1984,6 +1984,9 @@ export type Database = {
       app_erp_save_currency: { Args: { p: Json }; Returns: Json }
       app_erp_places: { Args: Record<PropertyKey, never>; Returns: Json }
       app_erp_save_city: { Args: { p: Json }; Returns: Json }
+      app_erp_rates: { Args: Record<PropertyKey, never>; Returns: Json }
+      app_erp_fx_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      app_erp_fx_refresh: { Args: Record<PropertyKey, never>; Returns: Json }
       app_erp_retire_currency: { Args: { p_id: string; p_active: boolean }; Returns: undefined }
       app_erp_create_row: { Args: { p_table: string; p_id?: string | null; p_cells?: Json; p_client_op?: string | null; p_confirm?: string | null }; Returns: Json }
       app_erp_save_row: { Args: { p_row: string; p_base_version: number; p_schema_version: number; p_cells: Json; p_client_op?: string | null; p_confirm?: string | null }; Returns: Json }

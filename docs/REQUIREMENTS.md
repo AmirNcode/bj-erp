@@ -507,6 +507,15 @@ Validation/release status stays in `docs/TASKS.md`.
   Settings › **Cities** (also rename / hide). Single choice, multiple choice and yes / no fields take a
   **default value** for new rows (forms and grid); existing rows are untouched and a cleared default
   stays cleared. Spec `docs/specs/2026-12-14-erp-places-phone-defaults-design.md`.
+- **FR-107** ◐ **ERP exchange rates, form fields shown only when needed, optional view names.** A currency's rate is
+  typed by hand, taken from the **market** (US dollar only: the plain Tether price of Nobitex and Wallex, read every
+  day at 21:00 Tehran time and on **Update now**) or a **percent** above or below another currency. Forms no longer ask
+  for a deal rate: a new amount follows Settings, and a rate already on the record stays while its currency stays.
+  A form field can be **shown only when** a yes/no field is ticked or a single choice has one of the chosen options.
+  Unticking asks "Unticking “Bond” will clear Bond amount and Bond expiration. Continue?" (Yes / No) and clears them; a hidden field is
+  never required, and the database refuses a submit that would leave a hidden value nobody decided about. A saved view
+  needs no name: it is called by its type (Grouped, Grouped 2). Open: a locked-in rate beside an up-to-date one, and a
+  sub-form inside a sub-form. Spec `docs/specs/2026-12-31-erp-rates-form-rules-view-names-design.md`.
 - **FR-106** ◐ **User feedback.** Everyone signed in can press **Send feedback** (side panel above Help; an icon in
   the phone top bar): one text field (2,000 characters) and up to 3 screenshots (PNG, JPEG or WebP, 10 MB each,
   recognised by content, redrawn in the browser as JPEG of at most 400 KB). The page, language, screen, browser and app

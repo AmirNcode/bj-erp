@@ -24,7 +24,7 @@ export function SubformPanel({ sub, draft, canAssign, people, onPeople, errors, 
       <h3 className="text-sm font-semibold">{erpLabel(sub, locale)}</h3>
       <FormFields
         form={flat} values={draft.values} onChange={onChange} errors={errors}
-        canAssign={canAssign} people={people} onPeople={onPeople}
+        canAssign={canAssign} people={people} onPeople={onPeople} rateBox={false}
       />
       {errors[DRAFT_ERROR] && <p role="alert" className="text-sm text-destructive">{errors[DRAFT_ERROR]}</p>}
       <div className="flex flex-col gap-2 sm:flex-row">

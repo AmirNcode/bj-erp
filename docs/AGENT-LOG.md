@@ -4,6 +4,21 @@
 and reviewers.** A solo agent is the lead. Workers and reviewers report to the lead and leave this
 journal untouched. Include failed attempts, live actions and unfinished work. Keep private data out.
 
+## 2026-12-31 — FR-107 spec: market rates, "show only when", optional view names (Claude, lead; Codex reviewer)
+
+**Ask** — Owner brought five ERP items from a CEO meeting, answered the questions, then asked for a spec, a Codex review at high effort and a
+brief summary. No code.
+**Work** — `docs/specs/2026-12-31-erp-rates-form-rules-view-names-design.md`, in worktree `bj-erp-rates` (`feat/erp-rates-form-rules`).
+**Review** — Two read-only rounds by Codex (gpt-6.3-astra, high). Round 1: 4 blockers; round 2: 3 blockers in the revised form rules. All were
+checked against the code and settled in the spec. The last edits were not reviewed again. Main change: the server never clears a hidden field
+itself, it refuses, with the table locks taken first.
+**Not taken** — A "confirmed" marker on clears (a sent `null` is already deliberate); hiding a currency's source from ERP readers; refusing deal
+rates sent through a form (screen change only); a special fallback for old tabs that show an unnamed view as blank.
+**Dead end** — The review worker refuses a brief inside the reviewed worktree; it has to sit in the main checkout's `.handoff/`.
+**Checks** — Both exchange feeds answered from the Mac to pg_net's client name. Not known: whether the Liara server reaches them.
+**Actions on live server** — None.
+**Left** — Owner's approval, then the plan. Separate later specs: a sub-form inside a sub-form; a locked-in rate after the owner's CEO call.
+
 ## 2026-12-29 — User feedback: the two next-day checks passed (Claude, lead; commands run by the owner)
 
 **Ask** — Owner ran both checks and sent the output.

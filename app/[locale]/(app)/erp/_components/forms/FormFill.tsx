@@ -16,10 +16,13 @@ import { cellOf, displayCell, erpLabel, formatNumber } from '@/lib/erp/format';
 import { cellErrorText } from '@/lib/erp/fieldForm';
 import { linkRefLabel } from '@/lib/erp/links';
 import {
-  changedCells, createCells, defaultValues, itemLabel, missingRequired, rebaseValues, rowValues, visibleItems, type FormValues,
+  applyChange, applyClears, clearNames, markInvalid, rebase, startFill, submitClears, type FillState,
+} from '@/lib/erp/formClear';
+import {
+  changedCells, createCells, hiddenIds, itemLabel, missingRequired, rowValues, sameValue, visibleItems, type FormValues,
 } from '@/lib/erp/forms';
 import {
-  DRAFT_ERROR, draftHasEntries, draftLabel, draftMissing, dropUnlinkedDrafts, errorTarget, newRowsPayload, withoutDrafts,
+  DRAFT_ERROR, draftFill, draftHasEntries, draftLabel, draftMissing, dropUnlinkedDrafts, errorTarget, fillDraft, newRowsPayload, withoutDrafts,
   type NewRowDraft,
 } from '@/lib/erp/subforms';
 import type {
@@ -29,7 +32,8 @@ import type {
 import { newId } from '@/lib/erp/uuid';
 import { useViewAs } from '../../../_components/ViewAsContext';
 import { useAutomationConfirm } from '../AutomationConfirm';
-import { useErpBoot } from '../ErpBootContext';
+import { useErpBoot, useRefreshRates } from '../ErpBootContext';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { FormFields } from './FormFields';
 import { FormRowPicker } from './FormRowPicker';
 
@@ -39,6 +43,14 @@ type Saved = {
   row: ErpRow; people: Record<string, Person>; changed: string[] | null; newRows: NewRowResult[]; created: CreatedRow[]; updated: CreatedRow[];
   skipped: SkippedRows[];
 };
+
+type Errors = Record<string, string>;
+const without = <T,>(o: Record<string, T>, ids: Iterable<string>): Record<string, T> => {
+  const drop = new Set(ids);
+  return Object.keys(o).some((k) => drop.has(k)) ? Object.fromEntries(Object.entries(o).filter(([k]) => !drop.has(k))) : o;
+};
+const hasCurrency = (f: ErpForm): boolean =>
+  f.fields.some((x) => x.type === 'currency') || Object.values(f.subforms ?? {}).some((x) => x.fields.some((y) => y.type === 'currency'));
 
 /** Name list values leave the form trimmed, blank boxes dropped; no box with text = no value. */
 function namesParsed(f: ErpForm, values: FormValues): FormValues {
@@ -63,15 +75,20 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
   const isUpdate = initial.kind === 'update';
 
   const [form, setForm] = useState(initial);
-  const canAssign = boot.caps.build || form.table.access === 'edit';
   const [detail, setDetail] = useState<RowDetail | null>(null);
   const [rowState, setRowState] = useState<'loading' | 'ready' | 'missing' | 'failed'>(isUpdate && rowId ? 'loading' : 'ready');
-  const [before, setBefore] = useState<FormValues>({});
-  const [values, setValues] = useState<FormValues>(() => (isUpdate ? {} : defaultValues(initial, boot.caps.build || initial.table.access === 'edit')));
+  const mayAssign = (f: ErpForm) => boot.caps.build || f.table.access === 'edit';
+  const [fill, setFill] = useState<FillState>(() => startFill(initial, isUpdate ? {} : null, mayAssign(initial)));
+  const values = fill.values;
+  const canAssign = mayAssign(form);
+  /** The open yes / no question before fields are cleared. */
+  const [question, setQuestion] = useState<{ title: string; yes: () => void } | null>(null);
   const [people, setPeople] = useState<Record<string, Person>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [conflicts, setConflicts] = useState<Record<string, ConflictItem>>({});
-  const [changedBanner, setChangedBanner] = useState(false);
+  /** What must be reloaded: the form itself, or the record under it. */
+  const [changedBanner, setChangedBanner] = useState<'form' | 'record' | null>(null);
+  const [dropped, setDropped] = useState<string | null>(null);
   const [alertText, setAlertText] = useState<string | null>(null);
   const [note, setNote] = useState(false);
   const [pending, setPending] = useState(false);
@@ -79,18 +96,19 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
   const [drafts, setDrafts] = useState<NewRowDraft[]>([]);
   const [openDraft, setOpenDraft] = useState<string | null>(null);
   const [draftErrors, setDraftErrors] = useState<Record<string, Record<string, string>>>({});
-  const parseErrs = useRef(new Set<string>());
-  const draftParseErrs = useRef(new Set<string>()); // `${draftId}:${fieldId}`
   const attempt = useRef({ rowId: newId(), op: newId() });
   const root = useRef<HTMLFormElement>(null);
 
-  const applyRow = useCallback((d: RowDetail, f: ErpForm, keep?: FormValues) => {
-    const b = rowValues(f, d.row);
+  const applyRow = useCallback((d: RowDetail, state: FillState) => {
     setDetail(d);
-    setBefore(b);
-    setValues(keep ? { ...b, ...keep } : b);
+    setFill(state);
     setPeople(d.people);
   }, []);
+
+  // The page may have been open since yesterday: the rate under a currency is today's.
+  const refreshRates = useRefreshRates();
+  const showsRates = hasCurrency(form);
+  useEffect(() => { if (showsRates) void refreshRates(); }, [showsRates, refreshRates]);
 
   // Load the row once per row id. `initial` is read through a ref: a new props object (router refresh)
   // must not reload the row and wipe what the person already picked.
@@ -103,7 +121,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
       // A row of another table can't be updated with this form (SQL refuses it): treat it as missing.
       if (r.ok && r.data.table.id !== initialRef.current.table.id) setRowState('missing');
       else if (r.ok) {
-        applyRow(r.data, initialRef.current);
+        applyRow(r.data, startFill(initialRef.current, rowValues(initialRef.current, r.data.row), false));
         setRowState('ready');
         // Opening the row is what "seen" means; View as would be refused (read-only transaction).
         if (!viewAs) void erpSeen(rowId).catch(() => {});
@@ -120,62 +138,76 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
   const parseText = (f: ErpField | undefined, reason: ErpReason): string =>
     f ? cellErrorText(t, reason, f, locale) : t(`errors.${reason}`);
 
+  /** Labels as this form shows them, joined: "Amount and Days". */
+  const namesOf = (f: ErpForm, ids: string[]): string => new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+    visibleItems(f).flatMap((it) => {
+      const x = it.t === 'field' && ids.includes(it.field_id) ? f.fields.find((y) => y.id === it.field_id) : undefined;
+      return x && it.t === 'field' ? [itemLabel(it, x, locale)] : [];
+    }),
+  );
+
+  /** Runs the change, after a question when it would clear something. No leaves the field as it was. */
+  const askFirst = (f: ErpForm, fid: string, lost: string[], run: () => void) => {
+    if (lost.length === 0) { run(); return; }
+    const key = f.fields.find((x) => x.id === fid)?.type === 'checkbox' ? 'forms.clearBox' : 'forms.clearList';
+    setQuestion({ title: t(key, { field: namesOf(f, [fid]), names: namesOf(f, lost) }), yes: run });
+  };
+
   const onChange = (fid: string, value: CellValue | null, parseError: ErpReason | null) => {
-    setValues((v) => ({ ...v, [fid]: value }));
     setNote(false);
     if (parseError) {
-      parseErrs.current.add(fid);
+      setFill((s) => markInvalid(s, fid));
       setErrors((e) => ({ ...e, [fid]: parseText(form.fields.find((f) => f.id === fid), parseError) }));
-    } else {
-      parseErrs.current.delete(fid);
-      setErrors((e) => { if (!(fid in e)) return e; const n = { ...e }; delete n[fid]; return n; });
+      return;
     }
+    askFirst(form, fid, clearNames(form, fill, fid, value), () => {
+      setFill((s) => applyChange(form, s, fid, value, canAssign));
+      const gone = [fid, ...hiddenIds(form, { ...values, [fid]: value })];
+      setErrors((e) => without(e, gone));
+      setConflicts((c) => without(c, gone.slice(1)));
+    });
   };
 
   const onDraftChange = (did: string, fid: string, value: CellValue | null, parseError: ErpReason | null) => {
-    setDrafts((cur) => cur.map((d) => (d.id === did ? { ...d, values: { ...d.values, [fid]: value } } : d)));
+    const draft = drafts.find((d) => d.id === did);
+    const sub = draft && form.subforms?.[draft.formId];
+    if (!draft || !sub) return;
     setNote(false);
-    const k = `${did}:${fid}`;
+    const change = (next: (s: FillState) => FillState) =>
+      setDrafts((cur) => cur.map((d) => (d.id === did ? fillDraft(d, next(draftFill(d))) : d)));
     if (parseError) {
-      draftParseErrs.current.add(k);
-      setDraftErrors((e) => ({
-        ...e,
-        [did]: { ...e[did], [fid]: parseText(form.subforms?.[drafts.find((d) => d.id === did)?.formId ?? '']?.fields.find((f) => f.id === fid), parseError) },
-      }));
-    } else {
-      draftParseErrs.current.delete(k);
-      setDraftErrors((e) => {
-        if (!e[did] || !(fid in e[did] || DRAFT_ERROR in e[did])) return e;
-        const n = { ...e[did] }; delete n[fid]; delete n[DRAFT_ERROR];
-        return { ...e, [did]: n };
-      });
+      change((s) => markInvalid(s, fid));
+      setDraftErrors((e) => ({ ...e, [did]: { ...e[did], [fid]: parseText(sub.fields.find((f) => f.id === fid), parseError) } }));
+      return;
     }
+    askFirst(sub, fid, clearNames(sub, draftFill(draft), fid, value), () => {
+      change((s) => applyChange(sub, s, fid, value, mayAssign(sub)));
+      const gone = [fid, DRAFT_ERROR, ...hiddenIds(sub, { ...draft.values, [fid]: value })];
+      setDraftErrors((e) => (e[did] ? { ...e, [did]: without(e[did], gone) } : e));
+    });
   };
 
   // Drafts and the parent value change together (a link chip added or dropped).
   const onDrafts = (next: NewRowDraft[], vals: FormValues) => {
     const alive = new Set(next.map((d) => d.id));
-    for (const k of [...draftParseErrs.current]) if (!alive.has(k.split(':')[0])) draftParseErrs.current.delete(k);
     setDrafts(next);
-    setValues(vals);
+    setFill((s) => ({
+      ...s, values: vals, touched: new Set([...s.touched, ...Object.keys(vals).filter((k) => !sameValue(vals[k], s.values[k]))]),
+    }));
     setNote(false);
     setOpenDraft((o) => (o && alive.has(o) ? o : null));
     setDraftErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => alive.has(k))));
   };
 
   /** Nothing typed or picked in it yet; an entry that does not parse counts as typed. */
-  const isBlankDraft = (d: NewRowDraft): boolean =>
-    !draftHasEntries(d, form.subforms?.[d.formId]) && ![...draftParseErrs.current].some((k) => k.startsWith(`${d.id}:`));
+  const isBlankDraft = (d: NewRowDraft): boolean => !draftHasEntries(d, form.subforms?.[d.formId]);
 
   /** Messages for one draft: missing required fields and unparsable entries. */
-  const checkDraft = (d: NewRowDraft): Record<string, string> => {
+  const checkDraft = (d: NewRowDraft): Errors => {
     const sub = form.subforms?.[d.formId];
-    const e: Record<string, string> = {};
+    const e: Errors = {};
     if (sub) for (const m of draftMissing(sub, d)) e[m] = t('errors.required');
-    for (const k of draftParseErrs.current) {
-      const [did, fid] = k.split(':');
-      if (did === d.id) e[fid] = draftErrors[did]?.[fid] ?? t('errors.bad_value');
-    }
+    for (const fid of d.invalid ?? []) e[fid] = draftErrors[d.id]?.[fid] ?? t('errors.bad_value');
     return e;
   };
 
@@ -200,9 +232,21 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     return r.ok ? r.data : null;
   };
 
-  const fail = (r: ErpError) => {
+  /**
+   * The answer is about something the person cannot see or fix here: a field this page hides, or one that was made an
+   * assignment meanwhile. Only a reload helps, and a message under a field nobody sees would not.
+   */
+  const needsReload = (r: ErpError, f: ErpForm, vals: FormValues): boolean => {
+    if (r.reason === 'visibility' || (r.code === 'forbidden' && !!r.field_id)) return true;
+    const hidden = hiddenIds(f, vals);
+    return [r.field_id, ...(r.conflicts ?? []).map((c) => c.field_id), ...(r.names ?? [])].some((x) => !!x && hidden.has(x));
+  };
+
+  const fail = (r: ErpError, vals: FormValues) => {
     const { newRow } = errorTarget(r);
     const bad = newRow ? drafts.find((d) => d.id === newRow) : undefined;
+    const badForm = bad && form.subforms?.[bad.formId];
+    if (needsReload(r, badForm ?? form, bad && badForm ? bad.values : vals)) { setChangedBanner('record'); return; }
     if (bad && r.code !== 'conflict' && r.reason !== 'form') {
       const sub = form.subforms?.[bad.formId];
       const inChild = (fid: string | undefined) => !!fid && !!sub?.fields.some((f) => f.id === fid);
@@ -229,40 +273,48 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     } else if (r.code === 'invalid' && r.field_id) {
       setErrors({ [r.field_id]: erpErrorText(t, r, form.fields, locale) });
       focusFirstError();
-    } else if (r.code === 'forbidden' && r.field_id) {
-      setErrors({ [r.field_id]: erpErrorText(t, r, form.fields, locale) });
-      focusFirstError();
     } else if (r.code === 'conflict' && r.reason === 'cell') {
       const c: Record<string, ConflictItem> = {};
       for (const x of r.conflicts ?? []) c[x.field_id] = x;
       setConflicts(c);
     } else if (r.code === 'conflict' && (r.reason === 'form' || r.reason === 'schema')) {
-      setChangedBanner(true);
+      setChangedBanner('form');
     } else if (r.reason === 'busy') {
       setAlertText(t('errors.busy'));
     } else setAlertText(erpErrorText(t, r, form.fields, locale));
   };
 
-  const submit = async (d: RowDetail | null = detail, entered: FormValues = values, base: FormValues = before) => {
+  const submit = async (d: RowDetail | null = detail, state: FillState = fill) => {
     if (viewAs || pending) return;
+    const base = state.before;
     setAlertText(null);
+    setDropped(null);
     setNote(false);
     // A sub-form opened and left empty is ignored: it is not sent and does not fill a required link.
-    const vals = namesParsed(form, withoutDrafts(entered, drafts.filter(isBlankDraft)));
+    const vals = namesParsed(form, withoutDrafts(state.values, drafts.filter(isBlankDraft)));
     // The main form and its sub-form are checked together, so every message shows at once.
     const missing = missingRequired(form, vals);
     const bad = drafts
       .filter((x) => Array.isArray(vals[x.fieldId]) && (vals[x.fieldId] as string[]).includes(x.id) && !!form.subforms?.[x.formId])
       .map((x) => ({ id: x.id, e: checkDraft(x) }))
       .find((x) => Object.keys(x.e).length > 0);
-    if (missing.length > 0 || parseErrs.current.size > 0 || bad) {
+    if (missing.length > 0 || state.invalid.size > 0 || bad) {
       setErrors((cur) => ({
-        ...Object.fromEntries(Object.entries(cur).filter(([k]) => parseErrs.current.has(k))),
-        ...Object.fromEntries(missing.filter((m) => !parseErrs.current.has(m)).map((m) => [m, t('errors.required')])),
+        ...Object.fromEntries(Object.entries(cur).filter(([k]) => state.invalid.has(k))),
+        ...Object.fromEntries(missing.filter((m) => !state.invalid.has(m)).map((m) => [m, t('errors.required')])),
       }));
       setDraftErrors(bad ? { [bad.id]: bad.e } : {});
       if (bad) setOpenDraft(bad.id);
       focusFirstError();
+      return;
+    }
+    // Someone filled a field that this submit hides: it is cleared only after a Yes for what it holds now.
+    const lost = submitClears(form, state);
+    if (lost.length > 0) {
+      setQuestion({
+        title: t('forms.clearSubmit', { names: namesOf(form, lost) }),
+        yes: () => { const next = applyClears(form, state, lost); setFill(next); void submit(d, next); },
+      });
       return;
     }
     const cells = isUpdate ? changedCells(form, base, vals, canAssign) : createCells(form, vals, canAssign);
@@ -303,82 +355,87 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
     }
     if (r.code !== 'unknown' && r.code !== 'confirm') attempt.current = { rowId: attempt.current.rowId, op: newId() };
     if (!isUpdate && r.code !== 'unknown' && r.code !== 'confirm') attempt.current = { rowId: newId(), op: newId() };
-    fail(r);
+    fail(r, vals);
+  };
+
+  /** The person's state on the row as it is now; entries of fields it hides are dropped and named. */
+  const takeRow = (d: RowDetail, f: ErpForm, state: FillState): { state: FillState; dropped: string[] } => {
+    const next = rebase(f, state, rowValues(f, d.row), mayAssign(f));
+    applyRow(d, next.state);
+    setErrors((e) => without(e, hiddenIds(f, next.state.values)));
+    setDropped(next.dropped.length > 0 ? t('forms.droppedEdits', { names: namesOf(f, next.dropped) }) : null);
+    return next;
   };
 
   const keepTheirs = async (fid: string) => {
     const d = await reloadRow();
     if (!d) return;
-    const b = rowValues(form, d.row);
-    setDetail(d);
-    setBefore(b);
-    setPeople(d.people);
-    // Only the person's own edits survive the reload; untouched fields take the fresh row's values.
-    setValues({ ...rebaseValues(before, values, b), [fid]: b[fid] ?? null });
+    // Their value replaces this one; the person's other edits survive the reload.
+    const { state } = takeRow(d, form, { ...fill, values: { ...values, [fid]: fill.before[fid] ?? null } });
     // New rows typed into this link field are gone with the person's value.
-    const kept = dropUnlinkedDrafts(drafts, fid, Array.isArray(b[fid]) ? (b[fid] as string[]) : []);
+    const kept = dropUnlinkedDrafts(drafts, fid, Array.isArray(state.values[fid]) ? (state.values[fid] as string[]) : []);
     setDrafts(kept);
     setOpenDraft((o) => (o && kept.some((x) => x.id === o) ? o : null));
-    setConflicts((c) => { const n = { ...c }; delete n[fid]; return n; });
+    setConflicts((c) => without(c, [fid, ...hiddenIds(form, state.values)]));
   };
 
   const applyMine = async (fid: string) => {
     const d = await reloadRow();
     if (!d) return;
-    const b = rowValues(form, d.row);
-    const vals = rebaseValues(before, values, b);
-    setDetail(d);
-    setBefore(b);
-    setValues(vals);
-    setPeople(d.people);
-    setConflicts((c) => { const n = { ...c }; delete n[fid]; return n; });
-    await submit(d, vals, b);
+    const next = takeRow(d, form, fill);
+    setConflicts((c) => without(c, [fid, ...hiddenIds(form, next.state.values)]));
+    // Entries were dropped: the person reads which before anything is saved.
+    if (next.dropped.length === 0) await submit(d, next.state);
   };
 
   const reloadForm = async () => {
-    const r = await loadForm(form.id);
+    const [r, d] = await Promise.all([loadForm(form.id), isUpdate ? reloadRow() : null]);
     if (!r.ok) { setAlertText(erpErrorText(t, r)); return; }
+    if (isUpdate && !d) { setAlertText(t('row.loadError')); return; }
     const f = r.data;
     const visible = new Set(visibleItems(f).flatMap((it) => (it.t === 'field' ? [it.field_id] : [])));
-    // Update forms keep only the person's edits (the row is reloaded below); create forms keep every entry.
-    const mine = isUpdate ? rebaseValues(before, values, {}) : values;
     const sf = f.subforms ?? {};
-    const lostIds = new Set(drafts.filter((d) => !sf[d.formId] || !visible.has(d.fieldId)).map((d) => d.id));
-    const keep = Object.fromEntries(
-      Object.entries(mine).filter(([k]) => visible.has(k)).map(([k, v]) => [k, Array.isArray(v) && lostIds.size
-        ? (v as string[]).filter((x) => !lostIds.has(x)) : v]),
-    );
-    // A draft survives while its child form still ships; its entries are cut to the child form's visible fields.
-    const keptDrafts = drafts.filter((d) => !lostIds.has(d.id)).map((d) => {
-      const show = new Set(visibleItems(sf[d.formId]).flatMap((it) => (it.t === 'field' ? [it.field_id] : [])));
-      // The kept entries go over the new child form's defaults; a kept null stays cleared.
-      const childDefaults = defaultValues(sf[d.formId], boot.caps.build || sf[d.formId].table.access === 'edit');
-      return { ...d, values: { ...childDefaults, ...Object.fromEntries(Object.entries(d.values).filter(([k]) => show.has(k))) } };
+    // A draft survives while its child form still ships, with its entries that the new child form still shows.
+    const lostIds = new Set(drafts.filter((x) => !sf[x.formId] || !visible.has(x.fieldId)).map((x) => x.id));
+    const lostNames: string[] = [];
+    const keptDrafts = drafts.filter((x) => !lostIds.has(x.id)).map((x) => {
+      const next = rebase(sf[x.formId], draftFill(x), null, mayAssign(sf[x.formId]));
+      if (next.dropped.length > 0) lostNames.push(namesOf(sf[x.formId], next.dropped));
+      return fillDraft(x, next.state);
     });
-    draftParseErrs.current.clear();
-    setDrafts(keptDrafts);
-    setDraftErrors({});
-    setOpenDraft((o) => (o && keptDrafts.some((d) => d.id === o) ? o : null));
+    const mine: FillState = lostIds.size === 0 ? fill : {
+      ...fill,
+      values: Object.fromEntries(Object.entries(values).map(([k, v]) => [
+        k, Array.isArray(v) ? (v as string[]).filter((x) => !lostIds.has(x)) : v,
+      ])),
+    };
+    const next = rebase(f, mine, d ? rowValues(f, d.row) : null, mayAssign(f));
+    if (next.dropped.length > 0) lostNames.unshift(namesOf(f, next.dropped));
     setForm(f);
-    setChangedBanner(false);
-    setErrors({});
+    if (d) applyRow(d, next.state); else setFill(next.state);
+    setDrafts(keptDrafts);
+    setOpenDraft((o) => (o && keptDrafts.some((x) => x.id === o) ? o : null));
+    // Text that still does not parse keeps its message; everything else is checked again on Submit.
+    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => next.state.invalid.has(k))));
+    setDraftErrors((e) => Object.fromEntries(keptDrafts.map((x) => [
+      x.id, Object.fromEntries(Object.entries(e[x.id] ?? {}).filter(([k]) => x.invalid?.includes(k))),
+    ])));
     setConflicts({});
-    if (isUpdate) {
-      const d = await reloadRow();
-      if (d) applyRow(d, f, keep);
-    } else setValues({ ...defaultValues(f, boot.caps.build || f.table.access === 'edit'), ...keep });
+    setChangedBanner(null);
+    setAlertText(null);
+    setDropped(lostNames.length > 0
+      ? t('forms.droppedEdits', { names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(lostNames) }) : null);
   };
 
   const fillAgain = () => {
-    setValues(defaultValues(form, canAssign));
+    setFill(startFill(form, null, canAssign));
+    setDropped(null);
     setDrafts([]);
     setOpenDraft(null);
     setDraftErrors({});
-    draftParseErrs.current.clear();
     setErrors({});
     setConflicts({});
     setAlertText(null);
-    parseErrs.current.clear();
     attempt.current = { rowId: newId(), op: newId() };
     setSaved(null);
   };
@@ -520,7 +577,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
         )}
         {changedBanner && (
           <div role="alert" className="grid gap-2 text-sm">
-            <p>{t('forms.changed')}</p>
+            <p>{t(changedBanner === 'record' ? 'forms.recordChanged' : 'forms.changed')}</p>
             <Button type="button" variant="outline" onClick={() => void reloadForm()} className={`justify-self-start ${btn}`}>
               {t('forms.reload')}
             </Button>
@@ -539,6 +596,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
           people={people}
           onPeople={(p) => setPeople((cur) => ({ ...cur, ...p }))}
           readOnly={!!viewAs}
+          rateBox={false}
           drafts={drafts}
           onDrafts={onDrafts}
           onDraftChange={onDraftChange}
@@ -548,6 +606,7 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
           openDraft={openDraft}
           onOpenDraft={setOpenDraft}
         />
+        {dropped && <p role="alert" className="rounded-sm bg-warning-foreground px-2 py-1 text-sm text-warning-tag-foreground">{dropped}</p>}
         {note && <p className="text-sm text-muted-foreground">{t('forms.noChanges')}</p>}
         {alertText && <p role="alert" className="text-sm text-destructive">{alertText}</p>}
         {!viewAs && (
@@ -560,6 +619,14 @@ export function FormFill({ form: initial, rowId }: { form: ErpForm; rowId: strin
             </Button>
           </div>
         )}
+        <ConfirmDialog
+          open={question !== null}
+          onOpenChange={(o) => { if (!o) setQuestion(null); }}
+          title={question?.title ?? ''}
+          confirmLabel={t('common.yes')}
+          cancelLabel={t('common.no')}
+          onConfirm={() => { const yes = question?.yes; setQuestion(null); yes?.(); }}
+        />
       </form>
     );
   }

@@ -13,7 +13,7 @@ import type {
   Access, AccessRow, Automation, AutomationInput, CellValue, City, CityInput, CurrencyInput, Places, ErpBootstrap, ErpCurrency, ErpField, ErpForm, ErpFormDef, ErpModule, ErpResult,
   ErpRow, ErpTable, ErpTableSummary, FieldConfig, FieldInput, FieldType, FormInput, FormRowOption, GridPrefs, HistoryEntry, LinkDelta, LinkOption, ModuleInput, NewRowInput, SubmitResult,
   MyRow, Person, RowDetail, RowLinks, RowQuery, RowsPage, SavedRow, TableInput, TableWork, TypeChangePreview, WorkList,
-  AutomationRun, ErpView, UiPrefs, ViewInput, WorkFilter,
+  AutomationRun, ErpView, FxStatus, RateMap, UiPrefs, ViewInput, WorkFilter,
 } from '@/lib/erp/types';
 
 type Rpc = { data: unknown; error: { message?: string; code?: string; details?: string | null } | null };
@@ -158,6 +158,27 @@ export async function retireCurrency(id: string, active: boolean): Promise<ErpRe
   const c = await requireCaller();
   if (!c.ok) return denied;
   return done(await c.supabase.rpc('app_erp_retire_currency', { p_id: id, p_active: active }));
+}
+
+/** Every currency's rate now; a page opened yesterday still holds yesterday's (FR-107). */
+export async function erpRates(): Promise<ErpResult<RateMap>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_rates'));
+}
+
+/** The market reading behind Market currencies (builders). */
+export async function fxStatus(): Promise<ErpResult<FxStatus>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_fx_status'));
+}
+
+/** Asks both exchanges now; the answer arrives within a minute or two, see `fxStatus`. */
+export async function fxRefresh(): Promise<ErpResult<FxStatus>> {
+  const c = await requireCaller();
+  if (!c.ok) return denied;
+  return done(await c.supabase.rpc('app_erp_fx_refresh'));
 }
 
 /** Provinces and cities for Settings › Cities (builders). */

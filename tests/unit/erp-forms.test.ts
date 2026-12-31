@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  changedCells, createCells, defaultValues, isEmptyValue, isInputItem, itemHelp, itemLabel, missingRequired, moveItem, rebaseValues, rowValues, visibleItems,
+  changedCells, createCells, defaultValues, isEmptyValue, isInputItem, itemHelp, itemLabel, missingRequired, moveItem, rowValues, shownItems, visibleItems,
 } from '@/lib/erp/forms';
 import type { ErpField, ErpForm, ErpRow, FormItem } from '@/lib/erp/types';
+import cases from '../fixtures/erp-form-visibility-cases.json';
 
 const fld = (id: string, type: ErpField['type'], over: Partial<ErpField> = {}): ErpField => ({
   id, table_id: 't', type, name_fa: `نام ${id}`, name_en: `Name ${id}`, config: {}, position: 0, active: true, ...over,
@@ -124,15 +125,17 @@ describe('moveItem', () => {
   });
 });
 
-describe('rebaseValues', () => {
-  it('keeps only the edits and takes everything else from the reloaded row', () => {
-    const oldBefore = { a: 'x', b: 'old b', c: ['r1'] };
-    const values = { a: 'mine', b: 'old b', c: ['r1'], d: 5 };
-    const newBefore = { a: 'theirs', b: 'their b', c: ['r1', 'r2'] };
-    expect(rebaseValues(oldBefore, values, newBefore)).toEqual({ a: 'mine', b: 'their b', c: ['r1', 'r2'], d: 5 });
-  });
-  it('a value the person cleared stays cleared', () => {
-    expect(rebaseValues({ a: 'x' }, { a: null }, { a: 'y' })).toEqual({ a: null });
+describe('shownItems', () => {
+  // The database runs the same cases (tests/sql/erp-form-show-when.sql).
+  it.each(cases as unknown as { name: string; items: FormItem[]; fields: Partial<ErpField>[]; cells: Record<string, never>; shown: string[] }[])(
+    '$name', ({ items, fields, cells, shown }) => {
+      const f = form(fields.map((x) => fld(x.id!, x.type!, x)), items);
+      expect(shownItems(f, cells).flatMap((it) => (it.t === 'field' ? [it.field_id] : []))).toEqual(shown);
+    });
+  it('a hidden required item is not missing', () => {
+    const f = form([fld('box', 'checkbox'), fld('a', 'text')], [item('box'), item('a', { required: true, show_when: { field_id: 'box', values: true } })]);
+    expect(missingRequired(f, {})).toEqual([]);
+    expect(missingRequired(f, { box: true })).toEqual(['a']);
   });
 });
 

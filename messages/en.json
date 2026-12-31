@@ -4146,7 +4146,13 @@
       "too_many_rules": "A table can have at most 20 automations.",
       "bad_work": "These settings are not valid. Check the fields, values and days.",
       "rule_keep": "{field} can't be kept up to date this way. Only copied values can, and an amount and its currency (or a city and its province) go together.",
-      "rule_empty": "Add at least one field for this automation to fill in."
+      "rule_empty": "Add at least one field for this automation to fill in.",
+      "rate_range": "The rate of “{names}” would be too small or too large. Change its percent or the rate it follows.",
+      "rate_base": "Choose an active currency that is not itself a percent of another one.",
+      "rate_followed": "Other currencies follow this one ({names}). Give them another rate source first.",
+      "rate_market_usd": "The market rate is only for USD.",
+      "fx_busy": "The rate is being updated. Try again in a minute.",
+      "fx_no_job": "The market rate cannot be updated here: automatic rates are off, or no active currency uses the market."
     },
     "home": {
       "newModule": "New module",
@@ -4229,7 +4235,40 @@
       "showCityFor": "Show {name}",
       "cityHidden": "Hidden",
       "citiesNote": "Old Sales uses the same list: a city renamed or hidden here changes there too.",
-      "emptyCities": "No cities in this province yet."
+      "emptyCities": "No cities in this province yet.",
+      "rateSource": "Rate source",
+      "sourceManual": "Manual",
+      "sourceMarket": "Market",
+      "sourcePercent": "Percent of another currency",
+      "sourceMarketHint": "Free-market dollar from Nobitex and Wallex, read every day at 21:00 Tehran time.",
+      "marketNow": "Market rate now: {rate} Rial",
+      "baseCurrency": "Base currency",
+      "pickBase": "Choose a currency…",
+      "noBase": "Add another active currency with its own rate first.",
+      "percentLabel": "Percent",
+      "percentHint": "-30 is 30% below the base currency, +25 is 25% above it.",
+      "errPercent": "Enter a percent above -100 and up to 1000, like -30 or +25.",
+      "errBase": "Choose the base currency.",
+      "percentResult": "Rate: {rate} Rial",
+      "percentNoRate": "The base currency has no rate yet.",
+      "tagMarket": "Market",
+      "tagPercent": "{name} {percent}",
+      "byMarket": "Market",
+      "byAuto": "Automatic",
+      "rateWaiting": "Waiting for the first market rate",
+      "marketLine": "Market dollar: {rate} Rial · {when}",
+      "marketNone": "No market rate has been read yet.",
+      "updateNow": "Update now",
+      "marketJobOff": "Automatic rates do not run on this server.",
+      "marketStale": "There has been no new market rate for more than 36 hours. The last good rate is still in use.",
+      "marketFailed": "The last try ({when}) did not work. {reason} The last good rate is still in use.",
+      "marketFailedFirst": "The last try ({when}) did not work. {reason}",
+      "marketNoAnswer": "No answer yet. Reload the page in a few minutes.",
+      "fx_no_source": "Neither Nobitex nor Wallex gave a usable price.",
+      "fx_needs_both": "Only one exchange answered, and the first rate needs both.",
+      "fx_disagree": "The two exchanges are more than 2% apart.",
+      "fx_jump": "The new price is too far from the last one, so it was not used.",
+      "fx_error": "The new rate could not be saved."
     },
     "grid": {
       "sort": "Sort",
@@ -4332,7 +4371,8 @@
       "clear": "Clear",
       "saving": "Saving…",
       "editCell": "Edit {field}",
-      "openRow": "Open row {name}"
+      "openRow": "Open row {name}",
+      "rateRefreshFailed": "Today's rate could not be loaded. Try again."
     },
     "row": {
       "untitled": "Untitled row",
@@ -4615,7 +4655,15 @@
       "whoEditNote": "People with Edit access can always use it.",
       "whoNone": "No role is chosen, so only people with Edit access can use this form.",
       "whoLost": "{role} (no Forms access to this table)",
-      "whoNoRoles": "No role has Forms access to this table yet. Set it in the table menu › Access."
+      "whoNoRoles": "No role has Forms access to this table yet. Set it in the table menu › Access.",
+      "clearBox": "Unticking “{field}” will clear {names}. Continue?",
+      "clearList": "Changing “{field}” will clear {names}. Continue?",
+      "clearSubmit": "Saving will clear {names}, because the form now hides it. Continue?",
+      "recordChanged": "This record changed while you were filling the form. Reload it; your own entries are kept.",
+      "droppedEdits": "Your entries for {names} were dropped, because the form no longer shows them for this record.",
+      "todayRate": "Today's rate: {rate} Rial",
+      "noRateYet": "No rate yet. It can be entered later in Settings or on the record.",
+      "recordRate": "Rate on this record: {rate} Rial"
     },
     "formulas": {
       "label": "Formula",
@@ -5016,7 +5064,9 @@
       "thu": "Thu",
       "fri": "Fri",
       "todayTag": "Today",
-      "loadMore": "Load more"
+      "loadMore": "Load more",
+      "namesHint": "Leave both empty to use the view type.",
+      "nameEnHint": "Optional. Shown in the English interface."
     },
     "formsUi": {
       "title": "Forms in {module}",
@@ -5072,7 +5122,22 @@
       "addAnother": "Add another",
       "backHome": "Back to ERP home",
       "crumbErp": "ERP",
-      "crumbForms": "Forms"
+      "crumbForms": "Forms",
+      "showWhen": "Show only when",
+      "showAlways": "Always show",
+      "showTicked": "“{field}” is ticked",
+      "showList": "“{field}” is one of",
+      "showOptions": "Options that show this field",
+      "showPickOption": "Choose at least one option.",
+      "showIsController": "Other fields of this form depend on this one, so it always shows.",
+      "showNoControllers": "Add a yes/no or single-choice field to the form to use this.",
+      "tagTicked": "When {field} is ticked",
+      "tagList": "When {field} is {options}",
+      "tagBroken": "Rule does not work: always shown",
+      "brokenHint": "The field or option this rule uses is gone. Choose another, or Always show.",
+      "removeControllerTitle": "Remove “{field}” from the form?",
+      "removeControllerBody": "These fields show only when “{field}” is set: {names}. They will always show.",
+      "changedElsewhere": "This form was changed somewhere else. Reload to get the newest version. Your unsaved changes here will be lost."
     },
     "autoUi": {
       "title": "Automations in {module}",

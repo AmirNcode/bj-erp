@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { CalendarDays, Rows3, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,7 @@ type Props = {
   locale: 'fa' | 'en';
   fields: ErpField[];
   /** Create: shared or personal. Rename: the view. */
-  mode: { kind: 'create'; shared: boolean; start: { kind: ViewKind; group: string | null; date: string | null } } | { kind: 'rename'; view: ErpView };
+  mode: { kind: 'create'; shared: boolean; start: { kind: ViewKind; group: string | null; date: string | null } } | { kind: 'rename'; view: ErpView; label: string };
   onCreate: (v: NewView) => Promise<ErpResult<unknown>>;
   onRename: (id: string, en: string, fa: string | null) => Promise<ErpResult<unknown>>;
 };
@@ -51,7 +51,6 @@ function ViewForm({ locale, fields, mode, onCreate, onRename, onClose }: Props &
   const [date, setDate] = useState(start?.date ?? dateFields[0]?.id ?? '');
   const [pending, setPending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const enRef = useRef<HTMLInputElement>(null);
 
   const message = (e: ErpError) =>
     e.reason && e.reason !== 'cell' && e.reason !== 'schema' ? t(`errors.${e.reason}`, { names: (e.names ?? []).join('، '), count: e.count ?? 0 })
@@ -61,7 +60,6 @@ function ViewForm({ locale, fields, mode, onCreate, onRename, onClose }: Props &
     ev.preventDefault();
     const name_en = en.trim();
     const name_fa = fa.trim() || null;
-    if (!name_en) { setErr(t('common.nameEnRequired')); enRef.current?.focus(); return; }
     if (name_en.length > 80 || (name_fa?.length ?? 0) > 80) { setErr(t('errors.too_long')); return; }
     if (kind === 'group' && !group) return;
     if (kind === 'calendar' && !date) return;
@@ -81,18 +79,20 @@ function ViewForm({ locale, fields, mode, onCreate, onRename, onClose }: Props &
     <form onSubmit={submit} noValidate className="grid gap-4">
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
-        <DialogDescription className={mode.kind === 'create' ? 'text-sm text-muted-foreground' : 'sr-only'}>
-          {mode.kind === 'create' ? tv('startsFrom') : title}
+        <DialogDescription className="text-sm text-muted-foreground">
+          {mode.kind === 'create' ? tv('startsFrom') : <bdi>{mode.label}</bdi>}
         </DialogDescription>
       </DialogHeader>
       <div className="grid gap-1.5">
-        <label htmlFor={`${id}-en`} className="text-sm font-medium">{t('common.nameEn')} <span aria-hidden className="text-destructive">*</span></label>
-        <Input id={`${id}-en`} ref={enRef} dir="ltr" value={en} onChange={(e) => setEn(e.target.value)} autoFocus required aria-required />
+        <label htmlFor={`${id}-en`} className="text-sm font-medium">{t('common.nameEn')}</label>
+        <Input id={`${id}-en`} dir="ltr" value={en} onChange={(e) => setEn(e.target.value)} autoFocus aria-describedby={`${id}-en-hint`} />
+        <p id={`${id}-en-hint`} className="text-sm text-muted-foreground">{tv('nameEnHint')}</p>
       </div>
       <div className="grid gap-1.5">
         <label htmlFor={`${id}-fa`} className="text-sm font-medium">{t('common.nameFa')}</label>
-        <Input id={`${id}-fa`} value={fa} onChange={(e) => setFa(e.target.value)} />
+        <Input id={`${id}-fa`} value={fa} onChange={(e) => setFa(e.target.value)} aria-describedby={`${id}-names-hint`} />
       </div>
+      <p id={`${id}-names-hint`} className="text-sm text-muted-foreground">{tv('namesHint')}</p>
       {mode.kind === 'create' && (
         <>
           <div className="grid gap-1.5">

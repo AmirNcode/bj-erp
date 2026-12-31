@@ -7,6 +7,7 @@ import type { ErpCurrency, ErpField, Person } from '@/lib/erp/types';
 const usd: ErpCurrency = {
   id: 'c1', iso_code: 'USD', name_fa: 'دلار', name_en: 'Dollar', symbol: '$', decimals: 2, general_rate: '600000',
   rate_updated_at: null, rate_updated_by_name: null, active: true, position: 0, used: true,
+  rate_source: 'manual', rate_base_id: null, rate_percent: null, rate_waiting: false,
 };
 const field = (over: Partial<ErpField>): ErpField => ({
   id: 'f', table_id: 't', type: 'text', name_fa: 'نام', name_en: 'Name', config: {}, position: 0, active: true, ...over,

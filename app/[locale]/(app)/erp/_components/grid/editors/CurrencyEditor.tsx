@@ -14,7 +14,7 @@ export type CurrencyDraft = { c: string; r: string };
  * Entry picker + deal rate. "Use today's rate" shows only for the entry already saved on the row
  * (the server reads the saved cell) and only when that entry has a general rate.
  */
-export function CurrencyEditor({ draft, onChange, currencies, locale, label, savedEntry, pendingRate, onUseToday, invalid, describedBy }: {
+export function CurrencyEditor({ draft, onChange, currencies, locale, label, savedEntry, pendingRate, onUseToday, invalid, describedBy, rateError }: {
   draft: CurrencyDraft;
   onChange: (d: CurrencyDraft) => void;
   currencies: ErpCurrency[];
@@ -25,6 +25,7 @@ export function CurrencyEditor({ draft, onChange, currencies, locale, label, sav
   onUseToday: () => void;
   invalid?: boolean;
   describedBy?: string;
+  rateError?: string | null;
 }) {
   const t = useTranslations('erp.edit');
   const id = useId();
@@ -63,6 +64,7 @@ export function CurrencyEditor({ draft, onChange, currencies, locale, label, sav
           {t('useTodayRate')}
         </Button>
       )}
+      {rateError && <p role="alert" className="whitespace-normal text-sm text-destructive">{rateError}</p>}
     </div>
   );
 }

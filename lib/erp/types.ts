@@ -114,9 +114,20 @@ export type RowLinkGroup = { field_id: string; field_name_fa: string | null; fie
   table_id: string; table_name_fa: string | null; table_name_en: string; primary: ErpField; total: number; rows: LinkRef[];
   via: { field_id: string; name_fa: string | null; name_en: string; type: 'lookup' | 'rollup' }[] };
 export type RowLinks = Record<string, RowLinkGroup[]>;           // key = id of a row about to be deleted
+/** Where a currency's general rate comes from (FR-107): typed, the free-market dollar, or a percent of another entry. */
+export type RateSource = 'manual' | 'market' | 'percent';
 export type ErpCurrency = { id: string; iso_code: string; name_fa: string; name_en: string | null; symbol: string | null;
   decimals: number; general_rate: string | null; rate_updated_at: string | null; rate_updated_by_name: string | null;
-  active: boolean; position: number; used: boolean };
+  active: boolean; position: number; used: boolean;
+  rate_source: RateSource; rate_base_id: string | null; rate_percent: string | null;
+  /** Market, but no reading fresh enough has come since the switch: the old rate still shows. */
+  rate_waiting: boolean };
+export type FxReason = 'no_source' | 'needs_both' | 'disagree' | 'jump' | 'error';
+/** app_erp_fx_status: the last accepted market reading, the last attempt and why it failed. Prices in Rial. */
+export type FxStatus = { market: boolean; job: boolean; busy: boolean; rial: string | null; ok_at: string | null;
+  tried_at: string | null; nobitex: string | null; wallex: string | null; reason: FxReason | null };
+/** app_erp_rates: currency id -> general rate. */
+export type RateMap = Record<string, string | null>;
 export type ErpBootstrap = { caps: { build: boolean }; me: string; modules: ErpModule[]; tables: ErpTableSummary[];
   currencies: ErpCurrency[]; forms: ErpFormSummary[];
   /** Remembered screen choices (tiles / list, open phone sections). */
@@ -131,9 +142,11 @@ export type Places = { provinces: Province[]; cities: City[] };
 /** New city: province_code + names. Existing: id + names, `active` to hide / show. */
 export type CityInput = { id?: string; province_code?: string; name_fa: string; name_en?: string | null; active?: boolean };
 export type FormKind = 'create' | 'update';
+/** Show the item only when a yes/no field of the form is ticked, or a single list holds one of these options (FR-107). */
+export type ShowWhen = { field_id: string; values: true | string[] };
 export type FormItem =
   | { t: 'field'; field_id: string; label_fa?: string; label_en?: string; help_fa?: string; help_en?: string; required: boolean;
-      new_form?: string }
+      new_form?: string; show_when?: ShowWhen }
   | { t: 'heading'; id: string; text_fa: string; text_en?: string };
 /** Bootstrap `forms` entry. */
 export type ErpFormSummary = { id: string; table_id: string; kind: FormKind; name_fa: string | null; name_en: string;
@@ -154,13 +167,16 @@ export type NewRowInput = { id: string; form: string; form_version: number; fiel
   cells: Record<string, CellValue | LinkDelta | null> };
 export type NewRowResult = { id: string; table_id: string; p: CellValue | null; auto_no: number | null };
 export type FormInput = { id?: string; table_id?: string; kind?: FormKind; name_fa?: string | null; name_en?: string;
-  intro_fa?: string | null; intro_en?: string | null; items?: FormItem[]; position?: number; client_op?: string };
+  intro_fa?: string | null; intro_en?: string | null; items?: FormItem[]; position?: number;
+  /** The version the builder loaded; required with `items` once the stored form holds a `show_when`. */
+  base_version?: number; client_op?: string };
 export type FormRowOption = { id: string; p: CellValue | null; auto_no: number | null; updated_at: string;
   /** Added by the caller by hand / assigned to them (the picker's tags); absent before 20261218120000. */
   created?: boolean; assigned?: boolean };
 export type MyRow = FormRowOption & { table_id: string; created: boolean; assigned: boolean };
 export type ErpReason = 'name_required' | 'name_taken' | 'too_long' | 'bad_value' | 'bad_option' | 'bad_currency'
   | 'bad_person' | 'too_many_fields' | 'too_many_options' | 'primary_retire' | 'primary_type' | 'currency_in_use'
+  | 'rate_range' | 'rate_base' | 'rate_followed' | 'rate_market_usd' | 'fx_busy' | 'fx_no_job'
   | 'iso_locked' | 'auto_exists' | 'type_unsupported' | 'convert_failed' | 'use_change_type' | 'bad_query' | 'retired'
   | 'link_single' | 'too_many_links' | 'in_use' | 'link_target'
   | 'person_single' | 'too_many_people' | 'required' | 'bad_item' | 'too_many_forms'
@@ -177,7 +193,7 @@ export type TypeFailReason = 'bad_email' | 'bad_url' | 'bad_phone' | 'bad_percen
   | 'too_long' | 'no_option' | 'several_options' | 'not_convertible';
 export type ConflictItem = { field_id: string; value: CellValue | null; actor_name: string; at: string };
 export type ErpError = { code: 'not_found' | 'forbidden' | 'invalid' | 'conflict' | 'confirm' | 'read_only' | 'unknown';
-  reason?: ErpReason | 'cell' | 'schema' | 'busy' | 'form'; field_id?: string; count?: number; max?: number; names?: string[]; conflicts?: ConflictItem[];
+  reason?: ErpReason | 'cell' | 'schema' | 'busy' | 'form' | 'visibility'; field_id?: string; count?: number; max?: number; names?: string[]; conflicts?: ConflictItem[];
   /** Sub-forms: the new row the error is about; link_single: the clashing field (other side) and its names. */
   new_row?: string; clash_field_id?: string; clash_name_fa?: string; clash_name_en?: string;
   /** code `confirm`: what the save would create; repeat it with `plan.token`. */
@@ -199,7 +215,8 @@ export type TableInput = { id?: string; module_id: string; name_fa?: string | nu
 export type FieldInput = { id?: string; table_id: string; type?: FieldType; name_fa?: string | null; name_en: string;
   config?: FieldConfig; client_op?: string };
 export type CurrencyInput = { id?: string; iso_code: string; name_fa: string; name_en?: string | null; symbol?: string | null;
-  decimals: number; general_rate?: string | null; position?: number; client_op?: string };
+  decimals: number; general_rate?: string | null; rate_source?: RateSource; rate_base_id?: string | null; rate_percent?: string | null;
+  position?: number; client_op?: string };
 
 /** app_erp_submit_form result: the row plus the rows its sub-forms created. */
 export type SubmitResult = SavedRow & { new_rows?: NewRowResult[] };

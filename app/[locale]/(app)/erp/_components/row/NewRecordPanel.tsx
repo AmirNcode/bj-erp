@@ -1,11 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { erpLabel } from '@/lib/erp/format';
 import { createCells, defaultValues, isInputItem, type FormValues } from '@/lib/erp/forms';
 import type { CellValue, ErpForm, ErpReason, ErpTable, Person } from '@/lib/erp/types';
+import { useRefreshRates } from '../ErpBootContext';
 import { FormFields } from '../forms/FormFields';
 import { SidePanel } from '../ui/SidePanel';
 
@@ -38,6 +39,9 @@ export function NewRecordPanel({ open, onOpenChange, table, locale, people, onPe
   const [values, setValues] = useState<FormValues>(() => defaultValues(form, true));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  const refreshRates = useRefreshRates();
+  const hasRates = table.fields.some((f) => f.active && f.type === 'currency');
+  useEffect(() => { if (open && hasRates) void refreshRates(); }, [open, hasRates, refreshRates]);
   const later = table.fields.some((f) => f.active && LATER.includes(f.type));
 
   const onChange = (id: string, v: CellValue | null, reason: ErpReason | null) => {

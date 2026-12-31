@@ -930,7 +930,7 @@ Migration `20261108200021_approvals_finance_usability.sql` adds the catalog perm
 - Cell shapes: text / long text / date (`YYYY-MM-DD`) strings; number / money numbers; list option
   id (multi: array); checkbox `true`; person profile uuid; currency `{"c": entry id, "r": deal rate|null}`.
 - `erp_currencies` (client list: `iso_code`, names, `symbol`, `decimals`, `general_rate`,
-  `rate_updated_at/by`, `active`); Rial = round(amount × (deal rate ?? general rate)), computed on read.
+  `rate_updated_at/by`, `active`; source of the rate: FR-107 below); Rial = round(amount × (deal rate ?? general rate)), computed on read.
 - `erp_table_access (table_id, role_id, level view|edit)`, `erp_grid_prefs (user_id, table_id, prefs)`.
 - `erp_changes`: append-only log (`seq`, entity, op, `row_version`, old → new) — trigger refuses
   update / delete / truncate. Field entries carry the table's new `schema_version` in `row_version`.
@@ -1113,6 +1113,28 @@ Search keys: `private.sales_word_key` (= TS `nameKey`: digits → ASCII, ی/ک, 
 - **Kind `update`** writes fills to existing rows linked through `link_field_id`. In the save context, a JSON null in `old` marks a newly submitted row to skip. An absent key denotes an existing linked row outside the form. Finished rows require explicit inclusion.
   Each save runs fill, keep, update and create in order and returns created, updated and skipped rows.
 - Restoring a table or module turns off its active rules whose target can't be used (`erp_auto_restored`).
+
+## FR-107 ERP exchange rates, form rules and view names (migrations 20261231120000–20261231120002)
+
+- **`erp_currencies`** adds `rate_source` (`manual` | `market` | `percent`), `rate_base_id` and `rate_percent` (above −100, up to
+  1000, 4 decimals); one CHECK ties them together, and `market` only fits `USD`. Whatever the source, the rate every reader uses
+  is `general_rate`. A percent row follows a manual or market row, never another percent row. Computed rates are whole Rials
+  from 100 up, else 4 decimals (`private.erp_rate_from`; TS preview `percentPreview`). Reads add `rate_waiting`.
+- **`private.erp_fx`** (one row, no grants): last accepted reading, last attempt with its reason, the request in flight.
+- **Job `bj-erp-fx`** (pg_cron, every 30 seconds, only in the database `postgres`): `private.erp_fx_tick` reads finished pg_net
+  replies, then asks Nobitex and Wallex when a reading is due (daily slot 17:30 UTC; a failed attempt is repeated after 30 minutes;
+  nothing is asked while no active Market row exists). `private.erp_fx_combine` accepts two answers within 2 % of each other, or the
+  one closer to a reading of the last 7 days; a jump over 25 % (10 % with one answer) is refused and the old rate stays.
+- **Locks:** everything that writes a rate takes `private.erp_fx_lock()` before any `erp_currencies` row.
+- **Calls:** `app_erp_rates` (every ERP reader: id → rate), `app_erp_fx_status` and `app_erp_fx_refresh` (builders).
+- **Form items** may carry `show_when: {field_id, values}`: `values` is `true` for a yes/no field, else option ids of a single choice.
+  `private.erp_form_rules` returns only the rules that work; a broken rule means "always shown". Fields that cannot be hidden:
+  links, name lists, province, city, assignment and calculated or automatic fields (`private.erp_form_can_hide`). TS twin
+  `shownItems` (`lib/erp/forms.ts`); both run `tests/fixtures/erp-form-visibility-cases.json`.
+- **`app_erp_submit_form`** never clears a hidden field itself. It locks the tables first, then refuses with `conflict` / `visibility`
+  when a hidden field would keep a value; the page sends the clearing as a `null`. A hidden field is not required.
+- **`app_erp_save_form`** takes an optional `base_version`; a form saved elsewhere meanwhile is refused (`conflict` / `form`).
+- **`erp_views.name_en`** may be null. Reads send `''` for it, because tabs of the previous app sort by the name.
 
 ## ERP views and screen preferences (20261218120000)
 

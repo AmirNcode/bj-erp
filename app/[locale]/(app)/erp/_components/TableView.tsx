@@ -8,6 +8,7 @@ import { TableSkeleton } from '@/components/Skeletons';
 import { erpTable } from '@/lib/actions/erp';
 import { erpLabel, formatNumber } from '@/lib/erp/format';
 import { sumFieldOf, totalParts } from '@/lib/erp/tableView';
+import { viewLabels } from '@/lib/erp/views';
 import { activeFilter, applyPrefsChange, changesRows, visibleFields, type PrefsChange } from '@/lib/erp/prefs';
 import { isAutomatic, type ErpTable, type ErpView } from '@/lib/erp/types';
 import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -30,7 +31,8 @@ import { ViewDialog } from './views/ViewDialog';
 import { ViewList } from './views/ViewList';
 import { useTableViews } from './views/useTableViews';
 
-type ViewDlg = { kind: 'create'; shared: boolean } | { kind: 'rename'; view: ErpView } | { kind: 'delete'; view: ErpView };
+type ViewDlg = { kind: 'create'; shared: boolean }
+  | { kind: 'rename'; view: ErpView; label: string } | { kind: 'delete'; view: ErpView; label: string };
 
 export function TableView({ initialTable }: { initialTable: ErpTable }) {
   const t = useTranslations('erp');
@@ -43,6 +45,9 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
   const canBuild = table.build && !viewAs;
   const views = useTableViews(initialTable, canBuild, viewAs !== null);
   const { prefs, state: viewSt } = views;
+  const labels = useMemo(() => viewLabels(views.views, locale, {
+    grid: t('views.kindGrid'), group: t('views.kindGroup'), calendar: t('views.kindCalendar'),
+  }), [views.views, locale, t]);
   const ui = useUiPrefs();
   const panelOpen = ui.prefs.sections?.['erp-views'] ?? true;
   const [viewDlg, setViewDlg] = useState<ViewDlg | null>(null);
@@ -139,7 +144,7 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
     </Button>
   ) : null;
   const viewOnly = table.access === 'view' || viewAs !== null ? <Tag className="ms-1">{t('grid.viewOnly')}</Tag> : null;
-  const viewName = viewSt.view ? erpLabel(viewSt.view, locale) : t('views.allRecords');
+  const viewName = viewSt.view ? labels.get(viewSt.view.id) ?? '' : t('views.allRecords');
   const groupField = prefs.kind === 'group' ? fields.find((f) => f.id === prefs.group) : undefined;
   const group: GroupBy | undefined = groupField ? {
     field: groupField,
@@ -149,14 +154,14 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
   } : undefined;
   const viewListProps = {
     views: views.views,
+    labels,
     current: viewSt.view?.id ?? null,
-    locale,
     canBuild,
     readOnly: viewAs !== null,
     onPick: pickView,
     onCreate: (shared: boolean) => { setViewsSheet(false); setViewDlg({ kind: 'create', shared }); },
-    onRename: (v: ErpView) => { setViewsSheet(false); setViewDlg({ kind: 'rename', view: v }); },
-    onDelete: (v: ErpView) => { setViewsSheet(false); setDeleteError(null); setViewDlg({ kind: 'delete', view: v }); },
+    onRename: (v: ErpView) => { setViewsSheet(false); setViewDlg({ kind: 'rename', view: v, label: labels.get(v.id) ?? '' }); },
+    onDelete: (v: ErpView) => { setViewsSheet(false); setDeleteError(null); setViewDlg({ kind: 'delete', view: v, label: labels.get(v.id) ?? '' }); },
   };
   const tweak = viewSt.mode === 'staff' && viewSt.tweaked && !viewAs ? (
     <span className="ms-1 flex items-center gap-1">
@@ -369,7 +374,7 @@ export function TableView({ initialTable }: { initialTable: ErpTable }) {
         <ConfirmDialog
           open
           onOpenChange={(o) => { if (!o) setViewDlg(null); }}
-          title={t('views.deleteTitle', { name: erpLabel(viewDlg.view, locale) })}
+          title={t('views.deleteTitle', { name: viewDlg.label })}
           intro={viewDlg.view.shared ? t('views.deleteBody') : t('views.deleteMine')}
           confirmLabel={t('views.delete')}
           destructive

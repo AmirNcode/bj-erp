@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { DropdownMenu } from 'radix-ui';
 import { CalendarDays, Lock, MoreHorizontal, Plus, Rows3, Search, Table2 } from 'lucide-react';
-import { erpLabel } from '@/lib/erp/format';
 import { sortViews } from '@/lib/erp/views';
 import type { ErpView, ViewKind } from '@/lib/erp/types';
 import { cn } from '@/lib/utils';
@@ -14,8 +13,9 @@ const ICON: Record<ViewKind, typeof Table2> = { grid: Table2, group: Rows3, cale
 
 type Props = {
   views: ErpView[];
+  /** viewLabels of the full list. */
+  labels: Map<string, string>;
   current: string | null;
-  locale: 'fa' | 'en';
   canBuild: boolean;
   /** Under View as: pick only. */
   readOnly: boolean;
@@ -28,18 +28,18 @@ type Props = {
 };
 
 /** Shared views (admins make them) then My views, each with its own create button under the list. */
-export function ViewList({ views, current, locale, canBuild, readOnly, onPick, onCreate, onRename, onDelete, touch }: Props) {
+export function ViewList({ views, labels, current, canBuild, readOnly, onPick, onCreate, onRename, onDelete, touch }: Props) {
   const t = useTranslations('erp.views');
   const [q, setQ] = useState('');
   const { shared, mine } = useMemo(() => {
     const k = q.trim().toLowerCase();
-    return sortViews(k ? views.filter((v) => `${v.name_en} ${v.name_fa ?? ''}`.toLowerCase().includes(k)) : views);
-  }, [views, q]);
+    return sortViews(k ? views.filter((v) => [labels.get(v.id), v.name_en, v.name_fa].some((s) => s?.toLowerCase().includes(k))) : views);
+  }, [views, labels, q]);
 
   const row = (v: ErpView | null) => {
     const active = (v?.id ?? null) === current;
     const Icon = ICON[v?.config.kind ?? 'grid'];
-    const name = v ? erpLabel(v, locale) : t('allRecords');
+    const name = v ? labels.get(v.id) ?? '' : t('allRecords');
     const editable = v && !readOnly && (v.shared ? canBuild : true);
     return (
       <li key={v?.id ?? 'all'} className="group/view relative flex items-center">

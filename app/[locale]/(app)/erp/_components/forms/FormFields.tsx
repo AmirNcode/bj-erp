@@ -1,13 +1,15 @@
 'use client';
 
 import { erpLabel } from '@/lib/erp/format';
-import { useId, useState } from 'react';
+import { showRate } from '@/lib/erp/currencyForm';
+import { useId, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseCellInput } from '@/lib/erp/cellInput';
-import { defaultValues, isInputItem, itemHelp, itemLabel, visibleItems, type FormValues } from '@/lib/erp/forms';
+import { isInputItem, itemHelp, itemLabel, shownItems, visibleItems, type FormValues } from '@/lib/erp/forms';
+import { startFill } from '@/lib/erp/formClear';
 import { parseNames } from '@/lib/erp/names';
 import { formatPhone } from '@/lib/erp/phone';
 import { cityFieldsOf, placeName } from '@/lib/erp/places';
@@ -21,12 +23,12 @@ import {
 } from '@/lib/erp/types';
 import { newId } from '@/lib/erp/uuid';
 import { cn } from '@/lib/utils';
-import { useErpBoot } from '../ErpBootContext';
+import { useErpBoot, useRefreshRates } from '../ErpBootContext';
 import { ModalContent } from '../ErpModal';
 import { initDraft, toRaw, type Draft } from '../grid/cellDraft';
 import { CellView } from '../grid/CellView';
 import { ConflictNote } from '../grid/ConflictNote';
-import { PlacePicker } from '../grid/pickers';
+import { CurrencyPicker, PlacePicker } from '../grid/pickers';
 import { CurrencyEditor, type CurrencyDraft } from '../grid/editors/CurrencyEditor';
 import { DateEditor } from '../grid/editors/DateEditor';
 import { LinkPicker } from '../grid/editors/LinkPicker';
@@ -38,7 +40,9 @@ import { PersonEditor } from '../grid/editors/PersonEditor';
 import { RatingEditor } from '../grid/editors/RatingEditor';
 import { NamesEditor } from '../grid/editors/NamesEditor';
 import { TextEditor } from '../grid/editors/TextEditor';
+import { Tag } from '../ui/Tag';
 import { SubformPanel } from './SubformPanel';
+import { useRuleText } from './ruleText';
 
 export type FormFieldsProps = {
   /** Builder preview: labels, help and headings in this language instead of the page's. */
@@ -50,7 +54,10 @@ export type FormFieldsProps = {
   onKeepTheirs?: (fieldId: string) => void;
   onUseMine?: (fieldId: string) => void;
   canAssign: boolean; people: Record<string, Person>; onPeople: (p: Record<string, Person>) => void;
-  preview?: boolean; readOnly?: boolean; // both: every input disabled, nothing calls onChange
+  /** Both: every input disabled, nothing calls onChange. Preview also draws every field, with a tag under those that have a rule. */
+  preview?: boolean; readOnly?: boolean;
+  /** False on forms: a currency is picked without a deal rate box (FR-107). Default true. */
+  rateBox?: boolean;
   // Sub-forms (new rows of a link field): drafts live in the fill page; absent = links work as before.
   drafts?: NewRowDraft[];
   onDrafts?: (drafts: NewRowDraft[], values: FormValues) => void;
@@ -77,7 +84,8 @@ export function FormFields(props: FormFieldsProps) {
   const disabled = !!(preview || readOnly);
   // Names of the rows picked in this session, by id (a link value is ids only).
   const [labels, setLabels] = useState<Record<string, string>>({});
-  const items = visibleItems(form);
+  const items = preview ? visibleItems(form) : shownItems(form, values);
+  const ruleText = useRuleText(form, locale);
 
   if (items.length === 0) return <p className="max-w-prose text-sm text-muted-foreground">{t('forms.noItems')}</p>;
 
@@ -162,10 +170,11 @@ export function FormFields(props: FormFieldsProps) {
                   field={field} value={values[field.id] ?? null} row={row ?? null} values={values} id={id}
                   label={label} invalid={!!error} describedBy={describedByAll}
                   locale={locale} people={people} onPeople={props.onPeople} cityProvince={cityCode}
-                  onChange={change}
+                  onChange={change} rateBox={props.rateBox}
                 />
               )}
             </fieldset>
+            {preview && ruleText(it) && <Tag className="justify-self-start">{ruleText(it)}</Tag>}
             {cityHelp && <p id={`${id}-cityhelp`} className="text-xs text-muted-foreground">{cityHelp}</p>}
             {help && <p id={`${id}-help`} className="text-xs text-muted-foreground">{help}</p>}
             {error && <p id={`${id}-err`} role="alert" className="text-sm text-destructive">{error}</p>}
@@ -185,14 +194,21 @@ export function FormFields(props: FormFieldsProps) {
 const asIds = (v: CellValue | null | undefined): string[] => (Array.isArray(v) ? (v as string[]) : []);
 
 /** One non-link input with its own draft; a changed outside value (keep theirs, reload) replaces the draft. */
-export function FieldInput({ field, value, row, values, id, label, invalid, describedBy, locale, people, onPeople, onChange, cityProvince }: {
+export function FieldInput({ field, value, row, values, id, label, invalid, describedBy, locale, people, onPeople, onChange, cityProvince, rateBox = true }: {
   cityProvince: string | null;
   field: ErpField; value: CellValue | null; row: ErpRow | null; values: FormValues; id: string; label: string;
   invalid: boolean; describedBy?: string; locale: Locale;
   people: Record<string, Person>; onPeople: (p: Record<string, Person>) => void;
   onChange: (v: CellValue | null, reason: ErpReason | null) => void;
+  /** False: the currency picker alone, with the rate that will apply under it. */
+  rateBox?: boolean;
 }) {
+  const t = useTranslations('erp');
   const boot = useErpBoot();
+  const refreshRates = useRefreshRates();
+  const [rateLoading, setRateLoading] = useState(false);
+  const [rateError, setRateError] = useState(false);
+  const edits = useRef(0);
   const [draft, setDraft] = useState<Draft>(() => initDraft(field, value ?? undefined));
   const key = JSON.stringify(value ?? null);
   const [seen, setSeen] = useState(key);
@@ -203,6 +219,8 @@ export function FieldInput({ field, value, row, values, id, label, invalid, desc
 
   // Every change is parsed at once: a good value goes up, a bad one keeps the last good value and reports why.
   const edit = (next: Draft) => {
+    edits.current += 1;
+    setRateError(false);
     setDraft(next);
     const raw = toRaw(field, next);
     const parsed = raw === 'bad' ? { error: 'bad_value' as ErpReason } : parseCellInput(field, raw);
@@ -255,7 +273,8 @@ export function FieldInput({ field, value, row, values, id, label, invalid, desc
       return <NumberEditor {...common} value={draft as string} onChange={edit} />;
     case 'money': {
       const link = field.config?.currency_field_id
-        ? (values[field.config.currency_field_id] ?? row?.cells[field.config.currency_field_id])
+        // A currency the form cleared is `null` here: the record's own must not come back in the label.
+        ? (field.config.currency_field_id in values ? values : row?.cells ?? {})[field.config.currency_field_id]
         : undefined;
       const entry = link && typeof link === 'object' && !Array.isArray(link)
         ? boot.currencies.find((c) => c.id === (link as CurrencyCell).c) : undefined;
@@ -295,6 +314,34 @@ export function FieldInput({ field, value, row, values, id, label, invalid, desc
       );
     case 'currency': {
       const d = draft as CurrencyDraft;
+      if (!rateBox) {
+        const stored = row?.cells[field.id] as CurrencyCell | undefined;
+        // The record's own deal rate stays while its currency does; another currency starts without one.
+        const pick = (c: string) => edit({ c, r: c && stored?.c === c && stored.r != null ? String(stored.r) : '' });
+        const today = boot.currencies.find((c) => c.id === d.c)?.general_rate;
+        return (
+          <div className="grid gap-1.5">
+            <CurrencyPicker currencies={boot.currencies} value={d.c ? [d.c] : []} onChange={(v) => pick(v[0] ?? '')}
+              multiple={false} label={label} locale={locale} />
+            {d.c && (
+              <p className="whitespace-normal text-xs text-muted-foreground">
+                {d.r ? t('forms.recordRate', { rate: showRate(d.r, locale) }) : today ? t('forms.todayRate', { rate: showRate(today, locale) }) : t('forms.noRateYet')}
+              </p>
+            )}
+          </div>
+        );
+      }
+      const copyToday = async () => {
+        const asked = edits.current;
+        setRateLoading(true);
+        const rates = await refreshRates();
+        setRateLoading(false);
+        // The currency or the rate was changed while waiting: the answer is about something else now.
+        if (edits.current !== asked) return;
+        if (!rates) { setRateError(true); return; }
+        const rate = rates[d.c];
+        if (rate) edit({ ...d, r: String(rate) });
+      };
       return (
         <CurrencyEditor
           draft={d}
@@ -303,11 +350,9 @@ export function FieldInput({ field, value, row, values, id, label, invalid, desc
           locale={locale}
           label={label}
           savedEntry={d.c || null}
-          pendingRate={false}
-          onUseToday={() => {
-            const rate = boot.currencies.find((c) => c.id === d.c)?.general_rate;
-            if (rate) edit({ ...d, r: String(rate) });
-          }}
+          pendingRate={rateLoading}
+          onUseToday={() => void copyToday()}
+          rateError={rateError ? t('edit.rateRefreshFailed') : null}
           invalid={invalid}
           describedBy={describedBy}
         />
@@ -436,7 +481,8 @@ function LinkInput({ field, form, row, value, label, id, locale, people, labels,
               onClick={() => {
                 if (openDraft) return;
                 const nid = newId();
-                const r = addDraft(values, drafts, field, newForm!, nid, defaultValues(sub!, boot.caps.build || sub!.table.access === 'edit'));
+                const start = startFill(sub!, null, boot.caps.build || sub!.table.access === 'edit');
+                const r = addDraft(values, drafts, field, newForm!, nid, start.values, [...start.cleared]);
                 if (r.drafts === drafts) return;
                 // A single link swaps its picked rows / earlier draft for the new one.
                 const replaced = drafts.filter((x) => x.fieldId === field.id && !r.drafts.includes(x));
